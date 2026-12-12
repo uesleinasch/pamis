@@ -35,6 +35,9 @@ const CANDIDATE_LIMIT = 20
 const PARENT_LEFT_OPEN_HINT =
   'Todas as subtarefas estão concluídas, mas a task pai continua aberta. Se o trabalho dela acabou, conclua com work_session finish; se virão novas subtarefas, crie-as ou pause a pai com work_session pause.'
 
+const PARENT_FINISHED_HINT =
+  'A task pai está finalizada e continua assim. Se o trabalho dela voltou, reabra com update_task (status).'
+
 function tasksOfDirectory(
   directory: string
 ): ReturnType<
@@ -181,8 +184,11 @@ export function registerWorkSessionTools(server: McpServer): void {
         }
 
         const parent = task.parent_task_id ? getTask(task.parent_task_id) : undefined
-        if (parent && parent.status !== 'executando') {
-          moveTo(parent.id, 'executando')
+        let parentNotMoved: string | null = null
+        if (parent?.status === 'finalizada') {
+          parentNotMoved = PARENT_FINISHED_HINT
+        } else if (parent && parent.status !== 'executando') {
+          parentNotMoved = moveTo(parent.id, 'executando')
           afterTaskWrite(parent.id)
         }
         afterTaskWrite(task_id)
@@ -192,6 +198,7 @@ export function registerWorkSessionTools(server: McpServer): void {
           task: brief(getTask(task_id)!),
           ...(givenTaskId === undefined && { matched_by: 'directory' }),
           parent: parent ? brief(getTask(parent.id)!) : null,
+          ...(parentNotMoved && { parent_not_moved: parentNotMoved }),
           timer_running: Boolean(getActiveTimeEntry(task_id)),
           git_branch: getTask(task_id)!.git_branch ?? null,
           pr_url: getTask(task_id)!.pr_url ?? null,
@@ -222,12 +229,9 @@ export function registerWorkSessionTools(server: McpServer): void {
       if (git_branch !== undefined) setTaskGitLink(task_id, { git_branch })
 
       if (action === 'finish') {
-        stopTimerIfRunning(task_id)
         const refusal = task.status === 'finalizada' ? null : moveTo(task_id, 'finalizada')
-        if (refusal) {
-          afterTaskWrite(task_id)
-          return fail('app_state', refusal)
-        }
+        if (refusal) return fail('app_state', refusal)
+        stopTimerIfRunning(task_id)
         addTaskHistory({ task_id, summary, done, session_id }, 'mcp')
         afterTaskWrite(task_id)
         const parent = task.parent_task_id ? getTask(task.parent_task_id) : undefined

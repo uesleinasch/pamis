@@ -5,6 +5,7 @@ import { mergeTaskTimes, normalizeTaskTimes, type TaskTimeFields } from '@shared
 import { normalizeWaitingFor } from '@shared/waitingFor'
 import type {
   AddTaskHistoryInput,
+  PublishFeedInput,
   TaskHistoryItem,
   TaskHistoryOrigin,
   Task,
@@ -109,6 +110,13 @@ import {
   type TaskHistoryQuery
 } from './taskHistoryQueries'
 import { periodStatsQuery } from './statsQueries'
+import {
+  deleteTaskTrees,
+  descendantTaskIds,
+  newSubtaskRefusal,
+  repairTaskTree,
+  taskDependencyRefusal
+} from './taskTreeQueries'
 import {
   createMilestone,
   deleteMilestone,
@@ -998,6 +1006,10 @@ export function getProjectTasks(projectId: number): Task[] {
 // ===================== TASKS =====================
 
 export function createTask(data: CreateTaskInput): Task {
+  if (data.parent_task_id) {
+    const refusal = newSubtaskRefusal(tagDb(), data.parent_task_id)
+    if (refusal) throw new Error(refusal)
+  }
   const times = normalizeTaskTimes(data)
   const transaction = db.transaction(() => {
     const stmt = db.prepare(`
@@ -1525,34 +1537,20 @@ export function clearNoteAssetUpload(assetId: string): void {
   ).run(assetId)
 }
 
-// Ids das subtarefas (filhas) de uma tarefa — todas, inclusive arquivadas
-export function getChildTaskIds(parentId: number): number[] {
-  const stmt = db.prepare('SELECT id FROM tasks WHERE parent_task_id = ?')
-  return (stmt.all(parentId) as { id: number }[]).map((r) => r.id)
+export function getDescendantTaskIds(parentId: number): number[] {
+  return descendantTaskIds(tagDb(), [parentId])
+}
+
+export function repairTaskTreeData(): PublishFeedInput[] {
+  return repairTaskTree(tagDb())
 }
 
 export function deleteTask(id: number): void {
-  const transaction = db.transaction(() => {
-    // Excluir subtarefas junto com a tarefa pai
-    db.prepare('DELETE FROM tasks WHERE parent_task_id = ?').run(id)
-    db.prepare('DELETE FROM tasks WHERE id = ?').run(id)
-  })
-  transaction()
+  deleteTaskTrees(tagDb(), [id])
 }
 
 export function deleteTasks(ids: number[]): void {
-  if (ids.length === 0) return
-
-  const transaction = db.transaction((taskIds: number[]) => {
-    const deleteChildren = db.prepare('DELETE FROM tasks WHERE parent_task_id = ?')
-    const deleteTaskStmt = db.prepare('DELETE FROM tasks WHERE id = ?')
-    for (const id of taskIds) {
-      deleteChildren.run(id)
-      deleteTaskStmt.run(id)
-    }
-  })
-
-  transaction(ids)
+  deleteTaskTrees(tagDb(), ids)
 }
 
 export function archiveTask(id: number): void {
@@ -2207,6 +2205,10 @@ export function getTaskDependents(taskId: number): number[] {
     SELECT task_id FROM task_dependencies WHERE depends_on_task_id = ?
   `)
   return (stmt.all(taskId) as { task_id: number }[]).map((r) => r.task_id)
+}
+
+export function dependencyRefusal(taskId: number, dependsOnId: number): string | null {
+  return taskDependencyRefusal(tagDb(), taskId, dependsOnId)
 }
 
 export function addTaskDependency(taskId: number, dependsOnId: number): void {
