@@ -83,7 +83,8 @@ import {
   setTaskLocalExportPath,
   deleteTask,
   deleteTasks,
-  getChildTaskIds,
+  getDescendantTaskIds,
+  dependencyRefusal,
   archiveTask,
   listTaskIds,
   restoreArchived,
@@ -301,7 +302,6 @@ import {
   startTaskTimer as startTaskTimerRule,
   type StatusChangeDeps
 } from './taskStatusService'
-import { dependencyRefusal } from './dependencyRules'
 import {
   disposeTerminalsForProjects,
   disposeTerminalsForTasks,
@@ -495,7 +495,7 @@ async function afterJiraIssueChange(taskId: number): Promise<void> {
 }
 
 function withSubtasks(taskIds: number[]): number[] {
-  return [...taskIds, ...taskIds.flatMap((id) => getChildTaskIds(id))]
+  return [...taskIds, ...taskIds.flatMap((id) => getDescendantTaskIds(id))]
 }
 
 function releaseDeletedTasks(taskIds: number[]): void {
@@ -1162,11 +1162,11 @@ function setupIpcHandlers(): void {
   // Reexporta silenciosamente se a task já tem um caminho local configurado.
   ipcMain.handle('notes:exportLocal', (_, taskId: number) => exportTaskLocal(taskId))
   ipcMain.handle('task:delete', (_, id: number) => {
-    const calendarIds = filterGcalSyncedIds([id, ...getChildTaskIds(id)])
+    const calendarIds = filterGcalSyncedIds([id, ...getDescendantTaskIds(id)])
     const config = getNotionConfig()
     if (config?.autoSync && config.databaseId) {
       // Excluir também as subtarefas do Notion
-      for (const childId of getChildTaskIds(id)) {
+      for (const childId of getDescendantTaskIds(id)) {
         deleteTaskFromNotion(childId).catch((error) => {
           console.error('Erro ao deletar subtarefa do Notion:', error)
         })
@@ -1546,11 +1546,7 @@ function setupIpcHandlers(): void {
   // ===================== FASE 2: Dependências =====================
   ipcMain.handle('dependency:get', (_, taskId: number) => getTaskDependencies(taskId))
   ipcMain.handle('dependency:add', (_, taskId: number, dependsOnId: number) => {
-    const refusal = dependencyRefusal(
-      (id) => getTaskDependencies(id).map((dependency) => dependency.depends_on_task_id),
-      taskId,
-      dependsOnId
-    )
+    const refusal = dependencyRefusal(taskId, dependsOnId)
     if (refusal) throw new Error(refusal)
     addTaskDependency(taskId, dependsOnId)
   })

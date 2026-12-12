@@ -17,7 +17,8 @@ import {
   deleteTasks,
   filterGcalSyncedIds,
   getActiveTimeEntry,
-  getChildTaskIds,
+  getDescendantTaskIds,
+  dependencyRefusal,
   getGtdMetrics,
   getReviewHealthIndicators,
   getSubtasks,
@@ -38,7 +39,8 @@ import {
   workflowDb
 } from '../../database'
 import { taskTeamState } from '../../teamIntake'
-import { dependencyRefusal } from '../../dependencyRules'
+import { BLOCKED_PARENT_MESSAGE } from '../../taskStatusService'
+import { NESTED_SUBTASK_MESSAGE } from '../../taskTreeQueries'
 import { listTeams } from '../../teamQueries'
 import { activeTaskRuns, getWorkflow, listWorkflows } from '../../workflowQueries'
 import { taskDirChangeTexts } from '../../workflowRunPlan'
@@ -410,8 +412,13 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
       }
     },
     async (args) => {
-      if (args.parent_task_id !== undefined && !getTask(args.parent_task_id)) {
-        return fail('not_found', `Task pai ${args.parent_task_id} não existe.`)
+      if (args.parent_task_id !== undefined) {
+        const parent = getTask(args.parent_task_id)
+        if (!parent) return fail('not_found', `Task pai ${args.parent_task_id} não existe.`)
+        if (parent.parent_task_id) return fail('validation', NESTED_SUBTASK_MESSAGE)
+        if (args.status === 'finalizada' && parent.is_blocked) {
+          return fail('app_state', BLOCKED_PARENT_MESSAGE)
+        }
       }
       if (args.parent_task_id !== undefined && args.subtasks?.length) {
         return fail(
@@ -527,8 +534,8 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
           setTaskGitLink(task.id, { git_branch: args.git_branch, pr_url: args.pr_url })
         }
         if (milestoneId !== undefined) updateTask(task.id, { milestone_id: milestoneId })
-        if (args.status !== undefined) {
-          updateTask(task.id, { status: args.status })
+        if (args.status !== undefined && args.status !== task.status) {
+          changeTaskStatus(task.id, args.status)
         }
         if (teamId !== undefined) (await teamService()).assignTaskToTeam(task.id, teamId, 'mcp')
       } finally {
@@ -540,8 +547,9 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         afterTaskWrite(task.id)
       }
 
+      const hint = args.status === 'executando' && { hint: STARTED_WITHOUT_TIMER_HINT }
       if (subtasks.length === 0) {
-        return ok({ created: task.id, task: viewTask(getTask(task.id)!, args.detail) })
+        return ok({ created: task.id, task: viewTask(getTask(task.id)!, args.detail), ...hint })
       }
 
       const refused: { id: number; reason: string }[] = []
@@ -564,7 +572,8 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         created: task.id,
         task: viewTask(getTask(task.id)!, args.detail),
         subtasks: getSubtasks(task.id).map(({ id, name, status }) => ({ id, name, status })),
-        ...(refused.length > 0 && { status_refused: refused })
+        ...(refused.length > 0 && { status_refused: refused }),
+        ...hint
       })
     }
   )
@@ -914,11 +923,13 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
               id: task!.id,
               name: task!.name,
               status: task!.status,
-              subtasks: getChildTaskIds(task!.id).length,
+              subtasks: getDescendantTaskIds(task!.id).length,
               total_seconds: task!.total_seconds,
               time_blocks: countTimeBlocksForTask(task!.id),
-              workflow_runs: activeTaskRuns(workflowDb(), [task!.id, ...getChildTaskIds(task!.id)])
-                .length
+              workflow_runs: activeTaskRuns(workflowDb(), [
+                task!.id,
+                ...getDescendantTaskIds(task!.id)
+              ]).length
             }))
           }
         )
@@ -927,7 +938,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
       const consumed = ctx.confirmStore.consume(args.confirm_token, operation)
       if (!consumed.ok) return fail(consumed.code, consumed.message)
 
-      const removedIds = [...ids, ...ids.flatMap((id) => getChildTaskIds(id))]
+      const removedIds = [...ids, ...ids.flatMap((id) => getDescendantTaskIds(id))]
       const calendarIds = filterGcalSyncedIds(removedIds)
       afterTasksDeleted(removedIds)
       for (const task of found) {
@@ -1009,11 +1020,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
       }
 
       if (action === 'add') {
-        const refusal = dependencyRefusal(
-          (id) => getTaskDependencies(id).map((dependency) => dependency.depends_on_task_id),
-          task_id,
-          depends_on_id
-        )
+        const refusal = dependencyRefusal(task_id, depends_on_id)
         if (refusal) return fail('validation', refusal)
         addTaskDependency(task_id, depends_on_id)
       } else {
