@@ -24,7 +24,7 @@ teste nenhum. Regras escolhidas pelo usuário: [decisões](decisoes.md).
 | #1260 | Jira | APP-04, APP-08, APP-18 | #339 |
 | #1261 | Telas de Workflows e Agentes/Skills | UI-101, UI-102, UI-302 | aberta |
 | #1262 | Acessibilidade | A11Y-01 a 12, A11Y-20, A11Y-30 a 33 | #344 (A11Y-04 e a Entrada do Rodar, de A11Y-10, aguardam decisão) |
-| #1263 | Renderer e IPC | APP-19, APP-21, APP-22, APP-23, APP-24, APP-25, APP-26, CORE-21 | #347 (aberto) |
+| #1263 | Renderer e IPC | APP-19, APP-21, APP-22, APP-23, APP-24, APP-25, APP-26, CORE-21 | #347 |
 | #1264 | Docs × código; `e2e/` e `ui-tests/` no typecheck | WF-19, APP-27, CORE-20 | este PR (CORE-20 em parte; ver abaixo) |
 | #1265 | Cobertura: críticas 80%, demais 60–70% | — | aberta |
 | #1266 | CI com e2e e UI pelo runner; `known-failures.json` vazio no fim | — | #346 (parte) |
