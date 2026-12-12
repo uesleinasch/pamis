@@ -66,7 +66,7 @@ Modelo do VS Code: os terminais vivem em **grupos**; um grupo é um ou mais term
 As regras de grupo (criar, dividir, remover, separar, reiniciar no mesmo lugar, reconciliar com o
 main) são puras, em `stores/terminalPanes.ts` (testadas).
 
-- Irmão de `<main>` em `App.tsx`; empurra o conteúdo para cima. Altura arrastável entre 120px e
+- Irmão do `Content` em `components/shell/AppShell.tsx`; empurra o conteúdo para cima. Altura arrastável entre 120px e
   70% da janela, guardada em `terminal.height`.
 - **Cabeçalho**: ícone, ponto de atividade e nome do terminal focado. **Duplo clique** no nome (ou
   botão direito → **Renomear**) troca o nome: Enter salva, Esc cancela, vazio volta ao padrão;

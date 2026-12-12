@@ -295,7 +295,8 @@ com `-`, para nenhum virar flag do Claude Code.
   da execução e o `workflow_runs` do MCP leem os cargos dessa cópia; execução antiga, sem cópia, cai
   nos membros de hoje. Apagar membro não zera mais `member_id` nos passos (o gatilho
   `team_members_clear_refs` saiu): o id não é reusado (`AUTOINCREMENT`) e a cópia ainda o resolve.
-  O runner continua usando o organograma vivo para delegar.
+  É só exibição: para delegar e retomar, o runner usa o retrato `settings_snapshot` (workflow, time
+  e membros gravados quando a execução começa, `runSettingsFor`).
 
 ## Fixtures
 
