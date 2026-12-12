@@ -212,7 +212,13 @@ header, and the extra height can be scrolled by a programmatic `scrollIntoView` 
 
 - File: `app.getPath('userData')/ticktask.db` (em dev, `ticktask-dev/` — ver **Commands**). Opened with `journal_mode = WAL` and `foreign_keys = ON`. `initDatabase()` runs at startup.
 - 32 tables: `tasks`, `time_entries`, `tags`, `task_tags`, `projects`, `contexts`, `task_contexts`, `weekly_reviews`, `task_dependencies`, `areas`, `goals`, `time_blocks`, `note_assets`, `notebooks`, `notebook_sections`, `notebook_pages`, `task_status_events`, `task_history`, `app_prefs`, `project_milestones`, plus Workflows e Times (`workflowQueries.ts`, `teamQueries.ts`): `agents`, `agent_skills`, `agent_skill_links`, `workflows`, `workflow_runs`, `workflow_run_steps`, `agent_teams`, `team_members`, `team_member_workflows`, `team_member_agents`, `team_entry_workflows`, e o Feed (`feedQueries.ts`): `feed_items`.
-- **Migrations are imperative, inline in `initDatabase()`** — `CREATE TABLE IF NOT EXISTS` plus guarded `ALTER TABLE`s. Changing a `CHECK` constraint requires the create-new-table-and-copy dance (see the `tasks_new` rebuild around `src/main/database.ts:375`, used to widen the task `status` CHECK). There is no migration framework — follow the existing pattern.
+- **Migrations are imperative, inline in `initDatabase()`** — `CREATE TABLE IF NOT EXISTS` plus `ALTER TABLE`s through `alter()` (`runMigration` in `schemaMigration.ts`: only "duplicate column" is silent; any other failure is logged and returned by `initDatabase()`, and the boot posts it to the Feed). The schema version is `PRAGMA user_version` (`SCHEMA_VERSION`; bump it with every new migration): a newer database opened by an older app also goes to the Feed. Changing a `CHECK` constraint requires the create-new-table-and-copy dance (see `migrateTasksTableForSomedayStatus` in `src/main/database.ts`, used to widen the task `status` CHECK). There is no migration framework — follow the existing pattern.
+- **Boot protegido.** If `initDatabase()` throws, `recoverFromDatabaseFailure` (`databaseFailure.ts`,
+  texts in the pure `bootGuard.ts`) shows a native dialog with the reason and "Restaurar backup…"
+  (`chooseSnapshotFolder` → `inspectSnapshot` → `restoreSnapshot` → relaunch), "Abrir pasta de
+  dados" and "Sair" (exit 1, which frees the single-instance lock); started with `--hidden`
+  (autostart) it only notifies and exits 1. Every later boot step runs through `runGuarded`: one
+  that throws does not stop the window, the tray or the rest, and becomes a `sistema` Feed item.
 - All queries use better-sqlite3 prepared statements; multi-step writes use `db.transaction(...)`.
   Uma operação que junta vários serviços (time + status + campos em `task:update`/`update_task`,
   finalizar pai com as filhas) roda em `atomically` (`database.ts`, sobre `atomicWrite.ts`): tudo
@@ -878,7 +884,10 @@ renderer reads them through `lib/workflowPrefs.ts` (`useWorkflowPrefs`, `useCale
 `useTimeLeakThresholds`; `getWorkflowPrefs()` outside React, e.g. the timer store).
 
 Closing the main window **hides** it — the app lives on in a tray icon (`src/main/tray.ts`: Abrir
-Pamis / Captura rápida / Sair); only "Sair" actually quits. Autostart is toggled from Settings
+Pamis / Captura rápida / Sair); only "Sair" actually quits. `before-quit` first flushes the debounced
+pushes (Jira description, notebooks) and waits up to 5 s for the sync jobs tracked by `syncDrain.ts`
+(`trackSync`: the keyed and debounced queues and the Notion auto-sync), then shuts down and ends with
+`app.exit(0)`. A sync job that must finish before the database closes goes through `trackSync`. Autostart is toggled from Settings
 (`app:getAutostart` / `app:setAutostart`) and launches the app straight into the tray.
 
 Falhas: `RegionBoundary` (`components/shell/`, sobre `react-error-boundary` + `Result` do antd)
