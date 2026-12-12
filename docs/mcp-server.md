@@ -634,7 +634,9 @@ quando uma fatia passa do limite mais a folga (`cpuGraceMs`).
   (`drawing:renderRequest` → `lib/drawingRender.ts` → `drawing:renderResult`, com limite de 20 s).
   A janela pode estar minimizada ou escondida na bandeja, mas precisa existir e ter terminado de
   carregar. Se a aba Desenho da mesma task ou página estiver aberta no app, ela não recarrega
-  sozinha, e o próximo salvamento dela sobrescreve o que o MCP gravou.
+  sozinha, e o próximo salvamento dela sobrescreve o que o MCP gravou. As notas não têm esse
+  problema: `write_notes` e `write_page` chegam ao editor aberto, que recarrega se não há edição
+  pendente e, se há, avisa sem sobrescrever.
 - `read_drawing` serve o PNG gerado no último save feito no app. Um desenho criado numa versão
   antiga do app, antes da coluna `drawing` existir, não tem imagem para servir.
 - Um passo de workflow (token do passo) só lê com `workflow_runs` (`list`, `get`) e só dispara os
