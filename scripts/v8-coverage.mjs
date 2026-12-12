@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Uso: node scripts/e2e-coverage.mjs <dir>
-// Converte a cobertura V8 do processo main do Electron (NODE_V8_COVERAGE em <dir>/raw, gravada pelo
-// harness do e2e) para <dir>/coverage-final.json (istanbul), mapeada pelos sourcemaps de out/ para
-// os arquivos de src/. Requer o build com --sourcemap.
+// Uso: node scripts/v8-coverage.mjs <dir> [out/main|out/renderer]
+// Converte a cobertura V8 crua de <dir>/raw (NODE_V8_COVERAGE do main no e2e, CDP da janela na UI)
+// para <dir>/coverage-final.json (istanbul), mapeada pelos sourcemaps de out/ para os arquivos de
+// src/. Unit, e2e e UI passam todos pelo ast-v8-to-istanbul, para as instruções serem as mesmas
+// nas três fontes. Requer o build com --sourcemap.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,10 +12,10 @@ import libCoverage from 'istanbul-lib-coverage'
 import { parseAstAsync } from 'vitest/node'
 
 const root = resolve(import.meta.dirname, '..')
-const outMain = `${resolve(root, 'out/main')}/`
 const srcDir = `${resolve(root, 'src')}/`
 
-export async function convertE2eCoverage(dir) {
+export async function convertV8Coverage(dir, out = 'out/main') {
+  const outDir = `${resolve(root, out)}/`
   const rawDir = join(dir, 'raw')
   const map = libCoverage.createCoverageMap({})
   if (!existsSync(rawDir)) return map
@@ -42,7 +43,7 @@ export async function convertE2eCoverage(dir) {
     for (const script of result) {
       if (!script.url.startsWith('file://')) continue
       const file = fileURLToPath(script.url)
-      if (!file.startsWith(outMain) || !file.endsWith('.js')) continue
+      if (!file.startsWith(outDir) || !file.endsWith('.js')) continue
       const source = await load(file)
       if (!source) continue
       const data = await astV8ToIstanbul({
@@ -60,10 +61,10 @@ export async function convertE2eCoverage(dir) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const dir = resolve(process.argv[2] ?? 'coverage/e2e')
-  const map = await convertE2eCoverage(dir)
+  const map = await convertV8Coverage(dir, process.argv[3])
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'coverage-final.json'), JSON.stringify(map.toJSON()))
   console.log(
-    `cobertura e2e: ${map.files().length} arquivos de src/ em ${join(dir, 'coverage-final.json')}`
+    `cobertura: ${map.files().length} arquivos de src/ em ${join(dir, 'coverage-final.json')}`
   )
 }

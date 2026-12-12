@@ -13,7 +13,7 @@ export function setup(): void {
 export async function teardown(): Promise<void> {
   const dir = process.env.PAMIS_COVERAGE
   if (!dir) return
-  const { convertE2eCoverage } = await import('../scripts/e2e-coverage.mjs')
-  const map = await convertE2eCoverage(dir)
+  const { convertV8Coverage } = await import('../scripts/v8-coverage.mjs')
+  const map = await convertV8Coverage(dir)
   writeFileSync(join(dir, 'coverage-final.json'), JSON.stringify(map.toJSON()))
 }
