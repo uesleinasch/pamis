@@ -206,22 +206,20 @@ function NameLink({
 }): React.JSX.Element {
   const { token } = theme.useToken()
   return (
-    <Typography.Text
-      ellipsis={{ tooltip: workflow.name }}
-      style={{ display: 'block', minWidth: 0, fontWeight: strong ? 600 : 500 }}
-    >
-      <a
+    <Tooltip title={workflow.name}>
+      <Typography.Link
         href={`#/workflows/${workflow.id}`}
+        ellipsis
         onClick={(e) => {
           e.preventDefault()
           e.stopPropagation()
           onOpen(workflow.id)
         }}
-        style={{ color: token.colorText }}
+        style={{ minWidth: 0, color: token.colorText, fontWeight: strong ? 600 : 500 }}
       >
         {workflow.name}
-      </a>
-    </Typography.Text>
+      </Typography.Link>
+    </Tooltip>
   )
 }
 

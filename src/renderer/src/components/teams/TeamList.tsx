@@ -45,22 +45,25 @@ function NameLink({
 }): React.JSX.Element {
   const { token } = theme.useToken()
   return (
-    <Typography.Text
-      ellipsis={{ tooltip: team.name }}
-      style={{ display: 'block', minWidth: 0, fontWeight: strong ? 600 : 500 }}
-    >
-      <a
+    <Tooltip title={team.name}>
+      <Typography.Link
         href={`#/teams/${team.id}`}
+        ellipsis
         onClick={(e) => {
           e.preventDefault()
           e.stopPropagation()
           onOpen(team.id)
         }}
-        style={{ color: token.colorText, fontSize: strong ? 15 : undefined }}
+        style={{
+          minWidth: 0,
+          color: token.colorText,
+          fontWeight: strong ? 600 : 500,
+          fontSize: strong ? 15 : undefined
+        }}
       >
         {team.name}
-      </a>
-    </Typography.Text>
+      </Typography.Link>
+    </Tooltip>
   )
 }
 
