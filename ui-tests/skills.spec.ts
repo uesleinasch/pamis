@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { setupPamis, until, type Json, type Pamis } from './app'
+import { choose, setupPamis, until, type Json, type Pamis } from './app'
 import { line, seedAgent, seedSkill, seedWorkflow } from './seeds'
 
 const bodyEditor = (page: Page): Locator => page.locator('[contenteditable="true"]').first()
@@ -15,11 +15,6 @@ async function confirmed(pamis: Pamis, args: Json): Promise<Json> {
   )
   if (!token) throw new Error('a exclusão não pediu confirmação')
   return pamis.mcp('manage_agents', { ...args, confirm_token: token })
-}
-
-const pick = async (page: Page, combobox: Locator, label: string): Promise<void> => {
-  await combobox.click()
-  await page.getByTitle(label, { exact: true }).filter({ visible: true }).last().click()
 }
 
 const pamis = setupPamis()
@@ -57,7 +52,7 @@ test('UI-SK-02 vincular e desvincular skill no agente aparece nos três lugares'
   const skill = await seedSkill(pamis, 'rodar-testes')
   await pamis.goto(`/catalog/agents/${agent}`, 'Agente')
   await expect(page.getByText('Nenhuma skill vinculada.')).toBeVisible()
-  await pick(page, page.getByRole('combobox', { name: 'Vincular skill' }), 'rodar-testes')
+  await choose(page, page.getByRole('combobox', { name: 'Vincular skill' }), 'rodar-testes')
   await expect(page.getByRole('link', { name: 'rodar-testes' })).toBeVisible()
   await expect(status(page)).toHaveText('Salvo')
 

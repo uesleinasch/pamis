@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { setupPamis, until, type Json, type Pamis } from './app'
+import { choose, setupPamis, until, type Json, type Pamis } from './app'
 import { at, edge, seedAgent, seedTask, seedTeam, seedWorkflow } from './seeds'
 
 const canvas = (page: Page): Locator =>
@@ -24,12 +24,6 @@ const memberGraph = (memberId: number, prompt: string): Json => ({
   ],
   edges: [edge('inicio', 'm'), edge('m', 'fim')]
 })
-
-/** O Select do antd expõe as opções ao leitor de tela numa lista oculta; o clique vai no item visível. */
-async function choose(page: Page, combobox: Locator, label: string): Promise<void> {
-  await combobox.click()
-  await page.getByTitle(label, { exact: true }).filter({ visible: true }).last().click()
-}
 
 async function selectMember(page: Page, role: string): Promise<void> {
   await canvas(page).getByText(role, { exact: true }).click()
@@ -544,12 +538,9 @@ test.describe('lista, organograma e configuração', () => {
     await pamis.goto(`/teams/${t.team}`, 'Time')
     await selectMember(page, 'Engenheiro')
     await props(page).getByRole('combobox', { name: 'Reporta a' }).click()
-    await expect(
-      page.getByTitle('Tech Lead', { exact: true }).filter({ visible: true })
-    ).toHaveCount(1)
-    await expect(page.getByTitle('Revisor', { exact: true }).filter({ visible: true })).toHaveCount(
-      0
-    )
+    const listbox = page.getByRole('listbox')
+    await expect(listbox.getByRole('option', { name: 'Tech Lead', exact: true })).toHaveCount(1)
+    await expect(listbox.getByRole('option', { name: 'Revisor', exact: true })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(props(page)).toContainText('Quem está abaixo dele não aparece: fecharia um ciclo.')
 

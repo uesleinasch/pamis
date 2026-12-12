@@ -13,7 +13,14 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import {
+  _electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Locator,
+  type Page
+} from '@playwright/test'
 import electronPath from 'electron'
 import { callTool } from '../e2e/mcp.mjs'
 import { saveCoverage, startCoverage } from './coverage'
@@ -59,6 +66,17 @@ export async function until<T>(
     await sleep(150)
   }
   throw new Error(`Tempo esgotado esperando ${what}. ${last ?? ''}`)
+}
+
+/**
+ * Escolhe uma opção de Select do antd. A lista aberta é virtual (só a janela visível existe no DOM)
+ * e o mesmo título pode estar noutro Select da tela: com busca, filtra pelo texto, e o clique fica
+ * dentro da lista aberta (o pai da lista oculta do leitor de tela).
+ */
+export async function choose(page: Page, combobox: Locator, label: string): Promise<void> {
+  await combobox.click()
+  if (await combobox.isEditable()) await combobox.fill(label)
+  await page.getByRole('listbox').locator('..').getByTitle(label, { exact: true }).click()
 }
 
 function freePort(): Promise<number> {
@@ -133,7 +151,7 @@ export function setupPamis(
     delete env.ELECTRON_RUN_AS_NODE
     delete env.WAYLAND_DISPLAY
     app = await _electron.launch({
-      executablePath: ELECTRON,
+      executablePath: join(dir, 'electron.sh'),
       args: [ROOT, '--no-sandbox'],
       env,
       cwd: ROOT
@@ -197,6 +215,11 @@ export function setupPamis(
       `#!/bin/sh\nexec "${process.execPath}" "${join(ROOT, 'e2e', 'fake-claude.mjs')}" "$@"\n`
     )
     chmodSync(fake, 0o755)
+    // Sem core dump: com `ulimit -c` aberto (runner do CI), o renderer derrubado de propósito fica
+    // preso em do_exit gravando o core e o main não recebe o render-process-gone.
+    const launcher = join(dir, 'electron.sh')
+    writeFileSync(launcher, `#!/bin/sh\nulimit -c 0\nexec "${ELECTRON}" "$@"\n`)
+    chmodSync(launcher, 0o755)
     options.beforeStart?.(dir)
     await start()
   })

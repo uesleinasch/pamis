@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { setupPamis, until, withTimeout, type Pamis } from './app'
@@ -37,14 +36,7 @@ async function crashMain(pamis: Pamis): Promise<void> {
       2_000,
       'main'
     ).catch(() => false)
-    const ps = execFileSync('ps', ['-eo', 'pid,ppid,stat,etime,wchan:24,comm'])
-      .toString()
-      .split('\n')
-      .filter((l) => /core|apport|crash|electron|PID/i.test(l))
-      .join(' ; ')
-    throw new Error(
-      `${error}; renderer ${pid}: ${procState(pid)}; main responde: ${mainAlive}; ps: ${ps}`
-    )
+    throw new Error(`${error}; renderer ${pid}: ${procState(pid)}; main responde: ${mainAlive}`)
   })
 }
 
