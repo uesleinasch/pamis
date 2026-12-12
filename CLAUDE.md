@@ -116,7 +116,9 @@ O app empacotado usa `<appData>/pamis`, ou `<appData>/ticktask` quando ela tem o
 da instância instalada, já que a trava de instância única é por pasta. `TICKTASK_USER_DATA=<pasta>`
 troca a pasta em qualquer build (`devUserData.ts`, aplicado no topo de `index.ts`, antes da trava).
 Não copie `notion-config.json` nem `mcp-config.json` para a pasta de dev: o dev escreveria no mesmo
-Notion e disputaria a porta do MCP.
+Notion e disputaria a porta do MCP (a porta padrão do dev é `39238`, `DEV_DEFAULT_PORT`; a do app
+empacotado, `39237`). Bind que falha na abertura tenta de novo (`mcpStartSettled`, 1 s, 3 s e 10 s)
+e, se não sobe, vira item no Feed com a porta.
 
 Single test file / single case:
 
@@ -154,6 +156,17 @@ closes the app with `SIGTERM` (graceful `before-quit`) or `SIGKILL`, and edits t
 database with `sql()`, which runs the repo's `better-sqlite3` under `ELECTRON_RUN_AS_NODE` (it is
 built for Electron's ABI): that is how the deadline case expires `expires_at` without waiting. The CI
 runs it under `xvfb-run` (job `e2e` in `ci.yml`).
+`e2e/sandbox-electron.test.ts` is the exception that skips the harness: it runs the vitest suite of
+`src/main/mcp/codeMode/` (the QuickJS wasm sandbox of the future code mode) under the repo's
+Electron binary with `ELECTRON_RUN_AS_NODE`, so the wasm is proven on Electron's V8, not only Node's.
+The sandbox runs each script in a fresh `worker_threads` worker (`codeMode/worker.ts`); the main
+side (`sandbox.ts`) keeps calls, logs and the clock, and `terminate`s the worker at the deadline or
+when a CPU slice the worker reports runs past the limit plus `cpuGraceMs`: QuickJS cuts CPU itself
+but only checks every ~10 000 steps, so a heavy native op per iteration would otherwise block. Electron's workers
+cannot read `app.asar`, so the worker is a self-contained bundle (the QuickJS packages are
+devDependencies, `quickjs-emscripten-core` aliased to its CJS build in `electron.vite.config.ts`)
+imported with `?modulePath`, read by the main and started with `eval: true`. `vitest.config.ts`
+mimics `?modulePath` with an esbuild bundle.
 
 `build` (and `dist`/`build:unpack`) runs `typecheck` first, so a type error fails it —
 but `build:linux` calls `electron-vite build` directly and skips it. After meaningful changes run `npm run typecheck && npm run lint` to validate.
@@ -713,7 +726,10 @@ changes never write the column directly: IPC and MCP both go through `applyStatu
 `taskStatusService.ts` (pure, tested; MCP reaches it via `changeTaskStatus` in `effects.ts`), which
 holds the blocking, recurrence, unblock and timer rules (the timer only runs in `executando`:
 any other status stops it; `task:update` with a `status` goes through it too; finishing the last subtask does **not** close the
-parent: more subtasks may come). The renderer's timer store resyncs from the DB on every
+parent: more subtasks may come; finishing the parent finishes its open subtasks too, each through
+the same rules, and a blocked parent with open subtasks is refused). Starting a timer is the same rule: IPC `task:start` and the MCP
+(`timer start`, `work_session start`) go through `startTaskTimer` (same module; MCP via `effects.ts`),
+which moves the status by `applyStatusChange` and never opens a second session. The renderer's timer store resyncs from the DB on every
 `tasks:refresh`, so timers started or stopped by the MCP show up without a `timer:stopped` event.
 `mcp/instructions.ts` is the
 text sent to the client on `initialize` with the task movement rules. See
@@ -734,6 +750,27 @@ dinâmico (ele importa electron e o runner) e ele emite `workflows:refresh`. `wr
 grafo com `validateWorkflowGraph` antes de gravar e recusa com erro; membro passa por
 `checkReportsTo`/`checkMemberRemoval` nas queries. As tools de escrita não aparecem para o token de
 um passo.
+
+Modo código (épico #1221, decisões em `docs/adr/0005-code-mode-mcp.md`): a rota
+`/mcp/code` do mesmo servidor (mesmo Bearer, `confirmStore` e `X-Pamis-Client`) expõe só
+`api_search` e `execute` (`mcp/codeMode/server.ts`). `execute` roda JavaScript no QuickJS
+(`sandbox.ts`, num `worker_threads` por execução) com `pamis.<tool>` ligado ao servidor clássico
+por `bridge.ts` (InMemoryTransport, mesmo caller), então stepPolicy, confirmação e efeitos são os
+de sempre. Imagem (`okImage`: `read_drawing`, `read_page`) não entra no sandbox: o script recebe
+`image: "pamis-image:<n>"`, e só as referências presentes no `return` são anexadas como conteúdo
+`image` da resposta do `execute` (até `LIMITS.maxImages`, 3). `confirmScope.ts` recusa (e consome) o `confirm_token` emitido na mesma execução:
+confirmar é sempre outro `execute`. Token de passo recebe 403 na rota; `/mcp` não muda.
+O `initialize` da rota é `CODE_MODE_INSTRUCTIONS` (`codeMode/instructions.ts`: preâmbulo + o
+`MCP_INSTRUCTIONS` inteiro) e os cinco prompts levam `CODE_MODE_PROMPT_SUFFIX`
+(`registerPrompts(server, suffix)`); `instructions.test.ts` confere que os textos só citam tools,
+parâmetros e métodos `pamis.*` que existem.
+Quem escolhe a rota é `codeMode` no `mcp-config.json` (padrão `false`; IPC `mcp:setCodeMode`,
+`McpStatus.codeMode`): a ponte stdio lê a preferência só no frame `initialize` (`routeFor` em
+`mcp-bridge/protocol.ts`) e fica nessa rota até o processo dela morrer, então mudar vale na próxima
+sessão do cliente. O registro `pamis` não muda, e os passos de workflow continuam em `/mcp` (a URL
+deles é montada em `workflowRunner.ts`, sem a ponte).
+O Switch em Configurações → Servidor MCP ainda não existe (S4, #1225): hoje se liga editando
+`"codeMode": true` no arquivo; `writeMcpConfig` relê o disco antes de gravar e preserva a chave.
 
 ## Windows & shortcuts
 

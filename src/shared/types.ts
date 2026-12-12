@@ -822,6 +822,7 @@ export interface McpStatus {
   port: number
   token: string
   command: string
+  codeMode: boolean
 }
 
 export type McpMigrationResult = { ok: true } | { ok: false; error: string }

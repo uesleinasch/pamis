@@ -5,9 +5,11 @@ export interface McpConfig {
   port: number
   token: string
   bulkThreshold: number
+  codeMode: boolean
 }
 
 export const DEFAULT_PORT = 39237
+export const DEV_DEFAULT_PORT = 39238
 export const DEFAULT_BULK_THRESHOLD = 5
 
 const MIN_PORT = 1024
@@ -27,15 +29,20 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0
 }
 
-export function normalizeConfig(raw: unknown, makeToken: () => string = generateToken): McpConfig {
+export function normalizeConfig(
+  raw: unknown,
+  makeToken: () => string = generateToken,
+  defaultPort: number = DEFAULT_PORT
+): McpConfig {
   const source = (raw ?? {}) as Partial<McpConfig>
 
   return {
     enabled: source.enabled === true,
-    port: isUsablePort(source.port) ? source.port : DEFAULT_PORT,
+    port: isUsablePort(source.port) ? source.port : defaultPort,
     token: typeof source.token === 'string' && source.token.length > 0 ? source.token : makeToken(),
     bulkThreshold: isPositiveInteger(source.bulkThreshold)
       ? source.bulkThreshold
-      : DEFAULT_BULK_THRESHOLD
+      : DEFAULT_BULK_THRESHOLD,
+    codeMode: source.codeMode === true
   }
 }

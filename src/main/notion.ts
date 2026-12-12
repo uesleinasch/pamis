@@ -7,6 +7,7 @@ import { drawingPreviewPath } from './drawingAssets'
 import {
   collectImageAssetIds,
   notesToNotionBlocks,
+  plainTextToRichText,
   type ImageResolver,
   type NotionBlock
 } from './notionBlocks'
@@ -14,6 +15,7 @@ import { getNoteAsset, setNoteAssetUpload } from './database'
 import { uploadImageToNotion } from './notionFileUpload'
 import { getAssetFilePath } from './notesAssets'
 import { bodyBlockIdsToDelete } from './notionNotebookPlan'
+import { isNotionResourceGone } from './notionErrors'
 
 // Caminho do arquivo de configuração
 function configPath(): string {
@@ -218,13 +220,13 @@ export async function isPageAccessible(client: Client, pageId: string): Promise<
   }
 }
 
-// Verificar se um database específico está acessível
 async function isDatabaseAccessible(client: Client, databaseId: string): Promise<boolean> {
   try {
     await client.databases.retrieve({ database_id: databaseId })
     return true
-  } catch {
-    return false
+  } catch (error) {
+    if (isNotionResourceGone(error)) return false
+    throw error
   }
 }
 
@@ -499,26 +501,10 @@ export async function syncTaskToNotion(task: Task): Promise<string> {
 
     const properties = {
       Nome: {
-        title: [
-          {
-            type: 'text',
-            text: {
-              content: task.name
-            }
-          }
-        ]
+        title: plainTextToRichText(task.name)
       },
       Descrição: {
-        rich_text: task.description
-          ? [
-              {
-                type: 'text',
-                text: {
-                  content: task.description
-                }
-              }
-            ]
-          : []
+        rich_text: plainTextToRichText(task.description)
       },
       Status: {
         select: {

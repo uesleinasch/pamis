@@ -3,7 +3,8 @@ import {
   prosemirrorToNotionBlocks,
   inlineNodesToRichText,
   notesToNotionBlocks,
-  collectImageAssetIds
+  collectImageAssetIds,
+  plainTextToRichText
 } from './notionBlocks'
 
 const doc = (content: unknown[]): string => JSON.stringify({ type: 'doc', content })
@@ -147,5 +148,35 @@ describe('collectImageAssetIds', () => {
         ])
       )
     ).toEqual(['a1', 'a2'])
+  })
+})
+
+describe('plainTextToRichText', () => {
+  const contents = (text: string | null): string[] =>
+    plainTextToRichText(text).map((item) => item.text.content)
+
+  it('texto vazio ou ausente vira lista vazia', () => {
+    expect(contents('')).toEqual([])
+    expect(contents(null)).toEqual([])
+  })
+
+  it('divide em pedaços de até 2000 caracteres sem perder texto', () => {
+    expect(contents('a'.repeat(2000))).toEqual(['a'.repeat(2000)])
+    expect(contents('a'.repeat(2001))).toEqual(['a'.repeat(2000), 'a'])
+    const long = 'x'.repeat(5000)
+    const parts = contents(long)
+    expect(parts.map((p) => p.length)).toEqual([2000, 2000, 1000])
+    expect(parts.join('')).toBe(long)
+  })
+
+  it('não parte um caractere fora do BMP na fronteira', () => {
+    const text = 'a'.repeat(1999) + '😀' + 'b'
+    const parts = contents(text)
+    expect(parts).toEqual(['a'.repeat(1999), '😀b'])
+    expect(parts.join('')).toBe(text)
+  })
+
+  it('para em 100 pedaços, o máximo do Notion por propriedade', () => {
+    expect(plainTextToRichText('z'.repeat(2000 * 101))).toHaveLength(100)
   })
 })

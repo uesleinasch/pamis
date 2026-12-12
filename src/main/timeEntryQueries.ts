@@ -73,6 +73,41 @@ export function deleteTimeEntry(db: SqliteLike, id: number): TimeEntryChange {
   return change
 }
 
+function clock(seconds: number): string {
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}`
+}
+
+export function setTaskTotal(
+  db: SqliteLike,
+  taskId: number,
+  totalSeconds: number,
+  nowIso: string
+): void {
+  if (!Number.isInteger(totalSeconds) || totalSeconds < 0) throw new Error('Total inválido.')
+  db.transaction(() => {
+    const { closed } = db
+      .prepare(
+        `SELECT COALESCE(SUM(duration_seconds), 0) AS closed
+         FROM time_entries WHERE task_id = ? AND end_time IS NOT NULL`
+      )
+      .get(taskId) as { closed: number }
+    if (totalSeconds < closed) {
+      throw new Error(
+        `As sessões já somam ${clock(closed)}. Para um total menor, edite ou exclua sessões na lista de sessões.`
+      )
+    }
+    if (totalSeconds > closed) {
+      db.prepare(
+        `INSERT INTO time_entries (task_id, start_time, end_time, duration_seconds) VALUES (?, ?, ?, ?)`
+      ).run(taskId, nowIso, nowIso, totalSeconds - closed)
+    }
+    db.prepare(
+      'UPDATE tasks SET total_seconds = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+    ).run(totalSeconds, taskId)
+  })()
+}
+
 export function listTimeEntriesInRange(
   db: SqliteLike,
   fromIso: string,

@@ -84,6 +84,8 @@ export const isAlive = (pid: number): boolean => {
 export function e2eApp(): {
   dir: string
   mcp: (name: string, args: Json) => Promise<Json>
+  codeMode: (method: string, params: Json) => Promise<Json>
+  classic: (method: string, params: Json) => Promise<Json>
   listTools: () => Promise<string[]>
   start: () => Promise<void>
   stop: (signal?: 'SIGTERM' | 'SIGKILL') => Promise<void>
@@ -179,6 +181,8 @@ export function e2eApp(): {
   return {
     dir,
     mcp,
+    codeMode: (method, params) => rpc(`${url()}/code`, `Bearer ${token}`, method, params),
+    classic: (method, params) => rpc(url(), `Bearer ${token}`, method, params),
     async listTools() {
       const { tools } = await rpc(url(), `Bearer ${token}`, 'tools/list', {})
       return (tools as Json[]).map((t) => t.name as string)

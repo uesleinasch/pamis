@@ -25,6 +25,7 @@ import { Section } from '@renderer/components/shell/SectionHeader'
 import { CATEGORY_COLORS, STATUS_COLORS } from '@renderer/theme/semantic'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import type { ParentTaskState } from '@renderer/hooks/useParentTask'
+import { errorMessage } from '@renderer/components/settings/settingsStatus'
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 const SEARCH_LIMIT = 10
@@ -36,7 +37,7 @@ interface TaskRelationsPanelProps {
 }
 
 function errorText(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback
+  return error instanceof Error ? errorMessage(error) : fallback
 }
 
 function ParentTask({ parent }: { parent: Exclude<ParentTaskState, null> }): React.JSX.Element {

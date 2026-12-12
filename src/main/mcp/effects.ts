@@ -16,6 +16,7 @@ interface WriteEffectDeps {
   getMainWindow: () => BrowserWindow | null
   autoSync: (id: number) => void
   changeStatus: (id: number, status: TaskStatus) => void
+  startTimer: (id: number) => boolean
   renderDrawing: (payload: DrawingRenderPayload) => Promise<DrawingRenderResult>
   resetTaskTime: (id: number) => void
   editTimeEntry: (entryId: number, startIso: string, endIso: string) => number
@@ -66,6 +67,11 @@ export function changeTaskStatus(id: number, status: TaskStatus): void {
   if (!deps) throw new Error('A Pamis ainda está iniciando; tente de novo em instantes.')
   deps.changeStatus(id, status)
   broadcastRefresh()
+}
+
+export function startTaskTimer(id: number): boolean {
+  if (!deps) throw new Error('A Pamis ainda está iniciando; tente de novo em instantes.')
+  return deps.startTimer(id)
 }
 
 export function recordOperation(taskId: number, summary: string | null): void {

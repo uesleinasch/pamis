@@ -774,7 +774,13 @@ Mesmo esqueleto das outras telas, com navegação própria porque são muitas se
   acontece e o que não acontece.
 - **Servidor MCP:** o card Servidor traz o `Switch` e a linha "Nome do servidor" com a `Tag` mono
   `pamis`; o comando de registro usa `pamis` e registra a ponte stdio local (não leva o token: a
-  ponte lê porta e token a cada chamada, então regenerar o token não derruba o registro). Quando o
+  ponte lê porta e token a cada chamada, então regenerar o token não derruba o registro). Entre as
+  duas, a linha **Modo código** (`Switch`, desligado por padrão) com a ajuda "O assistente recebe
+  duas ferramentas e escreve scripts que chamam as demais. Vale na próxima sessão do cliente."
+  Mudar mostra `message` "Modo código ligado/desligado. Vale na próxima sessão do cliente."; não
+  há botão de reconectar nem texto sobre a rota. Ligado, um `Alert` `info` numa linha própria logo abaixo diz
+  "Permissões salvas por ferramenta não valem neste modo" e que o Claude Code passa a pedir
+  aprovação para `execute`, que chama qualquer ferramenta da Pamis. Quando o
   app encontra o registro antigo (`crafytask` ou `ticktask`) no Claude Code, a seção abre com um `Alert` `info` "O Claude Code ainda usa o nome
   antigo", que explica que migrar regrava o registro como `pamis` com a mesma porta e o mesmo token,
   pede para trocar o nome nos outros clientes MCP e traz o primário "Migrar para pamis". Migrado,

@@ -3,7 +3,11 @@ import type { TaskStatus } from '@shared/types'
 import {
   BLOCKED_PARENT_MESSAGE,
   BLOCKED_TASK_MESSAGE,
+  BLOCKED_WITH_SUBTASKS_MESSAGE,
   applyStatusChange,
+  isUntouchedOccurrence,
+  startTaskTimer,
+  type NextOccurrence,
   type StatusChangeDeps
 } from './taskStatusService'
 
@@ -20,6 +24,22 @@ interface FakeTask {
 let tasks: Map<number, FakeTask>
 let deps: StatusChangeDeps
 let calls: string[]
+let occurrences: NextOccurrence[]
+
+function occurrence(o: Partial<NextOccurrence> & { id: number }): NextOccurrence {
+  return {
+    status: 'inbox',
+    total_seconds: 0,
+    notes_text: null,
+    has_drawing: false,
+    time_entries: 0,
+    subtasks: 0,
+    history: 0,
+    note_assets: 0,
+    dependencies: 0,
+    ...o
+  }
+}
 
 function add(task: Partial<FakeTask> & { id: number }): void {
   tasks.set(task.id, {
@@ -36,8 +56,10 @@ function add(task: Partial<FakeTask> & { id: number }): void {
 beforeEach(() => {
   tasks = new Map()
   calls = []
+  occurrences = [occurrence({ id: 100 })]
   deps = {
     getTask: (id) => tasks.get(id),
+    getSubtasks: (id) => [...tasks.values()].filter((t) => t.parent_task_id === id),
     updateTaskStatus: (id, status) => {
       tasks.get(id)!.status = status
     },
@@ -49,12 +71,11 @@ beforeEach(() => {
       calls.push(`recurrence:${id}`)
       return { id: 100 }
     }),
-    getNextRecurrenceIds: () => [100, 101],
-    deleteNextRecurrence: (id) => calls.push(`deleteRecurrence:${id}`),
+    getNextOccurrences: () => occurrences,
+    deleteTasks: (ids) => calls.push(`delete:${ids.join(',')}`),
+    unlinkRecurrence: (ids) => calls.push(`unlink:${ids.join(',')}`),
     getTaskDependents: () => [],
-    filterGcalSyncedIds: (ids) => ids.filter((id) => id === 100),
     syncCalendar: (ids) => calls.push(`sync:${ids.join(',')}`),
-    pushCalendar: (ids) => calls.push(`push:${ids.join(',')}`),
     autoSync: (id) => calls.push(`autoSync:${id}`),
     notifyUnblocked: (id, name) => calls.push(`unblocked:${id}:${name}`)
   }
@@ -94,10 +115,27 @@ describe('applyStatusChange', () => {
     expect(deps.createNextRecurrence).not.toHaveBeenCalled()
   })
 
-  it('desfaz a recorrência ao reabrir, avisando a agenda só das sincronizadas', () => {
+  it('reabrir apaga a próxima ocorrência intocada', () => {
     add({ id: 1, status: 'finalizada', recurrence_rule: '{"type":"daily"}' })
     applyStatusChange(deps, 1, 'proximas')
-    expect(calls).toEqual(['deleteRecurrence:1', 'push:100', 'autoSync:1'])
+    expect(calls).toEqual(['delete:100', 'autoSync:1'])
+  })
+
+  it('reabrir mantém a próxima ocorrência trabalhada e solta o vínculo', () => {
+    add({ id: 1, status: 'finalizada', recurrence_rule: '{"type":"daily"}' })
+    occurrences = [
+      occurrence({ id: 100, time_entries: 2, total_seconds: 7200 }),
+      occurrence({ id: 101 })
+    ]
+    applyStatusChange(deps, 1, 'proximas')
+    expect(calls).toEqual(['unlink:100', 'delete:101', 'autoSync:1'])
+  })
+
+  it('reabrir sem próxima ocorrência não apaga nada', () => {
+    add({ id: 1, status: 'finalizada', recurrence_rule: '{"type":"daily"}' })
+    occurrences = []
+    applyStatusChange(deps, 1, 'proximas')
+    expect(calls).toEqual(['autoSync:1'])
   })
 
   it('mantém o pai aberto, com o timer dele, quando a última subtarefa termina', () => {
@@ -141,10 +179,136 @@ describe('applyStatusChange', () => {
     }
   )
 
+  it('finalizar o pai finaliza as subtarefas abertas e para o timer delas', () => {
+    add({ id: 1, status: 'executando' })
+    add({ id: 2, parent_task_id: 1, status: 'executando', is_running: true })
+    add({ id: 3, parent_task_id: 1, status: 'aguardando' })
+    add({ id: 4, parent_task_id: 1, status: 'finalizada' })
+    add({ id: 5, parent_task_id: 3, status: 'inbox' })
+    applyStatusChange(deps, 1, 'finalizada')
+    expect([1, 2, 3, 4, 5].map((id) => tasks.get(id)!.status)).toEqual(Array(5).fill('finalizada'))
+    expect(tasks.get(2)!.is_running).toBe(false)
+    expect(calls).toEqual(['stop:2', 'autoSync:2', 'autoSync:5', 'autoSync:3', 'autoSync:1'])
+  })
+
+  it('subtarefa já finalizada fica como está', () => {
+    add({ id: 1 })
+    add({ id: 2, parent_task_id: 1, status: 'finalizada' })
+    applyStatusChange(deps, 1, 'finalizada')
+    expect(calls).toEqual(['autoSync:1'])
+  })
+
+  it('recusa finalizar pai bloqueado com subtarefa aberta e não grava nada', () => {
+    add({ id: 1, is_blocked: true })
+    add({ id: 2, parent_task_id: 1 })
+    expect(() => applyStatusChange(deps, 1, 'finalizada')).toThrow(BLOCKED_WITH_SUBTASKS_MESSAGE)
+    expect(tasks.get(1)!.status).toBe('proximas')
+    expect(tasks.get(2)!.status).toBe('proximas')
+    expect(calls).toEqual([])
+  })
+
+  it('recusa sem gravar nada quando uma subtarefa de nível abaixo não pode fechar', () => {
+    add({ id: 1 })
+    add({ id: 2, parent_task_id: 1 })
+    add({ id: 3, parent_task_id: 1, is_blocked: true })
+    add({ id: 4, parent_task_id: 3 })
+    expect(() => applyStatusChange(deps, 1, 'finalizada')).toThrow(BLOCKED_WITH_SUBTASKS_MESSAGE)
+    expect([1, 2, 3, 4].map((id) => tasks.get(id)!.status)).toEqual(Array(4).fill('proximas'))
+    expect(calls).toEqual([])
+  })
+
+  it('finalizar pai bloqueado sem subtarefa aberta continua valendo', () => {
+    add({ id: 1, is_blocked: true })
+    add({ id: 2, parent_task_id: 1, status: 'finalizada' })
+    applyStatusChange(deps, 1, 'finalizada')
+    expect(tasks.get(1)!.status).toBe('finalizada')
+  })
+
   it('mantém o timer em executando', () => {
     add({ id: 1, status: 'executando', is_running: true })
     applyStatusChange(deps, 1, 'executando')
     expect(tasks.get(1)!.is_running).toBe(true)
     expect(calls).toEqual(['autoSync:1'])
+  })
+})
+
+describe('isUntouchedOccurrence', () => {
+  it('aceita a ocorrência recém-criada', () => {
+    expect(isUntouchedOccurrence(occurrence({ id: 1 }))).toBe(true)
+    expect(isUntouchedOccurrence(occurrence({ id: 1, notes_text: '  ' }))).toBe(true)
+  })
+
+  it.each<[string, Partial<NextOccurrence>]>([
+    ['status mudado', { status: 'proximas' }],
+    ['tempo acumulado', { total_seconds: 60 }],
+    ['sessão de tempo', { time_entries: 1 }],
+    ['notas', { notes_text: 'rascunho' }],
+    ['imagem nas notas', { note_assets: 1 }],
+    ['desenho', { has_drawing: true }],
+    ['subtarefa', { subtasks: 1 }],
+    ['histórico', { history: 1 }],
+    ['dependência', { dependencies: 1 }]
+  ])('recusa com %s', (_, touched) => {
+    expect(isUntouchedOccurrence(occurrence({ id: 1, ...touched }))).toBe(false)
+  })
+})
+
+describe('startTaskTimer', () => {
+  let open: Set<number>
+
+  function startDeps(): Parameters<typeof startTaskTimer>[0] {
+    return {
+      ...deps,
+      hasOpenEntry: (id) => open.has(id),
+      startTimer: (id) => {
+        open.add(id)
+        calls.push(`start:${id}`)
+      }
+    }
+  }
+
+  beforeEach(() => {
+    open = new Set()
+  })
+
+  it('move para executando e abre a sessão', () => {
+    add({ id: 1 })
+    expect(startTaskTimer(startDeps(), 1)).toBe(true)
+    expect(tasks.get(1)!.status).toBe('executando')
+    expect(calls).toEqual(['autoSync:1', 'start:1'])
+  })
+
+  it('não abre segunda sessão quando já há uma aberta', () => {
+    add({ id: 1, status: 'executando' })
+    open.add(1)
+    expect(startTaskTimer(startDeps(), 1)).toBe(false)
+    expect(calls).toEqual([])
+  })
+
+  it('clique duplo abre uma sessão só', () => {
+    add({ id: 1 })
+    startTaskTimer(startDeps(), 1)
+    startTaskTimer(startDeps(), 1)
+    expect(calls.filter((c) => c.startsWith('start:'))).toEqual(['start:1'])
+  })
+
+  it('recusa task bloqueada, mesmo já em executando', () => {
+    add({ id: 1, is_blocked: true })
+    add({ id: 2, status: 'executando', is_blocked: true })
+    expect(() => startTaskTimer(startDeps(), 1)).toThrow(BLOCKED_TASK_MESSAGE)
+    expect(() => startTaskTimer(startDeps(), 2)).toThrow(BLOCKED_TASK_MESSAGE)
+    expect(tasks.get(1)!.status).toBe('proximas')
+    expect(calls).toEqual([])
+  })
+
+  it('em recorrente finalizada desfaz a próxima ocorrência intocada', () => {
+    add({ id: 1, status: 'finalizada', recurrence_rule: '{"type":"daily"}' })
+    startTaskTimer(startDeps(), 1)
+    expect(calls).toEqual(['delete:100', 'autoSync:1', 'start:1'])
+  })
+
+  it('ignora task inexistente', () => {
+    expect(startTaskTimer(startDeps(), 9)).toBe(false)
+    expect(calls).toEqual([])
   })
 })

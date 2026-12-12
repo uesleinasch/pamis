@@ -92,5 +92,18 @@ if (prompt.includes('LISTAR_TOOLS')) {
   finish(`TOOLS ${tools.map((t) => t.name).join(',')}`)
 }
 
+if (prompt.includes('CODE_MODE')) {
+  const res = await fetch(`${server.url}/code`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: server.headers.Authorization
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
+  })
+  finish(`CODE_MODE ${res.status}`)
+}
+
 if (prompt.includes('DORMIR')) await sleep(60_000)
 finish(`ECO: ${prompt}`)

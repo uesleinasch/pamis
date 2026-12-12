@@ -61,6 +61,11 @@ PNG do desenho.
 - Tarefas importadas do Jira só vão ao Notion se você ligar **Sincronizar tasks do Jira com o
   Notion** em [Configurações → Jira](jira.md#opcoes).
 - Diretório de trabalho e comando do terminal são locais e não são enviados.
+- Nome e descrição vão em pedaços de até 2000 caracteres (o limite do Notion por trecho), até 100
+  pedaços; o que passar disso fica de fora.
+- O app só esquece o banco salvo e procura ou cria outro quando o Notion responde que ele não
+  existe ou que a chave não vale mais. Erro de rede, limite de requisições ou falha do Notion
+  fazem só aquela sincronização falhar; a próxima tenta de novo no mesmo banco.
 - Cadernos: mover uma página arquiva a antiga e cria outra no Notion; a ordem das páginas no
   Notion é a de criação. Veja [Cadernos](../guias/cadernos.md#notion).
 - O banco continua se chamando **GTD APP**. A raiz dos cadernos se chama **Cadernos Pamis**; quem

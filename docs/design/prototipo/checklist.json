@@ -14,7 +14,8 @@
     "W": "Workflows e Times",
     "R": "Marca Pamis",
     "N": "Feed",
-    "G": "Git e arquivos da tarefa"
+    "G": "Git e arquivos da tarefa",
+    "C": "Modo código do MCP"
   },
   "itens": [
     {
@@ -3269,6 +3270,24 @@
         "tipo": "manual"
       },
       "validado": "2026-12-10"
+    },
+    {
+      "id": "C.1",
+      "fase": "C",
+      "titulo": "Configurações → Servidor MCP: Switch \"Modo código\" com a ajuda, mensagem de que vale na próxima sessão, palavras da busca e Alert das permissões por ferramenta quando ligado · S4 #1225",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": ["src/renderer/src/components/settings/*.tsx", "src/renderer/src/pages/SettingsPage.tsx"],
+        "padroes": ["Modo\\s+código", "mcpSetCodeMode", "O\\s+assistente\\s+recebe\\s+duas\\s+ferramentas\\s+e\\s+escreve\\s+scripts\\s+que\\s+chamam\\s+as\\s+demais", "Vale\\s+na\\s+próxima\\s+sessão\\s+do\\s+cliente", "Permissões\\s+salvas\\s+por\\s+ferramenta\\s+não\\s+valem\\s+neste\\s+modo", "modo\\s+código\\s+execute"]
+      }
+    },
+    {
+      "id": "C.2",
+      "fase": "C",
+      "titulo": "Switch do Modo código conferido no app nos dois temas e com a seção estreita (ajuda e Alert quebram linha, nada vaza do card) · S4 #1225",
+      "check": {
+        "tipo": "manual"
+      }
     }
   ]
 }

@@ -10,7 +10,8 @@ O servidor escuta só em `127.0.0.1` (não é acessível pela rede) e exige um t
 ## Ligar
 
 1. Em **Configurações → Servidor MCP**, ligue o interruptor. O estado muda para
-   **Rodando em 127.0.0.1:&lt;porta&gt;** (porta padrão `39237`).
+   **Rodando em 127.0.0.1:&lt;porta&gt;** (porta padrão `39237`). Se a porta estiver ocupada na abertura do app, a Pamis tenta de novo por
+   alguns segundos e, se não conseguir, avisa no Feed qual porta está em uso.
 2. Copie o **Comando para registrar no Claude Code** com o botão ao lado.
 3. Rode o comando no terminal. Ele tem esta forma:
 
@@ -61,6 +62,50 @@ claude mcp add pamis --scope user --transport http http://127.0.0.1:<porta>/mcp 
 
 Nesse modo o app **precisa** estar aberto quando a sessão do cliente começa.
 
+## Modo código
+
+No modo código o assistente recebe só duas ferramentas: `api_search`, que mostra a assinatura das
+demais, e `execute`, que roda um script JavaScript chamando as ferramentas da Pamis como
+`pamis.<nome>`. Um pedido que no modo normal seria uma sequência de chamadas (ler a tarefa, abrir a
+sessão, gravar o checkpoint) vira um script só, e só o resultado volta ao assistente.
+
+Vale a pena quando o contexto da sessão pesa: a lista de ferramentas some do contexto, e trabalhos
+com muitos passos gastam menos. Para uso leve, o modo normal basta.
+
+### Ligar
+
+A chave em **Configurações → Servidor MCP** ainda não existe. Por enquanto:
+
+1. Feche as sessões do Claude Code que usam a Pamis.
+2. Abra o `mcp-config.json` da pasta de dados da Pamis (`~/.config/pamis/`, ou
+   `~/.config/ticktask/` se você veio do TickTask/CrafyTask) e acrescente `"codeMode": true`:
+
+    ```json
+    { "enabled": true, "port": 39237, "token": "…", "bulkThreshold": 5, "codeMode": true }
+    ```
+
+3. Abra uma sessão nova do Claude Code. Não precisa reiniciar a Pamis nem registrar de novo.
+
+Para voltar, troque para `false` (ou apague a chave) e abra outra sessão. A sessão que já está
+aberta continua no modo em que começou.
+
+!!! warning "Permissões do Claude Code"
+    No modo código o Claude Code vê `mcp__pamis__api_search` e `mcp__pamis__execute`. Permissões
+    salvas como `mcp__pamis__get_task` deixam de casar, e aprovar `execute` aprova qualquer
+    ferramenta que o script chame. As confirmações da Pamis continuam: excluir e as outras
+    operações com prévia sempre param o script, e a confirmação é outra execução, depois de você
+    ver a prévia.
+
+Os workflows da Pamis não usam o modo código: os passos continuam com as ferramentas de sempre.
+
+### HTTP direto
+
+Quem registra por HTTP escolhe o modo pela URL, sem olhar o `codeMode`:
+
+```bash
+claude mcp add pamis --scope user --transport http http://127.0.0.1:<porta>/mcp/code --header "Authorization: Bearer <token>"
+```
+
 ## O que o assistente pode fazer
 
 São 24 ferramentas. Além de `server_info` (confirma que o app está respondendo), elas se agrupam
@@ -87,6 +132,8 @@ repetir a chamada com o token (válido por 5 minutos, uso único, só para aquel
   sobrevivem à conversão. Prefira `mode=append`.
 - Excluir uma tarefa pai apaga as subtarefas, sem volta depois de confirmado.
 - `read_drawing` serve o PNG gerado no último salvamento feito no app.
+- Modo código: um script roda por até 120 s (até 600 s com `timeout_seconds`), com até 50 chamadas
+  de ferramenta, sem rede, arquivos nem timers.
 
 Detalhes técnicos (ponte, transporte, guard de confirmação) em
 [Servidor MCP](../mcp-server.md).

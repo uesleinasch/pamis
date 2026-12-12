@@ -27,6 +27,23 @@ export function initializeClientName(frame: string): string | null {
   }
 }
 
+export function isInitialize(frame: string): boolean {
+  try {
+    return (JSON.parse(frame) as { method?: unknown }).method === 'initialize'
+  } catch {
+    return false
+  }
+}
+
+export const CLASSIC_ROUTE = '/mcp'
+export const CODE_ROUTE = '/mcp/code'
+
+// Escolhida só no initialize: o cliente guarda a lista de tools da sessão, e trocar de rota no
+// meio faria tools/call de uma tool que a outra rota não tem.
+export function routeFor(config: { codeMode?: unknown }): string {
+  return config.codeMode === true ? CODE_ROUTE : CLASSIC_ROUTE
+}
+
 export function frameId(frame: string): string | number | null {
   try {
     const parsed = JSON.parse(frame) as { id?: string | number }
@@ -61,4 +78,18 @@ export function jsonRpcError(id: string | number | null, message: string): strin
     id,
     error: { code: -32000, message }
   })
+}
+
+// Os 4xx do SDK trazem "id": null e o 500/404 do servidor vem sem corpo; em ambos o cliente
+// ficaria sem resposta para o pedido, então a ponte responde com o id dele.
+export function replyFrame(
+  id: string | number | null,
+  status: number,
+  contentType: string,
+  body: string
+): string | null {
+  const payload = extractPayload(contentType, body)
+  if (status >= 200 && status < 300 && payload) return payload
+  if (id === null) return null
+  return jsonRpcError(id, `A Pamis respondeu HTTP ${status} sem uma resposta válida.`)
 }

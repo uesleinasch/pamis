@@ -38,6 +38,7 @@ import {
   workflowDb
 } from '../../database'
 import { taskTeamState } from '../../teamIntake'
+import { dependencyRefusal } from '../../dependencyRules'
 import { listTeams } from '../../teamQueries'
 import { activeTaskRuns, getWorkflow, listWorkflows } from '../../workflowQueries'
 import { taskDirChangeTexts } from '../../workflowRunPlan'
@@ -989,28 +990,17 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
       }
     },
     async ({ action, task_id, depends_on_id }) => {
-      if (task_id === depends_on_id) {
-        return fail('validation', 'Uma task não pode depender dela mesma.')
-      }
       for (const id of [task_id, depends_on_id]) {
         if (!getTask(id)) return fail('not_found', `Task ${id} não existe.`)
       }
 
       if (action === 'add') {
-        const seen = new Set<number>()
-        const queue = [depends_on_id]
-        while (queue.length > 0) {
-          const id = queue.pop()!
-          if (id === task_id) {
-            return fail(
-              'validation',
-              `A task ${depends_on_id} já depende da ${task_id}; isso criaria um ciclo.`
-            )
-          }
-          if (seen.has(id)) continue
-          seen.add(id)
-          queue.push(...getTaskDependencies(id).map((dependency) => dependency.depends_on_task_id))
-        }
+        const refusal = dependencyRefusal(
+          (id) => getTaskDependencies(id).map((dependency) => dependency.depends_on_task_id),
+          task_id,
+          depends_on_id
+        )
+        if (refusal) return fail('validation', refusal)
         addTaskDependency(task_id, depends_on_id)
       } else {
         removeTaskDependency(task_id, depends_on_id)

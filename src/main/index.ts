@@ -15,7 +15,14 @@ import { copyFileSync, existsSync } from 'fs'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/512.png?asset'
-import { HIDDEN_FLAG, QUICK_CAPTURE_FLAG, shouldStartHidden, wantsQuickCapture } from './launchArgs'
+import {
+  HIDDEN_FLAG,
+  QUICK_CAPTURE_FLAG,
+  secondInstanceAction,
+  shouldStartHidden,
+  wantsQuickCapture
+} from './launchArgs'
+import { launcherPath } from './launcherPath'
 import { execFile } from 'child_process'
 import { homedir } from 'os'
 import {
@@ -87,7 +94,6 @@ import {
   moveTasksToProject,
   startTask,
   stopTask,
-  updateTimer,
   getTimeEntries,
   getActiveTimeEntry,
   resetTaskTimer,
@@ -168,11 +174,11 @@ import {
   removeTaskDependency,
   getTasksForDate,
   createNextRecurrence,
-  deleteNextRecurrence,
   getTasksDueForNotification,
   getTimeBlock,
   filterGcalSyncedIds,
-  getNextRecurrenceIds,
+  getNextOccurrences,
+  unlinkRecurrence,
   getWorkflowPrefs,
   setWorkflowPrefs,
   getAppPrefs,
@@ -292,8 +298,10 @@ import type { HandyStatus, TaskHistoryView } from '@shared/types'
 import type { DrawingRenderResult } from '@shared/drawingRender'
 import {
   applyStatusChange as applyTaskStatusChange,
+  startTaskTimer as startTaskTimerRule,
   type StatusChangeDeps
 } from './taskStatusService'
+import { dependencyRefusal } from './dependencyRules'
 import {
   disposeTerminalsForProjects,
   disposeTerminalsForTasks,
@@ -722,7 +730,7 @@ const runGsettings: GsettingsRun = (args) =>
 
 function quickCaptureCommand(): string {
   const parts = app.isPackaged
-    ? [shellQuote(process.env.APPIMAGE || process.execPath)]
+    ? [shellQuote(launcherPath())]
     : [
         'env',
         'ELECTRON_DISABLE_SANDBOX=1',
@@ -919,7 +927,7 @@ const BRIDGE_FILE = 'mcp-bridge.js'
 
 // A ponte é registrada no cliente MCP por caminho absoluto, então ele precisa sobreviver a
 // atualizações do app e, no AppImage, ao volume temporário onde a instalação vive. Copiar para
-// o userData a cada boot resolve os dois casos.
+// o userData a cada boot resolve o script; o executável registrado vem de launcherPath.
 function ensureBridgeScript(): string {
   const target = join(app.getPath('userData'), BRIDGE_FILE)
   try {
@@ -938,7 +946,8 @@ function buildMcpStatus(): McpStatus {
     running: isMcpRunning(),
     port: config.port,
     token: config.token,
-    command: registrationCommand(process.execPath, bridge)
+    command: registrationCommand(launcherPath(), bridge),
+    codeMode: config.codeMode
   }
 }
 
@@ -964,18 +973,22 @@ const drawingRenderBridge = createDrawingRenderBridge((requestId, payload) => {
 
 const statusChangeDeps: StatusChangeDeps = {
   getTask,
+  getSubtasks,
   updateTaskStatus,
   stopTimer: (id) => {
     stopTask(id)
     mainWindow?.webContents.send('timer:stopped', id)
   },
   createNextRecurrence,
-  getNextRecurrenceIds,
-  deleteNextRecurrence,
+  getNextOccurrences,
+  deleteTasks: (ids) => {
+    deleteTasksWithEffects(ids)
+      .then(() => mainWindow?.webContents.send('tasks:refresh'))
+      .catch((error) => console.error('Erro ao apagar a próxima recorrência:', error))
+  },
+  unlinkRecurrence,
   getTaskDependents,
-  filterGcalSyncedIds,
   syncCalendar: (ids) => autoSyncToGoogle(...ids),
-  pushCalendar: (ids) => pushToGoogle(ids),
   autoSync: (id) => {
     autoSyncTask(id)
   },
@@ -992,6 +1005,17 @@ const statusChangeDeps: StatusChangeDeps = {
 
 function applyStatusChange(id: number, status: TaskStatus): void {
   applyTaskStatusChange(statusChangeDeps, id, status)
+}
+
+function startTaskTimer(id: number): boolean {
+  return startTaskTimerRule(
+    {
+      ...statusChangeDeps,
+      hasOpenEntry: (taskId) => Boolean(getActiveTimeEntry(taskId)),
+      startTimer: startTask
+    },
+    id
+  )
 }
 
 async function setGcalSync(taskId: number, enabled: boolean): Promise<void> {
@@ -1235,18 +1259,13 @@ function setupIpcHandlers(): void {
 
   // Timer
   ipcMain.handle('task:start', (_, id: number) => {
-    const task = getTask(id)
-    if (task?.is_blocked) {
-      throw new Error('Tarefa bloqueada por dependências não concluídas')
-    }
-    startTask(id)
+    startTaskTimer(id)
   })
   ipcMain.handle('task:stop', (_, id: number) => {
     const result = stopTask(id)
     autoSyncTask(id)
     return result
   })
-  ipcMain.handle('task:updateTimer', (_, id: number, seconds: number) => updateTimer(id, seconds))
   ipcMain.handle('task:reset', (_, id: number) => resetTaskTime(id))
   ipcMain.handle('task:addManualTime', (_, id: number, seconds: number) => {
     addManualTimeEntry(id, seconds)
@@ -1524,9 +1543,15 @@ function setupIpcHandlers(): void {
 
   // ===================== FASE 2: Dependências =====================
   ipcMain.handle('dependency:get', (_, taskId: number) => getTaskDependencies(taskId))
-  ipcMain.handle('dependency:add', (_, taskId: number, dependsOnId: number) =>
+  ipcMain.handle('dependency:add', (_, taskId: number, dependsOnId: number) => {
+    const refusal = dependencyRefusal(
+      (id) => getTaskDependencies(id).map((dependency) => dependency.depends_on_task_id),
+      taskId,
+      dependsOnId
+    )
+    if (refusal) throw new Error(refusal)
     addTaskDependency(taskId, dependsOnId)
-  )
+  })
   ipcMain.handle('dependency:remove', (_, taskId: number, dependsOnId: number) =>
     removeTaskDependency(taskId, dependsOnId)
   )
@@ -1737,6 +1762,10 @@ function setupIpcHandlers(): void {
     }
     return buildMcpStatus()
   })
+  ipcMain.handle('mcp:setCodeMode', (_, codeMode: boolean) => {
+    writeMcpConfig({ codeMode: codeMode === true })
+    return buildMcpStatus()
+  })
   ipcMain.handle('mcp:regenerateToken', async () => {
     const config = writeMcpConfig({ token: generateToken() })
     if (config.enabled) {
@@ -1755,7 +1784,7 @@ function setupIpcHandlers(): void {
     const run = await claudeRunner()
     if (!run) return { ok: false, error: 'Claude Code não encontrado.' }
     const bridge = join(app.getPath('userData'), BRIDGE_FILE)
-    return migrateRegistration(run, registrationArgs(process.execPath, bridge))
+    return migrateRegistration(run, registrationArgs(launcherPath(), bridge))
   })
 
   // ===================== HANDY (DITADO) =====================
@@ -1855,6 +1884,7 @@ app.whenReady().then(() => {
     getMainWindow: () => mainWindow,
     autoSync: (id) => autoSyncTask(id),
     changeStatus: (id, status) => applyStatusChange(id, status),
+    startTimer: startTaskTimer,
     renderDrawing: (payload) => drawingRenderBridge.request(payload),
     resetTaskTime,
     editTimeEntry,
@@ -1886,8 +1916,21 @@ app.whenReady().then(() => {
     const mcpConfig = readMcpConfig()
     mcpSettled = mcpStartSettled(
       mcpConfig.enabled,
-      () => startMcpServer(mcpConfig),
-      (error) => console.error('[mcp] falha ao iniciar na porta', mcpConfig.port, error)
+      () => {
+        // Relida a cada tentativa: desligar ou regenerar o token em Configurações vale na hora.
+        const current = readMcpConfig()
+        return current.enabled ? startMcpServer(current) : Promise.resolve()
+      },
+      (error) => {
+        console.error('[mcp] falha ao iniciar na porta', mcpConfig.port, error)
+        tellFeed({
+          origin: 'mcp',
+          tone: 'erro',
+          title: 'Servidor MCP não subiu',
+          body: `A porta ${mcpConfig.port} está em uso ou indisponível (outra Pamis aberta, como a de desenvolvimento, ou outro programa). Feche o que usa a porta e ligue o servidor de novo em Configurações → Servidor MCP.`,
+          route: '/settings?section=mcp'
+        })
+      }
     )
   } catch (error) {
     console.error('[mcp] falha ao inicializar na abertura do app:', error)
@@ -1941,8 +1984,9 @@ app.whenReady().then(() => {
   if (wantsQuickCapture(process.argv)) createQuickCaptureWindow()
 
   app.on('second-instance', (_, argv) => {
-    if (wantsQuickCapture(argv)) createQuickCaptureWindow()
-    else revealMainWindow()
+    const action = secondInstanceAction(argv)
+    if (action === 'capture') createQuickCaptureWindow()
+    else if (action === 'reveal') revealMainWindow()
   })
 
   app.on('activate', function () {

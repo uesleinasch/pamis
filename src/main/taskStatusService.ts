@@ -2,6 +2,8 @@ import type { Task, TaskStatus } from '@shared/types'
 
 export const BLOCKED_TASK_MESSAGE = 'Tarefa bloqueada por dependências não concluídas'
 export const BLOCKED_PARENT_MESSAGE = 'A tarefa pai possui dependências não concluídas'
+export const BLOCKED_WITH_SUBTASKS_MESSAGE =
+  'Tarefa bloqueada por dependências não concluídas: as subtarefas abertas não podem ser finalizadas junto'
 
 type StatusTask = Pick<
   Task,
@@ -10,27 +12,74 @@ type StatusTask = Pick<
 
 export interface StatusChangeDeps {
   getTask: (id: number) => StatusTask | undefined
+  getSubtasks: (id: number) => StatusTask[]
   updateTaskStatus: (id: number, status: TaskStatus) => void
   stopTimer: (id: number) => void
   createNextRecurrence: (id: number) => { id: number } | null
-  getNextRecurrenceIds: (id: number) => number[]
-  deleteNextRecurrence: (id: number) => void
+  getNextOccurrences: (id: number) => NextOccurrence[]
+  deleteTasks: (ids: number[]) => void
+  unlinkRecurrence: (ids: number[]) => void
   getTaskDependents: (id: number) => number[]
-  filterGcalSyncedIds: (ids: number[]) => number[]
   syncCalendar: (ids: number[]) => void
-  pushCalendar: (ids: number[]) => void
   autoSync: (id: number) => void
   notifyUnblocked: (id: number, name: string) => void
 }
 
+export interface NextOccurrence {
+  id: number
+  status: TaskStatus
+  total_seconds: number
+  notes_text: string | null
+  has_drawing: boolean
+  time_entries: number
+  subtasks: number
+  history: number
+  note_assets: number
+  dependencies: number
+}
+
+export function isUntouchedOccurrence(o: NextOccurrence): boolean {
+  return (
+    o.status === 'inbox' &&
+    !o.total_seconds &&
+    !o.notes_text?.trim() &&
+    !o.has_drawing &&
+    o.time_entries === 0 &&
+    o.subtasks === 0 &&
+    o.history === 0 &&
+    o.note_assets === 0 &&
+    o.dependencies === 0
+  )
+}
+
+function undoNextRecurrence(deps: StatusChangeDeps, id: number): void {
+  const occurrences = deps.getNextOccurrences(id)
+  const untouched = occurrences.filter(isUntouchedOccurrence).map((o) => o.id)
+  const worked = occurrences.filter((o) => !isUntouchedOccurrence(o)).map((o) => o.id)
+  if (worked.length > 0) deps.unlinkRecurrence(worked)
+  if (untouched.length > 0) deps.deleteTasks(untouched)
+}
+
+function openSubtasks(deps: Pick<StatusChangeDeps, 'getSubtasks'>, id: number): StatusTask[] {
+  return deps.getSubtasks(id).filter((subtask) => subtask.status !== 'finalizada')
+}
+
 export function statusChangeRefusal(
-  deps: Pick<StatusChangeDeps, 'getTask'>,
+  deps: Pick<StatusChangeDeps, 'getTask' | 'getSubtasks'>,
   task: StatusTask,
   status: TaskStatus
 ): string | null {
   if (status === 'executando' && task.is_blocked) return BLOCKED_TASK_MESSAGE
   if (status === 'finalizada' && task.parent_task_id) {
     if (deps.getTask(task.parent_task_id)?.is_blocked) return BLOCKED_PARENT_MESSAGE
+  }
+  if (status === 'finalizada') {
+    const open = openSubtasks(deps, task.id)
+    if (open.length > 0 && task.is_blocked) return BLOCKED_WITH_SUBTASKS_MESSAGE
+    for (const subtask of open) {
+      const refusal = statusChangeRefusal(deps, subtask, 'finalizada')
+      if (refusal) return refusal
+    }
   }
   return null
 }
@@ -45,6 +94,10 @@ export function applyStatusChange(deps: StatusChangeDeps, id: number, status: Ta
 
   const refusal = statusChangeRefusal(deps, task, status)
   if (refusal) throw new Error(refusal)
+
+  if (status === 'finalizada') {
+    for (const subtask of openSubtasks(deps, id)) applyStatusChange(deps, subtask.id, 'finalizada')
+  }
 
   const previousStatus = task.status
   if (status !== 'executando') stopTimerIfRunning(deps, task)
@@ -61,10 +114,29 @@ export function applyStatusChange(deps: StatusChangeDeps, id: number, status: Ta
       if (dependent && !dependent.is_blocked) deps.notifyUnblocked(dependentId, dependent.name)
     }
   } else if (status !== 'finalizada' && previousStatus === 'finalizada' && recurs) {
-    const calendarIds = deps.filterGcalSyncedIds(deps.getNextRecurrenceIds(id))
-    deps.deleteNextRecurrence(id)
-    deps.pushCalendar(calendarIds)
+    undoNextRecurrence(deps, id)
   }
 
   deps.autoSync(id)
+}
+
+export interface StartTimerDeps extends StatusChangeDeps {
+  hasOpenEntry: (id: number) => boolean
+  startTimer: (id: number) => void
+}
+
+export function startTaskTimer(deps: StartTimerDeps, id: number): boolean {
+  const task = deps.getTask(id)
+  if (!task) return false
+
+  if (task.status !== 'executando') {
+    applyStatusChange(deps, id, 'executando')
+  } else {
+    const refusal = statusChangeRefusal(deps, task, 'executando')
+    if (refusal) throw new Error(refusal)
+  }
+
+  if (deps.hasOpenEntry(id)) return false
+  deps.startTimer(id)
+  return true
 }

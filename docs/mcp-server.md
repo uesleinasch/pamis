@@ -4,13 +4,19 @@ Servidor MCP embutido no processo main, exposto via HTTP em loopback (`127.0.0.1
 por token Bearer. Vive em `src/main/mcp/`: `config.ts` (shape/normalização da config), `store.ts`
 (persistência em `userData/mcp-config.json`, 0600), `transport.ts` (HTTP + auth), `server.ts`
 (registro das tools), `confirmGuard.ts` (guard de duas fases), `reply.ts`, `resolve.ts`,
-`effects.ts`, e `tools/*.ts`.
+`effects.ts`, e `tools/*.ts`. O [modo código](#modo-codigo) fica em `codeMode/`.
 
 ## Ligar
 
 Em **Ajustes → Servidor MCP**, ative o toggle. O app inicia um `http.Server` local na porta
-configurada (padrão `39237`) e mostra o comando de registro pronto para copiar. É possível
-regenerar o token a qualquer momento (reinicia o servidor).
+configurada (padrão `39237`; `39238` no app de desenvolvimento, para os dois não disputarem a
+porta) e mostra o comando de registro pronto para copiar. É possível regenerar o token a qualquer
+momento (reinicia o servidor).
+
+Na abertura do app, se a porta estiver ocupada, o servidor tenta de novo depois de 1 s, 3 s e 10 s;
+se ainda assim não subir, publica no Feed (origem MCP) o aviso com a porta. A ponte stdio só
+relança o app quando a conexão é recusada (`ECONNREFUSED`), e o app aberto pela ponte
+(`--hidden`) não mostra a janela quando já está rodando.
 
 ## Registrar num cliente MCP
 
@@ -61,9 +67,14 @@ o que cobre também o que chegar depois pelo MCP com o nome antigo.
 
 ## Ponte stdio
 
-`src/mcp-bridge/index.ts` é compilado para `out/main/mcp-bridge.js` (segundo entry do build do
+`src/mcp-bridge/index.ts` (com `connection.ts` e `protocol.ts`, empacotados no mesmo arquivo) é compilado para `out/main/mcp-bridge.js` (segundo entry do build do
 main) e copiado para `userData/mcp-bridge.js` a cada boot — o caminho registrado no cliente precisa
 sobreviver a atualizações do app e, no AppImage, ao volume temporário da instalação.
+O executável registrado (e o que a ponte abre quando o app está fechado) também não pode ser o
+volume temporário: no AppImage é o arquivo `.AppImage` (`APPIMAGE`, `launcherPath.ts`), cujo
+`AppRun` repassa ao binário o `ELECTRON_RUN_AS_NODE`, os argumentos e o stdin. Quem registrou por
+um AppImage antes dessa correção tem `/tmp/.mount_*` no registro: `claude mcp remove pamis` e
+registrar de novo com o comando de Configurações → Servidor MCP.
 
 Por frame JSON-RPC lido do stdin, a ponte faz POST no servidor HTTP local. Em `ECONNREFUSED`, ela
 abre o app com `--hidden` (bandeja, sem janela), aguarda a porta aceitar conexão (poll de 250 ms,
@@ -72,8 +83,11 @@ aparece no cliente sem nada a espelhar na ponte.
 
 A config (porta e token) é lida a cada frame, então regenerar o token em Ajustes passa a valer na
 chamada seguinte, sem reiniciar o cliente. Todo caminho de falha — MCP desligado, config ausente,
-token recusado, app que não abriu no tempo — responde um erro JSON-RPC legível em vez de encerrar
-o processo, para o cliente seguir conectado.
+token recusado, app que não abriu no tempo ou cujo `spawn` falhou, resposta HTTP fora de 2xx ou
+sem corpo, conexão que caiu no meio da resposta — responde um erro JSON-RPC legível com o id do
+pedido em vez de encerrar o processo, para o cliente seguir conectado. A conexão caída não reabre
+o app nem reenvia a chamada (o servidor pode já tê-la executado), e não há timeout fixo: `feed`
+`wait`, `run_workflow` e as perguntas do passo podem durar até horas.
 
 Stateless também quer dizer que o servidor só vê o `clientInfo` do `initialize` naquela requisição.
 Por isso a ponte guarda o `clientInfo.name` do `initialize` e o repete no header `X-Pamis-Client`
@@ -84,6 +98,13 @@ tools em `ToolContext.client`. Ele vira o `sub_origin` do item que `notify` e `f
 gravam no Feed e vence o parâmetro `sub_origin`, que o cliente declara como quiser: o parâmetro só
 vale para cliente que fala HTTP direto, sem a ponte. O passo de workflow fala HTTP direto e segue
 com a origem `workflow`.
+
+A rota sai de `codeMode` no `mcp-config.json` (padrão `false`): no frame `initialize` a ponte
+escolhe `/mcp/code` (modo código) ou `/mcp` e fica nela até o processo morrer, porque o cliente
+guarda a lista de tools da sessão. Mudar a preferência vale na próxima sessão do cliente, sem
+registrar de novo. Os passos de workflow falam HTTP direto com `/mcp` e não são afetados. A chave
+em Configurações ainda não existe (vem com a subtarefa S4 do épico): por enquanto, ligue editando
+o arquivo, como em [Modo código](#modo-codigo).
 
 Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do ambiente antes do
 `spawn` do app: herdada, faria o Electron subir como Node puro, sem janela e sem servidor.
@@ -113,7 +134,7 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `drawing_guide` | Guia de como montar os elementos de `write_drawing`: formas, texto, setas ligadas por `id`, molduras, cores e um exemplo. |
 | `write_drawing` | Cria ou altera o desenho de uma task (`task_id`) ou página (`page_id`) a partir de elementos simplificados do Excalidraw. `mode=append` (padrão) acrescenta; `mode=replace` sobre desenho existente exige `confirm_token`. O JSON e o PNG são gerados pela janela principal e gravados juntos. |
 | `write_notes` | Grava Markdown nas notas (ver [Markdown das notas](#markdown-das-notas)); `mode=append` (recomendado), `mode=section` (com `heading`: troca só o que está sob aquele título, ver [Edição por seção](#edicao-por-secao)) ou `mode=replace` sobre nota não vazia, que exige `confirm_token`. |
-| `work_session` | Sessão de trabalho numa task. `start` põe a task (e a pai) em `executando`, liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, `notes_markdown` e os campos de `reading` (ver "Contexto para trabalhar na task"); `pause` para o timer, grava um checkpoint e move para `aguardando` (com `waiting_for`) ou `proximas`; `finish` para o timer, grava o checkpoint final e move para `finalizada` (recusa com subtarefa aberta); `status` lista o que está em `executando` (subtarefas também) e os timers ligados. Com `directory` no lugar de `task_id`, `start` acha a task pela pasta (`working_dir` da task ou do projeto; a pasta mais específica vence): abre a que está em `executando` (a subtarefa, não a pai), devolve `ambiguous` com as candidatas ou `not_found`; `status` lista só o que é daquela pasta. `start`, `pause` e `finish` aceitam `session_id` (gravado no histórico) e `git_branch` (gravada na task); `start` devolve `git_branch`, `pr_url` e `previous_session` (`session_id`, `at` e `resume`: `claude --resume <id>`), a última sessão que escreveu no histórico da task ou de uma subtarefa. |
+| `work_session` | Sessão de trabalho numa task. `start` põe a task (e a pai) em `executando`, liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, `notes_markdown` e os campos de `reading` (ver "Contexto para trabalhar na task"); `pause` para o timer, grava um checkpoint e move para `aguardando` (com `waiting_for`) ou `proximas`; `finish` para o timer, grava o checkpoint final e move para `finalizada`, junto com as subtarefas abertas; `status` lista o que está em `executando` (subtarefas também) e os timers ligados. Com `directory` no lugar de `task_id`, `start` acha a task pela pasta (`working_dir` da task ou do projeto; a pasta mais específica vence): abre a que está em `executando` (a subtarefa, não a pai), devolve `ambiguous` com as candidatas ou `not_found`; `status` lista só o que é daquela pasta. `start`, `pause` e `finish` aceitam `session_id` (gravado no histórico) e `git_branch` (gravada na task); `start` devolve `git_branch`, `pr_url` e `previous_session` (`session_id`, `at` e `resume`: `claude --resume <id>`), a última sessão que escreveu no histórico da task ou de uma subtarefa. |
 | `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
 | `agenda` | Tasks agendadas e blocos de tempo de um dia, semana ou mês. |
 | `plan_day` | Agenda tasks numa data (itens de `schedule` aceitam `start_time`/`end_time`, gravados como horário da task), ordena o dia (a `order` só pesa entre as tasks sem horário e sem prazo de hoje com hora), cria/remove blocos de tempo; acima do `bulkThreshold` exige `confirm_token`. |
@@ -345,12 +366,24 @@ Toda mudança de status pelo MCP (`update_task`, `bulk_update_tasks`, `work_sess
 
 - `executando` em task bloqueada por dependência é recusado (`app_state`);
 - concluir subtarefa de pai bloqueado é recusado;
-- finalizar task recorrente cria a próxima ocorrência; reabrir desfaz;
+- finalizar task recorrente cria a próxima ocorrência; reabrir apaga essa ocorrência só se ela
+  estiver intocada (ainda em `inbox`, sem tempo, notas, desenho, histórico, subtarefa nem
+  dependência), pelo mesmo caminho da exclusão; trabalhada, ela fica e perde o vínculo com a
+  anterior. A data da próxima conta da data agendada (calendário fixo; sem data, de hoje no fuso
+  local), não da conclusão (`recurrence.ts`): semanal vai ao próximo `day_of_week` (padrão: o dia
+  da agendada) e mensal ao próximo `day_of_month` (padrão: o dia da agendada, que fica gravado na
+  regra), no último dia do mês quando ele é mais curto (31 → 28/02 → 31/03);
 - concluir a última subtarefa **não** fecha a task pai: novas subtarefas podem chegar, então quem
   conclui a pai é o agente ou o usuário (`work_session finish` devolve um `hint` quando a pai fica
   aberta sem subtarefa pendente);
+- finalizar a task pai (por qualquer caminho: tela, mudança em massa, `update_task`,
+  `bulk_update_tasks`, `work_session finish`) finaliza junto as subtarefas abertas, cada uma pelas
+  mesmas regras (timer parado, dependentes avisadas); pai bloqueado com subtarefa aberta é recusado;
 - concluir uma task avisa o app das dependentes que ficaram livres;
 - o timer só roda em `executando`: mudar para qualquer outro status para o timer da task.
+- ligar o timer (`timer start`, `work_session start`, o Play do app) passa pelas mesmas regras:
+  move a task para `executando` (recusa se bloqueada; reabrir recorrente desfaz a próxima
+  ocorrência) e nunca abre uma segunda sessão na mesma task.
 
 `update_task` que leva a task para `executando` não liga o timer; a resposta traz um `hint`
 apontando para `work_session start`, que liga o timer e devolve o histórico. Parar o timer pelo MCP
@@ -417,8 +450,97 @@ Operações destrutivas ou em massa seguem um fluxo de duas fases (`confirmGuard
 `manage_teams` (`delete`), `integrations` (`jira_transition`) e `feed` (`delete`) sempre exigem confirmação. `bulk_update_tasks`, `plan_day` e `feed` (`mark` com `all`) só exigem acima do
 `bulkThreshold` configurado (padrão 5 itens).
 
+No [modo código](#modo-codigo), o token emitido dentro de um `execute` não vale no mesmo
+`execute` (`codeMode/confirmScope.ts`): o script para com `needs_confirmation` e a confirmação é
+sempre outra execução, depois de o preview chegar ao usuário.
+
+## Modo código
+
+Rota `/mcp/code` do mesmo servidor (mesma porta, mesmo Bearer, mesmo `confirmStore` e mesmo
+`X-Pamis-Client`), com só duas tools: o assistente escreve um script que chama as demais. Decisões
+na [ADR 0005](adr/0005-code-mode-mcp.md). `/mcp` não muda.
+
+### Ligar
+
+Padrão desligado. Com a ponte stdio, a rota sai de `codeMode` no `mcp-config.json` da pasta de
+dados (`~/.config/pamis`, ou `~/.config/ticktask` em quem atualizou; `ticktask-dev` no dev):
+
+```json
+{ "enabled": true, "port": 39237, "token": "…", "bulkThreshold": 5, "codeMode": true }
+```
+
+A ponte lê o arquivo no `initialize`, então vale na próxima sessão do cliente, sem reiniciar o app
+nem registrar de novo; `false` (ou a chave ausente) volta ao clássico. O app relê o arquivo antes
+de gravar (`writeMcpConfig`), então ligar o MCP ou regenerar o token não apaga a chave. O IPC
+`mcp:setCodeMode` e o campo `McpStatus.codeMode` existem; o Switch em Configurações → Servidor MCP
+ainda não. Cliente HTTP direto escolhe pela URL (`http://127.0.0.1:<porta>/mcp/code`), sem olhar a
+preferência.
+
+### Tools
+
+| Tool | Descrição |
+| --- | --- |
+| `api_search` | Declarações TypeScript das tools, geradas do `tools/list` do servidor clássico (`apiTypes.ts`). Sem argumentos: o índice. `names` (até 20): as declarações pedidas. `query`: busca por palavra em nome, título, descrição e parâmetros (até 8). |
+| `execute` | Roda `code` (JavaScript, corpo de função `async`; até 20 000 caracteres) com `timeout_seconds` opcional. A descrição traz as regras e o índice das tools. |
+
+Dentro do script, cada tool é `pamis.<nome>` com o mesmo nome e os mesmos argumentos
+(`await pamis.get_task({ id: 12 })`), ligada ao servidor clássico em memória com o mesmo caller
+(`bridge.ts`). Por isso histórico automático, efeitos (`tasks:refresh`, sync), regras de status e
+confirmação são os de sempre. O script enxerga só `pamis`, `console` e os embutidos do ECMAScript:
+sem rede, arquivos, `require` nem timers. Erro de tool é exceção `PamisError` (`code`, `message`,
+`data`), que o script pode capturar.
+
+Resposta: `{ result, logs, calls, truncated }`, com `calls` = `{ tool, ok | code, ms }` por
+chamada. Falha: `code` (`timeout`, `limit`, `script_error`, `app_state` ou o código da tool que
+estourou sem `catch`, como `needs_confirmation` com `preview` e `confirm_token`), `message`, `logs` e
+`calls`. O que já foi feito não é desfeito; chamada em andamento no estouro do tempo vem como
+`pending`, com o aviso para conferir antes de repetir.
+
+`read_drawing` e `read_page` devolvem ao script a referência `image: "pamis-image:N"` no lugar dos
+bytes. Se ela aparecer no valor do `return`, o PNG vai junto como conteúdo `image` da resposta.
+
+O `initialize` da rota manda um preâmbulo mais as instruções clássicas inteiras
+(`codeMode/instructions.ts`), e os cinco prompts existem com os mesmos nomes, com uma frase a mais
+dizendo que cada tool citada é um método de `pamis`.
+
+### Limites
+
+`codeMode/limits.ts`:
+
+| Limite | Valor | Ao estourar |
+| --- | --- | --- |
+| Relógio | 120 s; `timeout_seconds` até 600 | `timeout` |
+| CPU | 1 s por fatia síncrona, 5 s somados | `timeout` ("laço sem await?") |
+| Memória | 64 MB | `limit` |
+| Pilha | 128 KB | `script_error` (stack overflow) |
+| Chamadas de tool | 50 por execução (`Promise.all` conta) | a 51ª lança `limit` no script |
+| Saída | 24 000 caracteres do `result` em JSON | corta com `--- TRUNCADO ---`, `truncated: true` |
+| Logs | 4 000 caracteres, 200 linhas | corta com a mesma marca |
+| Imagens | 3 por resposta | as demais ficam só na referência |
+| Execuções simultâneas | 4 | `app_state` (tente de novo) |
+
+Cada execução roda num `worker_threads` novo (`worker.ts`, bundle autocontido): o QuickJS corta a
+CPU sozinho, mas só confere a cada ~10 000 passos, então o main encerra o worker no prazo ou
+quando uma fatia passa do limite mais a folga (`cpuGraceMs`).
+
+### O que fica de fora
+
+- **Passos de workflow.** Token de passo recebe 403 em `/mcp/code`; os passos seguem em `/mcp`,
+  onde `--allowedTools` e `ask_permission` valem por tool. Por isso `ask_permission`, `ask_user`,
+  `my_team` e `delegate_to_member` nunca aparecem em `pamis`.
+- **Permissão por tool no cliente.** O cliente vê `mcp__pamis__api_search` e `mcp__pamis__execute`:
+  regras salvas como `mcp__pamis__get_task` deixam de casar, e aprovar `execute` aprova qualquer
+  tool que o script chame. As confirmações do servidor continuam valendo.
+- Tipos de retorno: as declarações devolvem `Promise<unknown>`; o formato da resposta está na
+  descrição de cada tool.
+
 ## Limitações conhecidas
 
+- Modo código: o `bulkThreshold` conta por chamada, então um laço de 20 `update_task` não pede
+  confirmação (igual a 20 chamadas no clássico; o teto de 50 chamadas limita). Cada escrita emite
+  o próprio `tasks:refresh` e sync, mais juntos no tempo; o efeito de 50 escritas num script na
+  tela ainda não foi medido. O `execute` no `.deb` instalado (asar + AppArmor) ainda não foi
+  conferido ponta a ponta.
 - O servidor só responde enquanto a Pamis está aberta (não há processo headless). Com a
   ponte stdio isso deixa de exigir ação sua — ela abre o app quando necessário —, mas a primeira
   chamada nesse caso paga o tempo de inicialização do app (~1–3 s).

@@ -1,0 +1,66 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`tools reais > mantém o índice estável 1`] = `
+"## Tarefas
+search_tasks — Buscar tasks
+get_task — Detalhe de uma task
+create_task — Criar task
+update_task — Atualizar uma task
+bulk_update_tasks — Alterar várias tasks
+delete_tasks — Deletar tasks
+organize_overview — Retrato GTD
+task_dependencies — Dependências entre tasks
+task_history — Histórico e memória de uma task
+work_session — Sessão de trabalho numa task
+search — Busca geral
+
+## Estrutura
+list_structure — Estrutura do sistema
+manage_structure — Gerenciar estrutura
+project_milestones — Marcos de um projeto
+
+## Tempo
+timer — Controlar o timer
+time_report — Relatório de tempo
+time_entries — Corrigir sessões de tempo
+
+## Notas e desenho
+read_notes — Ler as notas de uma task
+write_notes — Escrever nas notas de uma task
+read_drawing — Ver o desenho de uma task
+drawing_guide — Guia de desenho
+write_drawing — Desenhar numa task ou página
+
+## Cadernos
+list_notebooks — Listar cadernos
+search_pages — Buscar páginas de caderno
+read_page — Ler uma página de caderno
+create_page — Criar página de caderno
+write_page — Escrever numa página de caderno
+delete_page — Excluir página de caderno
+manage_notebooks — Organizar cadernos
+
+## Planejamento
+agenda — Agenda
+plan_day — Planejar o dia
+weekly_review — Revisão semanal
+briefing — Briefing de início de sessão
+
+## Integrações
+integrations — Integrações
+
+## App e Feed
+server_info — Informações do servidor
+notify — Notificar o usuário
+open_in_app — Abrir no app
+feed — Feed
+
+## Workflows e times
+run_workflow — Rodar um workflow
+workflow_runs — Execuções de workflows
+list_workflows — Times, agentes e workflows
+workflow_guide — Guia de workflow
+manage_agents — Agentes e skills
+manage_teams — Times e organograma
+write_workflow — Gravar workflow"
+`;

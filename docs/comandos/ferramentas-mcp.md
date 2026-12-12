@@ -8,6 +8,18 @@ A lista ajuda a saber o que é possível.
 Ferramentas marcadas com **confirmação** devolvem primeiro uma prévia e só executam quando o
 assistente repete a chamada com o `confirm_token` — ele deve mostrar a prévia para você antes.
 
+!!! note "Modo código"
+    Com o [modo código](../integracoes/mcp.md#modo-codigo) ligado, o assistente vê só
+    `api_search` e `execute`, e cada ferramenta desta página vira `pamis.<nome>` dentro do script
+    (`await pamis.get_task({ id: 12 })`), com os mesmos argumentos e a mesma confirmação.
+
+## Modo código
+
+| Ferramenta | O que faz |
+| --- | --- |
+| `api_search` | mostra a assinatura das ferramentas: sem argumentos, o índice; `names`, as pedidas; `query`, busca por palavra |
+| `execute` | roda um script JavaScript que chama as ferramentas como `pamis.<nome>` e devolve só o resultado; até 120 s e 50 chamadas; confirmação sempre em outra execução |
+
 ## Tarefas
 
 | Ferramenta | O que faz |

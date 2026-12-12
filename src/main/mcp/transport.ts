@@ -1,14 +1,15 @@
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import http from 'http'
-import { CLIENT_HEADER } from '../../mcp-bridge/protocol'
 import { resolveCaller, type McpCaller } from './auth'
-import { clientFromHeader } from './clientLabel'
+import { CLIENT_HEADER, clientFromHeader } from './clientLabel'
 import type { McpConfig } from './config'
+import { createCodeModeServer } from './codeMode/server'
 import { createConfirmStore, type ConfirmStore } from './confirmGuard'
 import { createMcpServer } from './server'
 
 const HOST = '127.0.0.1'
-const ROUTE = '/mcp'
+export const ROUTE = '/mcp'
+export const CODE_ROUTE = '/mcp/code'
 
 let httpServer: http.Server | null = null
 let startPromise: Promise<void> | null = null
@@ -45,10 +46,13 @@ async function handleMcpRequest(
   res: http.ServerResponse,
   config: McpConfig,
   confirmStore: ConfirmStore,
-  caller: McpCaller
+  caller: McpCaller,
+  codeMode: boolean
 ): Promise<void> {
   const client = clientFromHeader(req.headers[CLIENT_HEADER])
-  const server = createMcpServer(config.bulkThreshold, confirmStore, caller, client)
+  const server = codeMode
+    ? await createCodeModeServer(config.bulkThreshold, confirmStore, caller, client)
+    : createMcpServer(config.bulkThreshold, confirmStore, caller, client)
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
 
   res.on('close', () => {
@@ -64,7 +68,7 @@ async function performStart(config: McpConfig): Promise<void> {
   const confirmStore = createConfirmStore()
   const instance = http.createServer((req, res) => {
     const url = (req.url ?? '').split('?')[0]
-    if (url !== ROUTE) {
+    if (url !== ROUTE && url !== CODE_ROUTE) {
       res.writeHead(404).end()
       return
     }
@@ -73,9 +77,23 @@ async function performStart(config: McpConfig): Promise<void> {
       res.writeHead(401).end()
       return
     }
-    handleMcpRequest(req, res, config, confirmStore, caller).catch((error) => {
+    // Com execute, liberar uma tool no --allowedTools do passo seria liberar todas.
+    const codeMode = url === CODE_ROUTE
+    if (codeMode && caller.kind === 'step') {
+      res.writeHead(403).end()
+      return
+    }
+    handleMcpRequest(req, res, config, confirmStore, caller, codeMode).catch((error) => {
       console.error('[mcp] falha ao tratar requisição:', error)
-      if (!res.headersSent) res.writeHead(500).end()
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'application/json' }).end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32603, message: 'Erro interno da Pamis ao tratar a chamada.' }
+          })
+        )
+      }
     })
   })
 

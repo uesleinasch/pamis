@@ -5,6 +5,7 @@ import {
   deleteTimeEntry,
   listTimeEntriesInRange,
   sessionDuration,
+  setTaskTotal,
   updateTimeEntry
 } from './timeEntryQueries'
 
@@ -107,6 +108,60 @@ describe('deleteTimeEntry', () => {
 
   it('não apaga a sessão em andamento', () => {
     expect(() => deleteTimeEntry(db, 12)).toThrow('Pare o timer')
+  })
+})
+
+describe('setTaskTotal', () => {
+  const NOW = '2026-12-12T10:00:00.000Z'
+  const closedSum = (): number =>
+    (
+      raw
+        .prepare(
+          'SELECT SUM(duration_seconds) AS s FROM time_entries WHERE task_id = 1 AND end_time IS NOT NULL'
+        )
+        .get() as { s: number }
+    ).s
+
+  it('lança a diferença como sessão manual e o total bate com a soma das sessões', () => {
+    setTaskTotal(db, 1, 10800, NOW)
+    expect(total()).toBe(10800)
+    expect(closedSum()).toBe(10800)
+    expect(raw.prepare('SELECT * FROM time_entries WHERE id > 12').all()).toEqual([
+      expect.objectContaining({
+        task_id: 1,
+        start_time: NOW,
+        end_time: NOW,
+        duration_seconds: 5400,
+        jira_worklog_id: null
+      })
+    ])
+  })
+
+  it('mede a diferença pelas sessões, não pelo total divergente', () => {
+    raw.exec('UPDATE tasks SET total_seconds = 9000 WHERE id = 1')
+    setTaskTotal(db, 1, 7200, NOW)
+    expect(total()).toBe(7200)
+    expect(closedSum()).toBe(7200)
+  })
+
+  it('total igual à soma só corrige o total, sem sessão nova', () => {
+    raw.exec('UPDATE tasks SET total_seconds = 9000 WHERE id = 1')
+    setTaskTotal(db, 1, 5400, NOW)
+    expect(total()).toBe(5400)
+    expect(raw.prepare('SELECT COUNT(*) AS n FROM time_entries').get()).toEqual({ n: 3 })
+  })
+
+  it('recusa total menor que a soma das sessões sem mexer em nada', () => {
+    expect(() => setTaskTotal(db, 1, 3600, NOW)).toThrow(
+      'As sessões já somam 01:30:00. Para um total menor, edite ou exclua sessões na lista de sessões.'
+    )
+    expect(total()).toBe(5400)
+    expect(raw.prepare('SELECT COUNT(*) AS n FROM time_entries').get()).toEqual({ n: 3 })
+  })
+
+  it('recusa total inválido', () => {
+    expect(() => setTaskTotal(db, 1, -1, NOW)).toThrow('Total inválido.')
+    expect(() => setTaskTotal(db, 1, 1.5, NOW)).toThrow('Total inválido.')
   })
 })
 

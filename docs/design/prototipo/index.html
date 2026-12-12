@@ -3962,7 +3962,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       { key: 'notion', label: 'Notion', icon: 'BookOutlined', keywords: 'sincronizar banco api key', state: 'ok', stateText: 'Conectado' },
       { key: 'google', label: 'Google', icon: 'CloudOutlined', keywords: 'agenda calendar drive conta login entrar oauth client', state: 'off', stateText: 'Não conectado' },
       { key: 'jira', label: 'Jira', icon: 'ApiOutlined', keywords: 'boards worklog importar token', state: 'ok', stateText: 'Conectado' },
-      { key: 'mcp', label: 'Servidor MCP', icon: 'CloudSyncOutlined', keywords: 'token claude porta pamis nome registro migrar', state: 'ok', stateText: 'Rodando' },
+      { key: 'mcp', label: 'Servidor MCP', icon: 'CloudSyncOutlined', keywords: 'token claude porta pamis nome registro migrar modo código execute scripts', state: 'ok', stateText: 'Rodando' },
       { key: 'ditado', label: 'Ditado (Handy)', icon: 'AudioOutlined', keywords: 'voz fala microfone transcrever handy whisper', state: 'ok', stateText: 'Ligado' }
     ] },
     { group: '', items: [{ key: 'sobre', label: 'Sobre', icon: 'InfoCircleOutlined', keywords: 'versão electron pamis nome marca' }] }
@@ -3994,6 +3994,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [worklog, setWorklog] = useState(true);
     const [jiraNotion, setJiraNotion] = useState(false);
     const [mcpOn, setMcpOn] = useState(true);
+    const [mcpCode, setMcpCode] = useState(false);
+    const toggleMcpCode = (on) => { setMcpCode(on); message.success(on ? 'Modo código ligado. Vale na próxima sessão do cliente.' : 'Modo código desligado. Vale na próxima sessão do cliente.'); };
     const [handySample, setHandySample] = useState('ok');
     const [handyOn, setHandyOn] = useState(true);
     const handyInstalled = handySample === 'ok' || handySample === 'nova';
@@ -4345,6 +4347,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${SettingRow} title="Servidor MCP" desc=${mcpOn ? html`<span>Rodando em <span className="ct-mono">127.0.0.1:7432</span></span>` : 'Desligado'}>
             <${Switch} checked=${mcpOn} onChange=${setMcpOn} aria-label="Servidor MCP" />
           <//>
+          <${SettingRow} title="Modo código" desc="O assistente recebe duas ferramentas e escreve scripts que chamam as demais. Vale na próxima sessão do cliente.">
+            <${Switch} checked=${mcpCode} onChange=${toggleMcpCode} aria-label="Modo código" />
+          <//>
+          ${mcpCode ? html`<div className="ct-setrow"><${Alert} type="info" showIcon style=${{ flex: '1 1 100%', minWidth: 0 }}
+            message="Permissões salvas por ferramenta não valem neste modo"
+            description=${html`<span>O Claude Code passa a pedir aprovação para <span className="ct-mono">execute</span>, que chama qualquer ferramenta da Pamis.</span>`} /></div>` : null}
           <${SettingRow} title="Nome do servidor" desc='É como o assistente chama o app: "salve na Pamis".'>
             <${Tag} bordered=${false} className="ct-mono" style=${{ margin: 0 }}>pamis<//>
           <//>

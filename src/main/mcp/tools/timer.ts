@@ -10,10 +10,8 @@ import {
   getTimeEntries,
   getWeeklyStats,
   listRunningTasks,
-  startTask,
   stopTask
 } from '../../database'
-import { BLOCKED_TASK_MESSAGE } from '../../taskStatusService'
 import type { StatsPeriod } from '@shared/types'
 import {
   afterTaskWrite,
@@ -21,7 +19,8 @@ import {
   editTimeEntry,
   recordOperation,
   removeTimeEntry,
-  resetTaskTime
+  resetTaskTime,
+  startTaskTimer
 } from '../effects'
 import { manualTimeSummary, timeEntrySummary } from '../operationSummary'
 import { fail, ok } from '../reply'
@@ -57,11 +56,13 @@ export function registerTimerTools(server: McpServer, ctx: ToolContext): void {
       }
 
       if (action === 'start') {
-        if (getActiveTimeEntry(task_id)) {
-          return fail('app_state', `A task ${task_id} já tem timer rodando.`)
+        let started: boolean
+        try {
+          started = startTaskTimer(task_id)
+        } catch (error) {
+          return fail('app_state', error instanceof Error ? error.message : String(error))
         }
-        if (getTask(task_id)?.is_blocked) return fail('app_state', BLOCKED_TASK_MESSAGE)
-        startTask(task_id)
+        if (!started) return fail('app_state', `A task ${task_id} já tem timer rodando.`)
         afterTaskWrite(task_id)
         return ok({ started: task_id })
       }

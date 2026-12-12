@@ -7,6 +7,7 @@ instaladores (`.deb` e AppImage) e a lista de commits da versão.
 
 | Versão | Data | Resumo |
 | --- | --- | --- |
+| [v4.2.1](v4.2.1.md) | 12/12/2026 | correção: o cliente MCP volta a conectar (a ponte stdio fechava ao iniciar na v4.2.0) |
 | [v4.2.0](v4.2.0.md) | 11/12/2026 | Feed (sino, tela, respostas, notificação por origem), nó Pergunta, pedido de permissão e modo iterativo nos workflows, abas Git e Arquivos na tarefa, página Agentes e Skills, contexto da task no MCP |
 | [v4.1.0](v4.1.0.md) | 09/12/2026 | agentes de apoio do membro do time: até 8 por membro com "Quando usar", subagentes nativos do Claude Code, lista fechada, chamada visível na execução, MCP |
 | [v4.0.1](v4.0.1.md) | 08/12/2026 | correções: confirmação ao trocar a pasta de tarefa com execução de acesso total na fila, "Sair sem salvar?" com mudança externa, minimapa da execução por forma, .deb com a dependência do ALSA |

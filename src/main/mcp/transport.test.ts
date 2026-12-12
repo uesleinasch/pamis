@@ -338,3 +338,58 @@ describe('stopMcpServer', () => {
     await new Promise<void>((resolve) => blocker.close(() => resolve()))
   })
 })
+
+describe('rota /mcp/code', () => {
+  const PORT = 48770
+
+  afterEach(async () => {
+    await stopMcpServer()
+  })
+
+  it('serve o modo código ao usuário, recusa o passo e não conhece outras rotas', async () => {
+    await startMcpServer(buildConfig(PORT))
+    const post = (path: string, token: string | null, method: string): Promise<Response> =>
+      fetch(`http://127.0.0.1:${PORT}${path}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: {} })
+      })
+    const toolNames = async (response: Response): Promise<string[]> => {
+      const body = await response.text()
+      const dataLine = body.split('\n').find((line) => line.startsWith('data: '))
+      return JSON.parse((dataLine ?? '').slice('data: '.length)).result.tools.map(
+        (tool: { name: string }) => tool.name
+      )
+    }
+
+    const code = await post('/mcp/code', TOKEN, 'tools/list')
+    expect(code.status).toBe(200)
+    expect((await toolNames(code)).sort()).toEqual(['api_search', 'execute'])
+
+    const classic = await post('/mcp', TOKEN, 'tools/list')
+    expect(await toolNames(classic)).toContain('get_task')
+
+    const anonymous = await post('/mcp/code', null, 'tools/list')
+    await anonymous.text()
+    expect(anonymous.status).toBe(401)
+
+    const stepToken = stepTokens.issue({ runId: 1, stepId: 2, memberId: 3, teamId: 4, depth: 0 })
+    const fromStep = await post('/mcp/code', stepToken, 'tools/list')
+    await fromStep.text()
+    expect(fromStep.status).toBe(403)
+    const stepClassic = await post('/mcp', stepToken, 'tools/list')
+    await stepClassic.text()
+    expect(stepClassic.status).toBe(200)
+    stepTokens.revoke(stepToken)
+
+    for (const path of ['/mcp/outra', '/mcp/code/x', '/']) {
+      const unknown = await post(path, TOKEN, 'tools/list')
+      await unknown.text()
+      expect(unknown.status).toBe(404)
+    }
+  })
+})
