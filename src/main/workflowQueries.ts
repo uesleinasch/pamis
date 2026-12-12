@@ -948,6 +948,14 @@ export function prunableRuns(
   }
 }
 
+/** Pastas de `<runsDir>` sem run no banco: as de um backup restaurado reusariam o id. */
+export function orphanRunDirs(db: SqliteLike, names: string[]): string[] {
+  const known = new Set(
+    (db.prepare('SELECT id FROM workflow_runs').all() as { id: number }[]).map((r) => String(r.id))
+  )
+  return names.filter((name) => /^\d+$/.test(name) && !known.has(name))
+}
+
 // ===================== PASSOS =====================
 
 const ENDED_STEP_STATUSES: WorkflowStepStatus[] = ['ok', 'falhou', 'cancelada', 'recusada']

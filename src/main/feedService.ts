@@ -112,7 +112,14 @@ function prune(): void {
   }
 }
 
+let retentionTimer: NodeJS.Timeout | null = null
+
 export function startFeedRetention(): void {
   prune()
-  setInterval(prune, PRUNE_INTERVAL_MS)
+  retentionTimer = setInterval(prune, PRUNE_INTERVAL_MS)
+}
+
+export function stopFeedRetention(): void {
+  if (retentionTimer) clearInterval(retentionTimer)
+  retentionTimer = null
 }

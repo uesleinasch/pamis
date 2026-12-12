@@ -546,9 +546,17 @@ Backup. Um snapshot é uma pasta `AAAA-MM-DD_HHMMSS/` com `ticktask.db` (via `db
 compartilhado com `scripts/ticktask-backup.sh`, que faz backup e restauração sem o app — mudar
 nomes ou rótulos do manifest exige mudar os dois. Sem `TICKTASK_DATA_DIR`, o script escolhe a
 pasta pela mesma regra do app (`~/.config/ticktask` com `ticktask.db`, senão `~/.config/pamis`,
-também numa restauração sem nenhuma das duas). Restaurar fecha o banco, guarda os dados atuais
-em `userData/pre-restore-*/` e reinicia o app. `gcal-config.json` fica de fora de propósito: o
+também numa restauração sem nenhuma das duas). `gcal-config.json` fica de fora de propósito: o
 token é cifrado com `safeStorage` e não abre em outra máquina.
+
+Restaurar pelo app (`backupFiles.ts`, sem electron, testado com pasta real): `backup:inspect`
+confere o `integrity_check` e o sha256 de cada arquivo do `MANIFEST.txt` (`verifySnapshot`;
+faltou ou mudou, recusa dizendo quais). Com o app ainda aberto, o snapshot é copiado para
+`userData/restore-staging/` e a cópia é conferida de novo (`copyToStaging`). Só então o main para
+o que toca o banco (bandeja, terminais, Handy, agendadores de prazo, backup, workflows, Jira e
+Feed, runner, MCP), fecha o banco e troca item a item por `rename` (`swapInSnapshot`: `-wal`/`-shm`
+antes do banco, os atuais para `userData/pre-restore-*/`); falha no meio devolve tudo. Ficam só as
+3 `pre-restore-*` mais recentes (`planPreRestorePrune`). O script não confere o MANIFEST.
 
 Backup automático (opt-in, `autoBackup` em `app_prefs`): o main confere a cada hora e cria um
 snapshot quando a pasta não tem nenhum de hoje. Os nomes dos automáticos ficam em
@@ -652,8 +660,9 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   esconde "Sempre permitir" e nada vai para `allowed_tools` nem para `resumeGrants`: pede toda vez.
 - **Poda de 7 dias.** `prune()` roda ao iniciar o runner e a cada 24 h: apaga execuções encerradas
   há mais de `RUN_RETENTION_DAYS` e os logs delas (`userData/workflow-runs/<run>/<passo>.jsonl`),
-  com o plugin de skills de cada execução (`<run>/plugin`, `skillPluginDir`). Nada disso entra no
-  backup.
+  com o plugin de skills de cada execução (`<run>/plugin`, `skillPluginDir`), e as pastas de
+  `workflow-runs/` sem run no banco (`orphanRunDirs`: depois de restaurar um backup, a run nova
+  reusaria o id e o log da antiga). Nada disso entra no backup.
 - **Colunas locais.** `tasks.team_id`, `tasks.workflow_id` e tudo das tabelas de workflow/time não
   vão ao Notion nem ao Jira.
 - **Exclusão.** Workflow com execução ativa é recusado (apagar leva as execuções e os logs); time

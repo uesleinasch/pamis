@@ -219,6 +219,7 @@ import {
   syncDeletedTimeEntry,
   searchJiraUsers,
   startJiraScheduler,
+  stopJiraScheduler,
   saveJiraBoards,
   saveJiraCredentials,
   saveJiraMapping,
@@ -259,12 +260,14 @@ import {
   chooseBackupFolder,
   chooseSnapshotFolder,
   createBackup,
+  discardRestoreStaging,
   getBackupStatus,
   inspectSnapshot,
   isBackupRunning,
   lockBackups,
   restoreSnapshot,
   runAutoBackupIfDue,
+  stageSnapshot,
   unlockBackups
 } from './backup'
 import { pickDueNotifications } from './dueNotifications'
@@ -273,12 +276,14 @@ import {
   publishFeed,
   showSystemNotification,
   startFeedRetention,
+  stopFeedRetention,
   tellFeed,
   tellSyncError
 } from './feedService'
 import { registerFeedIpc } from './feedIpc'
 import { registerGitIpc } from './gitIpc'
 import { registerFilesIpc } from './filesIpc'
+import { autoBackupFailedFeedInput } from './feedQueries'
 import { localDateString } from '../shared/dueState'
 import {
   ACCELERATOR_RULE,
@@ -1725,14 +1730,19 @@ function setupIpcHandlers(): void {
   ipcMain.handle('backup:restore', async (_, dir: string) => {
     if (isBackupRunning()) throw new Error('Um backup está em andamento. Espere terminar.')
     lockBackups()
+    let staging: string
     try {
-      await inspectSnapshot(dir)
+      staging = await stageSnapshot(dir)
     } catch (error) {
       unlockBackups()
       throw error
     }
     isQuitting = true
     destroyTray()
+    killAllTerminals()
+    shutdownHandy()
+    stopJiraScheduler()
+    stopFeedRetention()
     if (notificationInterval) clearInterval(notificationInterval)
     stopAutoBackupScheduler()
     stopWorkflowScheduler()
@@ -1740,13 +1750,11 @@ function setupIpcHandlers(): void {
     await stopMcpServer()
     closeDatabase()
     try {
-      await restoreSnapshot(dir)
+      await restoreSnapshot(staging)
     } catch (error) {
+      await discardRestoreStaging().catch(() => undefined)
       const message = error instanceof Error ? error.message : String(error)
-      dialog.showErrorBox(
-        'Falha ao restaurar o backup',
-        `${message}\n\nOs dados anteriores foram mantidos. A Pamis vai reiniciar.`
-      )
+      dialog.showErrorBox('Falha ao restaurar o backup', `${message} A Pamis vai reiniciar.`)
     }
     relaunchApp()
   })
@@ -1828,14 +1836,7 @@ async function checkAutoBackup(): Promise<void> {
     })
   } catch (error) {
     console.error('[backup] backup automático falhou:', error)
-    tellFeed({
-      origin: 'sistema',
-      sub_origin: 'Backup',
-      tone: 'erro',
-      title: 'O backup automático falhou',
-      body: error instanceof Error ? error.message : String(error),
-      route: '/settings?section=backup'
-    })
+    tellFeed(autoBackupFailedFeedInput(error instanceof Error ? error.message : String(error)))
   }
 }
 

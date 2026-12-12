@@ -35,6 +35,7 @@ import {
   listRunSteps,
   liveStepProcesses,
   prunableRuns,
+  orphanRunDirs,
   runStepTree,
   setStepPid,
   updateAgent,
@@ -563,6 +564,13 @@ describe('runs', () => {
     deleteRuns(db, result.run_ids)
     expect(listRuns(db).map((r) => r.id)).toEqual([running.id, recent.id])
     expect(listRunSteps(db, old.id)).toEqual([])
+  })
+
+  it('[WF-08] pastas de log sem run no banco são órfãs (as de depois de um backup restaurado)', () => {
+    const wf = createWorkflow(db, { name: 'W' })
+    const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    const later = String(run.id + 1)
+    expect(orphanRunDirs(db, [String(run.id), later, 'plugin', '.tmp'])).toEqual([later])
   })
   it('guarda o PID do passo e lista só os passos rodando que tinham processo', () => {
     const wf = createWorkflow(db, { name: 'W' })
