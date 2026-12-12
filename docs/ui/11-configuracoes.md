@@ -289,7 +289,13 @@ O app traz o próprio cliente OAuth, embutido no build da release a partir dos s
   **Tentar de novo**. Sem registro antigo (ou sem Claude Code instalado), nenhum alerta. O estado de
   migrado ou de falha vale até o app reiniciar.
 - Card **Servidor**: `Switch` com o estado na descrição: "Desligado", `Rodando em 127.0.0.1:{porta}`
-  ou a falha na porta (texto de erro); linha **Nome do servidor** com a `Tag` mono `pamis`.
+  ou a falha na porta (texto de erro); linha **Modo código** com `Switch` (`mcpSetCodeMode`, grava
+  `codeMode` no `mcp-config.json`) e a ajuda "O assistente recebe duas ferramentas e escreve scripts
+  que chamam as demais. Vale na próxima sessão do cliente."; ao trocar, `message` de sucesso com a
+  mesma ressalva (a ponte stdio escolhe a rota no `initialize`, então a sessão aberta continua no
+  modo em que começou). Ligado, um `Alert` info numa linha própria: "Permissões salvas por
+  ferramenta não valem neste modo" (o Claude Code passa a pedir aprovação para `execute`). Linha
+  **Nome do servidor** com a `Tag` mono `pamis`.
 - Card **Registrar no Claude Code**: o comando num bloco mono copiável (`Typography.Paragraph
   copyable`). O comando registra a **ponte
   stdio** (`mcp-bridge`), que lê o token de `mcp-config.json` a cada mensagem: ele não contém o

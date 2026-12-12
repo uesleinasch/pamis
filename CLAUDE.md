@@ -769,8 +769,8 @@ Quem escolhe a rota é `codeMode` no `mcp-config.json` (padrão `false`; IPC `mc
 `mcp-bridge/protocol.ts`) e fica nessa rota até o processo dela morrer, então mudar vale na próxima
 sessão do cliente. O registro `pamis` não muda, e os passos de workflow continuam em `/mcp` (a URL
 deles é montada em `workflowRunner.ts`, sem a ponte).
-O Switch em Configurações → Servidor MCP ainda não existe (S4, #1225): hoje se liga editando
-`"codeMode": true` no arquivo; `writeMcpConfig` relê o disco antes de gravar e preserva a chave.
+Liga pelo Switch Modo código em Configurações → Servidor MCP (`McpSection.tsx`), que grava
+`codeMode` no arquivo; `writeMcpConfig` relê o disco antes de gravar e preserva a chave.
 
 ## Windows & shortcuts
 

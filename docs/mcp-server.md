@@ -102,9 +102,8 @@ com a origem `workflow`.
 A rota sai de `codeMode` no `mcp-config.json` (padrão `false`): no frame `initialize` a ponte
 escolhe `/mcp/code` (modo código) ou `/mcp` e fica nela até o processo morrer, porque o cliente
 guarda a lista de tools da sessão. Mudar a preferência vale na próxima sessão do cliente, sem
-registrar de novo. Os passos de workflow falam HTTP direto com `/mcp` e não são afetados. A chave
-em Configurações ainda não existe (vem com a subtarefa S4 do épico): por enquanto, ligue editando
-o arquivo, como em [Modo código](#modo-codigo).
+registrar de novo. Os passos de workflow falam HTTP direto com `/mcp` e não são afetados. Liga e
+desliga pelo Switch Modo código em Configurações → Servidor MCP, como em [Modo código](#modo-codigo).
 
 Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do ambiente antes do
 `spawn` do app: herdada, faria o Electron subir como Node puro, sem janela e sem servidor.
@@ -462,8 +461,11 @@ na [ADR 0005](adr/0005-code-mode-mcp.md). `/mcp` não muda.
 
 ### Ligar
 
-Padrão desligado. Com a ponte stdio, a rota sai de `codeMode` no `mcp-config.json` da pasta de
-dados (`~/.config/pamis`, ou `~/.config/ticktask` em quem atualizou; `ticktask-dev` no dev):
+Padrão desligado. Liga pelo Switch **Modo código** em Configurações → Servidor MCP (IPC
+`mcp:setCodeMode`, campo `McpStatus.codeMode`). Ligado, aparece um aviso de que as permissões
+salvas por ferramenta no cliente não valem nesse modo. O Switch grava `codeMode` no
+`mcp-config.json` da pasta de dados (`~/.config/pamis`, ou `~/.config/ticktask` em quem atualizou;
+`ticktask-dev` no dev), de onde a ponte stdio tira a rota:
 
 ```json
 { "enabled": true, "port": 39237, "token": "…", "bulkThreshold": 5, "codeMode": true }
@@ -471,9 +473,8 @@ dados (`~/.config/pamis`, ou `~/.config/ticktask` em quem atualizou; `ticktask-d
 
 A ponte lê o arquivo no `initialize`, então vale na próxima sessão do cliente, sem reiniciar o app
 nem registrar de novo; `false` (ou a chave ausente) volta ao clássico. O app relê o arquivo antes
-de gravar (`writeMcpConfig`), então ligar o MCP ou regenerar o token não apaga a chave. O IPC
-`mcp:setCodeMode` e o campo `McpStatus.codeMode` existem; o Switch em Configurações → Servidor MCP
-ainda não. Cliente HTTP direto escolhe pela URL (`http://127.0.0.1:<porta>/mcp/code`), sem olhar a
+de gravar (`writeMcpConfig`), então ligar o MCP ou regenerar o token não apaga a chave. Cliente
+HTTP direto escolhe pela URL (`http://127.0.0.1:<porta>/mcp/code`), sem olhar a
 preferência.
 
 ### Tools

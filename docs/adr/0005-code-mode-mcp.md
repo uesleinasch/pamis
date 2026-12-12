@@ -72,8 +72,6 @@ Restrições da Pamis:
 
 ## Pendente
 
-- **Switch em Configurações → Servidor MCP** (subtarefa S4, aguardando o usuário). Até ele chegar,
-  o modo se liga editando `"codeMode": true` no `mcp-config.json` da pasta de dados.
 - **Verificação no `.deb` instalado** (asar + AppArmor em enforce): o e2e roda `out/` sem asar; o
   carregamento do wasm de dentro do `app.asar` foi conferido na S1, antes da mudança para o worker,
   mas o `execute` ponta a ponta no pacote instalado ainda não.

@@ -238,7 +238,7 @@ export function SettingsPage(): React.JSX.Element {
           id: 'mcp',
           label: 'Servidor MCP',
           icon: Cable,
-          keywords: 'token claude porta assistente',
+          keywords: 'token claude porta assistente pamis nome registro migrar modo código execute scripts',
           description:
             'Deixa assistentes como o Claude Code lerem e alterarem suas tarefas, só nesta máquina.',
           status: statusOf('mcp', mcpStatusInfo(mcp))

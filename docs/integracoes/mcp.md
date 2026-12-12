@@ -74,20 +74,11 @@ com muitos passos gastam menos. Para uso leve, o modo normal basta.
 
 ### Ligar
 
-A chave em **Configurações → Servidor MCP** ainda não existe. Por enquanto:
+1. Em **Configurações → Servidor MCP**, ligue **Modo código**.
+2. Abra uma sessão nova do Claude Code. Não precisa reiniciar a Pamis nem registrar de novo.
 
-1. Feche as sessões do Claude Code que usam a Pamis.
-2. Abra o `mcp-config.json` da pasta de dados da Pamis (`~/.config/pamis/`, ou
-   `~/.config/ticktask/` se você veio do TickTask/CrafyTask) e acrescente `"codeMode": true`:
-
-    ```json
-    { "enabled": true, "port": 39237, "token": "…", "bulkThreshold": 5, "codeMode": true }
-    ```
-
-3. Abra uma sessão nova do Claude Code. Não precisa reiniciar a Pamis nem registrar de novo.
-
-Para voltar, troque para `false` (ou apague a chave) e abra outra sessão. A sessão que já está
-aberta continua no modo em que começou.
+Para voltar, desligue o Switch e abra outra sessão. A sessão que já está aberta continua no modo em
+que começou: a troca vale na próxima sessão do cliente.
 
 !!! warning "Permissões do Claude Code"
     No modo código o Claude Code vê `mcp__pamis__api_search` e `mcp__pamis__execute`. Permissões
@@ -108,8 +99,8 @@ claude mcp add pamis --scope user --transport http http://127.0.0.1:<porta>/mcp/
 
 ## O que o assistente pode fazer
 
-São 24 ferramentas. Além de `server_info` (confirma que o app está respondendo), elas se agrupam
-em: tarefas (`search_tasks`, `get_task`, `create_task`, `update_task`,
+São 45 ferramentas. Além de `server_info` (confirma que o app está respondendo), as principais se
+agrupam em: tarefas (`search_tasks`, `get_task`, `create_task`, `update_task`,
 `bulk_update_tasks`, `delete_tasks`), organização (`organize_overview`, `list_structure`,
 `manage_structure`), tempo (`timer`, `time_report`), notas e desenho (`read_notes`, `write_notes`,
 `read_drawing`), planejamento (`agenda`, `plan_day`, `weekly_review`) e cadernos

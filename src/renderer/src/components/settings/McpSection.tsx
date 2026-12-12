@@ -17,6 +17,7 @@ export function McpSection({
   const { message, modal } = App.useApp()
   const [regenerating, setRegenerating] = useState(false)
   const [switching, setSwitching] = useState(false)
+  const [switchingCode, setSwitchingCode] = useState(false)
   const registration = useMcpRegistrationStore()
   const [successClosed, setSuccessClosed] = useState(false)
   const checkRegistration = registration.check
@@ -38,6 +39,20 @@ export function McpSection({
       message.error(errorMessage(error))
     } finally {
       setSwitching(false)
+    }
+  }
+
+  async function toggleCodeMode(checked: boolean): Promise<void> {
+    setSwitchingCode(true)
+    try {
+      onStatusChange(await window.api.mcpSetCodeMode(checked))
+      message.success(
+        `Modo código ${checked ? 'ligado' : 'desligado'}. Vale na próxima sessão do cliente.`
+      )
+    } catch (error) {
+      message.error(errorMessage(error))
+    } finally {
+      setSwitchingCode(false)
     }
   }
   const mono = { fontFamily: token.fontFamilyCode, fontVariantNumeric: 'tabular-nums' as const }
@@ -154,6 +169,33 @@ export function McpSection({
             onChange={(checked) => void toggle(checked)}
           />
         </SettingRow>
+        <SettingRow
+          title="Modo código"
+          description="O assistente recebe duas ferramentas e escreve scripts que chamam as demais. Vale na próxima sessão do cliente."
+        >
+          <Switch
+            checked={status.codeMode}
+            aria-label="Modo código"
+            loading={switchingCode}
+            onChange={(checked) => void toggleCodeMode(checked)}
+          />
+        </SettingRow>
+        {status.codeMode && (
+          <div className="ct-setrow">
+            <Alert
+              type="info"
+              showIcon
+              style={{ flex: '1 1 100%', minWidth: 0 }}
+              title="Permissões salvas por ferramenta não valem neste modo"
+              description={
+                <span>
+                  O Claude Code passa a pedir aprovação para <span style={mono}>execute</span>, que
+                  chama qualquer ferramenta da Pamis.
+                </span>
+              }
+            />
+          </div>
+        )}
         <SettingRow
           title="Nome do servidor"
           description='É como o assistente chama o app: "salve na Pamis".'
