@@ -124,7 +124,19 @@ export function RunsTab({
       title: 'Estado',
       key: 'status',
       width: 140,
-      render: (_: unknown, r: WorkflowRunSummary) => <RunStateChip status={r.status} />
+      render: (_: unknown, r: WorkflowRunSummary) => (
+        <a
+          href={`#/workflows/runs/${r.id}`}
+          aria-label={`Abrir execução #${r.id}`}
+          onClick={(e) => {
+            e.preventDefault()
+            onOpenRun(r.id)
+          }}
+          style={{ display: 'inline-flex' }}
+        >
+          <RunStateChip status={r.status} />
+        </a>
+      )
     },
     ...(screens.md
       ? [

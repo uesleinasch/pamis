@@ -12,15 +12,28 @@ import { useLiveLoad } from './useLiveLoad'
 export interface UseWorkflowsReturn {
   workflows: Workflow[] | null
   runs: WorkflowRunSummary[]
+  runsError: unknown
+  reloadRuns: () => void
 }
 
+const CENTRAL_SOURCES = { workflows: true, runs: true }
+
 export function useWorkflows(): UseWorkflowsReturn {
-  const { data } = useLiveLoad(
-    'all',
-    () => Promise.all([window.api.listWorkflows(), window.api.listWorkflowRuns()]),
-    { what: 'os workflows', on: { workflows: true, runs: true } }
-  )
-  return { workflows: data?.[0] ?? null, runs: data?.[1] ?? [] }
+  const { data: workflows } = useLiveLoad('all', () => window.api.listWorkflows(), {
+    what: 'os workflows',
+    on: CENTRAL_SOURCES
+  })
+  const runs = useLiveLoad('all', () => window.api.listWorkflowRuns(), {
+    what: 'as execuções',
+    on: CENTRAL_SOURCES,
+    firstError: 'state'
+  })
+  return {
+    workflows: workflows ?? null,
+    runs: runs.data ?? [],
+    runsError: runs.error,
+    reloadRuns: runs.reload
+  }
 }
 
 export function useWorkflowList(): Workflow[] | null {

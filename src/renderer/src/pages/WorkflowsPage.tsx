@@ -35,6 +35,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { Workflow, WorkflowRunInput } from '@shared/types'
 import { PageContainer } from '@renderer/components/shell/PageContainer'
 import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
+import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
 import { LiveDot } from '@renderer/components/chips/LiveDot'
 import { usePersistedState } from '@renderer/hooks/usePersistedState'
 import { useProjects } from '@renderer/hooks/useProjects'
@@ -91,7 +92,7 @@ export function WorkflowsPage(): React.JSX.Element {
   const setTab = (next: WorkflowsTab): void =>
     setParams(next === 'workflows' ? {} : { tab: next }, { replace: true })
 
-  const { workflows, runs } = useWorkflows()
+  const { workflows, runs, runsError, reloadRuns } = useWorkflows()
   const { projects } = useProjects()
   const claude = useClaudeStatus()
   const [storedView, setView] = usePersistedState<WorkflowsView>('ticktask:workflows-view', 'table')
@@ -136,9 +137,13 @@ export function WorkflowsPage(): React.JSX.Element {
     try {
       const created = await window.api.runWorkflow(input)
       setRunTarget(null)
-      if (queued)
+      if (queued) {
         message.info(`Execução #${created.id} na fila: ${target.name} já tem uma em andamento.`)
-      else message.success(`Execução #${created.id} de ${target.name} disparada.`)
+        setTab('runs')
+      } else {
+        message.success(`Execução #${created.id} de ${target.name} disparada.`)
+        openRun(created.id)
+      }
     } catch (error) {
       message.error(`Não consegui rodar: ${errorText(error)}`)
     }
@@ -214,7 +219,9 @@ export function WorkflowsPage(): React.JSX.Element {
             </span>
           </Tooltip>
         )}
-        <CountTag n={key === 'workflows' ? rows.length : runs7} />
+        {(key === 'workflows' || !runsError) && (
+          <CountTag n={key === 'workflows' ? rows.length : runs7} />
+        )}
       </span>
     )
   }))
@@ -223,6 +230,7 @@ export function WorkflowsPage(): React.JSX.Element {
     workflows: rows,
     teams,
     stats,
+    runsFailed: !!runsError,
     blocked,
     menuFor,
     onOpen: openWorkflow,
@@ -237,7 +245,18 @@ export function WorkflowsPage(): React.JSX.Element {
   )
 
   let body: React.ReactNode
-  if (tab === 'runs') {
+  const runsAlert = !!runsError && (
+    <LoadErrorAlert
+      title="Não deu para carregar as execuções"
+      error={runsError}
+      onRetry={reloadRuns}
+      style={{ marginBottom: 12 }}
+    />
+  )
+
+  if (tab === 'runs' && runsAlert) {
+    body = runsAlert
+  } else if (tab === 'runs') {
     body = (
       <RegionBoundary region="Execuções">
         <RunsTab
@@ -293,6 +312,56 @@ export function WorkflowsPage(): React.JSX.Element {
   } else {
     body = view === 'cards' ? <WorkflowCards {...listProps} /> : <WorkflowTable {...listProps} />
   }
+
+  const content = (
+    <>
+      {tab === 'workflows' && (
+        <Flex gap={8} wrap="wrap" align="center" style={{ marginBottom: 12 }}>
+          <Input
+            allowClear
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar workflows"
+            aria-label="Buscar workflows"
+            prefix={<Search size={16} strokeWidth={1.75} aria-hidden />}
+            style={{ flex: '1 1 220px', maxWidth: 340 }}
+          />
+          <div style={{ flex: 1 }} />
+          {!narrow && (
+            <Segmented<WorkflowsView>
+              value={view}
+              onChange={setView}
+              aria-label="Visualização"
+              options={[
+                {
+                  value: 'cards',
+                  icon: <LayoutGrid {...ICON} />,
+                  label: screens.lg ? 'Cards' : undefined,
+                  title: 'Cards'
+                },
+                {
+                  value: 'table',
+                  icon: <Table2 {...ICON} />,
+                  label: screens.lg ? 'Tabela' : undefined,
+                  title: 'Tabela'
+                }
+              ]}
+            />
+          )}
+          <Button
+            type="primary"
+            icon={<Plus {...ICON} />}
+            aria-label="Novo workflow"
+            onClick={() => void createWorkflow()}
+          >
+            {screens.sm ? 'Novo workflow' : null}
+          </Button>
+        </Flex>
+      )}
+      {tab === 'workflows' && runsAlert}
+      {body}
+    </>
+  )
 
   return (
     <div className="h-full overflow-y-auto">
@@ -369,54 +438,14 @@ export function WorkflowsPage(): React.JSX.Element {
           <Tabs
             activeKey={tab}
             onChange={(key) => setTab(key as WorkflowsTab)}
-            items={tabItems}
-            style={{ marginBottom: 4 }}
+            items={tabItems.map((item) => ({
+              ...item,
+              children: item.key === tab ? content : null
+            }))}
+            tabBarStyle={{ marginBottom: token.margin + token.marginXXS }}
           />
         )}
-        {tab === 'workflows' && (
-          <Flex gap={8} wrap="wrap" align="center" style={{ marginBottom: 12 }}>
-            <Input
-              allowClear
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar workflows"
-              aria-label="Buscar workflows"
-              prefix={<Search size={16} strokeWidth={1.75} aria-hidden />}
-              style={{ flex: '1 1 220px', maxWidth: 340 }}
-            />
-            <div style={{ flex: 1 }} />
-            {!narrow && (
-              <Segmented<WorkflowsView>
-                value={view}
-                onChange={setView}
-                aria-label="Visualização"
-                options={[
-                  {
-                    value: 'cards',
-                    icon: <LayoutGrid {...ICON} />,
-                    label: screens.lg ? 'Cards' : undefined,
-                    title: 'Cards'
-                  },
-                  {
-                    value: 'table',
-                    icon: <Table2 {...ICON} />,
-                    label: screens.lg ? 'Tabela' : undefined,
-                    title: 'Tabela'
-                  }
-                ]}
-              />
-            )}
-            <Button
-              type="primary"
-              icon={<Plus {...ICON} />}
-              aria-label="Novo workflow"
-              onClick={() => void createWorkflow()}
-            >
-              {screens.sm ? 'Novo workflow' : null}
-            </Button>
-          </Flex>
-        )}
-        {body}
+        {narrow && content}
       </PageContainer>
       <RunWorkflowModal
         workflow={runTarget}

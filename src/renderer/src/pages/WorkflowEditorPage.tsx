@@ -609,9 +609,13 @@ function WorkflowEditor({
     try {
       const created = await window.api.runWorkflow(input)
       setRunOpen(false)
-      if (active)
+      if (active) {
         message.info(`Execução #${created.id} na fila: ${wf.name} já tem uma em andamento.`)
-      else message.success(`Execução #${created.id} de ${wf.name} disparada.`)
+        void navigate('/workflows?tab=runs')
+      } else {
+        message.success(`Execução #${created.id} de ${wf.name} disparada.`)
+        void navigate(`/workflows/runs/${created.id}`)
+      }
     } catch (error) {
       message.error(`Não consegui rodar: ${errorMessage(error)}`)
     }

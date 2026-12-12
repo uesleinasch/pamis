@@ -442,6 +442,8 @@ test.describe('central com workflows', () => {
 
   test('UI-WF-15 [UI-102] falha ao listar execuções não derruba a central', async () => {
     const { page } = pamis
+    await waitStatus(pamis, await runWorkflow(pamis, ids.eco), 'ok')
+    await pamis.goto('/catalog', 'Agentes e Skills')
     await pamis.failIpc('workflowRun:list')
     try {
       await pamis.goto('/workflows?tab=runs', 'Workflows')
@@ -492,6 +494,7 @@ test.describe('central com workflows', () => {
         .filter((c) => c.run === runId)
         .every((c) => c.args.includes('--dangerously-skip-permissions'))
     ).toBe(true)
+    await openCentral(pamis)
     await runButton(page, 'Total').click()
     await expect(
       runDialog(page, 'Total').getByRole('checkbox', {
