@@ -1,4 +1,13 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
+import { App } from 'antd'
 import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import { useNavigate } from 'react-router-dom'
 import type { JSONContent } from '@tiptap/core'
@@ -10,6 +19,10 @@ import { BubbleToolbar } from './BubbleToolbar'
 import { TableContextMenu } from './TableContextMenu'
 import { saveOwnerNotes } from './notesOwner'
 import { mentionRoute } from './mention/mentionRoute'
+import { rememberSent, remoteAction } from './notesSync'
+import { ExternalChangeAlert } from '@renderer/components/workflow/CatalogEditor'
+import { useLeaveGuard } from '@renderer/components/workflow/useLeaveGuard'
+import { errorMessage } from '@renderer/components/settings/settingsStatus'
 
 export interface TaskNotesEditorHandle {
   flushSave: () => Promise<void>
@@ -26,6 +39,13 @@ interface TaskNotesEditorProps {
 }
 
 const DEBOUNCE_MS = 400
+
+interface SyncState {
+  base: string | null
+  sent: string[]
+  inFlight: number
+  failed: boolean
+}
 
 export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditorProps>(
   function TaskNotesEditor(
@@ -45,6 +65,28 @@ export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditor
     const navigate = useNavigate()
     const navigateRef = useRef(navigate)
     navigateRef.current = navigate
+    const { message } = App.useApp()
+    const messageRef = useRef(message)
+    messageRef.current = message
+
+    const remote = useMemo(
+      () => (kind && id ? JSON.stringify(initialContent) : null),
+      [kind, id, initialContent]
+    )
+    const remoteRef = useRef(remote)
+    remoteRef.current = remote
+    const syncRef = useRef<SyncState>({ base: remote, sent: [], inFlight: 0, failed: false })
+    const conflictRef = useRef<string | null>(null)
+    const [conflict, setConflict] = useState<string | null>(null)
+    const subject = kind === 'page' ? 'Esta página' : 'Esta nota'
+    const leaveTexts = useMemo(
+      () => ({
+        title: 'Sair sem salvar?',
+        text: `${subject} mudou fora daqui e as suas mudanças ainda não foram salvas. Se sair agora, elas se perdem e fica a versão nova. Para guardar as suas, fique e escolha Manter as minhas no aviso.`
+      }),
+      [subject]
+    )
+    useLeaveGuard(conflict !== null, leaveTexts)
 
     const writeNotes = useCallback(
       (notes: string): Promise<void> => {
@@ -53,6 +95,38 @@ export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditor
       },
       [kind, id]
     )
+
+    const commit = useCallback(
+      (notes: string): Promise<void> => {
+        if (conflictRef.current !== null) return Promise.resolve()
+        const s = syncRef.current
+        s.sent = rememberSent(s.sent, notes)
+        s.inFlight++
+        return writeNotes(notes).then(
+          () => {
+            s.inFlight--
+            s.failed = false
+            s.base = notes
+            onSavedRef.current?.(notes)
+          },
+          (e: unknown) => {
+            s.inFlight--
+            s.failed = true
+            console.error('Falha ao salvar notas:', e)
+            if (!saveRef.current) {
+              messageRef.current.error({
+                key: 'notes-save',
+                content: `As notas não foram salvas: ${errorMessage(e)}`
+              })
+            }
+            throw e
+          }
+        )
+      },
+      [writeNotes]
+    )
+    const commitRef = useRef(commit)
+    commitRef.current = commit
 
     const editor = useEditor(
       {
@@ -72,8 +146,9 @@ export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditor
             if (debounceRef.current) clearTimeout(debounceRef.current)
             pendingDocRef.current = null
             const notes = JSON.stringify(view.state.doc.toJSON())
-            writeNotes(notes)
-              .catch((e) => console.error('Falha ao salvar notas:', e))
+            commitRef
+              .current(notes)
+              .catch(() => undefined)
               .finally(() => navigateRef.current(route))
             return true
           }
@@ -83,11 +158,9 @@ export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditor
           if (debounceRef.current) clearTimeout(debounceRef.current)
           pendingDocRef.current = editor.state.doc
           debounceRef.current = setTimeout(() => {
+            if (conflictRef.current !== null) return
             pendingDocRef.current = null
-            const notes = JSON.stringify(editor.getJSON())
-            writeNotes(notes)
-              .then(() => onSavedRef.current?.(notes))
-              .catch((e) => console.error('Falha ao salvar notas:', e))
+            commitRef.current(JSON.stringify(editor.getJSON())).catch(() => undefined)
           }, DEBOUNCE_MS)
         }
       },
@@ -96,18 +169,17 @@ export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditor
 
     const persist = useCallback(async (): Promise<void> => {
       if (!editor) return
-      const notes = JSON.stringify(editor.getJSON())
-      await writeNotes(notes)
-      onSavedRef.current?.(notes)
-    }, [editor, writeNotes])
+      await commit(JSON.stringify(editor.getJSON()))
+    }, [editor, commit])
 
     useImperativeHandle(
       ref,
       () => ({
         flushSave: async () => {
-          if (debounceRef.current) clearTimeout(debounceRef.current)
-          pendingDocRef.current = null
           if (readOnly) return
+          if (debounceRef.current) clearTimeout(debounceRef.current)
+          if (conflictRef.current !== null) return
+          pendingDocRef.current = null
           await persist()
         }
       }),
@@ -122,12 +194,47 @@ export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditor
         const doc = pendingDocRef.current
         pendingDocRef.current = null
         if (!doc) return
-        const notes = JSON.stringify(doc.toJSON())
-        writeNotes(notes)
-          .then(() => onSavedRef.current?.(notes))
-          .catch((e) => console.error('Falha ao salvar notas:', e))
+        commit(JSON.stringify(doc.toJSON())).catch(() => undefined)
       }
-    }, [writeNotes])
+    }, [commit])
+
+    useEffect(() => {
+      syncRef.current = { base: remoteRef.current, sent: [], inFlight: 0, failed: false }
+      conflictRef.current = null
+      setConflict(null)
+    }, [kind, id])
+
+    useEffect(() => {
+      if (!editor || remote === null) return
+      const s = syncRef.current
+      const dirty =
+        pendingDocRef.current !== null || s.inFlight > 0 || s.failed || conflictRef.current !== null
+      const action = remoteAction(remote, s.base, s.sent, dirty)
+      if (action === 'conflict') {
+        conflictRef.current = remote
+        setConflict(remote)
+      } else if (action === 'reload') {
+        s.base = remote
+        editor.commands.setContent(JSON.parse(remote), { emitUpdate: false })
+      }
+    }, [editor, remote])
+
+    const resolveConflict = useCallback(
+      (keepMine: boolean): void => {
+        const next = conflictRef.current
+        if (!editor || next === null) return
+        if (debounceRef.current) clearTimeout(debounceRef.current)
+        pendingDocRef.current = null
+        const s = syncRef.current
+        s.base = next
+        s.failed = false
+        conflictRef.current = null
+        setConflict(null)
+        if (keepMine) commit(JSON.stringify(editor.getJSON())).catch(() => undefined)
+        else editor.commands.setContent(JSON.parse(next), { emitUpdate: false })
+      },
+      [editor, commit]
+    )
 
     useEffect(() => {
       if (editor && editor.isEditable === readOnly) editor.setEditable(!readOnly, false)
@@ -137,6 +244,16 @@ export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditor
 
     return (
       <div>
+        {conflict !== null && (
+          <ExternalChangeAlert
+            subject={subject}
+            where="daqui"
+            reloadLabel="Recarregar"
+            onKeep={() => resolveConflict(true)}
+            onReload={() => resolveConflict(false)}
+            style={{ margin: '12px 20px 0' }}
+          />
+        )}
         <BubbleToolbar editor={editor} />
         <TableContextMenu editor={editor} />
         {editor && (

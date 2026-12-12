@@ -96,7 +96,8 @@ na pílula). Cada mudança grava na hora; campos de texto gravam ao sair ou com 
 Fim ≤ início do agendamento é descartado pelo main (`normalizeTaskTimes`). Tasks importadas do Jira
 trazem o link da issue, e nelas as **Notas** espelham a descrição da issue: a importação as
 substitui quando a descrição muda no Jira, e salvar as notas envia a descrição de volta (~2s
-depois). O editor aberto não recarrega sozinho se uma importação trouxer descrição nova.
+depois). Uma importação que traz descrição nova chega ao editor aberto como qualquer escrita de
+fora (ver "Escrita de fora com a tarefa aberta").
 
 ### Aviso de bloqueio
 
@@ -374,7 +375,25 @@ Excalidraw recebe o tema atual (`theme`).
 
 Conteúdo com `class="notes-editor-content p-5 min-h-[200px]"`. Auto-save com **debounce de 400ms**
 (`window.api.updateTaskNotes`). Além disso, enquanto o painel está aberto, um intervalo de **60
-segundos** sincroniza com o Notion se houver alterações pendentes e o Notion estiver configurado.
+segundos** sincroniza com o Notion se houver alterações pendentes e o Notion estiver configurado;
+sair da tarefa (ou trocar de tarefa) com alteração ainda não sincronizada sincroniza na hora.
+Salvar que falha mostra `message.error` "As notas não foram salvas: <motivo>" (uma por vez, chave
+`notes-save`); a edição continua pendente e a próxima tecla tenta de novo.
+
+#### Escrita de fora com a tarefa aberta
+
+A página relê a tarefa a cada `tasks:refresh` (`useTaskDetail`), então notas gravadas pelo MCP
+(`write_notes`) ou pela importação do Jira chegam ao editor aberto. A regra fica no editor
+(`TaskNotesEditor`, decisão pura em `notesSync.ts`) e vale também para a página de caderno:
+
+- **Sem edição local pendente**, o editor troca o conteúdo pelo novo na hora.
+- **Com edição pendente** (digitação ainda no debounce, save em andamento ou que falhou), nada é
+  sobrescrito: acima do editor aparece o `ExternalChangeAlert` "Esta nota mudou fora daqui e você
+  tem mudanças não salvas." com **Manter as minhas** (primário: grava o que está na tela) e
+  **Recarregar** (texto: descarta a edição e mostra a versão de fora). Enquanto o aviso está aberto
+  o editor não grava, e sair da tela (ou trocar de página no caderno) abre "Sair sem salvar?"
+  (`useLeaveGuard`): Ficar volta ao aviso, Descartar sai com a versão de fora.
+- Uma releitura que devolve algo que o próprio editor gravou (os últimos 10 envios) é ignorada.
 
 Recursos disponíveis:
 
@@ -408,7 +427,8 @@ um `Loader2` girando ocupa a área.
 O editor grava direto pelo IPC, sem passar pelo hook de detalhe da tarefa. Para que uma remontagem
 (trocar entre Notas e Desenho, ou cruzar a largura `md`, que move a área de trabalho para dentro das
 abas) não restaure um conteúdo velho, a página guarda o último JSON salvo em estado local
-(`savedNotes` / `savedDrawing`) e o usa na remontagem. Trocar de tarefa limpa esses caches, sai do
+(`savedNotes` / `savedDrawing`) e o usa na remontagem; quando a releitura traz `notes` diferente,
+`savedNotes` é descartado e vale o do banco. Trocar de tarefa limpa esses caches, sai do
 modo foco e volta para a aba **Notas**.
 
 ## Estados especiais

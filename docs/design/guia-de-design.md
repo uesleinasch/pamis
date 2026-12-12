@@ -1362,6 +1362,11 @@ Concluída e Só marcada.
   ainda não foram salvas. Se sair agora, elas se perdem e fica a versão nova." e lembra de escolher
   Manter as minhas no aviso; Ficar fecha o modal e Descartar sai. Vale nas quatro telas do aviso
   (mockup P05 #1125).
+  As notas da tarefa e da página de caderno usam o mesmo `Alert`, acima do editor, com o texto
+  "Esta nota (Esta página) mudou fora daqui e você tem mudanças não salvas." e o botão de texto
+  **Recarregar** no lugar de "Carregar a versão nova" (decisão do usuário, épico #1244); sem
+  edição pendente, o editor recarrega sozinho. Sair com o aviso aberto abre o mesmo
+  "Sair sem salvar?", com "Esta nota (Esta página) mudou fora daqui…".
   Workflow apagado mostra no centro o `Empty` "Este workflow não existe mais." com o botão
   Workflows; execução apagada, "Esta execução não existe mais. Execuções terminadas ficam 7 dias."
   com Execuções; time apagado, o `Result` 404 "Time não encontrado" com Ir para Times. Com vários nós selecionados (Ctrl+A), as propriedades mostram "N nós

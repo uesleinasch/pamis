@@ -75,7 +75,10 @@ pelo main, que revalida tudo em `movePage`. Reordenar cadernos e seções usa `m
 A árvore de páginas e o editor ficam cada um num `RegionBoundary` ("páginas", "página"), e dentro
 dele os editores de notas e de desenho têm o seu. O `PageEditor` guarda o último JSON salvo
 (`savedNotes`/`savedDrawing`), para que remontar o editor (trocar de aba ou "Tentar de novo") não
-volte ao conteúdo de quando a página abriu.
+volte ao conteúdo de quando a página abriu. A página é relida a cada `notebooks:refresh` (que o
+`write_page` do MCP emite); notas novas de fora entram no editor pela mesma regra da tarefa
+(recarrega se não há edição pendente, senão o aviso "Esta página mudou fora daqui…", ver
+`02-detalhe-da-tarefa.md`).
 
 Excluir confirma com `modal.confirm` dizendo quantas seções e páginas vão junto (conta pelo IPC na
 hora), que as tarefas não mudam e que no Notion as páginas vão para o arquivo só com o envio

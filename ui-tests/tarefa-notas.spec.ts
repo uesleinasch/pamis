@@ -79,6 +79,7 @@ test('E2E-NOT-02 [APP-01] [CORE-01] com edição pendente, a escrita do agente n
     await pamis.restoreIpc('task:updateNotes')
   }
   expect(await notesOf(id)).toContain(AGENT_TEXT)
+  await page.getByRole('button', { name: 'Recarregar' }).click()
 })
 
 async function openDrawing(taskId: number): Promise<{ x: number; y: number }> {
