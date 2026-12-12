@@ -4,6 +4,7 @@ import type { RunSettings } from './workflowQueries'
 import { describe, expect, it } from 'vitest'
 import type { AgentSkill } from '@shared/types'
 import {
+  closeFailedNotice,
   findClaudeBinary,
   fullAccessDirChanges,
   guardLaunch,
@@ -584,5 +585,31 @@ describe('questionFeedText', () => {
     expect(title).toHaveLength(200)
     expect(title.endsWith('…')).toBe(true)
     expect(body).toBe(long)
+  })
+})
+
+describe('closeFailedNotice', () => {
+  it('a falha ao fechar a execução vira erro no Feed, ligado à execução', () => {
+    const notice = closeFailedNotice(
+      { run: { id: 12, task_id: 7 }, workflow: { id: 3, name: 'Revisar PR' }, team: { id: 2 } },
+      'A execução não pode ir de cancelada para falhou.'
+    )
+    expect(notice).toEqual({
+      origin: 'workflow',
+      tone: 'erro',
+      title: 'Revisar PR: a execução #12 não fechou',
+      body: 'Não consegui gravar o fim da execução: A execução não pode ir de cancelada para falhou.',
+      workflow_id: 3,
+      run_id: 12,
+      task_id: 7,
+      team_id: 2,
+      route: '/workflows/runs/12'
+    })
+    expect(
+      closeFailedNotice(
+        { run: { id: 1, task_id: null }, workflow: { id: 3, name: 'X' }, team: null },
+        'e'
+      )
+    ).toMatchObject({ task_id: null, team_id: null })
   })
 })

@@ -751,7 +751,8 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   (`resendToTeam`) é recusado enquanto o recebimento anterior tem run ativa (`INTAKE_IN_PROGRESS`).
 - **Agenda.** `workflowSchedule.ts` + varredura por minuto (`startWorkflowScheduler`), só com o app
   aberto (a bandeja conta): perdidos rodam uma vez ao abrir; ligar, retomar ou mudar zera atrasos;
-  execução ativa ou grafo com erro pula a vez (pausada na faixa avisa uma vez por pausa); marca no
+  execução ativa ou grafo com erro pula a vez (pausada na faixa avisa uma vez por execução, pelo `dedupe_key` de `scheduleSkipNotice`, também
+  depois de reabrir); marca no
   futuro (relógio para trás) recomeça a contagem. `workflows.by_task` ("Pela task") decide se o
   workflow aparece no campo Workflow da tarefa e no Rodar a partir dela.
 - **Binário do Claude Code.** `resolveClaudeBinary()`/`claudeBinary()` (workflowRunner) para toda
@@ -821,7 +822,8 @@ painel nas fases N do plano). Queries puras e testadas em `feedQueries.ts` (sche
 - **Apagar** (`feed:delete`, `deleteFeed` → `deleteFeedItems`): exclusão definitiva, sem lixeira.
   Pergunta em `aguardando` com `run_id` não apaga (responda ou cancele a execução): a guarda está
   no `DELETE`, então vale para IPC e MCP; `isFeedDeletable` (`shared/feed.ts`) é a mesma regra
-  para a tela, que desliga o botão. Pergunta aguardando sem execução apaga.
+  para a tela, que desliga o botão. Pergunta aguardando sem execução apaga; pergunta publicada com
+  `run_id` de execução já encerrada nasce expirada (`publishFeedItem`), como as que a execução deixou.
 - **Retenção:** lidos e respondidos somem 30 dias depois de lidos/respondidos (`pruneFeed`, na
   abertura e a cada 24 h); não lidos e perguntas aguardando ficam sempre.
 - Vínculos (`task_id`, `workflow_id`, `run_id`, `step_id`, `team_id`, `member_id`) são
@@ -931,7 +933,9 @@ the notes still in the editor's debounce (`app:flushBeforeQuit` → `flushPendin
 `components/editor/pendingSaves.ts`, up to 2 s), then flushes the debounced pushes (Jira
 description, notebooks) and waits up to 5 s for the sync jobs tracked by `syncDrain.ts`
 (`trackSync`: the keyed and debounced queues and the Notion auto-sync), then shuts down and ends with
-`app.exit(0)`. A sync job that must finish before the database closes goes through `trackSync`. Autostart is toggled from Settings
+`app.exit(0)`. `shutDown` (shared with the backup restore) stops the schedulers, hides every window and
+loads `about:blank` in it (no more IPC), waits for the MCP server and the killed step processes (`shutdownWorkflowRunner`
+resolves when they close, capped at 3 s), and only then closes the database: nothing touches it after. A sync job that must finish before the database closes goes through `trackSync`. Autostart is toggled from Settings
 (`app:getAutostart` / `app:setAutostart`) and launches the app straight into the tray.
 
 Falhas: `RegionBoundary` (`components/shell/`, sobre `react-error-boundary` + `Result` do antd)

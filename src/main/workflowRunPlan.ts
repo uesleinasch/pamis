@@ -2,10 +2,12 @@ import { join } from 'node:path'
 import type {
   Agent,
   AgentSkill,
+  PublishFeedInput,
   TaskDirChange,
   TaskDirPatch,
   Workflow,
   WorkflowNode,
+  WorkflowRun,
   WorkflowRunStatus
 } from '@shared/types'
 import { MAX_CONCURRENT_RUNS } from '@shared/workflowGraph'
@@ -13,6 +15,7 @@ import { effectiveWorkingDir } from '@shared/workingDir'
 import { protectedDirError } from './protectedPaths'
 import type { SqliteLike } from './tagQueries'
 import type { RunSettings } from './workflowQueries'
+import { runRoute } from './teamIntake'
 
 export const SKILL_PLUGIN_NAME = 'crafytask'
 
@@ -386,4 +389,25 @@ export function rolledBack<T>(db: SqliteLike, fn: () => T): T {
     if (error !== ROLLBACK) throw error
   }
   return result as T
+}
+
+export function closeFailedNotice(
+  ctx: {
+    run: Pick<WorkflowRun, 'id' | 'task_id'>
+    workflow: Pick<Workflow, 'id' | 'name'>
+    team: { id: number } | null
+  },
+  error: string
+): PublishFeedInput {
+  return {
+    origin: 'workflow',
+    tone: 'erro',
+    title: `${ctx.workflow.name}: a execução #${ctx.run.id} não fechou`,
+    body: `Não consegui gravar o fim da execução: ${error}`,
+    workflow_id: ctx.workflow.id,
+    run_id: ctx.run.id,
+    task_id: ctx.run.task_id ?? null,
+    team_id: ctx.team?.id ?? null,
+    route: runRoute(ctx.run.id)
+  }
 }

@@ -113,7 +113,10 @@ export function getFeedItem(db: SqliteLike, id: number): FeedItem | null {
   return row ? toItem(row) : null
 }
 
-/** Devolve null quando já existe um item com o mesmo dedupe_key. */
+/**
+ * Devolve null quando já existe um item com o mesmo dedupe_key. Pergunta ligada a uma execução já
+ * encerrada nasce expirada, como as que a execução deixou ao encerrar.
+ */
 export function publishFeedItem(db: SqliteLike, input: PublishFeedInput): FeedItem | null {
   const title = clip(input.title, TITLE_LIMIT)
   if (!title) throw new Error('O título do item do Feed não pode ser vazio.')
@@ -151,7 +154,13 @@ export function publishFeedItem(db: SqliteLike, input: PublishFeedInput): FeedIt
       input.route ?? (taskId === null ? null : `/task/${taskId}`),
       input.dedupe_key ?? null
     ) as RunResult
-  return result.changes ? getFeedItem(db, Number(result.lastInsertRowid)) : null
+  if (!result.changes) return null
+  const id = Number(result.lastInsertRowid)
+  db.prepare(
+    `${EXPIRE_SQL} AND id = ?
+       AND run_id IN (SELECT id FROM workflow_runs WHERE status IN ('ok', 'falhou', 'cancelada'))`
+  ).run('A execução já tinha terminado.', id)
+  return getFeedItem(db, id)
 }
 
 export function listFeedItems(db: SqliteLike, filters: FeedListFilters = {}): FeedItem[] {

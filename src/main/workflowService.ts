@@ -46,7 +46,7 @@ import {
   sweepQuestionDeadlines,
   workflowGraphError
 } from './workflowRunner'
-import { scheduleRestarts, scheduleTick } from './workflowSchedule'
+import { scheduleRestarts, scheduleSkipNotice, scheduleTick } from './workflowSchedule'
 import { readStepLogTail } from './stepLog'
 import {
   fullAccessDirChanges,
@@ -447,18 +447,6 @@ export function runWorkflow(
 const SCHEDULE_CHECK_MS = 60_000
 let scheduleTimer: NodeJS.Timeout | null = null
 
-const pauseNotified = new Set<string>()
-
-function skippedOnSchedule(workflow: Workflow, body: string): void {
-  tellFeed({
-    origin: 'workflow',
-    tone: 'aviso',
-    title: `Workflow "${workflow.name}" não rodou na agenda`,
-    body,
-    workflow_id: workflow.id
-  })
-}
-
 function checkSchedules(): void {
   const db = workflowDb()
   const now = new Date()
@@ -470,18 +458,20 @@ function checkSchedules(): void {
   for (const id of tick.skipped) {
     const workflow = workflows.find((w) => w.id === id) as Workflow
     const paused = pausedInLane({ workflow_id: id, team_id: workflow.team_id }, active)
-    if (!paused || pauseNotified.has(`${id}:${paused.id}`)) continue
-    pauseNotified.add(`${id}:${paused.id}`)
-    skippedOnSchedule(
-      workflow,
-      `Vez pulada: a execução #${paused.id} está ${paused.status === 'aguardando' ? 'aguardando sua resposta' : 'pausada esperando você'}. As próximas vezes também são puladas até ela seguir.`
+    if (!paused) continue
+    tellFeed(
+      scheduleSkipNotice(
+        workflow,
+        `Vez pulada: a execução #${paused.id} está ${paused.status === 'aguardando' ? 'aguardando sua resposta' : 'pausada esperando você'}. As próximas vezes também são puladas até ela seguir.`,
+        paused
+      )
     )
   }
   for (const id of tick.run) {
     const workflow = workflows.find((w) => w.id === id) as Workflow
     const error = workflowGraphError(workflow.graph, workflow.team_id)
     if (error) {
-      skippedOnSchedule(workflow, `Vez pulada: ${error}`)
+      tellFeed(scheduleSkipNotice(workflow, `Vez pulada: ${error}`))
       continue
     }
     enqueueRun({ workflow_id: id, origin: 'agenda' })

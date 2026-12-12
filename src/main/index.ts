@@ -1779,19 +1779,7 @@ function setupIpcHandlers(): void {
       unlockBackups()
       throw error
     }
-    isQuitting = true
-    destroyTray()
-    killAllTerminals()
-    shutdownHandy()
-    stopJiraScheduler()
-    stopFeedRetention()
-    if (notificationInterval) clearInterval(notificationInterval)
-    stopAutoBackupScheduler()
-    stopWorkflowScheduler()
-    shutdownWorkflowRunner()
-    await stopMcpServer()
-    stopTimerGuard()
-    closeDatabase()
+    await shutDown()
     try {
       await restoreSnapshot(staging)
     } catch (error) {
@@ -2108,6 +2096,40 @@ const QUIT_SYNC_WAIT_MS = 5_000
 const QUIT_RENDERER_FLUSH_MS = 2_000
 let quitting = false
 
+const SHUTDOWN_WAIT_MS = 3_000
+
+// Sem destruir a janela: o clique que pediu a restauração ainda espera a resposta dela.
+function blankWindows(): Promise<void> {
+  const blanked = BrowserWindow.getAllWindows().map((win) => {
+    win.hide()
+    return win.webContents.loadURL('about:blank').catch(() => undefined)
+  })
+  return new Promise((done) => {
+    const timer = setTimeout(done, SHUTDOWN_WAIT_MS)
+    void Promise.all(blanked).then(() => {
+      clearTimeout(timer)
+      done()
+    })
+  })
+}
+
+// O banco fecha por último: antes saem as janelas (IPC), o MCP, os processos dos passos e os timers.
+async function shutDown(): Promise<void> {
+  isQuitting = true
+  globalShortcut.unregisterAll()
+  destroyTray()
+  killAllTerminals()
+  shutdownHandy()
+  stopJiraScheduler()
+  stopFeedRetention()
+  if (notificationInterval) clearInterval(notificationInterval)
+  stopAutoBackupScheduler()
+  stopWorkflowScheduler()
+  await Promise.all([shutdownWorkflowRunner(), stopMcpServer(), blankWindows()])
+  stopTimerGuard()
+  closeDatabase()
+}
+
 function flushRendererSaves(): Promise<void> {
   const win = mainWindow
   if (!win || win.isDestroyed() || win.webContents.isCrashed() || win.webContents.isLoading()) {
@@ -2140,17 +2162,8 @@ app.on('before-quit', (event) => {
     })
     .then((drained) => {
       if (!drained) console.error('[quit] sincronizações ainda em andamento ao sair')
-      globalShortcut.unregisterAll()
-      destroyTray()
-      killAllTerminals()
-      shutdownHandy()
-      stopWorkflowScheduler()
-      shutdownWorkflowRunner()
-      if (notificationInterval) clearInterval(notificationInterval)
-      stopAutoBackupScheduler()
-      void stopMcpServer()
-      stopTimerGuard()
-      closeDatabase()
-      app.exit(0)
+      return shutDown()
     })
+    .catch((error) => console.error('[quit] falha ao encerrar:', error))
+    .then(() => app.exit(0))
 })

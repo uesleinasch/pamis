@@ -117,6 +117,7 @@ import {
   type ToolInput
 } from './permissionPrompt'
 import {
+  closeFailedNotice,
   findClaudeBinary,
   guardLaunch,
   onAbort,
@@ -250,6 +251,7 @@ const queuedReplies = new Map<number, { item: FeedItem; reply: EngineReply }[]>(
 // Pergunta com a chamada do passo aberta → se a resposta chegou enquanto ela esperava.
 const openAsks = new Map<number, boolean>()
 let stopping = false
+const SHUTDOWN_WAIT_MS = 3_000
 let released = false
 let pruneTimer: ReturnType<typeof setInterval> | null = null
 
@@ -471,7 +473,7 @@ function spawnClaude(
       for (const ev of events) {
         if (ev.type === 'init') {
           sessionId = ev.sessionId
-          wq.updateRunStep(workflowDb(), stepId, { claude_session_id: sessionId })
+          if (!stopping) wq.updateRunStep(workflowDb(), stepId, { claude_session_id: sessionId })
         } else if (ev.type === 'text') onText(ev.text)
         else if (ev.type === 'login_error') loginError = ev.message
         else if (ev.type === 'result') result = ev
@@ -1240,6 +1242,15 @@ function close(runId: number, status: 'falhou' | 'cancelada', error: string | nu
   afterChange(runId, status, error)
 }
 
+function advanceFailed(entry: LiveRun, err: unknown): void {
+  console.error('[workflows] falha ao encerrar a run:', err)
+  const runId = entry.ctx.run.id
+  if (live.get(runId) === entry) live.delete(runId)
+  if (stopping) return
+  tellFeed(closeFailedNotice(entry.ctx, message(err)))
+  pump()
+}
+
 async function advance(
   runId: number,
   entry: LiveRun,
@@ -1432,7 +1443,7 @@ function continueRun(runId: number, state: SavedState, reply: EngineReply): void
   emit({ run_id: runId, status: 'rodando' })
   intakeChanged(runId)
   advance(runId, entry, engineOptions(ctx, entry), (o) => answerRun(state, reply, o)).catch((err) =>
-    console.error('[workflows] falha ao encerrar a run:', err)
+    advanceFailed(entry, err)
   )
 }
 
@@ -1699,7 +1710,7 @@ async function execute(runId: number, sub?: SubRunOptions): Promise<void> {
   intakeChanged(runId)
   await advance(runId, entry, engineOptions(ctx, entry), (opts) =>
     driveRun(startRun(run.graph_snapshot), opts)
-  ).catch((err) => console.error('[workflows] falha ao encerrar a run:', err))
+  ).catch((err) => advanceFailed(entry, err))
 }
 
 function pump(): void {
@@ -1797,7 +1808,7 @@ export function resumeLoop(runId: number, action: ResumeAction): void {
   emit({ run_id: runId, status: 'rodando' })
   intakeChanged(runId)
   advance(runId, entry, opts, (o) => resumeRun(state, action, o)).catch((err) =>
-    console.error('[workflows] falha ao encerrar a run:', err)
+    advanceFailed(entry, err)
   )
 }
 
@@ -1863,15 +1874,31 @@ export function initWorkflowRunner(mcpSettled: Promise<void>): void {
   })
 }
 
-/** Na saída e antes de restaurar backup: a fila fica para a próxima abertura. */
-export function shutdownWorkflowRunner(): void {
+/**
+ * Na saída e antes de restaurar backup: a fila fica para a próxima abertura. Resolve quando os
+ * processos mortos fecharam (o fim deles ainda grava no banco), com teto de SHUTDOWN_WAIT_MS.
+ */
+export function shutdownWorkflowRunner(): Promise<void> {
   stopping = true
   if (pruneTimer) clearInterval(pruneTimer)
+  const closed: Promise<void>[] = []
   for (const entry of live.values()) {
     entry.controller.abort()
-    for (const child of entry.procs) killGroup(child, 'SIGKILL')
+    for (const child of entry.procs) {
+      closed.push(new Promise((done) => child.once('close', () => done())))
+      killGroup(child, 'SIGKILL')
+    }
   }
   live.clear()
   removeStepFiles()
   closeInterrupted('cancelada')
+  return new Promise((done) => {
+    const timer = setTimeout(done, SHUTDOWN_WAIT_MS)
+    void Promise.all(closed).then(() =>
+      setImmediate(() => {
+        clearTimeout(timer)
+        done()
+      })
+    )
+  })
 }
