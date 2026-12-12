@@ -396,15 +396,22 @@ function collectKnownStatuses(issues: JiraIssue[]): JiraKnownStatus[] {
   return [...byName.values()]
 }
 
+let importTimer: NodeJS.Timeout | null = null
+
 export function startJiraScheduler(onDue: () => void): () => void {
-  const timer = setInterval(() => {
+  importTimer = setInterval(() => {
     const config = readConfig()
     const minutes = config.autoImportMinutes ?? 0
     if (!minutes || !hasImportSource(config) || !currentConnection(config)) return
     const last = config.lastImportAt ? Date.parse(config.lastImportAt) : 0
     if (Date.now() - last >= minutes * 60_000) onDue()
   }, IMPORT_TICK_MS)
-  return () => clearInterval(timer)
+  return stopJiraScheduler
+}
+
+export function stopJiraScheduler(): void {
+  if (importTimer) clearInterval(importTimer)
+  importTimer = null
 }
 
 let reportBackgroundError: (error: unknown) => void = (error) =>

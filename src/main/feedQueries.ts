@@ -1,6 +1,7 @@
 import { FEED_RETENTION_DAYS, feedAnswerError, isFeedQuestion } from '@shared/feed'
 import type { FeedCounts, FeedItem, FeedListFilters, PublishFeedInput } from '@shared/types'
 import type { SqliteLike, SqliteParam } from './tagQueries'
+import { localDateString } from '@shared/dueState'
 
 export const FEED_DEFAULT_LIMIT = 50
 export const FEED_MAX_LIMIT = 200
@@ -324,5 +325,18 @@ export function syncErrorFeedInput(
     body: message,
     route: `/settings?section=${SETTINGS_SECTION[integration]}`,
     dedupe_key: `sync:${integration}:${now.toISOString().slice(0, 13)}`
+  }
+}
+
+/** Um aviso por dia: o backup automático tenta de hora em hora. */
+export function autoBackupFailedFeedInput(message: string, now = new Date()): PublishFeedInput {
+  return {
+    origin: 'sistema',
+    sub_origin: 'Backup',
+    tone: 'erro',
+    title: 'O backup automático falhou',
+    body: message,
+    route: '/settings?section=backup',
+    dedupe_key: `backup:auto-falhou:${localDateString(now)}`
   }
 }

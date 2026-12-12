@@ -1635,6 +1635,10 @@ function prune(): void {
     const { run_ids } = wq.prunableRuns(db, runsDir())
     for (const id of run_ids) rmSync(join(runsDir(), String(id)), { recursive: true, force: true })
     wq.deleteRuns(db, run_ids)
+    const names = existsSync(runsDir()) ? readdirSync(runsDir()) : []
+    for (const name of wq.orphanRunDirs(db, names)) {
+      rmSync(join(runsDir(), name), { recursive: true, force: true })
+    }
   } catch (err) {
     console.error('[workflows] falha na poda das runs:', err)
   }

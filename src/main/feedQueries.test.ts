@@ -17,7 +17,8 @@ import {
   pruneFeed,
   publishFeedItem,
   sqlTime,
-  syncErrorFeedInput
+  syncErrorFeedInput,
+  autoBackupFailedFeedInput
 } from './feedQueries'
 
 let raw: DatabaseSync
@@ -306,6 +307,22 @@ describe('syncErrorFeedInput', () => {
     expect(
       publishFeedItem(db, syncErrorFeedInput('Notion', 'x', new Date('2026-12-09T11:00:00Z')))
     ).not.toBeNull()
+  })
+})
+
+describe('autoBackupFailedFeedInput', () => {
+  it('[CORE-19] avisa a falha do backup automático uma vez por dia local', () => {
+    const at = (h: number, day = 9): PublishFeedInput =>
+      autoBackupFailedFeedInput('pasta desmontada', new Date(2026, 11, day, h, 30))
+    expect(at(1)).toMatchObject({
+      origin: 'sistema',
+      tone: 'erro',
+      body: 'pasta desmontada',
+      route: '/settings?section=backup'
+    })
+    expect(publishFeedItem(db, at(1))).not.toBeNull()
+    for (let h = 2; h < 24; h++) expect(publishFeedItem(db, at(h))).toBeNull()
+    expect(publishFeedItem(db, at(0, 10))).not.toBeNull()
   })
 })
 

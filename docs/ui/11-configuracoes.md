@@ -186,11 +186,15 @@ tarefas." ou "A aba Arquivos saiu das tarefas.".
 - Card **Backups nesta pasta**: `Table` do mais recente para o mais antigo (criado em, tarefas,
   projetos, tamanho, **Restaurar**). **Restaurar de outra pasta…** no cabeçalho do card aceita
   qualquer pasta com `ticktask.db`.
-- Restaurar sempre passa por `backup:inspect` (abre o banco só leitura e roda `integrity_check`) e
-  por um `modal.confirm` com as contagens, dizendo o que acontece (dados atuais para pre-restore,
-  reinício) e o que não volta (conexão com o Google). Confirmado, o main para o MCP e o agendador,
-  fecha o banco, move os dados atuais para `userData/pre-restore-<carimbo>/`, copia o snapshot e
-  reinicia com `app.relaunch()` (sem `--hidden`). Se a cópia falhar, os dados antigos voltam.
+- Restaurar sempre passa por `backup:inspect` (abre o banco só leitura, roda `integrity_check` e
+  confere o sha256 de cada arquivo do `MANIFEST.txt`; o erro vai por `message.error` e diz os
+  arquivos; sem `MANIFEST.txt`, o título do confirm vira "Este backup não tem verificação de
+  integridade. Restaurar mesmo assim?" e o botão, "Restaurar mesmo assim") e por um `modal.confirm` com as contagens, dizendo o que acontece (dados atuais para
+  pre-restore, reinício) e o que não volta (conexão com o Google). Confirmado, o main copia e
+  confere o snapshot em `userData/restore-staging/`, para MCP, agendadores, terminais e ditado,
+  fecha o banco, troca os itens por `rename` (os atuais para `userData/pre-restore-<carimbo>/`,
+  só as 3 mais recentes ficam) e reinicia com `app.relaunch()` (sem `--hidden`). Se a troca
+  falhar, os dados antigos voltam.
 - `Alert`s: o que vai no backup e o aviso de que ele contém a API Key do Notion e o token do MCP.
 - O token do Google não entra: ele é cifrado pelo keyring do sistema e não abre em outra máquina.
 - O mesmo formato é lido e gerado por `scripts/ticktask-backup.sh` (`backup`, `list`,
