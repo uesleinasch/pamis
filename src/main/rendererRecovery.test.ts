@@ -3,6 +3,7 @@ import {
   MAX_RELOADS_IN_WINDOW,
   RELOAD_WINDOW_MS,
   recentReloads,
+  rendererGaveUpNotice,
   shouldReloadRenderer
 } from './rendererRecovery'
 
@@ -30,5 +31,15 @@ describe('recuperação do renderer', () => {
     const old = Array.from({ length: MAX_RELOADS_IN_WINDOW }, () => now - RELOAD_WINDOW_MS)
     expect(recentReloads(old, now)).toEqual([])
     expect(shouldReloadRenderer('crashed', old, now)).toBe(true)
+  })
+
+  it('desistir vira aviso de erro no Feed, sem aviso em saída limpa', () => {
+    expect(rendererGaveUpNotice('principal', 'clean-exit')).toBeNull()
+    const crashed = rendererGaveUpNotice('principal', 'crashed')
+    expect(crashed).toMatchObject({ origin: 'sistema', tone: 'erro' })
+    expect(crashed?.title).toMatch(/^A janela principal parou/)
+    expect(crashed?.body).toContain(`${MAX_RELOADS_IN_WINDOW + 1} vezes`)
+    expect(rendererGaveUpNotice('float', 'launch-failed')?.body).toContain('launch-failed')
+    expect(rendererGaveUpNotice('float', 'crashed')?.title).toMatch(/^O timer flutuante/)
   })
 })

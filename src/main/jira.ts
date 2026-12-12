@@ -1,6 +1,6 @@
 import { app, safeStorage } from 'electron'
 import { createHash } from 'node:crypto'
-import fs from 'node:fs'
+import { readJsonConfig, writeJsonAtomic } from './jsonConfigFile'
 import path from 'node:path'
 import type {
   JiraCredentialsInput,
@@ -93,16 +93,12 @@ interface StoredConfig {
 const configPath = (): string => path.join(app.getPath('userData'), 'jira-config.json')
 
 function readConfig(): StoredConfig {
-  try {
-    return JSON.parse(fs.readFileSync(configPath(), 'utf-8')) as StoredConfig
-  } catch {
-    return {}
-  }
+  return readJsonConfig<StoredConfig>(configPath())
 }
 
 function updateConfig(patch: Partial<StoredConfig>): StoredConfig {
   const next = { ...readConfig(), ...patch }
-  fs.writeFileSync(configPath(), JSON.stringify(next, null, 2))
+  writeJsonAtomic(configPath(), next)
   return next
 }
 

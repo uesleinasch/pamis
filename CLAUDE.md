@@ -186,18 +186,24 @@ renderer (React)  →  preload (window.api)  →  main (ipcMain.handle)  →  da
 
 - **src/main/** — Node side. `index.ts` (windows, lifecycle, ~130 `ipcMain.handle` registrations in `setupIpcHandlers()`, global shortcut, PDF export via `webContents.printToPDF`). `database.ts` owns the schema + every query as an exported function. `notion.ts` is the Notion client/sync. Around it sit the pure/leaf modules: `taskQuery.ts` (WHERE/ORDER builder), `tagQueries.ts` (tag CRUD/merge over an injected `SqliteLike`), `shared/notesMarkdown.ts` and `shared/markdownToProsemirror.ts` (ProseMirror JSON ↔ Markdown, also used by the renderer for agent and skill text), `notionBlocks.ts` (ProseMirror → Notion blocks), `notionFileUpload.ts` (image upload to Notion), `notesAssets.ts` (local image store + `ticktask-asset://` protocol), `localExport.ts` (task → Markdown file with YAML frontmatter + copied assets).
 - **src/preload/index.ts** — exposes a single `api` object on `window.api` via `contextBridge` (and `@electron-toolkit/preload`'s `electron`). Every method is a thin `ipcRenderer.invoke('domain:action', …)` wrapper. `index.d.ts` types `window.api` for the renderer.
-- **src/renderer/src/** — React 19 app. `main.tsx` → `App.tsx` (uses **`HashRouter`** — required because Electron loads the renderer over `file://`). Pages in `pages/`, reusable components in `components/` (antd is the component base; own pieces such as `chips/` and `shell/` sit on its tokens), data-fetching logic in `hooks/` (one hook per domain: `useTasks`, `useProjects`, `useLabels`, `useCalendar`, `useWeeklyReview`, `useTaskDetail`, `useTimer`, `useNotification`, plus the UI-only `useLoadMoreSentinel` — IntersectionObserver that asks `useTasks` for the next SQL page — and `usePersistedState` for view preferences), Zustand `stores/timerStore.ts` for the live timer.
+- **src/renderer/src/** — React 19 app. `main.tsx` → `App.tsx` (uses **`HashRouter`** — required because Electron loads the renderer over `file://`). Pages in `pages/`, reusable components in `components/` (antd is the component base; own pieces such as `chips/` and `shell/` sit on its tokens), data-fetching logic in `hooks/` (one hook per domain: `useTasks`, `useProjects`, `useLabels`, `useCalendar`, `useWeeklyReview`, `useTaskDetail`, `useNotification`, plus the UI-only `useLoadMoreSentinel` — IntersectionObserver that asks `useTasks` for the next SQL page — and `usePersistedState` for view preferences), Zustand `stores/timerStore.ts` for the live timer.
 - **src/shared/types.ts** — the single source of truth for domain types (`Task`, `Project`, `Context`, `Area`, `Goal`, `TimeBlock`, `WeeklyReview`, the `Create*/Update*Input` variants, and the status/category/energy unions). Imported by all three contexts.
 
 ### IPC conventions
 
 - Channels are named `domain:action` — e.g. `task:create`, `project:getTasks`, `schedule:getWeekly`, `notion:syncAllTasks`, `timeBlock:getForMonth`, `stats:period`. Adding a backend capability almost always means adding a matching channel in all three places.
-- Renderer→main is request/response via `invoke`/`handle`. Main→renderer pushes are **events** sent with `webContents.send`: `tasks:refresh`, `float:update`, `float:clear`, `timer:stopped`, `task:unblocked`, and `notion:syncStart`/`syncSuccess`/`syncError`. The renderer subscribes via `window.api.on*` listeners (e.g. the shell's `StatusBar`, which turns the Notion/Jira/Google sync events into per-integration state, and the float timer).
+- Renderer→main is request/response via `invoke`/`handle`. Main→renderer pushes are **events** sent with `webContents.send`: `tasks:refresh`, `float:update`, `float:clear`, `timer:stopped`, `task:unblocked`, and `notion:syncStart`/`syncSuccess`/`syncError` (`onNotionSync`). The renderer subscribes via `window.api.on*` listeners, each returning its own canceller (a function that crosses the `contextBridge` arrives as a new proxy, so `removeListener` by identity never matches) (e.g. the shell's `StatusBar`, which turns the Notion/Jira/Google sync events into per-integration state, and the float timer).
+- Every channel of `index.ts` is registered through `handle`, which validates the arguments with
+  the zod tuple of `IPC_ARGS` (`ipcSchemas.ts`) before the listener runs; a channel without schema
+  throws. `ipcSchemas.test.ts` fails when a channel has no schema (or a schema has no channel) and
+  when the preload sends more arguments than the tuple. Objects are `z.looseObject`: the known
+  fields are typed and the unknown ones pass (the queries pick their own columns). The other IPC
+  modules (`workflowIpc`, `filesIpc`, `gitIpc`, `notebookIpc`) validate on their own.
 - Task mutation handlers in `index.ts` call `autoSyncToNotion(...)` after the DB write when Notion auto-sync is enabled — keep that side effect in mind when touching task handlers.
 
 ### Adding a feature (the cross-cutting path)
 
-A typical new capability touches, in order: `src/shared/types.ts` → a query fn in `src/main/database.ts` → an `ipcMain.handle('domain:action', …)` in `src/main/index.ts` (inside `setupIpcHandlers`) → a wrapper in `src/preload/index.ts` **and** its type in `index.d.ts` → a hook in `src/renderer/src/hooks/` → page/component + (if a new screen) a `<Route>` in `App.tsx`.
+A typical new capability touches, in order: `src/shared/types.ts` → a query fn in `src/main/database.ts` → a `handle('domain:action', …)` in `src/main/index.ts` (inside `setupIpcHandlers`) plus its argument schema in `src/main/ipcSchemas.ts` → a wrapper in `src/preload/index.ts` **and** its type in `index.d.ts` → a hook in `src/renderer/src/hooks/` → page/component + (if a new screen) a `<Route>` in `App.tsx`.
 
 A **new screen** needs two more touches: its `<Route>` nested under `<AppShell>` in `App.tsx`
 (`/float` and `/quick-capture` stay outside the shell), and an entry in
@@ -481,7 +487,7 @@ ligado por `WorkflowPrefs.showFilesTab` (padrão `true`, Configurações → Arq
 
 ## Notion sync (src/main/notion.ts)
 
-Config (API key, target page/database id, auto-sync flag) is persisted to `app.getPath('userData')/notion-config.json`, not the DB. On first sync the app provisions a "GTD APP" Notion database and maps local task fields to Notion properties (names are Portuguese: Nome, Status, etc.), translating the local status union to Notion status options. Sync progress is surfaced to the UI through the `notion:sync*` events above.
+Config (API key, target page/database id, auto-sync flag) is persisted to `app.getPath('userData')/notion-config.json`, not the DB. A chave vai cifrada com `safeStorage` (`keyEncrypted: true`, `secretSeal.ts`); a config antiga em texto puro é cifrada na primeira leitura, sem perder a chave. Chave que não abre (backup de outra máquina, chaveiro trocado) lê como vazia, avisa uma vez no Feed (integração) e não é apagada por um save sem chave: o arquivo fica no backup pelos ids do banco "GTD APP" e das páginas, e o usuário só informa a chave de novo. On first sync the app provisions a "GTD APP" Notion database and maps local task fields to Notion properties (names are Portuguese: Nome, Status, etc.), translating the local status union to Notion status options. Sync progress is surfaced to the UI through the `notion:sync*` events above.
 
 ## Google Calendar sync
 
@@ -593,7 +599,9 @@ compartilhado com `scripts/ticktask-backup.sh`, que faz backup e restauração s
 nomes ou rótulos do manifest exige mudar os dois. Sem `TICKTASK_DATA_DIR`, o script escolhe a
 pasta pela mesma regra do app (`~/.config/ticktask` com `ticktask.db`, senão `~/.config/pamis`,
 também numa restauração sem nenhuma das duas). `gcal-config.json` fica de fora de propósito: o
-token é cifrado com `safeStorage` e não abre em outra máquina.
+token é cifrado com `safeStorage` e não abre em outra máquina. `notion-config.json` entra (os ids do banco
+e das páginas valem em qualquer máquina), mas a chave também é cifrada: restaurado em outra máquina, o
+Notion pede a chave de novo (ver "Notion sync").
 
 Restaurar pelo app (`backupFiles.ts`, sem electron, testado com pasta real): `backup:inspect`
 confere o `integrity_check` e o sha256 de cada arquivo do `MANIFEST.txt` (`verifySnapshot`;
@@ -848,7 +856,7 @@ text sent to the client on `initialize` with the task movement rules. See
 
 O servidor se chama `pamis`. O cliente é registrado pela ponte stdio (`src/mcp-bridge/`, copiada para
 `userData/mcp-bridge.js`), que lê porta e token do `mcp-config.json` da própria pasta (o
-userData, seja `ticktask`, `pamis` ou dev) a cada chamada e abre o app quando ele está fechado; o comando sai de `registrationCommand` em `mcpRegistration.ts`. Esse
+userData, seja `ticktask`, `pamis` ou dev) a cada chamada e abre o app quando ele está fechado. Enquanto espera uma resposta, a ponte sonda o app (`GET /ping` a cada 10 s, `LIVENESS` em `connection.ts`): app que aceita a conexão mas não responde (travado, `SIGSTOP`) vira erro JSON-RPC em vez de prender o cliente, sem repetir a chamada; o comando sai de `registrationCommand` em `mcpRegistration.ts`. Esse
 módulo (puro, executor injetado) também detecta os registros antigos `crafytask`/`ticktask` com
 `claude mcp get` e migra (adiciona `pamis` antes de remover o antigo), pelo IPC
 `mcp:legacyRegistration`/`mcp:migrateRegistration`; Configurações → Servidor MCP e o
@@ -930,7 +938,14 @@ isola regiões — raiz em `main.tsx`, rota atual em `App.tsx` com reset por `pa
 assíncrono (IPC) chega ao boundary por `useErrorBoundary().showBoundary`. `createRoot` manda todo
 erro ao main (`app:logRendererError`). `rendererGuard.ts` recarrega a janela cujo renderer morreu
 (até 3 vezes por minuto, regra em `rendererRecovery.ts`), oferece recarregar quando ela trava e
-avisa o renderer (`app:rendererRecovered`).
+avisa o renderer (`app:rendererRecovered`). Quando desiste (a quarta queda em um minuto, ou motivo
+que não recarrega), publica um aviso de erro no Feed (origem `sistema`, `rendererGaveUpNotice`) e
+abre um diálogo com Recarregar. O float escondido espera `did-finish-load` (o `ready-to-show` só
+dispara na primeira pintura, não depois de um reload). Configs JSON das integrações (`jira-`,
+`gcal-`, `notion-config.json`) gravam por troca atômica e arquivo inválido vira `.corrupt-*` em vez
+de ser sobrescrito (`jsonConfigFile.ts`); as chamadas REST do Jira e do Google têm tempo limite de
+30 s (`REQUEST_TIMEOUT_MS`). Rota desconhecida cai em `NotFoundPage`; o terminal tem
+`RegionBoundary` próprio; `error`/`unhandledrejection` globais vão para `app:logRendererError`.
 
 All three windows load the **same renderer bundle**, so anything that runs at module scope runs
 three times. `stores/timerWindow.ts` (`shouldBootstrapTimerStore`) is the guard: the auxiliary

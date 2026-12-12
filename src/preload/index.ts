@@ -709,24 +709,20 @@ const api = {
     ipcRenderer.invoke('goal:update', id, data),
   deleteGoal: (id: number): Promise<void> => ipcRenderer.invoke('goal:delete', id),
 
-  // Sync notification events
-  onSyncStart: (callback: (event: unknown, taskName?: string) => void): void => {
-    ipcRenderer.on('notion:syncStart', callback)
-  },
-  offSyncStart: (callback: (event: unknown, taskName?: string) => void): void => {
-    ipcRenderer.removeListener('notion:syncStart', callback)
-  },
-  onSyncSuccess: (callback: (event: unknown, taskName?: string) => void): void => {
-    ipcRenderer.on('notion:syncSuccess', callback)
-  },
-  offSyncSuccess: (callback: (event: unknown, taskName?: string) => void): void => {
-    ipcRenderer.removeListener('notion:syncSuccess', callback)
-  },
-  onSyncError: (callback: (event: unknown, error?: string) => void): void => {
-    ipcRenderer.on('notion:syncError', callback)
-  },
-  offSyncError: (callback: (event: unknown, error?: string) => void): void => {
-    ipcRenderer.removeListener('notion:syncError', callback)
+  onNotionSync: (
+    callback: (status: 'syncing' | 'success' | 'error', detail?: string) => void
+  ): (() => void) => {
+    const start = (_: unknown, detail?: string): void => callback('syncing', detail)
+    const success = (_: unknown, detail?: string): void => callback('success', detail)
+    const error = (_: unknown, detail?: string): void => callback('error', detail)
+    ipcRenderer.on('notion:syncStart', start)
+    ipcRenderer.on('notion:syncSuccess', success)
+    ipcRenderer.on('notion:syncError', error)
+    return () => {
+      ipcRenderer.removeListener('notion:syncStart', start)
+      ipcRenderer.removeListener('notion:syncSuccess', success)
+      ipcRenderer.removeListener('notion:syncError', error)
+    }
   },
 
   // ===================== INICIALIZAÇÃO =====================

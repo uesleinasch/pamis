@@ -1,13 +1,30 @@
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { APIErrorCode, APIResponseError } from '@notionhq/client'
 import type { Task } from '@shared/types'
 
-const h = vi.hoisted(() => ({ dir: '', client: null as unknown, publishFeed: vi.fn() }))
+const h = vi.hoisted(() => ({
+  dir: '',
+  client: null as unknown,
+  publishFeed: vi.fn(),
+  machine: 'm1',
+  keychain: true
+}))
 
-vi.mock('electron', () => ({ app: { getPath: () => h.dir, isPackaged: true } }))
+vi.mock('electron', () => ({
+  app: { getPath: () => h.dir, isPackaged: true },
+  safeStorage: {
+    isEncryptionAvailable: () => h.keychain,
+    encryptString: (plain: string) => Buffer.from(`${h.machine}:${plain}`),
+    decryptString: (sealed: Buffer) => {
+      const [machine, plain] = sealed.toString().split(':')
+      if (machine !== h.machine) throw new Error('Error while decrypting the ciphertext')
+      return plain
+    }
+  }
+}))
 vi.mock('@notionhq/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@notionhq/client')>()),
   Client: function Client() {
@@ -114,6 +131,8 @@ beforeEach(() => {
   fake = new FakeNotion()
   h.client = fake.client
   h.publishFeed.mockClear()
+  h.machine = 'm1'
+  h.keychain = true
   notion.saveNotionConfig({ apiKey: 'secret', databaseId: 'db-1', autoSync: true })
 })
 
@@ -296,5 +315,53 @@ describe('banco GTD APP e conexão', () => {
     expect(notion.getNotionConfig()).toBeNull()
     expect(() => notion.getNotionClient()).toThrow('Notion não está configurado')
     await expect(notion.syncTaskToNotion(task(30))).rejects.toThrow('Notion não está configurado')
+  })
+})
+
+describe('[APP-24] chave do Notion no disco', () => {
+  const stored = (): Record<string, unknown> =>
+    JSON.parse(readFileSync(join(h.dir, 'notion-config.json'), 'utf8'))
+
+  it('grava a chave cifrada pelo chaveiro do sistema', () => {
+    expect(stored()).toMatchObject({ keyEncrypted: true, databaseId: 'db-1' })
+    expect(JSON.stringify(stored())).not.toContain('secret')
+    expect(notion.loadNotionConfig()).toMatchObject({ apiKey: 'secret', databaseId: 'db-1' })
+  })
+
+  it('migra a config antiga em texto puro sem perder a chave', () => {
+    writeFileSync(
+      join(h.dir, 'notion-config.json'),
+      JSON.stringify({ apiKey: 'secret_antigo', databaseId: 'db-9', autoSync: true })
+    )
+    expect(notion.loadNotionConfig()).toMatchObject({ apiKey: 'secret_antigo', databaseId: 'db-9' })
+    expect(stored().keyEncrypted).toBe(true)
+    expect(JSON.stringify(stored())).not.toContain('secret_antigo')
+    expect(notion.loadNotionConfig()?.apiKey).toBe('secret_antigo')
+  })
+
+  it('sem chaveiro a chave fica como estava, sem cifrar', () => {
+    h.keychain = false
+    notion.saveNotionConfig({ apiKey: 'secret_sem', autoSync: false })
+    expect(stored()).toMatchObject({ apiKey: 'secret_sem', keyEncrypted: false })
+    expect(notion.loadNotionConfig()?.apiKey).toBe('secret_sem')
+  })
+
+  it('chave de outra máquina avisa uma vez, guarda os ids e não apaga a chave cifrada', () => {
+    const sealed = stored().apiKey
+    h.machine = 'm2'
+    const opened = notion.loadNotionConfig()
+    expect(opened).toMatchObject({ apiKey: '', databaseId: 'db-1' })
+    expect(() => notion.getNotionClient()).toThrow('Notion não está configurado')
+    notion.loadNotionConfig()
+    expect(h.publishFeed).toHaveBeenCalledTimes(1)
+    expect(h.publishFeed.mock.calls[0][0]).toMatchObject({
+      origin: 'integracao',
+      title: 'A chave do Notion não abre nesta máquina'
+    })
+
+    notion.saveNotionConfig({ ...opened!, lastSync: 'agora' })
+    expect(stored()).toMatchObject({ apiKey: sealed, keyEncrypted: true, lastSync: 'agora' })
+    h.machine = 'm1'
+    expect(notion.loadNotionConfig()?.apiKey).toBe('secret')
   })
 })

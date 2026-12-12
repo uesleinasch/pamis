@@ -75,19 +75,12 @@ export function useIntegrationStatus(pathname: string): {
       setSnapshot((prev) => ({ ...prev, [key]: applySyncEvent(prev[key], status, detail, at) }))
     }
 
-    const onStart = (_: unknown, taskName?: string): void => update('notion', 'syncing', taskName)
-    const onSuccess = (_: unknown, taskName?: string): void => update('notion', 'success', taskName)
-    const onError = (_: unknown, error?: string): void => update('notion', 'error', error)
-    window.api.onSyncStart?.(onStart)
-    window.api.onSyncSuccess?.(onSuccess)
-    window.api.onSyncError?.(onError)
+    const offNotion = window.api.onNotionSync((status, detail) => update('notion', status, detail))
     const offJira = window.api.onJiraSync((status, detail) => update('jira', status, detail))
     const offGoogle = window.api.onGcalSync((status, detail) => update('google', status, detail))
 
     return () => {
-      window.api.offSyncStart?.(onStart)
-      window.api.offSyncSuccess?.(onSuccess)
-      window.api.offSyncError?.(onError)
+      offNotion()
       offJira()
       offGoogle()
     }

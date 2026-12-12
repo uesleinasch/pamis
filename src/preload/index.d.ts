@@ -441,6 +441,9 @@ interface API {
   onJiraSync: (
     callback: (status: 'syncing' | 'success' | 'error', detail?: string) => void
   ) => () => void
+  onNotionSync: (
+    callback: (status: 'syncing' | 'success' | 'error', detail?: string) => void
+  ) => () => void
   gcalGetStatus: () => Promise<GcalStatus>
   gcalSaveCredentials: (clientId: string, clientSecret: string) => Promise<GcalStatus>
   gcalConnect: (permission?: GooglePermission, mode?: GoogleClientMode) => Promise<GcalStatus>
@@ -480,14 +483,6 @@ interface API {
   listGoals: (areaId?: number) => Promise<Goal[]>
   updateGoal: (id: number, data: UpdateGoalInput) => Promise<void>
   deleteGoal: (id: number) => Promise<void>
-
-  // Sync notification events
-  onSyncStart?: (callback: (event: unknown, taskName?: string) => void) => void
-  offSyncStart?: (callback: (event: unknown, taskName?: string) => void) => void
-  onSyncSuccess?: (callback: (event: unknown, taskName?: string) => void) => void
-  offSyncSuccess?: (callback: (event: unknown, taskName?: string) => void) => void
-  onSyncError?: (callback: (event: unknown, error?: string) => void) => void
-  offSyncError?: (callback: (event: unknown, error?: string) => void) => void
 
   // Inicialização
   appGetVersion: () => Promise<string>

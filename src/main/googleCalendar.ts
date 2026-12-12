@@ -1,5 +1,5 @@
 import { app, safeStorage, shell } from 'electron'
-import fs from 'node:fs'
+import { readJsonConfig, writeJsonAtomic } from './jsonConfigFile'
 import http from 'node:http'
 import path from 'node:path'
 import { randomBytes } from 'node:crypto'
@@ -51,15 +51,11 @@ let accessToken: { token: string; expiresAt: number } | null = null
 const googleFetch = e2eFetch('PAMIS_E2E_GOOGLE_URL')
 
 function readConfig(): StoredConfig {
-  try {
-    return JSON.parse(fs.readFileSync(configPath(), 'utf-8')) as StoredConfig
-  } catch {
-    return {}
-  }
+  return readJsonConfig<StoredConfig>(configPath())
 }
 
 function writeConfig(config: StoredConfig): void {
-  fs.writeFileSync(configPath(), JSON.stringify(config, null, 2))
+  writeJsonAtomic(configPath(), config)
 }
 
 function updateConfig(patch: Partial<StoredConfig>): StoredConfig {

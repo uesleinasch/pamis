@@ -251,7 +251,8 @@ O app traz o próprio cliente OAuth, embutido no build da release a partir dos s
   `/rest/api/3/search/jql` e cobre projetos sem board na API Agile (Jira Work Management). Mais de
   1000 issues numa consulta falha a importação com aviso.
 - **Importar agora**: traz as issues atribuídas a você nos boards marcados (abertas, ou concluídas
-  nos últimos 30 dias) e as das consultas JQL, e mostra a contagem. Fica desligado sem board e sem
+  nos últimos 30 dias) e as das consultas JQL, e mostra a contagem. Falha vira `message.error` com o motivo; com outra
+  importação rodando, `message.info` "Já há uma importação do Jira em andamento.". Fica desligado sem board e sem
   consulta. Issue já concluída não vira task nova. Em
   re-importação atualiza nome e link; o prazo só quando a issue tem um (prazo local não é apagado).
 - **Status separados**: a task guarda o status do Jira em `tasks.jira_status`, à parte do status
