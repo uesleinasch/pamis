@@ -169,6 +169,12 @@ describe('listFeedItems e feedCounts', () => {
     expect(listFeedItems(db, { from: '2026-12-02T00:00:00.000Z' }).map((i) => i.id)).toEqual([3, 2])
   })
 
+  it('filtra pelas execuções da árvore', () => {
+    const linked = publishFeedItem(db, { origin: 'workflow', title: 'Da run', run_id: 66 })
+    expect(listFeedItems(db, { run_ids: [66, 67] }).map((i) => i.id)).toEqual([linked.id])
+    expect(listFeedItems(db, { run_ids: [] })).toEqual([])
+  })
+
   it('pagina com limit e offset', () => {
     expect(listFeedItems(db, { limit: 1, offset: 1 }).map((i) => i.id)).toEqual([2])
   })

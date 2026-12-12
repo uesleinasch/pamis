@@ -1239,6 +1239,7 @@ export interface WorkflowRunFilters {
   task_id?: number
   intake_id?: number
   parent_run_id?: number
+  ids?: number[]
   status?: WorkflowRunStatus[]
   limit?: number
   offset?: number
@@ -1584,6 +1585,7 @@ export interface FeedListFilters {
   state?: FeedState
   unread?: boolean
   run_id?: number
+  run_ids?: number[]
   search?: string
   from?: string
   to?: string

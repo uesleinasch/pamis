@@ -633,7 +633,8 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
 - **Filas.** No máximo 2 execuções rodando no app (`MAX_CONCURRENT_RUNS`), uma por time e uma por
   workflow fora de time (`runsToStart`); execução pausada segura a vez do time, não a vaga, e só
   retoma com vaga (`resumeRefusal`; encerrar sempre pode). Sub-execução (disparada por um passo) não
-  passa pela fila; o limite de delegações conta a árvore da execução raiz (`countDelegations`).
+  passa pela fila; o limite de delegações conta a árvore da execução raiz (`countDelegations`), e
+  cada sub-execução de `run_workflow` conta como uma delegação; passou, a chamada é recusada.
   Cancelar a fila (`cancelTeamQueue`) segue o recebimento por `followQueueCancel`. Tarefa entregue ao time (`assignTeam`, único caminho
   de `tasks.team_id`; tarefa bloqueada é recusada com `BLOCKED_FOR_TEAM`) põe os workflows de entrada
   na fila, em cadeia (`{{entrada}}` = saída da anterior) ou cada um sozinho, e move a tarefa por
@@ -681,7 +682,10 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   em memória, gravado no `--mcp-config` do passo e revogado (arquivo apagado) quando ele termina.
   Com ele o MCP vê `caller.kind === 'step'`: libera `my_team`/`delegate_to_member`, limita
   `run_workflow` aos workflows do membro, esconde as tools de escrita do catálogo e recusa as
-  destrutivas, a troca de time e qualquer `confirm_token` (`mcp/stepPolicy.ts`).
+  destrutivas, a troca de time, `integrations`, marcar o Feed e qualquer `confirm_token`
+  (`mcp/stepPolicy.ts`). O passo só vê a árvore da execução raiz dele (`runTreeIds`): a run, as
+  sub-runs e os itens do Feed ligados a elas (`workflow_runs` list/get, `feed` list/get/wait);
+  pergunta pelo `feed` (`confirmar`/`texto`) só no modo iterativo, como o `ask_user`.
 - **Permissão de ferramenta.** Passo restrito (e com o MCP ligado) roda com
   `--permission-prompt-tool mcp__pamis__ask_permission` (`mcp/tools/permission.ts`, só com token
   de passo): ferramenta fora do `--allowedTools` vira item `permissao` no Feed por `askPermission`
@@ -715,13 +719,19 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   nunca prefixo; `*` do comando fica na regra como o curinga do Claude Code).
 - **Poda de 7 dias.** `prune()` roda ao iniciar o runner e a cada 24 h: apaga execuções encerradas
   há mais de `RUN_RETENTION_DAYS` e os logs delas (`userData/workflow-runs/<run>/<passo>.jsonl`),
-  com o plugin de skills de cada execução (`<run>/plugin`, `skillPluginDir`), e as pastas de
+  com o plugin de skills de cada passo (`<run>/<passo>.plugin`, `skillPluginDir`, apagado também no
+  fim do passo), e as pastas de
   `workflow-runs/` sem run no banco (`orphanRunDirs`: depois de restaurar um backup, a run nova
-  reusaria o id e o log da antiga). Nada disso entra no backup.
+  reusaria o id e o log da antiga). Nada disso entra no backup. Na abertura e na saída do runner,
+  `removeStepFiles` tira de `workflow-runs/<run>/` tudo o que não é log (`stepLeftovers`): token,
+  `--mcp-config`, agentes e plugin de passos que não acabaram pelo caminho normal. Ao fim normal do
+  passo, o grupo de processos dele recebe SIGTERM e, depois da folga, SIGKILL (`endGroup`): o que o
+  passo deixou em segundo plano não sobrevive.
 - **Colunas locais.** `tasks.team_id`, `tasks.workflow_id` e tudo das tabelas de workflow/time não
   vão ao Notion nem ao Jira.
 - **Exclusão.** Workflow com execução ativa é recusado (apagar leva as execuções e os logs); time
-  com tarefas, workflows ou execução ativa é recusado; membro usado em nó é recusado e apagar membro
+  com tarefas, workflows ou execução ativa é recusado; membro usado em nó, ou de time com execução
+  ativa (também pelo organograma, `saveOrg`), é recusado e apagar membro
   passa os subordinados ao chefe; agente usado por membro ou nó e skill em uso são recusados.
   Apagar tarefa (IPC `task:delete`/`bulkDelete`/`deleteArchivedBefore` e `delete_tasks` do MCP)
   passa antes por `cancelRunsOfTasks` (workflowService), com as subtarefas: as execuções ativas
@@ -748,6 +758,10 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   (runner) falha a execução antes de lançar o processo por `runDirRefusal`: pasta explícita
   protegida (ver "Pasta protegida") em qualquer permissão, e o fallback home só com permissão
   `total` (restrito na home segue rodando, porque os workflows sem pasta dependem disso).
+- **Retrato da execução.** Ao começar, a run grava em `workflow_runs.settings_snapshot` o workflow,
+  o time e os membros que usou (`saveRunSettings`). A retomada (resposta no Feed, `continueRun`)
+  usa esse retrato e a pasta gravada, não o que mudou depois (`runSettingsFor`); só as regras de
+  "Sempre permitir" (`allowed_tools`) valem as de agora.
 - **Agentes do Claude Code no membro.** O membro aponta para `agents` com `source = 'claude'` e
   `external_name`, criado ou reaproveitado ao escolher na descoberta (`claudeDiscovery.ts`:
   `~/.claude`, plugins e `<pasta>/.claude` dos projetos ativos). O Claude Code roda sem o agente

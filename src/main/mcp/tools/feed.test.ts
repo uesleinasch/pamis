@@ -23,7 +23,8 @@ vi.mock('../../feedQueries', () => ({
 }))
 vi.mock('../../workflowQueries', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../workflowQueries')>()),
-  getRun: () => ({ workflow_id: 4 })
+  getRun: () => ({ workflow_id: 4 }),
+  runTreeIds: () => [3, 4]
 }))
 vi.mock('../../feedService', () => ({
   publishFeed: vi.fn((input) => ({ id: 10, ...input })),
@@ -134,6 +135,30 @@ describe('feed list e mark', () => {
   it('marca ids como não lidos sem confirmação', async () => {
     await feedTool()({ action: 'mark', ids: [1, 2], read: false })
     expect(feed.markFeed).toHaveBeenCalledWith([1, 2], false)
+  })
+})
+
+describe('feed pelo passo', () => {
+  it('lista e lê só o que é da árvore da execução dele', async () => {
+    await feedTool(step)({ action: 'list', state: 'aguardando' })
+    expect(feed.listFeed).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'aguardando', run_ids: [3, 4] })
+    )
+
+    vi.mocked(feed.getFeedItem).mockReturnValue(question({ run_id: 7 }))
+    expect(body(await feedTool(step)({ action: 'get', id: 8 })).code).toBe('forbidden')
+    vi.mocked(feed.getFeedItem).mockReturnValue(question({ run_id: null }))
+    expect(body(await feedTool(step)({ action: 'get', id: 8 })).code).toBe('forbidden')
+    vi.mocked(feed.getFeedItem).mockReturnValue(question({ run_id: 4 }))
+    expect(body(await feedTool(step)({ action: 'get', id: 8 })).item).toMatchObject({ id: 8 })
+  })
+
+  it('o usuário lista pela execução sem limite de árvore', async () => {
+    await feedTool()({ action: 'list', run_id: 7 })
+    expect(feed.listFeed).toHaveBeenCalledWith(
+      expect.not.objectContaining({ run_ids: expect.anything() })
+    )
+    expect(feed.listFeed).toHaveBeenCalledWith(expect.objectContaining({ run_id: 7 }))
   })
 })
 

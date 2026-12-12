@@ -9,6 +9,7 @@ import {
   closeRuns,
   closeWaitingSteps,
   countDelegations,
+  runTreeIds,
   recordRefusedDelegation,
   createAgent,
   createRun,
@@ -30,6 +31,8 @@ import {
   listClaudeProjectDirs,
   listRuns,
   readEngineState,
+  readRunSettings,
+  saveRunSettings,
   saveEngineState,
   listRunSteps,
   liveStepProcesses,
@@ -444,6 +447,14 @@ describe('runs', () => {
     expect(() => updateRun(db, run.id, { status: 'rodando' })).toThrow(/ok para rodando/)
   })
 
+  it('guarda o retrato de workflow, time e membros da execução', () => {
+    const wf = createWorkflow(db, { name: 'W' })
+    const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    expect(readRunSettings(db, run.id)).toBeNull()
+    saveRunSettings(db, run.id, { workflow: wf, team: null, members: [] })
+    expect(readRunSettings(db, run.id)).toEqual({ workflow: wf, team: null, members: [] })
+  })
+
   it('aguardando guarda o estado do motor até sair dele; o passo volta a rodar', () => {
     const wf = createWorkflow(db, { name: 'W' })
     const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
@@ -513,7 +524,7 @@ describe('runs', () => {
     expect(countDelegations(db, run.id)).toBe(2)
   })
 
-  it('conta as delegações da execução raiz e das sub-runs dela, de qualquer nível', () => {
+  it('conta as delegações e as sub-runs da execução raiz, de qualquer nível', () => {
     const wf = createWorkflow(db, { name: 'W' })
     const root = createRun(db, { workflow_id: wf.id, origin: 'manual' })
     const step = createRunStep(db, { run_id: root.id, node_id: 'n1', node_type: 'membro' })
@@ -526,9 +537,20 @@ describe('runs', () => {
     const unrelated = createRun(db, { workflow_id: wf.id, origin: 'manual' })
     createRunStep(db, { run_id: unrelated.id, node_id: 'n1', node_type: 'delegacao' })
 
-    expect(countDelegations(db, root.id)).toBe(3)
-    expect(countDelegations(db, sub.id)).toBe(3)
-    expect(countDelegations(db, deep.id)).toBe(3)
+    expect(countDelegations(db, root.id)).toBe(5)
+    expect(countDelegations(db, sub.id)).toBe(5)
+    expect(countDelegations(db, deep.id)).toBe(5)
+    expect(countDelegations(db, 9999)).toBe(0)
+
+    const tree = [root.id, sub.id, deep.id].sort((a, b) => a - b)
+    expect(runTreeIds(db, deep.id)).toEqual(tree)
+    expect(runTreeIds(db, unrelated.id)).toEqual([unrelated.id])
+    expect(
+      listRuns(db, { ids: tree })
+        .map((r) => r.id)
+        .sort((a, b) => a - b)
+    ).toEqual(tree)
+    expect(listRuns(db, { ids: [] })).toEqual([])
   })
 
   it('poda só runs encerradas há mais de 7 dias, com os logs dos passos', () => {

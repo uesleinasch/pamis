@@ -150,7 +150,7 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `notify` | Grava um aviso no Feed (origem MCP, com o nome do cliente quando ele vem pela ponte; devolve `feed_item_id`) e mostra a notificação do sistema (`title` até 80, `body` até 300 caracteres), mesmo com o app na bandeja, se a origem MCP estiver ligada. Com `task_id`, o aviso abre a task. No máximo uma a cada 10 s; antes disso devolve `app_state` com `retry_after_seconds`. |
 | `feed` | O Feed da Pamis (`feed_items`), pelo mesmo serviço do app: o item aparece no sino e na tela na hora (`feed:refresh`). `action`: `publish` (`kind` `informativo`, `confirmar` — resposta `sim`/`nao` — ou `texto`; `title` até 200, `body` até 4000, `tone` `aviso`/`erro`, `sub_origin` com o nome do cliente, que só vale quando a Pamis não conhece o cliente pela ponte, vínculos `task_id`, `project_id`, `workflow_id`, `run_id`, conferidos no banco: um que não existe volta `not_found` e nada é publicado; o destino do clique é a task, o projeto ou a execução; mostra a notificação do sistema se a origem estiver ligada), `list` (filtros `origin`, `state`, `unread`, `search`, `from`/`to`, `limit` até 200 e `offset`; devolve `items` e `counts`), `counts` (`total`, `unread`, `pending`), `get` (`id`, com `answer`), `mark` (`ids` ou `all: true`, `read` padrão `true`; `all` acima do `bulkThreshold` exige `confirm_token`), `wait` (espera a resposta da pergunta `id` por até `timeout_seconds`, padrão 300 e máximo 3600, com progresso a cada 30 s; devolve `answer` ou `still_waiting: true`) e `answer` (responde a pergunta `id`, validada por `feedAnswerError`: `sim`/`nao`, `permitir`/`negar`/`sempre` ou texto até 4000) e `delete` (apaga de vez os `ids`, só quando o usuário pedir; sempre em duas fases: a primeira devolve `needs_confirmation` com o `preview` `deletes`, `blocked` — as perguntas esperando ligadas a uma execução, que não apagam: responda ou cancele a execução — e `missing`; com o `confirm_token` devolve `deleted` e `kept`). Com o token do usuário a origem é `mcp`; com o de um passo é `workflow`, com execução, passo, membro, time e workflow preenchidos, e `answer` e `delete` voltam `forbidden`. |
 | `open_in_app` | Mostra e foca a janela principal numa task, projeto ou página (`target` + `id`) ou numa tela (`target=screen` + `screen`, lista fechada: as telas da barra lateral). |
-| `run_workflow` | Põe um workflow na fila (`workflow_id`; `task_id` e `input` opcionais) e devolve na hora o `run_id` e a `route` da execução, sem esperar terminar. Com `task_id`, grava no histórico da task uma entrada `operation` com o link da execução. Com `task_id` e permissão total (própria ou do time), exige `confirm_token` quando a pasta da task não é a do workflow. Com o token de um passo de workflow, aceita só os workflows da lista do membro e vira sub-execução (`parent_step_id`): espera terminar e devolve saída, estado e custo; conta na profundidade e no teto de gasto da execução. |
+| `run_workflow` | Põe um workflow na fila (`workflow_id`; `task_id` e `input` opcionais) e devolve na hora o `run_id` e a `route` da execução, sem esperar terminar. Com `task_id`, grava no histórico da task uma entrada `operation` com o link da execução. Com `task_id` e permissão total (própria ou do time), exige `confirm_token` quando a pasta da task não é a do workflow. Com o token de um passo de workflow, aceita só os workflows da lista do membro e vira sub-execução (`parent_step_id`): espera terminar e devolve saída, estado e custo; conta na profundidade, no teto de gasto e no limite de delegações da execução raiz (cada sub-execução vale uma delegação). |
 | `my_team` | Só com o token do passo. Quem o membro é no time (cargo, responsabilidade), chefe, subordinados diretos, se o passo pode delegar, profundidade atual e máxima, delegações usadas e o limite, gasto e o que resta do teto, os workflows da lista dele e `support_agents`: os agentes de apoio do membro (`subagent_type`, `name`, `when_to_use`), chamados pela tool `Agent` do Claude Code com esse `subagent_type`, no mesmo passo. |
 | `delegate_to_member` | Só com o token do passo. Roda um subordinado direto (`member`: id ou cargo) com a `instruction` e devolve a saída final dele. Vira passo filho (`delegacao`) na mesma execução; uma por vez; a segunda delegação ao mesmo membro continua a sessão dele; o tempo limite do chefe para enquanto espera. Recusa (não é subordinado direto, profundidade, número de delegações da execução, teto de gasto) volta como erro com o motivo e "Entregue o resultado com o que você tem." e fica registrada como passo filho `recusada` (fora da contagem do limite); falha do subordinado também volta como erro. |
 | `ask_permission` | Só com o token do passo, e chamada pelo próprio Claude Code (`--permission-prompt-tool`) num passo restrito, ou em qualquer passo para um comando git/rm destrutivo. Recebe `tool_name`, `input` e `tool_use_id`, pergunta no Feed (item `permissao`) e devolve `{"behavior":"allow",…}` ou `{"behavior":"deny",…}` num bloco de texto. Ver "Pedido de permissão de ferramenta". |
@@ -277,14 +277,18 @@ token e apaga o arquivo. Os tokens vivem só na memória do app: fechar o app in
   (ver "Pedido de permissão de ferramenta" abaixo);
 - `ask_user` só existe com o token do passo de um membro em modo iterativo (`iterative` no membro,
   levado no token como `StepIdentity.iterative`): ver "Modo iterativo do membro" abaixo;
-- `run_workflow` aceita só os workflows da lista do membro e vira sub-execução;
-- `workflow_runs` só lê;
+- `run_workflow` aceita só os workflows da lista do membro e vira sub-execução, que conta no
+  limite de delegações da execução raiz;
+- `workflow_runs` só lê, e só a árvore da execução raiz do passo (a run, as sub-runs dela e as
+  sub-runs destas); `feed` `list`, `get` e `wait` só veem os itens ligados a essa árvore;
+- `feed` `publish` com `kind` `confirmar` ou `texto` só no modo iterativo, como o `ask_user`;
 - da área de Workflows, só `list_workflows` e `workflow_guide` aparecem (`manage_agents`,
   `manage_teams` e `write_workflow` ficam escondidas);
 - um passo roda sem ninguém olhando, então recebe `forbidden` em `delete_tasks`, `delete_page`,
   `bulk_update_tasks`, `manage_structure` com `delete` ou `merge_tag`, `manage_notebooks` com
-  `delete`, `feed` com `answer` ou `delete` (o passo publica e lê o Feed, mas não responde
-  pergunta, não aprova permissão nem apaga), `create_task`/`update_task` com `team` (entregar a time é por
+  `delete`, `feed` com `answer`, `delete` ou `mark` (o passo publica e lê o Feed da árvore dele,
+  mas não responde pergunta, não aprova permissão, não marca nem apaga), `integrations`,
+  `create_task`/`update_task` com `team` (entregar a time é por
   `delegate_to_member`, dentro dos limites abaixo) e em qualquer chamada com `confirm_token`: a
   confirmação é do usuário.
   A lista fica em `mcp/stepPolicy.ts`.
@@ -646,7 +650,8 @@ quando uma fatia passa do limite mais a folga (`cpuGraceMs`).
   sem sobrescrever.
 - `read_drawing` serve o PNG gerado no último save feito no app. Um desenho criado numa versão
   antiga do app, antes da coluna `drawing` existir, não tem imagem para servir.
-- Um passo de workflow (token do passo) só lê com `workflow_runs` (`list`, `get`) e só dispara os
+- Um passo de workflow (token do passo) só lê com `workflow_runs` (`list`, `get`, só a árvore da
+  execução raiz dele) e só dispara os
   workflows da lista do membro, como sub-execução; cancelar e retomar execuções ficam para o
   usuário.
 - `delegate_to_member` e `run_workflow` do passo seguram a chamada aberta enquanto o filho roda: o

@@ -4,8 +4,10 @@ import type { WorkflowRunDetail, WorkflowRunStepNode } from '@shared/types'
 import { effectiveRunSettings, MAX_LOOPS_LIMIT } from '@shared/workflowGraph'
 import { workflowDb } from '../../database'
 import { listMembers } from '../../teamQueries'
+import { runTreeIds } from '../../workflowQueries'
 import { RUN_STATUS } from '../../workflowSchemas'
 import { fail, ok } from '../reply'
+import { OUTSIDE_RUN_TREE } from '../stepPolicy'
 import type { ToolContext } from '../toolContext'
 import { childCallOptions, errorText, runner } from './teams'
 
@@ -167,13 +169,17 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
       try {
         const { cancelWorkflowRun, getRunDetail, listRuns, resumeWorkflowRun, runRoute } =
           await service()
+        const tree = caller.kind === 'step' ? runTreeIds(workflowDb(), caller.runId) : null
         if (action === 'list') {
           const limit = filters.limit ?? LIST_DEFAULT_LIMIT
-          const runs = listRuns({ ...filters, limit })
+          const runs = listRuns({ ...filters, limit, ...(tree ? { ids: tree } : {}) })
           return ok({ runs, limit, offset: filters.offset ?? 0 })
         }
         if (run_id === undefined) return fail('validation', `action=${action} exige run_id.`)
-        if (action === 'get') return ok(runView(getRunDetail(run_id), runRoute))
+        if (action === 'get') {
+          if (tree && !tree.includes(run_id)) return fail('forbidden', OUTSIDE_RUN_TREE)
+          return ok(runView(getRunDetail(run_id), runRoute))
+        }
         if (fromStep) {
           return fail('app_state', 'Um passo de workflow não cancela nem retoma execuções.')
         }

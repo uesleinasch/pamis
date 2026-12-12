@@ -10,6 +10,10 @@ import * as runner from '../../workflowRunner'
 import { registerWorkflowTools } from './workflows'
 
 vi.mock('../../database', () => ({ workflowDb: () => ({}) }))
+vi.mock('../../workflowQueries', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../workflowQueries')>()),
+  runTreeIds: () => [1, 5]
+}))
 vi.mock('../../teamQueries', () => ({
   listMembers: () => [{ id: 7, role: 'Revisor' }]
 }))
@@ -296,6 +300,11 @@ describe('workflow_runs', () => {
     vi.mocked(service.getRunDetail).mockReturnValue(detail())
     const handler = tools(caller).get('workflow_runs')!
     expect((await handler({ action: 'get', run_id: 1 })).isError).toBeUndefined()
+    expect(body(await handler({ action: 'get', run_id: 9 })).code).toBe('forbidden')
+    await handler({ action: 'list', workflow_id: 3 })
+    expect(service.listRuns).toHaveBeenCalledWith(
+      expect.objectContaining({ workflow_id: 3, ids: [1, 5] })
+    )
     expect(body(await handler({ action: 'cancel', run_id: 1 })).code).toBe('app_state')
     expect(service.cancelWorkflowRun).not.toHaveBeenCalled()
   })

@@ -41,16 +41,12 @@ export function findReport<T extends ReportMember>(
   return reports.find((m) => m.role.trim().toLowerCase() === wanted)
 }
 
-function limitRefusal(
-  limits: DelegationLimits,
-  usage: DelegationUsage,
-  countsDelegation: boolean
-): string | null {
+function limitRefusal(limits: DelegationLimits, usage: DelegationUsage): string | null {
   if (usage.busy) return refuse('Uma delegação por vez: espere a resposta da anterior.')
   if (!canDelegateBelow(usage.depth, limits)) {
     return refuse(`O time permite no máximo ${limits.max_delegation_depth} saltos de delegação.`)
   }
-  if (countsDelegation && usage.delegations >= limits.max_delegations_per_run) {
+  if (usage.delegations >= limits.max_delegations_per_run) {
     return refuse(`A execução chegou ao limite de delegações (${limits.max_delegations_per_run}).`)
   }
   if (usage.remainingUsd !== null && usage.remainingUsd <= 0) {
@@ -77,7 +73,7 @@ export function delegationRefusal(
         : 'Você não tem subordinados diretos.'
     )
   }
-  return limitRefusal(limits, usage, true)
+  return limitRefusal(limits, usage)
 }
 
 /** Motivo da recusa de `run_workflow` com o token do passo, ou null quando pode. */
@@ -95,7 +91,7 @@ export function subRunRefusal(
         : 'Você não tem workflows na sua lista.'
     )
   }
-  return limitRefusal(limits, usage, false)
+  return limitRefusal(limits, usage)
 }
 
 /** true quando o gasto acaba de passar de 80% do teto da execução. */
