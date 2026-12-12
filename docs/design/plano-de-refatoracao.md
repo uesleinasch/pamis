@@ -193,6 +193,7 @@ Sem mudança visível nas telas atuais, exceto a fonte.
 | ------------------------------------- | ------- | ----- |
 | F8-a Timer flutuante e captura rápida | Redesenho no tema (guia §8 "Janelas auxiliares", protótipo `#janelas`), claro/escuro e densidade da janela principal, sem cor fixa. Captura: cartão com "Capturar para o Inbox", `Input` grande, `Kbd` Enter/Esc, "Capturar"; confirmação "Capturado no Inbox" que fecha em 1,2 s e erro que mantém o texto. Timer: linhas com `LiveDot`, nome que abre a tarefa na janela principal, tempo mono, "Pausar", fundo de time leak; rodapé "N em andamento", "Pausar todos", "Abrir Pamis". Geometrias atuais (captura 400×140, timer 300px), sem sombra. Backend leve: o `float:update` passa a levar a categoria da tarefa (para o nível de time leak) e um IPC novo `float:openTask` mostra a janela principal na tarefa. | F8.1, F8.3, F8.4, F8.5 |
 | F8-b Conferir                         | Usuário confere as duas janelas. | F8.2 |
+| F8-c Rascunho da captura rápida (#1268) | Mockup primeiro (estado Rascunho em `#janelas`); o código só começa depois do "aprovado". Perder o foco, `Esc` ou o app fechar guardam o texto; ao reabrir ele volta no campo e "Rascunho guardado · Descartar" (`PencilLine`) ocupa o lugar das teclas, sem mudar a altura. Capturar ou Descartar apagam. | F8.6, F8.7 |
 
 ## F9 — Limpeza do legado
 
@@ -254,6 +255,7 @@ em lote depois da W16, da W20 e da W22.
 | Validação visual Q01/Q03 | Usuário confere no app, nos dois temas, o modal em lote (nome de tarefa longo na linha da execução) e o clique no minimapa do editor, da execução e do organograma | W.81 |
 | Validação visual A05/A07 | Usuário confere painel, cartão, catálogo e log no app rodando, nos dois temas, com nome e "Quando usar" longos | W.77 |
 | Página Agentes e Skills (#1166) | Mockup (#1202) e código: as abas Agentes e Skills saem da central e viram a página `/catalog` (`?tab=skills`) no grupo Automação (`Bot`), com o seletor de time no cabeçalho, busca, origem, Procurar no Claude Code, Novo agente/Nova skill e o vazio com Limpar filtros; agente e skill em `/catalog/agents/:id` e `/catalog/skills/:id` (as rotas antigas redirecionam, `catalogRoute`/`catalogTabRoute`), Voltar para a página; a central fica com Workflows e Execuções e ganha o atalho Agentes e Skills; conferir no app | W.82–W.85 |
+| Rodar só navega (#1268) | Rodar que abre a página da execução não mostra mensagem (só a que entra na fila avisa); o chip de Estado da aba Execuções abre a execução, agora também no protótipo. | W.88, W.89 |
 
 O protótipo diz `/teams` e as notas da W17 dizem `/times`; vale o protótipo (o guia fixa
 `/teams`), e o item W.24 aceita as duas.

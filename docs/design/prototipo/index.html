@@ -3838,7 +3838,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [capture, setCapture] = useState('vazio');
     const [text, setText] = useState('');
     const [floatSample, setFloatSample] = useState('tres');
-    const shownText = capture === 'vazio' ? text : text || 'Ligar para o contador sobre o IR';
+    const DRAFT = 'Revisar o contrato do aluguel antes de sexta e mandar as dúvidas para a imobiliária';
+    const shownText = capture === 'vazio' || capture === 'rascunho' ? text : text || 'Ligar para o contador sobre o IR';
+    const pickCapture = v => { setCapture(v); if (v === 'rascunho') setText(DRAFT); };
     const ALL = [
       { id: 711, name: 'Criação de projeto para refatoração visual', secs: 9130 },
       { id: 705, name: 'Reunião diária', secs: 4380, leak: 2 },
@@ -3870,7 +3872,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <div key="rodape" style=${{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px 12px' }}>
           ${capture === 'erro'
             ? html`<${Text} type="danger" role="alert" style=${{ fontSize: 12, flex: 1 }}>Não foi possível capturar. Tente de novo.<//>`
-            : html`<${Text} type="secondary" style=${{ fontSize: 12, flex: 1, display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>${kbd('Enter')} captura · ${kbd('Esc')} fecha<//>`}
+            : capture === 'rascunho' && shownText.trim()
+              ? html`<${Text} type="secondary" role="status" style=${{ fontSize: 12, flex: 1, display: 'inline-flex', gap: 6, alignItems: 'center', minWidth: 0 }}><${Lu} n="PencilLine" style=${{ color: 'var(--ct-text-3)', flexShrink: 0 }} /><span className="ct-ellipsis">Rascunho guardado</span><${Button} type="link" size="small" style=${{ padding: '0 2px', height: 'auto', fontSize: 12 }} onClick=${() => { setText(''); setCapture('vazio'); }}>Descartar<//><//>`
+              : html`<${Text} type="secondary" style=${{ fontSize: 12, flex: 1, display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>${kbd('Enter')} captura · ${kbd('Esc')} fecha<//>`}
           <${Button} type="primary" size="small" disabled=${!shownText.trim()} onClick=${() => setCapture('capturado')}>Capturar<//>
         </div>`}
     </div>`;
@@ -3901,9 +3905,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         </div>
         <${Row} gutter=${[24, 24]}>
           <${Col} xs=${24} xl=${13}>
-            <${Card} size="small" title="Captura rápida" extra=${html`<${Flex} align="center" gap=${6} wrap="wrap"><${Text} type="secondary" style=${{ fontSize: 12 }}>Exemplo:<//><${Segmented} size="small" value=${capture} onChange=${setCapture} options=${[{ value: 'vazio', label: 'Vazia' }, { value: 'digitando', label: 'Digitando' }, { value: 'capturado', label: 'Capturado' }, { value: 'erro', label: 'Erro' }]} /><//>`}>
+            <${Card} size="small" title="Captura rápida" extra=${html`<${Flex} align="center" gap=${6} wrap="wrap"><${Text} type="secondary" style=${{ fontSize: 12 }}>Exemplo:<//><${Segmented} size="small" value=${capture} onChange=${pickCapture} options=${[{ value: 'vazio', label: 'Vazia' }, { value: 'digitando', label: 'Digitando' }, { value: 'rascunho', label: 'Rascunho' }, { value: 'capturado', label: 'Capturado' }, { value: 'erro', label: 'Erro' }]} /><//>`}>
               <div className="ct-aux-desk">${captureWin}</div>
-              <${Paragraph} type="secondary" style=${{ fontSize: 13, margin: '12px 0 0' }}>Abre pelo atalho (Configurações → Geral) ou pela bandeja, centrada a 1/3 da altura. Cria a tarefa só com o nome, no Inbox; time, projeto e contexto ficam para o esclarecimento (capturar não é decidir). Capturado mostra a confirmação e fecha sozinha em 1,2 s; o erro aparece no lugar das teclas e o texto fica no campo. Perder o foco ou Esc fecha.<//>
+              <${Paragraph} type="secondary" style=${{ fontSize: 13, margin: '12px 0 0' }}>Abre pelo atalho (Configurações → Geral) ou pela bandeja, centrada a 1/3 da altura. Cria a tarefa só com o nome, no Inbox; time, projeto e contexto ficam para o esclarecimento (capturar não é decidir). Capturado mostra a confirmação e fecha sozinha em 1,2 s; o erro aparece no lugar das teclas e o texto fica no campo. Perder o foco ou Esc fecha e guarda o texto como rascunho (também se o app fechar): ao reabrir, ele volta no campo com o cursor no fim, e "Rascunho guardado · Descartar" ocupa o lugar das teclas, sem mudar a altura. Capturar ou Descartar apaga o rascunho; campo vazio não guarda nada.<//>
             <//>
           <//>
           <${Col} xs=${24} xl=${11}>
@@ -8460,7 +8464,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const runCols = [
       { title: '#', key: 'id', width: 64, render: (_, r) => html`<a className="ct-mono" onClick=${() => openRun(r.id)}>#${r.id}</a>` },
       { title: 'Workflow', key: 'wf', render: (_, r) => html`<a onClick=${() => openRun(r.id)} className="ct-ellipsis" style=${{ color: 'var(--ct-text)', fontWeight: 500, maxWidth: screens.xl ? 300 : 220 }}>${wfOf(r.wf).name}</a>` },
-      { title: 'Estado', key: 'st', width: 140, render: (_, r) => html`<${LChip} def=${RUN_STATE[r.status]} mode=${mode} live=${r.status === 'rodando'} />` },
+      { title: 'Estado', key: 'st', width: 140, render: (_, r) => html`<a onClick=${() => openRun(r.id)} aria-label=${'Abrir execução #' + r.id} style=${{ display: 'inline-flex' }}><${LChip} def=${RUN_STATE[r.status]} mode=${mode} live=${r.status === 'rodando'} /></a>` },
       screens.md ? { title: 'Origem', key: 'or', width: 170, render: (_, r) => html`<span className="ct-ellipsis" style=${{ maxWidth: 154 }}><${Lu} n=${ORIGIN[r.origin].icon} style=${{ color: 'var(--ct-text-3)' }} /> ${r.origin === 'time' ? html`${teamOf(r.team).name} · <span className="ct-mono">#${r.task}</span> <${Text} type="secondary" style=${{ fontSize: 12 }}>${r.recv.pos}/${r.recv.of}<//>` : r.origin === 'task' ? html`Task <span className="ct-mono">#${r.task}</span>` : ORIGIN[r.origin].label}</span>` } : null,
       screens.xl ? { title: 'Início', key: 'start', width: 120, render: (_, r) => html`<span className="ct-mono">${r.start}</span>` } : null,
       screens.xl ? { title: 'Duração', key: 'dur', width: 110, align: 'right', render: (_, r) => html`<span className="ct-mono">${r.status === 'fila' ? '—' : fmtSecs(r.dur)}</span>` } : null,

@@ -1125,6 +1125,11 @@ janela não tem sobra em volta do cartão para desenhá-la; a borda separa do qu
   Inbox" e o texto em cinza (`role="status"`), e fecha sozinha em 1,2 s. Erro mantém o texto no
   campo e troca as teclas do rodapé por "Não foi possível capturar. Tente de novo." em `error`
   (`role="alert"`), sem mudar a altura. Perder o foco ou `Esc` fecha. Cria só o nome, no Inbox.
+  **Rascunho** (mockup #1268, aguardando aprovação): fechar sem capturar (perder o foco, `Esc` ou o
+  app fechar) guarda o texto; ao reabrir, ele volta no campo com o cursor no fim, e o rodapé troca
+  as teclas por `PencilLine` + "Rascunho guardado" e o link "Descartar" (`role="status"`), sem mudar
+  a altura. Capturar ou Descartar apagam o rascunho; campo vazio não guarda nada. O texto não some
+  porque a janela perdeu o foco: a captura é rápida, não descartável.
 - **Timer flutuante** (300px, canto superior direito, aparece ao minimizar ou fechar a janela
   principal com timer rodando): uma linha de 44px por timer, até 5 (depois rola), com o ponto ao
   vivo (`LiveDot`), o nome (um botão sem moldura, focável, que abre a tarefa na janela principal),
@@ -1253,7 +1258,8 @@ Concluída e Só marcada.
   Skills" (`Bot`, leva o time escolhido). Workflows em Cards ou Tabela (padrão Tabela, preferência
   persistida): nome, time, gatilho, última execução, execuções em 7 dias, "Rodar" e `⋯` (Abrir,
   Rodar…, Duplicar, Excluir…); o selo "Entrada do time" marca os workflows que rodam ao receber
-  tarefa. O estado do Claude Code fica
+  tarefa. Na aba Execuções, `#id`, Workflow e o chip de Estado abrem a execução (o chip com
+  "Abrir execução #N", como na coluna Última execução). O estado do Claude Code fica
   num popover (binário, versão, login, MCP) e vira `Alert` só quando impede ou vai impedir: não
   encontrado (comando de instalação para copiar, Como instalar, Procurar o binário…, Procurar de
   novo; a tela não explica onde o app procura), login acabando (Copiar comando) e MCP desligado
@@ -1280,7 +1286,9 @@ Concluída e Só marcada.
   e quero rodar com acesso total") antes de liberar o primário. Se o time do workflow não carrega,
   um `Alert` de erro "Não foi possível carregar o time deste workflow" ("Sem ele não dá para saber
   a permissão herdada. Feche e abra de novo.") fica acima do aviso de acesso total e o primário não
-  libera.
+  libera. Rodar abre a página da execução sem mensagem (a navegação é a confirmação); só a que entra
+  na fila avisa por `message.info` ("Execução #N na fila: … já tem uma em andamento") e leva à aba
+  Execuções.
 - **Canvas** (editor, execução e organograma são o mesmo componente, em modo editar ou ler e na
   horizontal ou vertical): fundo `bg` com pontos de 1px a cada 16px em `borderStrong` a 50%, borda
   `border` e raio 12; controles de zoom, ajustar, Organizar (`AlignHorizontalDistributeCenter`, ou

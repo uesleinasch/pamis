@@ -97,7 +97,7 @@ do projeto").
   recorta a lista pelos workflows dele. À direita, "Execuções e transcrições ficam 7 dias".
 - Tabela, da mais nova para a mais antiga: `#id` e Workflow (abrem `/workflows/runs/:id`; o nome
   corta com reticências e dica), Estado (`RunStateChip`, com ponto ao vivo em Rodando; também abre a
-  execução, "Abrir execução #id", como na aba Workflows; o protótipo não tem esse link), Origem (a
+  execução, "Abrir execução #id", como na aba Workflows), Origem (a
   partir de `md`: ícone de `RUN_ORIGINS` e o texto de `runOriginText`, com o time, a `#task` e a
   posição no recebimento, "2/3", quando houver), Início e Duração (a partir de `xl`; a duração conta ao vivo enquanto algo roda; na fila,
   "—") e Custo. Mais de 50 linhas paginam.
@@ -166,7 +166,8 @@ Com uma execução do workflow em andamento, avisa e o
 botão vira "Pôr na fila". Workflow com acesso total, próprio ou do time, exige marcar "Entendo e
 quero rodar com acesso total" a cada vez. `Ctrl+Enter` roda.
 
-A execução criada abre em `/workflows/runs/:id` (abaixo). A que entra na fila não abre: na central
+A execução criada abre em `/workflows/runs/:id` (abaixo), sem mensagem. A que entra na fila não
+abre e avisa por `message.info` ("Execução #N na fila: … já tem uma em andamento"): na central
 a tela muda para a aba Execuções, no editor vai para `/workflows?tab=runs` e, pela tarefa, ela fica no
 Histórico da tarefa.
 

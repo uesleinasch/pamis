@@ -140,10 +140,7 @@ export function WorkflowsPage(): React.JSX.Element {
       if (queued) {
         message.info(`Execução #${created.id} na fila: ${target.name} já tem uma em andamento.`)
         setTab('runs')
-      } else {
-        message.success(`Execução #${created.id} de ${target.name} disparada.`)
-        openRun(created.id)
-      }
+      } else openRun(created.id)
     } catch (error) {
       message.error(`Não consegui rodar: ${errorText(error)}`)
     }

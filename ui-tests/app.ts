@@ -79,6 +79,12 @@ export async function choose(page: Page, combobox: Locator, label: string): Prom
   await page.getByRole('listbox').locator('..').getByTitle(label, { exact: true }).click()
 }
 
+export async function openedRunId(page: Page): Promise<number> {
+  const runUrl = /#\/workflows\/runs\/(\d+)$/
+  await expect(page).toHaveURL(runUrl)
+  return Number(runUrl.exec(page.url())?.[1])
+}
+
 export interface Pamis {
   readonly dir: string
   readonly userData: string
