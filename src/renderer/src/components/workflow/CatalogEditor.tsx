@@ -85,11 +85,15 @@ export function SaveIndicator({ state }: { state: SaveState }): React.JSX.Elemen
 
 export function ExternalChangeAlert({
   subject,
+  where = 'desta tela',
+  reloadLabel = 'Carregar a versão nova',
   onReload,
   onKeep,
   style
 }: {
   subject: string
+  where?: string
+  reloadLabel?: string
   onReload: () => void
   onKeep: () => void
   style?: React.CSSProperties
@@ -99,14 +103,14 @@ export function ExternalChangeAlert({
       type="warning"
       showIcon
       icon={<TriangleAlert size={16} strokeWidth={1.75} aria-hidden />}
-      title={`${subject} mudou fora desta tela e você tem mudanças não salvas.`}
+      title={`${subject} mudou fora ${where} e você tem mudanças não salvas.`}
       action={
         <Space wrap>
           <Button size="small" type="primary" onClick={onKeep}>
             Manter as minhas
           </Button>
           <Button size="small" type="text" onClick={onReload}>
-            Carregar a versão nova
+            {reloadLabel}
           </Button>
         </Space>
       }

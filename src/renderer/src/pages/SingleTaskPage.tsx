@@ -48,6 +48,15 @@ import { TaskTeamChip } from '@renderer/components/teams/TaskTeamChip'
 import { useTaskTeam } from '@renderer/components/teams/useTaskTeam'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 
+async function syncNotesOnLeave(taskId: number): Promise<void> {
+  try {
+    const config = await window.api.notionGetConfig()
+    if (config?.apiKey && config.databaseId) await window.api.syncTaskNotes(taskId)
+  } catch (e) {
+    console.error('Sync das notas ao sair falhou:', e)
+  }
+}
+
 export function SingleTaskPage(): React.JSX.Element {
   const navigate = useNavigate()
   const { message } = App.useApp()
@@ -119,6 +128,8 @@ export function SingleTaskPage(): React.JSX.Element {
   useEffect(() => {
     if (placement === 'side') setInspectorDrawer(false)
   }, [placement])
+
+  useEffect(() => setSavedNotes(null), [task?.notes])
 
   const initialNotes = useMemo(
     () => parseNotes(savedNotes ?? task?.notes),
@@ -312,7 +323,12 @@ export function SingleTaskPage(): React.JSX.Element {
         notesSyncingRef.current = false
       }
     }, notesSyncInterval * 1000)
-    return () => clearInterval(interval)
+    return () => {
+      clearInterval(interval)
+      if (!notesDirtyRef.current) return
+      notesDirtyRef.current = false
+      void syncNotesOnLeave(taskId)
+    }
   }, [taskId, notesSyncInterval])
 
   const showRelations = useCallback((): void => {

@@ -82,8 +82,17 @@ export const PageEditor = forwardRef<PageEditorHandle, PageEditorProps>(function
         setEditedAt(fromSqlite(loaded.updated_at))
       })
       .catch((e) => console.error('Falha ao abrir a página:', e))
+    const off = window.api.onNotebooksRefresh(() => {
+      window.api
+        .getPage(pageId)
+        .then((loaded) => {
+          if (!cancelled && loaded) setPage(loaded)
+        })
+        .catch((e) => console.error('Falha ao recarregar a página:', e))
+    })
     return () => {
       cancelled = true
+      off()
     }
   }, [pageId])
 
@@ -150,6 +159,7 @@ export const PageEditor = forwardRef<PageEditorHandle, PageEditorProps>(function
 
   const [savedNotes, setSavedNotes] = useState<string | null>(null)
   const [savedDrawing, setSavedDrawing] = useState<string | null>(null)
+  useEffect(() => setSavedNotes(null), [page?.notes])
   const initialContent = useMemo(() => parseNotes(savedNotes ?? page?.notes), [savedNotes, page])
   const owner = useMemo(() => ({ kind: 'page' as const, id: pageId }), [pageId])
   const touch = useCallback(() => setEditedAt(new Date()), [])

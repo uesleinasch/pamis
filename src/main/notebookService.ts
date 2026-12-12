@@ -65,6 +65,11 @@ export function syncNotebookNow(target: NotebookSyncTarget): Promise<void> {
   return queue.now(keyOf(target), runSync(target))
 }
 
+export function afterPageContentChange(pageId: number): void {
+  refreshNotebooks()
+  autoSyncNotebook({ kind: 'page', id: pageId })
+}
+
 /** Mudança de estrutura (criar, renomear): a tela recarrega e o item vai para o Notion. */
 export function afterNotebookStructureChange(target: NotebookSyncTarget): void {
   refreshNotebooks()
