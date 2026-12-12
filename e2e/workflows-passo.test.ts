@@ -267,12 +267,12 @@ describe('token de passo', () => {
     const secret = await wf.write('Segredo A', graphA, { team_id: teamA })
     const runA = await wf.run(secret)
     const ask = await question(runA)
-    await answer(ask.id, 'sim')
-    await waitRun(runA, 'ok')
     const asked = (
       await mcp('feed', { action: 'publish', kind: 'texto', title: 'Qual?', run_id: runA })
     ).item
     await answer(asked.id, 'resposta-A')
+    await answer(ask.id, 'sim')
+    await waitRun(runA, 'ok')
 
     const teamB = await wf.team('Time B')
     const memberB = await wf.member(teamB, 'Curioso B', ids.agent)
