@@ -1,6 +1,11 @@
 import { app, dialog, shell } from 'electron'
 import path from 'path'
-import { chooseSnapshotFolder, inspectSnapshot, restoreSnapshot } from './backup'
+import {
+  chooseSnapshotFolder,
+  discardRestoreStaging,
+  restoreSnapshot,
+  stageSnapshot
+} from './backup'
 import { databaseFailureText } from './bootGuard'
 import { closeDatabase } from './database'
 import { showSystemNotification } from './feedService'
@@ -11,10 +16,10 @@ async function restoreFromBackup(): Promise<boolean> {
   const dir = await chooseSnapshotFolder(null)
   if (!dir) return false
   try {
-    await inspectSnapshot(dir)
-    await restoreSnapshot(dir)
+    await restoreSnapshot(await stageSnapshot(dir))
     return true
   } catch (error) {
+    await discardRestoreStaging().catch(() => undefined)
     dialog.showErrorBox(
       'Não deu para restaurar o backup',
       `${error instanceof Error ? error.message : String(error)}\n\nOs dados atuais foram mantidos.`

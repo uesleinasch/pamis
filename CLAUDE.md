@@ -215,7 +215,7 @@ header, and the extra height can be scrolled by a programmatic `scrollIntoView` 
 - **Migrations are imperative, inline in `initDatabase()`** — `CREATE TABLE IF NOT EXISTS` plus `ALTER TABLE`s through `alter()` (`runMigration` in `schemaMigration.ts`: only "duplicate column" is silent; any other failure is logged and returned by `initDatabase()`, and the boot posts it to the Feed). The schema version is `PRAGMA user_version` (`SCHEMA_VERSION`; bump it with every new migration): a newer database opened by an older app also goes to the Feed. Changing a `CHECK` constraint requires the create-new-table-and-copy dance (see `migrateTasksTableForSomedayStatus` in `src/main/database.ts`, used to widen the task `status` CHECK). There is no migration framework — follow the existing pattern.
 - **Boot protegido.** If `initDatabase()` throws, `recoverFromDatabaseFailure` (`databaseFailure.ts`,
   texts in the pure `bootGuard.ts`) shows a native dialog with the reason and "Restaurar backup…"
-  (`chooseSnapshotFolder` → `inspectSnapshot` → `restoreSnapshot` → relaunch), "Abrir pasta de
+  (`chooseSnapshotFolder` → `stageSnapshot` → `restoreSnapshot` → relaunch), "Abrir pasta de
   dados" and "Sair" (exit 1, which frees the single-instance lock); started with `--hidden`
   (autostart) it only notifies and exits 1. Every later boot step runs through `runGuarded`: one
   that throws does not stop the window, the tray or the rest, and becomes a `sistema` Feed item.
