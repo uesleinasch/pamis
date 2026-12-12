@@ -50,7 +50,6 @@ import { needsConfirmation } from '../confirmGuard'
 import {
   afterTaskWrite,
   deleteTasksWithEffects,
-  broadcastRefresh,
   changeTaskStatus,
   recordOperation
 } from '../effects'
@@ -944,7 +943,6 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         }
       }
       await deleteTasksWithEffects(ids)
-      broadcastRefresh()
       return ok({ deleted: ids })
     }
   )

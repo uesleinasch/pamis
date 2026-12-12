@@ -107,4 +107,11 @@ export interface PreloadApi {
     filename: string,
     mime: string
   ) => Promise<{ assetId: string; src: string }>
+  deleteTask: (id: number) => Promise<void>
+  bulkDeleteTasks: (ids: number[]) => Promise<void>
+  deleteProject: (id: number) => Promise<void>
+  createSubtask: (data: { name: string; parent_task_id: number }) => Promise<{ id: number }>
+  addDependency: (taskId: number, dependsOnId: number) => Promise<void>
+  removeDependency: (taskId: number, dependsOnId: number) => Promise<void>
+  onTasksRefresh: (callback: () => void) => () => void
 }

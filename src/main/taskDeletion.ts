@@ -4,7 +4,9 @@ export interface TaskDeletionDeps {
   cancelRuns: (ids: number[]) => void
   disposeTerminals: (ids: number[]) => void
   archiveInNotion: (ids: number[]) => void
+  runningTimers: (ids: number[]) => number[]
   deleteRows: (ids: number[]) => void
+  notifyDeleted: (stoppedTimers: number[]) => void
   removeFiles: (ids: number[]) => Promise<void>
   deleteFromGoogle: (ids: number[]) => void
 }
@@ -20,7 +22,9 @@ export async function deleteTasksWithEffects(
   deps.cancelRuns(all)
   deps.disposeTerminals(all)
   deps.archiveInNotion(all)
+  const timers = deps.runningTimers(all)
   deps.deleteRows(ids)
+  deps.notifyDeleted(timers)
   await deps.removeFiles(all)
   deps.deleteFromGoogle(calendar)
   return all

@@ -22,7 +22,7 @@ Toda sessão tem um **dono** (`TerminalOwner = { kind: 'task' | 'project', id }`
 recebe o dono, e a sessão de projeto abre em `projects.working_dir`, sem comando inicial. O id da
 sessão leva o tipo (`t12-1`, `p3-1`). Ao excluir, as sessões do dono morrem: `task:delete`,
 `task:bulkDelete` e `delete_tasks` (`disposeTerminalsForTasks`), `project:delete` e o
-`manage_structure` do MCP (`disposeTerminalsForProjects`, via `afterProjectDeleted`).
+`manage_structure` do MCP (`disposeTerminalsForProjects`, via `deleteProjectWithEffects`).
 
 ## Onde aparece
 

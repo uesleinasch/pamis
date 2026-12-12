@@ -925,6 +925,11 @@ export function deleteProject(id: number): void {
   stmt.run(id)
 }
 
+export function listTaskIdsInProject(projectId: number): number[] {
+  const rows = db.prepare('SELECT id FROM tasks WHERE project_id = ?').all(projectId)
+  return (rows as { id: number }[]).map((row) => row.id)
+}
+
 export function getProjectTasks(projectId: number): Task[] {
   const stmt = db.prepare(`
     SELECT ${TASK_LIST_COLUMNS}
