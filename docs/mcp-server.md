@@ -408,8 +408,11 @@ Toda mudança de status pelo MCP (`update_task`, `bulk_update_tasks`, `work_sess
 - concluir subtarefa de pai bloqueado é recusado;
 - finalizar task recorrente cria a próxima ocorrência; reabrir apaga essa ocorrência só se ela
   estiver intocada (ainda em `inbox`, sem tempo, notas, desenho, histórico, subtarefa nem
-  dependência), pelo mesmo caminho da exclusão; trabalhada, ela fica e perde o vínculo com a
-  anterior. A data da próxima conta da data agendada (calendário fixo; sem data, de hoje no fuso
+  dependência), pelo mesmo caminho da exclusão; trabalhada, ela fica ligada à anterior, e
+  finalizar a anterior de novo não cria outra (uma ocorrência gera no máximo uma próxima). A
+  próxima leva nome, descrição, limite, categoria, energia, projeto, tags, contextos, agenda,
+  prazo (andando o mesmo intervalo da agenda), link, workflow, pasta e comando do terminal; não
+  leva marco, aguardando, notas nem subtarefas. A data da próxima conta da data agendada (calendário fixo; sem data, de hoje no fuso
   local), não da conclusão (`recurrence.ts`): semanal vai ao próximo `day_of_week` (padrão: o dia
   da agendada) e mensal ao próximo `day_of_month` (padrão: o dia da agendada, que fica gravado na
   regra), no último dia do mês quando ele é mais curto (31 → 28/02 → 31/03);

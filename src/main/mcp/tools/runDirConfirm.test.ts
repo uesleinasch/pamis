@@ -9,6 +9,7 @@ import { registerStructureTools } from './structure'
 import { registerTaskTools } from './tasks'
 
 vi.mock('../../database', () => ({
+  atomically: (fn: () => unknown) => fn(),
   createTaskWithSubtasks: vi.fn(() => ({ parent: { id: 9 }, subtasks: [] })),
   getTask: vi.fn(() => ({ id: 5, status: 'inbox', project_id: null })),
   listProjects: () => [{ id: 1, name: 'Site' }],

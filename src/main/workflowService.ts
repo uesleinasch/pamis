@@ -33,7 +33,7 @@ import type {
 import { newMemberPosition, teamLeader } from '@shared/teamTree'
 import { effectiveRunSettings } from '@shared/workflowGraph'
 import { discoverInstalledClaude, isDiscoveredFile } from './claudeDiscovery'
-import { addTaskHistory, getTask, workflowDb } from './database'
+import { addTaskHistory, afterCommit, getTask, workflowDb } from './database'
 import { isMcpRunning, mcpAddress } from './mcp/transport'
 import {
   cancelRun,
@@ -612,7 +612,7 @@ export function assignTaskToTeam(
       origin
     )
   }
-  afterQueueChange([...cancelled, ...runs.map((r) => r.id)])
+  afterCommit(() => afterQueueChange([...cancelled, ...runs.map((r) => r.id)]))
   return it.taskTeamState(db, task.id)
 }
 

@@ -73,7 +73,6 @@ beforeEach(() => {
     }),
     getNextOccurrences: () => occurrences,
     deleteTasks: (ids) => calls.push(`delete:${ids.join(',')}`),
-    unlinkRecurrence: (ids) => calls.push(`unlink:${ids.join(',')}`),
     getTaskDependents: () => [],
     syncCalendar: (ids) => calls.push(`sync:${ids.join(',')}`),
     autoSync: (id) => calls.push(`autoSync:${id}`),
@@ -121,14 +120,14 @@ describe('applyStatusChange', () => {
     expect(calls).toEqual(['delete:100', 'autoSync:1'])
   })
 
-  it('reabrir mantém a próxima ocorrência trabalhada e solta o vínculo', () => {
+  it('reabrir mantém a próxima ocorrência trabalhada ligada à anterior', () => {
     add({ id: 1, status: 'finalizada', recurrence_rule: '{"type":"daily"}' })
     occurrences = [
       occurrence({ id: 100, time_entries: 2, total_seconds: 7200 }),
       occurrence({ id: 101 })
     ]
     applyStatusChange(deps, 1, 'proximas')
-    expect(calls).toEqual(['unlink:100', 'delete:101', 'autoSync:1'])
+    expect(calls).toEqual(['delete:101', 'autoSync:1'])
   })
 
   it('reabrir sem próxima ocorrência não apaga nada', () => {

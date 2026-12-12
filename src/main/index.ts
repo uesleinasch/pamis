@@ -181,7 +181,8 @@ import {
   getTimeBlock,
   filterGcalSyncedIds,
   getNextOccurrences,
-  unlinkRecurrence,
+  atomically,
+  afterCommit,
   getWorkflowPrefs,
   setWorkflowPrefs,
   getAppPrefs,
@@ -994,44 +995,52 @@ const statusChangeDeps: StatusChangeDeps = {
   updateTaskStatus,
   stopTimer: (id) => {
     stopTask(id)
-    mainWindow?.webContents.send('timer:stopped', id)
+    afterCommit(() => sendToMain('timer:stopped', id))
   },
   createNextRecurrence,
   getNextOccurrences,
-  deleteTasks: (ids) => {
-    deleteTasksWithEffects(ids)
-      .then(() => mainWindow?.webContents.send('tasks:refresh'))
-      .catch((error) => console.error('Erro ao apagar a próxima recorrência:', error))
-  },
-  unlinkRecurrence,
+  deleteTasks: (ids) =>
+    afterCommit(() => {
+      deleteTasksWithEffects(ids)
+        .then(() => sendToMain('tasks:refresh'))
+        .catch((error) => console.error('Erro ao apagar a próxima recorrência:', error))
+    }),
   getTaskDependents,
-  syncCalendar: (ids) => autoSyncToGoogle(...ids),
-  autoSync: (id) => {
-    autoSyncTask(id)
-  },
-  notifyUnblocked: (id, name) => {
-    mainWindow?.webContents.send('task:unblocked', id, name)
-    tellFeed({
-      origin: 'sistema',
-      title: `Tarefa desbloqueada: #${id} ${name}`,
-      body: 'Não depende mais de nenhuma tarefa aberta.',
-      task_id: id
+  syncCalendar: (ids) => afterCommit(() => autoSyncToGoogle(...ids)),
+  autoSync: (id) =>
+    afterCommit(() => {
+      autoSyncTask(id)
+    }),
+  notifyUnblocked: (id, name) =>
+    afterCommit(() => {
+      sendToMain('task:unblocked', id, name)
+      tellFeed({
+        origin: 'sistema',
+        title: `Tarefa desbloqueada: #${id} ${name}`,
+        body: 'Não depende mais de nenhuma tarefa aberta.',
+        task_id: id
+      })
     })
-  }
+}
+
+function sendToMain(channel: string, ...args: unknown[]): void {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, ...args)
 }
 
 function applyStatusChange(id: number, status: TaskStatus): void {
-  applyTaskStatusChange(statusChangeDeps, id, status)
+  atomically(() => applyTaskStatusChange(statusChangeDeps, id, status))
 }
 
 function startTaskTimer(id: number): boolean {
-  return startTaskTimerRule(
-    {
-      ...statusChangeDeps,
-      hasOpenEntry: (taskId) => Boolean(getActiveTimeEntry(taskId)),
-      startTimer: startTask
-    },
-    id
+  return atomically(() =>
+    startTaskTimerRule(
+      {
+        ...statusChangeDeps,
+        hasOpenEntry: (taskId) => Boolean(getActiveTimeEntry(taskId)),
+        startTimer: startTask
+      },
+      id
+    )
   )
 }
 
@@ -1097,8 +1106,11 @@ function setupIpcHandlers(): void {
   // Task CRUD
   ipcMain.handle('task:create', (_, { team_id, ...data }: CreateTaskInput) => {
     if (team_id != null) getWorkflowTeam(team_id)
-    const task = createTask(data)
-    if (team_id != null) assignTaskToTeam(task.id, team_id, 'app')
+    const task = atomically(() => {
+      const created = createTask(data)
+      if (team_id != null) assignTaskToTeam(created.id, team_id, 'app')
+      return created
+    })
     autoSyncTask(task.id)
     mainWindow?.webContents.send('tasks:refresh')
     return getTask(task.id) ?? task
@@ -1120,9 +1132,11 @@ function setupIpcHandlers(): void {
       if (data.project_id !== undefined) {
         assertTaskDirConfirmed(id, { project_id: data.project_id }, options?.confirmDir)
       }
-      if (team_id !== undefined) assignTaskToTeam(id, team_id, 'app')
-      if (status !== undefined) applyStatusChange(id, status)
-      updateTask(id, data)
+      atomically(() => {
+        if (team_id !== undefined) assignTaskToTeam(id, team_id, 'app')
+        if (status !== undefined) applyStatusChange(id, status)
+        updateTask(id, data)
+      })
       autoSyncTask(id)
     }
   )
