@@ -187,7 +187,7 @@ describe('duas permissões no mesmo passo', () => {
       return open.length === 2 && open
     })
     const { step } = await callOf(runId)
-    const first = items.find((i: Json) => i.permission_input === 'npm test')
+    const first = items.find((i: Json) => i.permission_input === 'npm test')!
 
     await answer(first.id, 'permitir')
     await until('a primeira decisão no passo', async () =>
