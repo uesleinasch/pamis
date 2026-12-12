@@ -1,3 +1,5 @@
+import { trackSync } from './syncDrain'
+
 export function createKeyedQueue(
   run: (key: number) => Promise<void>
 ): (key: number) => Promise<void> {
@@ -30,6 +32,6 @@ export function createKeyedQueue(
     })()
 
     running.set(key, loop)
-    return loop
+    return trackSync(loop)
   }
 }

@@ -61,6 +61,10 @@ export function autoSyncNotebook(...targets: NotebookSyncTarget[]): void {
   for (const target of targets) queue.schedule(keyOf(target), runSync(target))
 }
 
+export function flushNotebookSync(): void {
+  queue.flush()
+}
+
 export function syncNotebookNow(target: NotebookSyncTarget): Promise<void> {
   return queue.now(keyOf(target), runSync(target))
 }

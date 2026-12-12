@@ -538,6 +538,14 @@ export function scheduleJiraDescriptionPush(taskId: number): void {
   )
 }
 
+export function flushJiraDescriptionPushes(): void {
+  for (const [taskId, timer] of [...pendingDescriptionPush]) {
+    clearTimeout(timer)
+    pendingDescriptionPush.delete(taskId)
+    runDescriptionPush(taskId).catch(reportBackgroundError)
+  }
+}
+
 async function pushWorklogs(taskId: number): Promise<void> {
   const config = readConfig()
   const issueKey = getTask(taskId)?.jira_key

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDebouncedSerialQueue, createKeyedSerial } from './debouncedSerialQueue'
+import { drainSyncs } from './syncDrain'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
@@ -44,6 +45,20 @@ describe('createDebouncedSerialQueue', () => {
     await queue.now('p:1', async () => void calls.push('agora'))
     await vi.advanceTimersByTimeAsync(200)
     expect(calls).toEqual(['agora'])
+  })
+
+  it('flush roda já o que esperava o atraso, e a saída consegue esperar por ele', async () => {
+    const queue = createDebouncedSerialQueue(10_000)
+    const calls: string[] = []
+    queue.schedule('p:1', async () => void calls.push('p1'))
+    queue.schedule('p:2', async () => void calls.push('p2'))
+    queue.flush()
+    const drained = drainSyncs(1_000)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(await drained).toBe(true)
+    expect(calls).toEqual(['p1', 'p2'])
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(calls).toEqual(['p1', 'p2'])
   })
 })
 
