@@ -27,6 +27,7 @@ import {
   refreshAccessToken,
   revokeToken
 } from './googleOAuth'
+import { e2eFetch } from './e2eOverride'
 
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000
 
@@ -46,6 +47,7 @@ interface StoredConfig {
 const configPath = (): string => path.join(app.getPath('userData'), 'gcal-config.json')
 
 let accessToken: { token: string; expiresAt: number } | null = null
+const googleFetch = e2eFetch('PAMIS_E2E_GOOGLE_URL')
 
 function readConfig(): StoredConfig {
   try {
@@ -164,7 +166,11 @@ async function getAccessToken(forceRefresh: boolean): Promise<string> {
     throw new Error('O Google não está conectado.')
   }
   try {
-    const refreshed = await refreshAccessToken(fetch, { ...oauth, refreshToken }, Date.now())
+    const refreshed = await refreshAccessToken(
+      googleFetch,
+      { ...oauth, refreshToken },
+      Date.now()
+    )
     accessToken = { token: refreshed.accessToken, expiresAt: refreshed.expiresAt }
     return refreshed.accessToken
   } catch (error) {
@@ -176,7 +182,7 @@ async function getAccessToken(forceRefresh: boolean): Promise<string> {
   }
 }
 
-const api = createCalendarApi({ fetch, getAccessToken })
+const api = createCalendarApi({ fetch: googleFetch, getAccessToken })
 
 let recreating: Promise<string> | null = null
 

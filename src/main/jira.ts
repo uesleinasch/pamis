@@ -51,6 +51,7 @@ import {
   type StatusMapping
 } from './jiraPlan'
 import { MIN_WORKLOG_SECONDS, pendingWorklogEntries, worklogFor } from './jiraWorklog'
+import { e2eFetch } from './e2eOverride'
 
 interface StoredConfig {
   site?: string
@@ -129,7 +130,7 @@ function apiFor(connection: Connection): JiraApi {
   return createJiraApi({
     site: connection.site,
     authorization: `Basic ${credentials}`,
-    fetch
+    fetch: e2eFetch('PAMIS_E2E_JIRA_URL')
   })
 }
 

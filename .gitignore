@@ -34,3 +34,11 @@ site/
 graphify-out/
 
 .env*.local
+
+# Relatórios de cobertura e resultados (scripts/run-tests.mjs)
+coverage/
+.test-results/
+
+# Playwright (ui-tests)
+test-results/
+playwright-report/

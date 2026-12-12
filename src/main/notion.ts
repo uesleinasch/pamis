@@ -16,6 +16,7 @@ import { uploadImageToNotion } from './notionFileUpload'
 import { getAssetFilePath } from './notesAssets'
 import { bodyBlockIdsToDelete } from './notionNotebookPlan'
 import { isNotionResourceGone } from './notionErrors'
+import { e2eBaseUrl } from './e2eOverride'
 
 // Caminho do arquivo de configuração
 function configPath(): string {
@@ -89,7 +90,10 @@ export function saveNotionConfig(config: NotionConfig): void {
     currentConfig = config
     // Reinicializar cliente com nova configuração
     if (config.apiKey) {
-      notionClient = new Client({ auth: config.apiKey })
+      notionClient = new Client({
+        auth: config.apiKey,
+        baseUrl: e2eBaseUrl('PAMIS_E2E_NOTION_URL')
+      })
     }
   } catch (error) {
     console.error('Erro ao salvar configuração do Notion:', error)
@@ -128,7 +132,10 @@ function getClient(): Client {
     if (!config || !config.apiKey) {
       throw new Error('Notion não está configurado. Configure a API Key nas configurações.')
     }
-    notionClient = new Client({ auth: config.apiKey })
+    notionClient = new Client({
+      auth: config.apiKey,
+      baseUrl: e2eBaseUrl('PAMIS_E2E_NOTION_URL')
+    })
   }
   return notionClient
 }

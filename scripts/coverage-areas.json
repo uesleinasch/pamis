@@ -1,0 +1,161 @@
+{
+  "areas": [
+    {
+      "name": "C1 Notas e desenho",
+      "tier": "critica",
+      "target": 80,
+      "paths": [
+        "src/main/notes",
+        "src/main/drawing",
+        "src/main/mcp/tools/notes.ts",
+        "src/main/mcp/tools/drawing.ts",
+        "src/renderer/src/components/editor/",
+        "src/renderer/src/pages/SingleTaskPage.tsx"
+      ]
+    },
+    {
+      "name": "C2 Timer e tempo",
+      "tier": "critica",
+      "target": 80,
+      "paths": [
+        "src/main/timeEntryQueries.ts",
+        "src/main/mcp/tools/timer.ts",
+        "src/main/mcp/tools/workSession.ts",
+        "src/renderer/src/stores/timerStore.ts",
+        "src/renderer/src/stores/timerWindow.ts"
+      ]
+    },
+    {
+      "name": "C3/C4 Workflows e Times",
+      "tier": "critica",
+      "target": 80,
+      "paths": [
+        "src/main/workflow",
+        "src/main/team",
+        "src/main/claudeArgs.ts",
+        "src/main/claudeDiscovery.ts",
+        "src/main/delegationRules.ts",
+        "src/main/permissionPrompt.ts",
+        "src/main/askUser.ts",
+        "src/main/commandGuardHook.ts",
+        "src/main/dangerousCommand.ts",
+        "src/main/stepLog.ts",
+        "src/main/stepNotes.ts",
+        "src/main/mcp/tools/workflows.ts",
+        "src/main/mcp/tools/teams.ts",
+        "src/main/mcp/tools/permission.ts",
+        "src/main/mcp/tools/workflowCatalog.ts",
+        "src/main/mcp/stepPolicy.ts",
+        "src/main/mcp/workflowGuide.ts",
+        "src/shared/workflowGraph.ts",
+        "src/shared/teamTree.ts",
+        "src/shared/claudeStream.ts",
+        "src/shared/claudeAgents.ts",
+        "src/shared/allowedTools.ts"
+      ]
+    },
+    {
+      "name": "C5 Backup",
+      "tier": "critica",
+      "target": 80,
+      "paths": ["src/main/backup"]
+    },
+    {
+      "name": "C7 Regras de tarefa",
+      "tier": "critica",
+      "target": 80,
+      "paths": [
+        "src/main/database.ts",
+        "src/main/taskQuery.ts",
+        "src/main/taskStatusService.ts",
+        "src/main/recurrence.ts",
+        "src/main/dependencyRules.ts",
+        "src/main/milestoneQueries.ts",
+        "src/main/taskHistoryQueries.ts",
+        "src/main/mcp/tools/tasks.ts",
+        "src/main/mcp/effects.ts"
+      ]
+    },
+    {
+      "name": "C6/A Ciclo do app (main)",
+      "tier": "alta",
+      "target": 70,
+      "paths": [
+        "src/main/index.ts",
+        "src/main/rendererGuard.ts",
+        "src/main/rendererRecovery.ts",
+        "src/main/devUserData.ts",
+        "src/main/tray.ts"
+      ]
+    },
+    {
+      "name": "A Integrações Notion/Jira",
+      "tier": "alta",
+      "target": 70,
+      "paths": ["src/main/notion", "src/main/jira"]
+    },
+    {
+      "name": "A Servidor MCP (demais)",
+      "tier": "alta",
+      "target": 70,
+      "paths": ["src/main/mcp/", "src/mcp-bridge/"]
+    },
+    {
+      "name": "M Feed",
+      "tier": "media",
+      "target": 65,
+      "paths": ["src/main/feed", "src/main/mcp/tools/feed.ts", "src/shared/feed.ts"]
+    },
+    {
+      "name": "M Google Calendar",
+      "tier": "media",
+      "target": 65,
+      "paths": ["src/main/gcal", "src/main/google"]
+    },
+    {
+      "name": "M Cadernos e export",
+      "tier": "media",
+      "target": 65,
+      "paths": ["src/main/notebook", "src/main/localExport.ts", "src/main/mcp/tools/notebooks.ts"]
+    },
+    {
+      "name": "M Telas de Workflows/Times",
+      "tier": "media",
+      "target": 65,
+      "paths": [
+        "src/renderer/src/components/workflow/",
+        "src/renderer/src/components/teams/",
+        "src/renderer/src/components/feed/",
+        "src/renderer/src/pages/Workflow",
+        "src/renderer/src/pages/Team",
+        "src/renderer/src/hooks/useWorkflow",
+        "src/renderer/src/hooks/useTeams",
+        "src/renderer/src/hooks/useFeed"
+      ]
+    },
+    {
+      "name": "B Pasta, git e arquivos",
+      "tier": "baixa",
+      "target": 60,
+      "paths": ["src/main/protectedPaths.ts", "src/main/git", "src/main/files"]
+    },
+    {
+      "name": "B Demais do main",
+      "tier": "baixa",
+      "target": 60,
+      "paths": ["src/main/"]
+    },
+    {
+      "name": "B Shared",
+      "tier": "baixa",
+      "target": 60,
+      "paths": ["src/shared/"]
+    },
+    {
+      "name": "B Renderer e preload",
+      "tier": "baixa",
+      "target": 60,
+      "paths": ["src/renderer/", "src/preload/"]
+    }
+  ]
+}
