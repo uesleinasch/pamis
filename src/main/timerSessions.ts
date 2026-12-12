@@ -1,5 +1,6 @@
-import type { PublishFeedInput } from '@shared/types'
+import type { PublishFeedInput, TaskStatus } from '@shared/types'
 import type { SqliteLike } from './tagQueries'
+import { shiftTaskTotal } from './timeEntryQueries'
 
 export const HEARTBEAT_INTERVAL_MS = 30_000
 export const MAX_SILENCE_SECONDS = 120
@@ -8,6 +9,7 @@ export interface CutSession {
   entryId: number
   taskId: number
   taskName: string
+  taskStatus: TaskStatus
   endIso: string
   cutSeconds: number
 }
@@ -16,6 +18,7 @@ interface OpenRow {
   id: number
   task_id: number
   name: string
+  status: TaskStatus
   start_time: string
   alive_seconds: number | null
 }
@@ -39,7 +42,7 @@ export function ensureTimerSchema(db: SqliteLike): void {
 function openSessions(db: SqliteLike): OpenRow[] {
   return db
     .prepare(
-      `SELECT te.id, te.task_id, t.name, te.start_time, te.alive_seconds
+      `SELECT te.id, te.task_id, t.name, t.status, te.start_time, te.alive_seconds
        FROM time_entries te JOIN tasks t ON t.id = te.task_id
        WHERE te.end_time IS NULL ORDER BY te.id`
     )
@@ -55,14 +58,13 @@ function cut(db: SqliteLike, row: OpenRow, nowMs: number): CutSession {
     alive,
     row.id
   )
-  db.prepare(
-    `UPDATE tasks SET is_running = 0, total_seconds = total_seconds + ?,
-       updated_at = CURRENT_TIMESTAMP WHERE id = ?`
-  ).run(alive, row.task_id)
+  db.prepare('UPDATE tasks SET is_running = 0 WHERE id = ?').run(row.task_id)
+  shiftTaskTotal(db, row.task_id, alive)
   return {
     entryId: row.id,
     taskId: row.task_id,
     taskName: row.name,
+    taskStatus: row.status,
     endIso,
     cutSeconds: Math.max(0, Math.round((nowMs - end) / 1000))
   }
@@ -107,6 +109,11 @@ function lostTime(seconds: number): string {
   return `${seconds} s`
 }
 
+export const CUT_TASK_STATUS: TaskStatus = 'proximas'
+
+export const movesAfterCut = (cutSession: CutSession): boolean =>
+  cutSession.taskStatus === 'executando'
+
 export function timerCutFeedInput(cutSession: CutSession, timeZone?: string): PublishFeedInput {
   const at = new Date(cutSession.endIso).toLocaleString('pt-BR', {
     day: '2-digit',
@@ -119,7 +126,7 @@ export function timerCutFeedInput(cutSession: CutSession, timeZone?: string): Pu
     origin: 'sistema',
     tone: 'aviso',
     title: `Timer parado: ${cutSession.taskName}`,
-    body: `A Pamis deixou de acompanhar o timer em ${at} (app fechado, travado ou computador suspenso). A sessão foi encerrada ali e ${lostTime(cutSession.cutSeconds)} depois disso não foram contados. Se trabalhou nesse tempo, lance-o à mão na tarefa.`,
+    body: `A Pamis deixou de acompanhar o timer em ${at} (app fechado, travado ou computador suspenso). A sessão foi encerrada ali e ${lostTime(cutSession.cutSeconds)} depois disso não foram contados.${movesAfterCut(cutSession) ? ' A tarefa voltou para Próximas.' : ''} Se trabalhou nesse tempo, lance-o à mão na tarefa.`,
     task_id: cutSession.taskId,
     dedupe_key: `timer-cut:${cutSession.entryId}`
   }

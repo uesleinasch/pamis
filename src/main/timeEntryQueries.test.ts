@@ -2,10 +2,13 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { SqliteLike } from './tagQueries'
 import {
+  addManualEntry,
   deleteTimeEntry,
   listTimeEntriesInRange,
+  resetTaskEntries,
   sessionDuration,
   setTaskTotal,
+  stopTaskEntry,
   updateTimeEntry
 } from './timeEntryQueries'
 
@@ -232,5 +235,108 @@ describe('listTimeEntriesInRange', () => {
     expect(() => ids('2026-11-19T00:00:00.000Z', '2026-11-18T00:00:00.000Z')).toThrow(
       'precisa ser depois'
     )
+  })
+})
+
+describe('escritas de tempo pelo escritor único do total', () => {
+  const closedSum = (): number =>
+    (
+      raw
+        .prepare(
+          'SELECT COALESCE(SUM(duration_seconds), 0) AS n FROM time_entries WHERE task_id = 1 AND end_time IS NOT NULL'
+        )
+        .get() as { n: number }
+    ).n
+  const running = (): number =>
+    (raw.prepare('SELECT is_running FROM tasks WHERE id = 1').get() as { is_running: number })
+      .is_running
+
+  beforeEach(() => {
+    raw.exec('ALTER TABLE tasks ADD COLUMN is_running INTEGER DEFAULT 0')
+    raw.exec('UPDATE tasks SET is_running = 1')
+  })
+
+  it('parar fecha a sessão aberta mais nova e soma a duração ao total', () => {
+    stopTaskEntry(db, 1, '2026-11-18T16:20:00.000Z')
+    expect(
+      raw.prepare('SELECT end_time, duration_seconds FROM time_entries WHERE id = 12').get()
+    ).toEqual({
+      end_time: '2026-11-18T16:20:00.000Z',
+      duration_seconds: 1200
+    })
+    expect(total()).toBe(6600)
+    expect(running()).toBe(0)
+  })
+
+  it('parar sem sessão aberta só desliga o timer', () => {
+    raw.exec('DELETE FROM time_entries WHERE id = 12')
+    stopTaskEntry(db, 1, '2026-11-18T16:20:00.000Z')
+    expect(total()).toBe(5400)
+    expect(running()).toBe(0)
+  })
+
+  it('relógio atrasado não gera duração negativa', () => {
+    stopTaskEntry(db, 1, '2026-11-18T15:59:00.000Z')
+    expect(total()).toBe(5400)
+  })
+
+  it('tempo manual vira sessão fechada e soma ao total', () => {
+    addManualEntry(db, 1, 900, '2026-11-18T17:00:00.000Z')
+    expect(total()).toBe(6300)
+  })
+
+  it.each([0, -60, 1.5, Number.NaN])('tempo manual %s é recusado sem mexer em nada', (seconds) => {
+    expect(() => addManualEntry(db, 1, seconds, '2026-11-18T17:00:00.000Z')).toThrow(
+      'Tempo inválido.'
+    )
+    expect(total()).toBe(5400)
+    expect(raw.prepare('SELECT COUNT(*) AS n FROM time_entries').get()).toEqual({ n: 3 })
+  })
+
+  it('zerar apaga as sessões e o total, inclusive o antigo sem sessão', () => {
+    raw.exec('UPDATE tasks SET total_seconds = 99999')
+    resetTaskEntries(db, 1)
+    expect(total()).toBe(0)
+    expect(running()).toBe(0)
+    expect(raw.prepare('SELECT COUNT(*) AS n FROM time_entries').get()).toEqual({ n: 0 })
+  })
+
+  it('total antigo maior que as sessões fica: as escritas só somam ou subtraem', () => {
+    raw.exec('UPDATE tasks SET total_seconds = 9000')
+    stopTaskEntry(db, 1, '2026-11-18T16:10:00.000Z')
+    addManualEntry(db, 1, 60, '2026-11-18T17:00:00.000Z')
+    deleteTimeEntry(db, 11)
+    expect(total()).toBe(9000 + 600 + 60 - 1800)
+    setTaskTotal(db, 1, 10_000, '2026-11-18T18:00:00.000Z')
+    expect(total()).toBe(10_000)
+  })
+
+  it('sequência de escritas mantém o total igual à soma das sessões fechadas', () => {
+    let clock = Date.parse('2026-11-18T16:30:00.000Z')
+    const at = (): string => new Date((clock += 600_000)).toISOString()
+    const ops: Array<() => void> = [
+      () => stopTaskEntry(db, 1, at()),
+      () => addManualEntry(db, 1, 300, at()),
+      () => {
+        const start = at()
+        raw.prepare('INSERT INTO time_entries (task_id, start_time) VALUES (1, ?)').run(start)
+        raw.exec('UPDATE tasks SET is_running = 1')
+      },
+      () => updateTimeEntry(db, 10, '2026-11-18T13:00:00.000Z', '2026-11-18T13:20:00.000Z'),
+      () => setTaskTotal(db, 1, closedSum() + 120, at()),
+      () => deleteTimeEntry(db, 11)
+    ]
+    for (let round = 0; round < 3; round++) {
+      for (const op of ops) {
+        try {
+          op()
+        } catch {
+          // sessão já apagada ou já parada: a recusa não pode mexer no total
+        }
+        expect(total()).toBe(closedSum())
+      }
+    }
+    resetTaskEntries(db, 1)
+    expect(total()).toBe(0)
   })
 })

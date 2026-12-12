@@ -1,15 +1,36 @@
 import { powerMonitor } from 'electron'
 import { cutOpenTimerSessions, recordTimerHeartbeat } from './database'
 import { tellFeed } from './feedService'
-import { HEARTBEAT_INTERVAL_MS, timerCutFeedInput, type CutSession } from './timerSessions'
+import {
+  CUT_TASK_STATUS,
+  HEARTBEAT_INTERVAL_MS,
+  movesAfterCut,
+  timerCutFeedInput,
+  type CutSession
+} from './timerSessions'
+import type { TaskStatus } from '@shared/types'
+
+export interface TimerGuardDeps {
+  changeStatus: (taskId: number, status: TaskStatus) => void
+  afterCut: (taskIds: number[]) => void
+}
 
 let interval: NodeJS.Timeout | null = null
-let notifyCut: (taskIds: number[]) => void = () => undefined
+let deps: TimerGuardDeps | null = null
 
 function report(cuts: CutSession[]): void {
   if (cuts.length === 0) return
-  for (const cut of cuts) tellFeed(timerCutFeedInput(cut))
-  notifyCut([...new Set(cuts.map((cut) => cut.taskId))])
+  for (const cut of cuts) {
+    if (movesAfterCut(cut)) {
+      try {
+        deps?.changeStatus(cut.taskId, CUT_TASK_STATUS)
+      } catch (error) {
+        console.error('[timer] falha ao tirar a task de executando:', error)
+      }
+    }
+    tellFeed(timerCutFeedInput(cut))
+  }
+  deps?.afterCut([...new Set(cuts.map((cut) => cut.taskId))])
 }
 
 function beat(): void {
@@ -20,8 +41,8 @@ function beat(): void {
   }
 }
 
-export function startTimerGuard(onCut: (taskIds: number[]) => void): void {
-  notifyCut = onCut
+export function startTimerGuard(guardDeps: TimerGuardDeps): void {
+  deps = guardDeps
   try {
     report(cutOpenTimerSessions(Date.now()))
   } catch (error) {

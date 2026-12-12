@@ -1963,9 +1963,12 @@ app.whenReady().then(() => {
   initWorkflowRunner(mcpSettled)
   startWorkflowScheduler()
   startFeedRetention()
-  startTimerGuard((ids) => {
-    mainWindow?.webContents.send('tasks:refresh')
-    for (const id of ids) void autoSyncTask(id)
+  startTimerGuard({
+    changeStatus: applyStatusChange,
+    afterCut: (ids) => {
+      mainWindow?.webContents.send('tasks:refresh')
+      for (const id of ids) void autoSyncTask(id)
+    }
   })
   startJiraScheduler(() => {
     runJiraImport().catch(() => undefined)

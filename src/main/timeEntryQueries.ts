@@ -36,11 +36,69 @@ function closedEntry(db: SqliteLike, id: number): EntryRow {
   return row
 }
 
-function shiftTotal(db: SqliteLike, taskId: number, delta: number): void {
+/** Único escritor de tasks.total_seconds: só soma ou subtrai, nunca recalcula das sessões. */
+export function shiftTaskTotal(db: SqliteLike, taskId: number, delta: number): void {
   db.prepare(
     `UPDATE tasks SET total_seconds = MAX(0, total_seconds + ?), updated_at = CURRENT_TIMESTAMP
      WHERE id = ?`
   ).run(delta, taskId)
+}
+
+function currentTotal(db: SqliteLike, taskId: number): number {
+  const row = db.prepare('SELECT total_seconds FROM tasks WHERE id = ?').get(taskId) as
+    | { total_seconds: number | null }
+    | undefined
+  return row?.total_seconds ?? 0
+}
+
+export function stopTaskEntry(db: SqliteLike, taskId: number, nowIso: string): void {
+  db.transaction(() => {
+    const entry = db
+      .prepare(
+        `SELECT id, start_time FROM time_entries
+         WHERE task_id = ? AND end_time IS NULL ORDER BY id DESC LIMIT 1`
+      )
+      .get(taskId) as { id: number; start_time: string } | undefined
+    db.prepare('UPDATE tasks SET is_running = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
+      taskId
+    )
+    if (!entry) return
+    const duration = Math.max(
+      0,
+      Math.floor((Date.parse(nowIso) - Date.parse(entry.start_time)) / 1000)
+    )
+    db.prepare('UPDATE time_entries SET end_time = ?, duration_seconds = ? WHERE id = ?').run(
+      nowIso,
+      duration,
+      entry.id
+    )
+    shiftTaskTotal(db, taskId, duration)
+  })()
+}
+
+export function resetTaskEntries(db: SqliteLike, taskId: number): void {
+  db.transaction(() => {
+    db.prepare('DELETE FROM time_entries WHERE task_id = ?').run(taskId)
+    db.prepare('UPDATE tasks SET is_running = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
+      taskId
+    )
+    shiftTaskTotal(db, taskId, -currentTotal(db, taskId))
+  })()
+}
+
+export function addManualEntry(
+  db: SqliteLike,
+  taskId: number,
+  seconds: number,
+  nowIso: string
+): void {
+  if (!Number.isInteger(seconds) || seconds <= 0) throw new Error('Tempo inválido.')
+  db.transaction(() => {
+    db.prepare(
+      `INSERT INTO time_entries (task_id, start_time, end_time, duration_seconds) VALUES (?, ?, ?, ?)`
+    ).run(taskId, nowIso, nowIso, seconds)
+    shiftTaskTotal(db, taskId, seconds)
+  })()
 }
 
 export function updateTimeEntry(
@@ -56,7 +114,7 @@ export function updateTimeEntry(
     db.prepare(
       `UPDATE time_entries SET start_time = ?, end_time = ?, duration_seconds = ? WHERE id = ?`
     ).run(startIso, endIso, duration, id)
-    shiftTotal(db, row.task_id, duration - (row.duration_seconds ?? 0))
+    shiftTaskTotal(db, row.task_id, duration - (row.duration_seconds ?? 0))
     change = { taskId: row.task_id, worklogId: row.jira_worklog_id }
   })()
   return change
@@ -67,7 +125,7 @@ export function deleteTimeEntry(db: SqliteLike, id: number): TimeEntryChange {
   db.transaction(() => {
     const row = closedEntry(db, id)
     db.prepare('DELETE FROM time_entries WHERE id = ?').run(id)
-    shiftTotal(db, row.task_id, -(row.duration_seconds ?? 0))
+    shiftTaskTotal(db, row.task_id, -(row.duration_seconds ?? 0))
     change = { taskId: row.task_id, worklogId: row.jira_worklog_id }
   })()
   return change
@@ -102,9 +160,7 @@ export function setTaskTotal(
         `INSERT INTO time_entries (task_id, start_time, end_time, duration_seconds) VALUES (?, ?, ?, ?)`
       ).run(taskId, nowIso, nowIso, totalSeconds - closed)
     }
-    db.prepare(
-      'UPDATE tasks SET total_seconds = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-    ).run(totalSeconds, taskId)
+    shiftTaskTotal(db, taskId, totalSeconds - currentTotal(db, taskId))
   })()
 }
 

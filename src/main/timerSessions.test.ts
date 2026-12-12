@@ -2,7 +2,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { SqliteLike } from './tagQueries'
 import {
+  CUT_TASK_STATUS,
   MAX_SILENCE_SECONDS,
+  movesAfterCut,
   cutOpenSessions,
   ensureTimerSchema,
   recordHeartbeat,
@@ -43,12 +45,12 @@ const open = (taskId: number, startMs: number): number =>
 beforeEach(() => {
   raw = new DatabaseSync(':memory:')
   raw.exec(`
-    CREATE TABLE tasks (id INTEGER PRIMARY KEY, name TEXT, is_running INTEGER DEFAULT 0,
+    CREATE TABLE tasks (id INTEGER PRIMARY KEY, name TEXT, status TEXT, is_running INTEGER DEFAULT 0,
       total_seconds INTEGER DEFAULT 0, updated_at TEXT);
     CREATE TABLE time_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER NOT NULL,
       start_time TEXT NOT NULL, end_time TEXT, duration_seconds INTEGER);
-    INSERT INTO tasks (id, name, is_running, total_seconds) VALUES
-      (1, 'Escrever proposta', 1, 600), (2, 'Revisar PR', 1, 0);
+    INSERT INTO tasks (id, name, status, is_running, total_seconds) VALUES
+      (1, 'Escrever proposta', 'executando', 1, 600), (2, 'Revisar PR', 'aguardando', 1, 0);
   `)
   db = adapt(raw)
   ensureTimerSchema(db)
@@ -77,6 +79,7 @@ describe('cutOpenSessions', () => {
         entryId: id,
         taskId: 1,
         taskName: 'Escrever proposta',
+        taskStatus: 'executando',
         endIso: new Date(T0 + 90_000).toISOString(),
         cutSeconds: 15 * 3600 - 90
       }
@@ -132,6 +135,7 @@ describe('timerCutFeedInput', () => {
         entryId: 7,
         taskId: 1,
         taskName: 'Escrever proposta',
+        taskStatus: 'executando',
         endIso: '2026-12-10T21:05:00.000Z',
         cutSeconds: 15 * 3600 + 120
       },
@@ -146,10 +150,26 @@ describe('timerCutFeedInput', () => {
     })
     expect(input.body).toContain('10/12, 18:05')
     expect(input.body).toContain('15 h 02 min')
+    expect(input.body).toContain('A tarefa voltou para Próximas.')
+  })
+
+  it('só a task em executando sai dela, para Próximas', () => {
+    open(1, T0)
+    open(2, T0)
+    const cuts = cutOpenSessions(db, T0 + 1000)
+    expect(cuts.filter(movesAfterCut).map((c) => c.taskId)).toEqual([1])
+    expect(CUT_TASK_STATUS).toBe('proximas')
+    expect(timerCutFeedInput(cuts[1]).body).not.toContain('Próximas')
   })
 
   it('tempo cortado curto sai em minutos ou segundos', () => {
-    const base = { entryId: 1, taskId: 1, taskName: 'x', endIso: new Date(T0).toISOString() }
+    const base = {
+      entryId: 1,
+      taskId: 1,
+      taskName: 'x',
+      taskStatus: 'executando' as const,
+      endIso: new Date(T0).toISOString()
+    }
     expect(timerCutFeedInput({ ...base, cutSeconds: 300 }).body).toContain(' 5 min depois')
     expect(timerCutFeedInput({ ...base, cutSeconds: 12 }).body).toContain(' 12 s depois')
   })

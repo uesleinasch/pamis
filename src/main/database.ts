@@ -150,9 +150,12 @@ import {
   type UnscheduledFilters
 } from './calendarQueries'
 import {
+  addManualEntry,
   deleteTimeEntry as deleteTimeEntryQuery,
   listTimeEntriesInRange,
+  resetTaskEntries,
   setTaskTotal as setTaskTotalQuery,
+  stopTaskEntry,
   updateTimeEntry as updateTimeEntryQuery,
   type TimeEntryChange
 } from './timeEntryQueries'
@@ -1806,45 +1809,7 @@ export function startTask(id: number): void {
 }
 
 export function stopTask(id: number): void {
-  const transaction = db.transaction(() => {
-    const selectStmt = db.prepare(`
-      SELECT id, start_time FROM time_entries
-      WHERE task_id = ? AND end_time IS NULL
-      ORDER BY id DESC LIMIT 1
-    `)
-    const entry = selectStmt.get(id) as { id: number; start_time: string } | undefined
-
-    if (entry) {
-      const now = new Date()
-      const startTime = new Date(entry.start_time)
-      const durationSeconds = Math.max(0, Math.floor((now.getTime() - startTime.getTime()) / 1000))
-
-      const updateEntryStmt = db.prepare(`
-        UPDATE time_entries
-        SET end_time = ?, duration_seconds = ?
-        WHERE id = ?
-      `)
-      updateEntryStmt.run(now.toISOString(), durationSeconds, entry.id)
-
-      const updateTaskStmt = db.prepare(`
-        UPDATE tasks
-        SET is_running = 0,
-            total_seconds = total_seconds + ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `)
-      updateTaskStmt.run(durationSeconds, id)
-    } else {
-      const updateTaskStmt = db.prepare(`
-        UPDATE tasks
-        SET is_running = 0, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `)
-      updateTaskStmt.run(id)
-    }
-  })
-
-  transaction()
+  stopTaskEntry(tagDb(), id, new Date().toISOString())
 }
 
 export function getTimeEntries(taskId: number): TimeEntry[] {
@@ -1866,49 +1831,11 @@ export function getActiveTimeEntry(taskId: number): TimeEntry | undefined {
 }
 
 export function resetTaskTimer(id: number): void {
-  const transaction = db.transaction(() => {
-    const updateEntryStmt = db.prepare(`
-      UPDATE time_entries
-      SET end_time = datetime('now'), duration_seconds = 0
-      WHERE task_id = ? AND end_time IS NULL
-    `)
-    updateEntryStmt.run(id)
-
-    const updateTaskStmt = db.prepare(`
-      UPDATE tasks
-      SET total_seconds = 0, is_running = 0, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `)
-    updateTaskStmt.run(id)
-
-    const deleteStmt = db.prepare('DELETE FROM time_entries WHERE task_id = ?')
-    deleteStmt.run(id)
-  })
-
-  transaction()
+  resetTaskEntries(tagDb(), id)
 }
 
 export function addManualTimeEntry(taskId: number, seconds: number): void {
-  if (!Number.isInteger(seconds) || seconds <= 0) throw new Error('Tempo inválido.')
-  const transaction = db.transaction(() => {
-    const now = new Date().toISOString()
-
-    const insertStmt = db.prepare(`
-      INSERT INTO time_entries (task_id, start_time, end_time, duration_seconds)
-      VALUES (?, ?, ?, ?)
-    `)
-    insertStmt.run(taskId, now, now, seconds)
-
-    const updateTaskStmt = db.prepare(`
-      UPDATE tasks
-      SET total_seconds = total_seconds + ?,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `)
-    updateTaskStmt.run(seconds, taskId)
-  })
-
-  transaction()
+  addManualEntry(tagDb(), taskId, seconds, new Date().toISOString())
 }
 
 export function updateTimeEntry(id: number, startIso: string, endIso: string): TimeEntryChange {

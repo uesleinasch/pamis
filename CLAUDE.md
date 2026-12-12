@@ -224,10 +224,15 @@ header, and the extra height can be scrolled by a programmatic `scrollIntoView` 
   `timerGuard.ts` is the Electron side). A heartbeat every 30 s (and on `powerMonitor`
   `suspend`/`resume`, and at quit/restore) writes `time_entries.alive_seconds`, the elapsed time the
   app saw. Opening the app closes every open session at `start_time + alive_seconds`; a heartbeat
-  after more than 120 s of silence (suspension, hung process, clock jump) does the same. Each cut
-  publishes a `sistema` Feed item with the time not counted; only the seen time reaches
-  `total_seconds` and the Jira worklog. A partial unique index allows one open session per task.
-  Archiving a task stops its timer (`archiveTask`/`setTasksArchived`).
+  after more than 120 s of silence (suspension, hung process, clock jump) does the same. A task cut
+  while in `executando` goes to `proximas` through `applyStatusChange`, and each cut publishes a
+  `sistema` Feed item with the time not counted; only the seen time reaches `total_seconds` and the
+  Jira worklog. A partial unique index allows one open session per task. Archiving a task stops its
+  timer (`archiveTask`/`setTasksArchived`).
+- `tasks.total_seconds` has one writer, `shiftTaskTotal` in `timeEntryQueries.ts` (pure, tested),
+  which only adds or subtracts a delta: stop, manual time, reset, set total, session edit/delete and
+  the cut all go through it, and totals are never recomputed from the sessions (old totals without
+  sessions stay). `totalSecondsGuard.test.ts` fails if another file in `src/main` assigns it.
 - Project milestones (`project_milestones`, `milestoneQueries.ts`, pure and tested): kind
   `inicio`/`desenvolvimento`/`fim` (a partial unique index allows one início and one fim per
   project), manual `done_at`. A task points to one through `tasks.milestone_id`; the trigger
