@@ -179,6 +179,7 @@ interface LiveRun {
   paused: { state: EngineState; opts: StepOptions } | null
   ctx: RunContext
   tree: StepTree | null
+  cancelReason?: string
 }
 
 interface SubRunOptions {
@@ -1227,6 +1228,9 @@ async function advance(
     return
   }
   if (stopping) return
+  if (state.status === 'cancelada' && entry.cancelReason) {
+    state = { ...state, error: entry.cancelReason }
+  }
   if (state.status === 'pausada' && entry.ctx.sub) {
     state = {
       ...state,
@@ -1719,27 +1723,16 @@ export function queueChanged(runIds: number[]): void {
   pump()
 }
 
-export function cancelRun(runId: number): void {
+export function cancelRun(runId: number, reason: string | null = null): void {
   const run = wq.getRun(workflowDb(), runId)
   if (!run) throw new Error('Execução não encontrada.')
   const entry = live.get(runId)
   if ((run.status === 'rodando' || run.status === 'aguardando') && entry && !entry.paused) {
+    if (reason) entry.cancelReason = reason
     entry.controller.abort()
     return
   }
-  if (wq.ACTIVE_RUN_STATUSES.includes(run.status)) close(runId, 'cancelada', null)
-}
-
-/** Runs já canceladas no banco por quem chama, e as rodando, que param pelo sinal. */
-export function stopRuns(cancelled: number[], running: number[]): void {
-  for (const id of cancelled) {
-    live.get(id)?.controller.abort()
-    live.delete(id)
-    settleQuestions(id, 'cancelada')
-    subCalls.get(id)?.()
-  }
-  for (const id of running) live.get(id)?.controller.abort()
-  queueChanged(cancelled)
+  if (wq.ACTIVE_RUN_STATUSES.includes(run.status)) close(runId, 'cancelada', reason)
 }
 
 export function resumeLoop(runId: number, action: ResumeAction): void {

@@ -6,7 +6,6 @@ import {
   ACTIVE_RUN_STATUSES,
   activeTaskRuns,
   agentUsage,
-  cancelTaskRuns,
   closeRuns,
   closeWaitingSteps,
   countDelegations,
@@ -668,10 +667,9 @@ describe('runs', () => {
       running.id,
       paused.id
     ])
-    expect(cancelTaskRuns(db, [1, 2], 'apagada')).toEqual({
-      cancelled: [queued.id, queuedSub.id, paused.id],
-      running: [running.id]
-    })
+    for (const id of [queued.id, queuedSub.id, running.id, paused.id]) {
+      updateRun(db, id, { status: 'cancelada', error: 'apagada' })
+    }
     raw.exec('DELETE FROM tasks WHERE id IN (1, 2)')
 
     expect(getRun(db, queued.id)).toMatchObject({

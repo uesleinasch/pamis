@@ -15,8 +15,6 @@ import {
   countTasks,
   countTimeBlocksForTask,
   createTaskWithSubtasks,
-  deleteTasks,
-  filterGcalSyncedIds,
   getActiveTimeEntry,
   getDescendantTaskIds,
   dependencyRefusal,
@@ -50,9 +48,8 @@ import { mergeTaskTimes, taskTimeError } from '@shared/taskTime'
 import { isSafeHttpUrl } from '@shared/externalUrl'
 import { needsConfirmation } from '../confirmGuard'
 import {
-  afterCalendarChange,
   afterTaskWrite,
-  afterTasksDeleted,
+  deleteTasksWithEffects,
   broadcastRefresh,
   changeTaskStatus,
   recordOperation
@@ -941,19 +938,13 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
       const consumed = ctx.confirmStore.consume(args.confirm_token, operation)
       if (!consumed.ok) return fail(consumed.code, consumed.message)
 
-      const removedIds = [...ids, ...ids.flatMap((id) => getDescendantTaskIds(id))]
-      const calendarIds = filterGcalSyncedIds(removedIds)
-      afterTasksDeleted(removedIds)
       for (const task of found) {
         if (task!.parent_task_id && !ids.includes(task!.parent_task_id)) {
           recordOperation(task!.parent_task_id, subtaskDeletedSummary(task!))
         }
       }
-      deleteTasks(ids)
-      // deleteTasks também apaga as subtarefas em cascata; a task pai deixou de existir,
-      // então sincronizar no Notion não faz sentido — só avisamos a janela para recarregar.
+      await deleteTasksWithEffects(ids)
       broadcastRefresh()
-      afterCalendarChange(calendarIds)
       return ok({ deleted: ids })
     }
   )
