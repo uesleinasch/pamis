@@ -84,6 +84,7 @@ import {
   deleteTask,
   deleteTasks,
   getDescendantTaskIds,
+  repairTaskTreeData,
   dependencyRefusal,
   archiveTask,
   listTaskIds,
@@ -1881,6 +1882,7 @@ app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return
 
   initDatabase()
+  for (const notice of repairTaskTreeData()) tellFeed(notice)
 
   registerWriteEffects({
     getMainWindow: () => mainWindow,

@@ -5,6 +5,7 @@ import { mergeTaskTimes, normalizeTaskTimes, type TaskTimeFields } from '@shared
 import { normalizeWaitingFor } from '@shared/waitingFor'
 import type {
   AddTaskHistoryInput,
+  PublishFeedInput,
   TaskHistoryItem,
   TaskHistoryOrigin,
   Task,
@@ -113,6 +114,7 @@ import {
   deleteTaskTrees,
   descendantTaskIds,
   newSubtaskRefusal,
+  repairTaskTree,
   taskDependencyRefusal
 } from './taskTreeQueries'
 import {
@@ -1537,6 +1539,10 @@ export function clearNoteAssetUpload(assetId: string): void {
 
 export function getDescendantTaskIds(parentId: number): number[] {
   return descendantTaskIds(tagDb(), [parentId])
+}
+
+export function repairTaskTreeData(): PublishFeedInput[] {
+  return repairTaskTree(tagDb())
 }
 
 export function deleteTask(id: number): void {

@@ -1,3 +1,4 @@
+import type { PublishFeedInput } from '@shared/types'
 import { dependencyRefusal } from './dependencyRules'
 import type { SqliteLike } from './tagQueries'
 
@@ -50,5 +51,93 @@ export function taskDependencyRefusal(
     (id) => parentOf(db, id),
     taskId,
     dependsOnId
+  )
+}
+
+const NOTICE_LIST_LIMIT = 10
+
+interface TaskRef {
+  id: number
+  name: string
+}
+
+function listRefs(tasks: TaskRef[]): string {
+  const shown = tasks.slice(0, NOTICE_LIST_LIMIT).map((task) => `#${task.id} ${task.name}`)
+  const rest = tasks.length - shown.length
+  return rest > 0 ? `${shown.join('; ')}; e mais ${rest}.` : `${shown.join('; ')}.`
+}
+
+function releaseOrphanSubtasks(db: SqliteLike): PublishFeedInput | null {
+  const orphans = db
+    .prepare(
+      `SELECT id, name FROM tasks
+       WHERE parent_task_id IS NOT NULL AND parent_task_id NOT IN (SELECT id FROM tasks)
+       ORDER BY id`
+    )
+    .all() as TaskRef[]
+  if (orphans.length === 0) return null
+  db.prepare(
+    'UPDATE tasks SET parent_task_id = NULL WHERE parent_task_id IS NOT NULL AND parent_task_id NOT IN (SELECT id FROM tasks)'
+  ).run()
+  return {
+    origin: 'sistema',
+    tone: 'aviso',
+    title: `${orphans.length} subtarefa(s) sem tarefa pai voltaram para as listas`,
+    body: `A tarefa pai delas tinha sido apagada e elas ficaram escondidas. Agora são tarefas comuns: ${listRefs(orphans)}`,
+    task_id: orphans.length === 1 ? orphans[0].id : null,
+    dedupe_key: `task-tree:orphans:${orphans.map((task) => task.id).join(',')}`
+  }
+}
+
+interface ParentChildDependency {
+  task_id: number
+  depends_on_task_id: number
+  task_name: string
+  depends_on_name: string
+}
+
+function removeParentChildDependencies(db: SqliteLike): PublishFeedInput | null {
+  const found = db
+    .prepare(
+      `WITH RECURSIVE up(task_id, ancestor_id) AS (
+         SELECT id, parent_task_id FROM tasks WHERE parent_task_id IS NOT NULL
+         UNION
+         SELECT up.task_id, t.parent_task_id FROM up JOIN tasks t ON t.id = up.ancestor_id
+         WHERE t.parent_task_id IS NOT NULL
+       )
+       SELECT DISTINCT d.task_id, d.depends_on_task_id, a.name AS task_name, b.name AS depends_on_name
+       FROM task_dependencies d
+       JOIN up ON (up.task_id = d.task_id AND up.ancestor_id = d.depends_on_task_id)
+               OR (up.task_id = d.depends_on_task_id AND up.ancestor_id = d.task_id)
+       JOIN tasks a ON a.id = d.task_id
+       JOIN tasks b ON b.id = d.depends_on_task_id
+       ORDER BY d.task_id, d.depends_on_task_id`
+    )
+    .all() as ParentChildDependency[]
+  if (found.length === 0) return null
+  const remove = db.prepare(
+    'DELETE FROM task_dependencies WHERE task_id = ? AND depends_on_task_id = ?'
+  )
+  for (const dependency of found) remove.run(dependency.task_id, dependency.depends_on_task_id)
+  const pairs = found
+    .slice(0, NOTICE_LIST_LIMIT)
+    .map(
+      (d) =>
+        `#${d.task_id} ${d.task_name} dependia de #${d.depends_on_task_id} ${d.depends_on_name}`
+    )
+  const rest = found.length - pairs.length
+  return {
+    origin: 'sistema',
+    tone: 'aviso',
+    title: `${found.length} dependência(s) entre tarefa pai e subtarefa foram removidas`,
+    body: `Elas travavam as duas tarefas: a subtarefa não podia ser concluída e a pai nunca liberava. ${pairs.join('; ')}${rest > 0 ? `; e mais ${rest}` : ''}.`,
+    task_id: found.length === 1 ? found[0].task_id : null,
+    dedupe_key: `task-tree:parent-deps:${found.map((d) => `${d.task_id}>${d.depends_on_task_id}`).join(',')}`
+  }
+}
+
+export function repairTaskTree(db: SqliteLike): PublishFeedInput[] {
+  return [releaseOrphanSubtasks(db), removeParentChildDependencies(db)].filter(
+    (notice): notice is PublishFeedInput => notice !== null
   )
 }
