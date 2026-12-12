@@ -1366,7 +1366,8 @@ Concluída e Só marcada.
   "Esta nota (Esta página) mudou fora daqui e você tem mudanças não salvas." e o botão de texto
   **Recarregar** no lugar de "Carregar a versão nova" (decisão do usuário, épico #1244); sem
   edição pendente, o editor recarrega sozinho. Sair com o aviso aberto abre o mesmo
-  "Sair sem salvar?", com "Esta nota (Esta página) mudou fora daqui…".
+  "Sair sem salvar?", com "Esta nota (Esta página) mudou fora daqui…". O desenho usa o mesmo
+  aviso, acima do Excalidraw, com "Este desenho (O desenho desta página) mudou fora daqui…".
   Workflow apagado mostra no centro o `Empty` "Este workflow não existe mais." com o botão
   Workflows; execução apagada, "Esta execução não existe mais. Execuções terminadas ficam 7 dias."
   com Execuções; time apagado, o `Result` 404 "Time não encontrado" com Ir para Times. Com vários nós selecionados (Ctrl+A), as propriedades mostram "N nós

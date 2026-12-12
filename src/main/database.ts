@@ -1375,6 +1375,13 @@ export function setTaskGitLink(
   }
 }
 
+export function getTaskDrawing(id: number): string | null | undefined {
+  const row = db.prepare('SELECT drawing FROM tasks WHERE id = ?').get(id) as
+    | { drawing: string | null }
+    | undefined
+  return row ? row.drawing : undefined
+}
+
 export function updateTaskDrawing(id: number, drawing: string | null): void {
   const stmt = db.prepare(
     'UPDATE tasks SET drawing = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'

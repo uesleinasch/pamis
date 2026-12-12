@@ -312,13 +312,20 @@ upload API differs across majors.
 Cada task tem um desenho, na aba **Desenho** do mesmo painel das notas. O JSON do Excalidraw vive
 na coluna `drawing` de `tasks`; o PNG derivado vai para `userData/drawings/<taskId>.png`, gravado
 no mesmo IPC (`drawing:save`) que grava o JSON — MCP, Notion e export local leem esse PNG, então
-as duas escritas não podem divergir. O editor (`components/editor/TaskDrawingEditor.tsx`) é
-carregado com `React.lazy`: o pacote é grande e só a aba de desenho paga por ele.
+as duas escritas não podem divergir. Toda gravação (IPC de task e de página, `write_drawing`) passa
+por `saveOwnerDrawing` (`drawingAssets.ts` sobre `drawingStore.ts`, puro e testado): fila por dono,
+PNG num arquivo temporário renomeado depois do JSON (que volta ao anterior se o rename falhar), PNG
+apagado quando não há preview, nada gravado se o dono sumiu e `expected` para recusar se o JSON
+mudou. O editor (`components/editor/TaskDrawingEditor.tsx`) é carregado com `React.lazy`: o pacote
+é grande e só a aba de desenho paga por ele; recarrega/avisa escrita de fora pela mesma regra das
+notas (`notesSync.ts`).
 
 O MCP também desenha (`write_drawing`): o main não tem como gerar o PNG, então pede à janela
 principal (`drawingRenderBridge.ts`, puro e testado → evento `drawing:renderRequest` →
 `renderer/src/lib/drawingRender.ts`, que usa `convertToExcalidrawElements` e `exportToBlob` →
-`drawing:renderResult`) e só então grava JSON e PNG juntos. O guia que o cliente lê está em
+`drawing:renderResult`) e só então grava JSON e PNG juntos, com `expected` = o desenho lido antes
+de gerar; se mudou no meio, relê e gera de novo (até 5 vezes). A ponte espera a janela terminar de
+carregar (`waitFor`, até 10 s) antes de recusar. O guia que o cliente lê está em
 `mcp/drawingGuide.ts`.
 
 As fontes do Excalidraw são servidas pelo protocolo `ticktask-asset://` (host `excalidraw`), não
