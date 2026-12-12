@@ -123,6 +123,7 @@ import {
   listProjects,
   updateProject,
   deleteProject,
+  listTaskIdsInProject,
   getProjectTasks,
   // Contexts
   createContext,
@@ -313,7 +314,8 @@ import { readMcpConfig, writeMcpConfig } from './mcp/store'
 import { isMcpRunning, setCodeModePermission, startMcpServer, stopMcpServer } from './mcp/transport'
 import { mcpStartSettled } from './mcp/startGate'
 import { generateToken } from './mcp/config'
-import { registerWriteEffects } from './mcp/effects'
+import { afterTaskWrite, registerWriteEffects } from './mcp/effects'
+import { subtasksCreatedSummary } from './mcp/operationSummary'
 import { createDrawingRenderBridge, waitFor, WINDOW_READY_WAIT_MS } from './drawingRenderBridge'
 import { TASK_HISTORY_MAX_LIMIT } from './taskHistoryQueries'
 import { historyNoteFromDoc } from './historyNote'
@@ -539,7 +541,15 @@ function deleteTasksWithEffects(taskIds: number[]): Promise<number[]> {
     cancelRuns: cancelRunsOfTasks,
     disposeTerminals: disposeTerminalsForTasks,
     archiveInNotion,
+    runningTimers: (ids) =>
+      listRunningTasks()
+        .map((task) => task.id)
+        .filter((id) => ids.includes(id)),
     deleteRows: deleteTasks,
+    notifyDeleted: (stoppedTimers) => {
+      for (const id of stoppedTimers) sendToMain('timer:stopped', id)
+      sendToMain('tasks:refresh')
+    },
     removeFiles: async (ids) => {
       await Promise.all(ids.map((id) => deleteDrawingPreview({ kind: 'task', id })))
       await purgeDeletedNoteAssets()
@@ -551,9 +561,18 @@ function deleteTasksWithEffects(taskIds: number[]): Promise<number[]> {
   })
 }
 
+function deleteProjectWithEffects(id: number): void {
+  const taskIds = listTaskIdsInProject(id)
+  deleteProject(id)
+  disposeTerminalsForProjects([id])
+  sendToMain('tasks:refresh')
+  autoSyncToGoogle(...taskIds)
+  void resyncTasksInNotion(taskIds)
+}
+
 // Renomear, mesclar ou excluir uma tag muda o multi_select das tarefas no Notion, que só é
 // reescrito quando a tarefa inteira é sincronizada de novo.
-async function syncTasksAfterTagChange(taskIds: number[]): Promise<void> {
+async function resyncTasksInNotion(taskIds: number[]): Promise<void> {
   if (taskIds.length === 0) return
   const config = getNotionConfig()
   if (!config?.autoSync || !config.databaseId) return
@@ -1025,9 +1044,9 @@ const statusChangeDeps: StatusChangeDeps = {
   getNextOccurrences,
   deleteTasks: (ids) =>
     afterCommit(() => {
-      deleteTasksWithEffects(ids)
-        .then(() => sendToMain('tasks:refresh'))
-        .catch((error) => console.error('Erro ao apagar a próxima recorrência:', error))
+      deleteTasksWithEffects(ids).catch((error) =>
+        console.error('Erro ao apagar a próxima recorrência:', error)
+      )
     }),
   getTaskDependents,
   syncCalendar: (ids) => afterCommit(() => autoSyncToGoogle(...ids)),
@@ -1420,17 +1439,17 @@ function setupIpcHandlers(): void {
   handle('tag:listWithUsage', () => listTagsWithUsage())
   handle('tag:update', (_, id: number, data: UpdateTagInput) => {
     updateTag(id, data)
-    syncTasksAfterTagChange(listTaskIdsWithTag(id))
+    resyncTasksInNotion(listTaskIdsWithTag(id))
   })
   handle('tag:merge', (_, sourceId: number, targetId: number) => {
     const affected = mergeTags(sourceId, targetId)
-    syncTasksAfterTagChange(affected)
+    resyncTasksInNotion(affected)
     return affected.length
   })
   handle('tag:delete', (_, id: number) => {
     const affected = listTaskIdsWithTag(id)
     deleteTag(id)
-    syncTasksAfterTagChange(affected)
+    resyncTasksInNotion(affected)
   })
   handle('tag:getTaskTags', (_, taskId: number) => getTaskTags(taskId))
   handle('tag:setTaskTags', (_, taskId: number, tagIds: number[]) => {
@@ -1443,10 +1462,7 @@ function setupIpcHandlers(): void {
   handle('project:get', (_, id: number) => getProject(id))
   handle('project:list', (_, status?: ProjectStatus) => listProjects(status))
   handle('project:update', (_, id: number, data: UpdateProjectInput) => updateProject(id, data))
-  handle('project:delete', (_, id: number) => {
-    deleteProject(id)
-    disposeTerminalsForProjects([id])
-  })
+  handle('project:delete', (_, id: number) => deleteProjectWithEffects(id))
   handle('project:getTasks', (_, projectId: number) => getProjectTasks(projectId))
 
   const afterMilestoneChange = <T>(result: T): T => {
@@ -1475,20 +1491,20 @@ function setupIpcHandlers(): void {
   handle('context:listWithUsage', () => listContextsWithUsage())
   handle('context:merge', (_, sourceId: number, targetId: number) => {
     const affected = mergeContexts(sourceId, targetId)
-    syncTasksAfterTagChange(affected)
+    resyncTasksInNotion(affected)
     return affected.length
   })
   handle(
     'context:update',
     (_, id: number, data: { name?: string; icon?: string; color?: string }) => {
       updateContext(id, data)
-      if (data.name !== undefined) syncTasksAfterTagChange(listTaskIdsWithContext(id))
+      if (data.name !== undefined) resyncTasksInNotion(listTaskIdsWithContext(id))
     }
   )
   handle('context:delete', (_, id: number) => {
     const affected = listTaskIdsWithContext(id)
     deleteContext(id)
-    syncTasksAfterTagChange(affected)
+    resyncTasksInNotion(affected)
   })
   handle('context:getTaskContexts', (_, taskId: number) => getTaskContexts(taskId))
   handle('context:setTaskContexts', (_, taskId: number, contextIds: number[]) => {
@@ -1569,6 +1585,15 @@ function setupIpcHandlers(): void {
   handle('subtask:list', (_, parentId: number) => getSubtasks(parentId))
   handle('subtask:create', async (_, data: { name: string; parent_task_id: number }) => {
     const task = createTask({ name: data.name, parent_task_id: data.parent_task_id })
+    addTaskHistory(
+      {
+        task_id: data.parent_task_id,
+        summary: subtasksCreatedSummary([task]),
+        kind: 'operation'
+      },
+      'app'
+    )
+    sendToMain('tasks:refresh')
     // Sincroniza a pai primeiro (garante a página no Notion) e depois a subtarefa,
     // para que a relação "Tarefa Pai" encontre a página da pai.
     await autoSyncTask(data.parent_task_id)
@@ -1582,10 +1607,12 @@ function setupIpcHandlers(): void {
     const refusal = dependencyRefusal(taskId, dependsOnId)
     if (refusal) throw new Error(refusal)
     addTaskDependency(taskId, dependsOnId)
+    afterTaskWrite(taskId)
   })
-  handle('dependency:remove', (_, taskId: number, dependsOnId: number) =>
+  handle('dependency:remove', (_, taskId: number, dependsOnId: number) => {
     removeTaskDependency(taskId, dependsOnId)
-  )
+    afterTaskWrite(taskId)
+  })
 
   // ===================== FASE 2: Agendamento =====================
   handle('schedule:getForDate', (_, date: string) => getTasksForDate(date))
@@ -1931,10 +1958,10 @@ app.whenReady().then(async () => {
       createBackup: () => createBackup(),
       exportTask: exportTaskLocal
     },
-    syncTagChange: (ids) => syncTasksAfterTagChange(ids),
+    syncTagChange: (ids) => resyncTasksInNotion(ids),
     syncCalendar: (ids) => pushToGoogle(ids),
     deleteTasks: deleteTasksWithEffects,
-    disposeProjectTerminals: (ids) => disposeTerminalsForProjects(ids),
+    deleteProject: deleteProjectWithEffects,
     publishFeed,
     navigate: navigateMainWindow,
     recordHistory: (taskId, summary) => {

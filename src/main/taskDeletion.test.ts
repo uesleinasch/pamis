@@ -10,7 +10,9 @@ function fakeDeps(): { deps: TaskDeletionDeps; calls: string[] } {
     cancelRuns: log('runs'),
     disposeTerminals: log('terminals'),
     archiveInNotion: log('notion'),
+    runningTimers: (ids) => ids.filter((id) => id === 10),
     deleteRows: log('rows'),
+    notifyDeleted: log('notify'),
     removeFiles: async (ids) => log('files')(ids),
     deleteFromGoogle: log('google')
   }
@@ -18,7 +20,7 @@ function fakeDeps(): { deps: TaskDeletionDeps; calls: string[] } {
 }
 
 describe('deleteTasksWithEffects', () => {
-  it('leva as subtarefas a todos os efeitos, e os arquivos e o Google saem depois das linhas', async () => {
+  it('leva as subtarefas a todos os efeitos; aviso à tela, arquivos e Google saem depois das linhas', async () => {
     const { deps, calls } = fakeDeps()
     expect(await deleteTasksWithEffects([1, 2], deps)).toEqual([1, 2, 10, 20])
     expect(calls).toEqual([
@@ -26,6 +28,7 @@ describe('deleteTasksWithEffects', () => {
       'terminals:1,2,10,20',
       'notion:1,2,10,20',
       'rows:1,2',
+      'notify:10',
       'files:1,2,10,20',
       'google:2,10,20'
     ])

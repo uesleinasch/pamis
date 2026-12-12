@@ -288,7 +288,7 @@ header, and the extra height can be scrolled by a programmatic `scrollIntoView` 
   testado; deps montadas em `index.ts`), usado por `task:delete`/`bulkDelete`/`deleteArchivedBefore`,
   pela recorrência e, pelo `effects.deleteTasksWithEffects`, pelo `delete_tasks` do MCP. Com as
   subtarefas, ele cancela as execuções (`cancelRunsOfTasks`), fecha os terminais, arquiva no
-  Notion (`archiveInNotion`, mesmo com o auto-sync desligado), apaga as linhas, o PNG do desenho e as imagens das notas e manda ao Google. As imagens vão por
+  Notion (`archiveInNotion`, mesmo com o auto-sync desligado), apaga as linhas, avisa a janela (`timer:stopped` das que tinham timer e `tasks:refresh`), apaga o PNG do desenho e as imagens das notas e manda ao Google. As imagens vão por
   lixeira: o trigger `note_assets_to_trash` (`noteAssetTrash.ts`) guarda o arquivo de toda linha
   apagada de `note_assets` (cascata de task ou página inclusive) e `purgeDeletedNoteAssets`
   (`notesAssets.ts`) apaga do disco, na exclusão e na abertura do app.
@@ -380,7 +380,7 @@ importa `node-pty` sob demanda, para um binário com ABI errada degradar só o p
 morrem no `before-quit`, na restauração de backup e quando o dono é apagado. A sessão tem um dono (`TerminalOwner`: task ou
 projeto; a de projeto abre em `projects.working_dir`, pelo botão no cabeçalho do projeto):
 a exclusão de task (`deleteTasksWithEffects`, ver "Task listings") chama
-`disposeTerminalsForTasks`; `project:delete` e o `manage_structure` do MCP (`afterProjectDeleted`)
+`disposeTerminalsForTasks`; `project:delete` e o `manage_structure` do MCP (`deleteProjectWithEffects`)
 chamam `disposeTerminalsForProjects`. Shell e "timer no
 primeiro comando" ficam em `localStorage`. `start_command` com comando git/rm destrutivo
 (`dangerousCommand.ts`) é recusado no schema do `create_task`/`update_task` do MCP ("configure pela

@@ -25,7 +25,7 @@ interface WriteEffectDeps {
   syncTagChange: (taskIds: number[]) => void
   syncCalendar: (taskIds: number[]) => void
   deleteTasks: (taskIds: number[]) => Promise<number[]>
-  disposeProjectTerminals: (projectIds: number[]) => void
+  deleteProject: (projectId: number) => void
   recordHistory: (taskId: number, summary: string) => void
   publishFeed: (input: PublishFeedInput) => FeedItem | null
   navigate: (route: string) => void
@@ -149,12 +149,9 @@ export function afterCalendarChange(taskIds: number[]): void {
   deps.syncCalendar([...new Set(taskIds)])
 }
 
-export function afterProjectDeleted(projectId: number): void {
-  if (!deps) {
-    warnDepsMissing('o encerramento dos terminais do projeto apagado')
-    return
-  }
-  deps.disposeProjectTerminals([projectId])
+/** Apaga o projeto com os mesmos efeitos da exclusão pela tela. */
+export function deleteProjectWithEffects(projectId: number): void {
+  ready().deleteProject(projectId)
 }
 
 /** Apaga as tasks (e as subtarefas) com os mesmos efeitos da exclusão pela tela. */

@@ -21,7 +21,6 @@ import {
   deleteArea,
   deleteContext,
   deleteGoal,
-  deleteProject,
   deleteTag,
   listAreas,
   listContexts,
@@ -37,7 +36,7 @@ import {
   updateProject,
   updateTag
 } from '../../database'
-import { afterProjectDeleted, afterTagChange, broadcastRefresh } from '../effects'
+import { afterTagChange, broadcastRefresh, deleteProjectWithEffects } from '../effects'
 import { fail, ok } from '../reply'
 import { resolveByName } from '../resolve'
 import type { ToolContext } from '../toolContext'
@@ -646,8 +645,7 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
 
       switch (args.entity) {
         case 'project':
-          deleteProject(targetId)
-          afterProjectDeleted(targetId)
+          deleteProjectWithEffects(targetId)
           break
         case 'context':
           deleteContext(targetId)
