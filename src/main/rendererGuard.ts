@@ -1,5 +1,6 @@
 import { dialog, type BrowserWindow } from 'electron'
-import { recentReloads, shouldReloadRenderer } from './rendererRecovery'
+import { tellFeed } from './feedService'
+import { recentReloads, rendererGaveUpNotice, shouldReloadRenderer } from './rendererRecovery'
 
 export function guardRenderer(window: BrowserWindow, label: string): void {
   let reloads: number[] = []
@@ -11,11 +12,37 @@ export function guardRenderer(window: BrowserWindow, label: string): void {
       `[renderer:${label}] processo encerrado (${details.reason}, código ${details.exitCode})`
     )
     const now = Date.now()
-    if (window.isDestroyed() || !shouldReloadRenderer(details.reason, reloads, now)) return
-    reloads = [...recentReloads(reloads, now), now]
+    if (window.isDestroyed()) return
+    if (shouldReloadRenderer(details.reason, reloads, now)) {
+      reloads = [...recentReloads(reloads, now), now]
+      reload()
+      return
+    }
+    const notice = rendererGaveUpNotice(label, details.reason)
+    if (!notice) return
+    tellFeed(notice)
+    void offerReload(notice.title)
+  })
+
+  function reload(): void {
     notifyOnLoad = true
     contents.reload()
-  })
+  }
+
+  async function offerReload(message: string): Promise<void> {
+    const { response } = await dialog.showMessageBox({
+      type: 'error',
+      title: 'Pamis',
+      message,
+      detail: 'Seus dados estão salvos no banco local.',
+      buttons: ['Recarregar', 'Agora não'],
+      defaultId: 0,
+      cancelId: 1
+    })
+    if (response !== 0 || window.isDestroyed()) return
+    reloads = []
+    reload()
+  }
 
   contents.on('did-finish-load', () => {
     if (!notifyOnLoad) return
