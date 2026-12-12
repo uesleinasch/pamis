@@ -203,7 +203,14 @@ export function setupPamis(
 
   // eslint-disable-next-line no-empty-pattern -- o Playwright exige desestruturar o 1º argumento
   test.afterEach(async ({}, info) => {
-    if (info.status !== info.expectedStatus) await info.attach('log do app', { body: log })
+    if (info.status === info.expectedStatus) return
+    await info.attach('log do app', { body: log })
+    const path = info.outputPath('falha.png')
+    if (
+      page &&
+      (await withTimeout(page.screenshot({ path }), 5_000, 'o print').then(Boolean, () => false))
+    )
+      await info.attach('tela', { path })
   })
 
   test.afterAll(async () => {

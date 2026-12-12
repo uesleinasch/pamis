@@ -1,9 +1,26 @@
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { setupPamis, until, type Pamis } from './app'
+import { setupPamis, until, withTimeout, type Pamis } from './app'
 import { createTask, rect } from './mcp-extra'
 
+const procState = (pid: number): string => {
+  try {
+    const state = readFileSync(`/proc/${pid}/status`, 'utf8').match(/^State:.*$/m)?.[0]
+    return `${state}, wchan ${readFileSync(`/proc/${pid}/wchan`, 'utf8')}`
+  } catch {
+    return 'não existe mais'
+  }
+}
+
 async function crashMain(pamis: Pamis): Promise<void> {
-  await pamis.app.evaluate(
+  const pid = await pamis.app.evaluate(
+    ({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => !/#\/(float|quick-capture)/.test(w.webContents.getURL()))
+        ?.webContents.getOSProcessId() ?? 0
+  )
+  const gone = pamis.app.evaluate(
     ({ BrowserWindow }) =>
       new Promise<void>((done) => {
         const win = BrowserWindow.getAllWindows().find(
@@ -14,6 +31,21 @@ async function crashMain(pamis: Pamis): Promise<void> {
         win.webContents.forcefullyCrashRenderer()
       })
   )
+  await withTimeout(gone, 20_000, 'render-process-gone no main').catch(async (error) => {
+    const mainAlive = await withTimeout(
+      pamis.app.evaluate(() => true),
+      2_000,
+      'main'
+    ).catch(() => false)
+    const ps = execFileSync('ps', ['-eo', 'pid,ppid,stat,etime,wchan:24,comm'])
+      .toString()
+      .split('\n')
+      .filter((l) => /core|apport|crash|electron|PID/i.test(l))
+      .join(' ; ')
+    throw new Error(
+      `${error}; renderer ${pid}: ${procState(pid)}; main responde: ${mainAlive}; ps: ${ps}`
+    )
+  })
 }
 
 // Depois da queda o Page do Playwright fica inutilizável; a janela é conferida pelo main.

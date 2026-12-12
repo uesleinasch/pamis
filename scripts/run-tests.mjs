@@ -114,7 +114,7 @@ function fromPlaywright(json) {
           file: spec.file,
           name: [...titles, spec.title].filter(Boolean).join(' › '),
           ok: t.status === 'expected' || t.status === 'flaky',
-          error: last.error?.message ?? last.errors?.[0]?.message ?? '',
+          error: (last.errors ?? [last.error]).map((e) => e?.message ?? '').join('\n'),
           where: last.error?.location ?? last.errors?.[0]?.location,
           log: last.attachments?.find((a) => a.name === 'log do app')?.body
         })
@@ -140,12 +140,16 @@ const open = new Set(
   JSON.parse(readFileSync(resolve(root, 'scripts/known-failures.json'), 'utf8')).open
 )
 const idsOf = (name) => [...name.matchAll(/\[([A-Z][A-Z0-9]*-\d+)\]/g)].map((m) => m[1])
-const firstLine = (s) =>
+// Até a 1ª linha do "Call log": Expected/Received e os erros de cada operação interrompida.
+const head = (s) =>
   stripVTControlCharacters(s)
+    .split(/\n\s*Call log:/)[0]
     .split('\n')
-    .find((l) => l.trim())
-    ?.trim()
-    .slice(0, 300) ?? ''
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 8)
+    .map((l) => l.slice(0, 600))
+    .join('\n            ')
 
 const regressions = []
 const expected = []
@@ -163,7 +167,7 @@ console.log(
 )
 for (const t of regressions) {
   const at = t.where ? ` @ ${relative(root, t.where.file)}:${t.where.line}` : ''
-  console.log(`  REGRESSÃO ${t.file} › ${t.name}\n            ${firstLine(t.error)}${at}`)
+  console.log(`  REGRESSÃO ${t.file} › ${t.name}\n            ${head(t.error)}${at}`)
   if (t.log)
     Buffer.from(t.log, 'base64')
       .toString()
