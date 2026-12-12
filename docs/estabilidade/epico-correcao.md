@@ -70,4 +70,5 @@ npm run test:report                                   # unit + cobertura por ár
 node scripts/run-tests.mjs e2e [--coverage] [-- e2e/<arquivo>.test.ts]
 node scripts/run-tests.mjs ui  [--coverage] [-- ui-tests/<arquivo>.spec.ts]
 node scripts/coverage-report.mjs --files 3            # soma unit + e2e + ui
+node scripts/coverage-check.mjs                       # as três fontes contam igual
 ```
