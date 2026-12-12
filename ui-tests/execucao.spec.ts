@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { setupPamis, until, type Json } from './app'
+import { openedRunId, setupPamis, until, type Json } from './app'
 import {
   askGraph,
   at,
@@ -121,10 +121,7 @@ test('UI-WF-60 acompanhar uma execução simples até Concluída', async () => {
   const modal = page.getByRole('dialog', { name: `Rodar ${wf}` })
   await modal.getByRole('textbox', { name: 'Entrada' }).fill('olá')
   await modal.getByRole('button', { name: 'Rodar', exact: true }).click()
-  const started = page.getByText(new RegExp(`^Execução #\\d+ de ${wf} disparada\\.$`))
-  await expect(started).toBeVisible()
-  const id = Number(/#(\d+)/.exec((await started.textContent()) ?? '')?.[1])
-  await expect(page).toHaveURL(new RegExp(`#/workflows/runs/${id}$`))
+  const id = await openedRunId(page)
   await expect(page.getByText(`Execução #${id}`, { exact: true })).toBeVisible()
   await expect(page.getByText('Manual', { exact: true }).first()).toBeVisible()
   await expect(runState(page, 'Concluída')).toBeVisible()

@@ -1755,6 +1755,24 @@
       }
     },
     {
+      "id": "F8.6",
+      "fase": "F8",
+      "titulo": "Captura rápida guarda rascunho: perder o foco, Esc ou o app fechar guardam o texto; ao reabrir volta no campo com \"Rascunho guardado · Descartar\" no lugar das teclas; Capturar ou Descartar apagam · mockup #1268",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/pages/QuickCapturePage.tsx",
+        "padroes": ["Rascunho guardado", "Descartar", "PencilLine"]
+      }
+    },
+    {
+      "id": "F8.7",
+      "fase": "F8",
+      "titulo": "Rascunho da captura rápida conferido no app, claro e escuro: texto volta ao reabrir, altura não muda, Descartar limpa · #1268",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
       "id": "F9.1",
       "fase": "F9",
       "titulo": "Sem cores de paleta do Tailwind no renderer e no shared",
@@ -2920,6 +2938,28 @@
       "check": {
         "tipo": "manual"
       }
+    },
+    {
+      "id": "W.88",
+      "fase": "W",
+      "titulo": "Aba Execuções: o chip de Estado abre a execução (\"Abrir execução #N\"), como a coluna Última execução · #1268",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/workflow/RunsTab.tsx",
+        "padroes": ["Abrir execução #", "<RunStateChip"]
+      },
+      "guarda": true
+    },
+    {
+      "id": "W.89",
+      "fase": "W",
+      "titulo": "Rodar que abre a página da execução não mostra mensagem; só a execução que entra na fila avisa · #1268",
+      "check": {
+        "tipo": "ausente",
+        "arquivos": "src/renderer/src/pages/{WorkflowsPage,WorkflowEditorPage}.tsx",
+        "padrao": "disparada"
+      },
+      "guarda": true
     },
     {
       "id": "N.1",

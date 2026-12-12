@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { setupPamis, until, type Json, type Pamis } from './app'
+import { openedRunId, setupPamis, until, type Json, type Pamis } from './app'
 import {
   ecoGraph,
   getRun,
@@ -228,9 +228,7 @@ test.describe('central com workflows', () => {
     await expect(dialog.getByText('Task', { exact: true })).toHaveCount(0)
     await dialog.getByPlaceholder('Ex.: foque no caso de lista vazia').fill('olá')
     await dialog.getByRole('button', { name: 'Rodar', exact: true }).click()
-    const toast = page.getByText(/^Execução #\d+ de Eco disparada\.$/)
-    await expect(toast).toBeVisible()
-    const runId = Number(/#(\d+)/.exec((await toast.textContent()) ?? '')?.[1])
+    const runId = await openedRunId(page)
     const run = await waitStatus(pamis, runId, 'ok')
     expect(run.input).toBe('olá')
     expect(run.origin).toBe('manual')
@@ -239,13 +237,19 @@ test.describe('central com workflows', () => {
 
   test('[UI-101] Rodar pela central abre a execução criada', async () => {
     const { page } = pamis
+    const ecoRuns = async (): Promise<number[]> =>
+      (
+        (await pamis.mcp('workflow_runs', { action: 'list', workflow_id: ids.eco, limit: 100 }))
+          .runs as Json[]
+      ).map((r) => r.id as number)
+    const before = await ecoRuns()
     await openCentral(pamis)
     await runButton(page, 'Eco').click()
     await runDialog(page, 'Eco').getByRole('button', { name: 'Rodar', exact: true }).click()
-    const toast = page.getByText(/^Execução #\d+ de Eco disparada\.$/).last()
-    await expect(toast).toBeVisible()
-    const runId = Number(/#(\d+)/.exec((await toast.textContent()) ?? '')?.[1])
-    await expect(page).toHaveURL(new RegExp(`#/workflows/runs/${runId}$`))
+    const runId = await openedRunId(page)
+    expect(before).not.toContain(runId)
+    expect(await ecoRuns()).toContain(runId)
+    await expect(page.getByText(`Execução #${runId}`, { exact: true })).toBeVisible()
   })
 
   test('[A11Y-10] o campo Entrada do modal Rodar tem o rótulo Entrada', async () => {
@@ -276,7 +280,7 @@ test.describe('central com workflows', () => {
     await expect(input).toBeFocused()
     await page.keyboard.type('pelo teclado')
     await page.keyboard.press('Control+Enter')
-    await expect(page.getByText(/^Execução #\d+ de Eco disparada\.$/).last()).toBeVisible()
+    await openedRunId(page)
     const after = (await pamis.mcp('workflow_runs', { action: 'list', workflow_id: ids.eco })).runs
     expect(after.length).toBe(before + 1)
   })
@@ -484,9 +488,7 @@ test.describe('central com workflows', () => {
     await ack.check()
     await expect(run).toBeEnabled()
     await run.click()
-    const toast = page.getByText(/^Execução #\d+ de Total disparada\.$/)
-    await expect(toast).toBeVisible()
-    const runId = Number(/#(\d+)/.exec((await toast.textContent()) ?? '')?.[1])
+    const runId = await openedRunId(page)
     await waitStatus(pamis, runId, 'ok')
     expect(
       pamis
@@ -517,9 +519,7 @@ test.describe('central com workflows', () => {
     const dialog = runDialog(page, 'Sem pasta')
     await dialog.getByRole('checkbox', { name: 'Entendo e quero rodar com acesso total' }).check()
     await dialog.getByRole('button', { name: 'Rodar', exact: true }).click()
-    const toast = page.getByText(/^Execução #\d+ de Sem pasta disparada\.$/)
-    await expect(toast).toBeVisible()
-    const runId = Number(/#(\d+)/.exec((await toast.textContent()) ?? '')?.[1])
+    const runId = await openedRunId(page)
     await waitStatus(pamis, runId, 'falhou')
     await pamis.goto(`/workflows/runs/${runId}`)
     await expect(page.getByRole('main').getByText('Falhou').first()).toBeVisible()
