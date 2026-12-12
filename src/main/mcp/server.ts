@@ -36,7 +36,7 @@ export function createMcpServer(
     { instructions: MCP_INSTRUCTIONS }
   )
   const ctx = { confirmStore, bulkThreshold, caller, client }
-  if (caller.kind === 'step') guardStepTools(server)
+  if (caller.kind === 'step') guardStepTools(server, !!caller.iterative)
 
   server.registerTool(
     'server_info',

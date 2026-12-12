@@ -170,6 +170,10 @@ export function listFeedItems(db: SqliteLike, filters: FeedListFilters = {}): Fe
     where.push('f.run_id = ?')
     params.push(filters.run_id)
   }
+  if (filters.run_ids) {
+    where.push(`f.run_id IN (${filters.run_ids.map(() => '?').join(', ')})`)
+    params.push(...filters.run_ids)
+  }
   const search = filters.search?.trim()
   if (search) {
     where.push(SEARCH_SQL)

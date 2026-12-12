@@ -10,6 +10,7 @@ import type {
   CreateWorkflowInput,
   CreateWorkflowRunInput,
   CreateWorkflowRunStepInput,
+  Team,
   TeamMember,
   TeamSnapshot,
   UpdateAgentInput,
@@ -174,6 +175,9 @@ export function ensureWorkflowSchema(db: SqliteLike): void {
   }
   if (!runColumns.some((c) => c.name === 'engine_state')) {
     db.prepare('ALTER TABLE workflow_runs ADD COLUMN engine_state TEXT').run()
+  }
+  if (!runColumns.some((c) => c.name === 'settings_snapshot')) {
+    db.prepare('ALTER TABLE workflow_runs ADD COLUMN settings_snapshot TEXT').run()
   }
   const stepColumns = db.prepare("PRAGMA table_info('workflow_run_steps')").all() as {
     name: string
@@ -730,6 +734,10 @@ export function listRuns(db: SqliteLike, filters: WorkflowRunFilters = {}): Work
     where.push('r.parent_step_id IN (SELECT id FROM workflow_run_steps WHERE run_id = ?)')
     params.push(filters.parent_run_id)
   }
+  if (filters.ids) {
+    where.push(`r.id IN (${placeholders(filters.ids)})`)
+    params.push(...filters.ids)
+  }
   if (filters.status?.length) {
     where.push(`r.status IN (${placeholders(filters.status)})`)
     params.push(...filters.status)
@@ -787,6 +795,27 @@ export function saveEngineState(db: SqliteLike, id: number, state: string): void
   db.prepare(
     "UPDATE workflow_runs SET engine_state = ? WHERE id = ? AND status = 'aguardando'"
   ).run(state, id)
+}
+
+/** Workflow, time e membros como estavam quando a execução começou: a retomada usa estes. */
+export interface RunSettings {
+  workflow: Workflow
+  team: Team | null
+  members: TeamMember[]
+}
+
+export function saveRunSettings(db: SqliteLike, id: number, settings: RunSettings): void {
+  db.prepare('UPDATE workflow_runs SET settings_snapshot = ? WHERE id = ?').run(
+    JSON.stringify(settings),
+    id
+  )
+}
+
+export function readRunSettings(db: SqliteLike, id: number): RunSettings | null {
+  const row = db.prepare('SELECT settings_snapshot FROM workflow_runs WHERE id = ?').get(id) as
+    | { settings_snapshot: string | null }
+    | undefined
+  return row?.settings_snapshot ? JSON.parse(row.settings_snapshot) : null
 }
 
 export function readEngineState(db: SqliteLike, id: number): string | null {
@@ -957,29 +986,41 @@ export function listRunSteps(db: SqliteLike, runId: number): WorkflowRunStep[] {
     .all(runId) as WorkflowRunStep[]
 }
 
-/** Conta na árvore inteira da execução raiz: sub-run de run_workflow não ganha um limite novo. */
+// A árvore da execução raiz da run `?`: ela, as sub-runs e as sub-runs delas.
+const RUN_TREE = `WITH RECURSIVE up(id, parent_step_id, level) AS (
+     SELECT id, parent_step_id, 0 FROM workflow_runs WHERE id = ?
+     UNION ALL
+     SELECT r.id, r.parent_step_id, up.level + 1 FROM up
+       JOIN workflow_run_steps s ON s.id = up.parent_step_id
+       JOIN workflow_runs r ON r.id = s.run_id
+   ),
+   tree(id) AS (
+     SELECT * FROM (SELECT id FROM up ORDER BY level DESC LIMIT 1)
+     UNION ALL
+     SELECT r.id FROM tree
+       JOIN workflow_run_steps s ON s.run_id = tree.id
+       JOIN workflow_runs r ON r.parent_step_id = s.id
+   )`
+
+/** Delegações e sub-runs de run_workflow da árvore inteira da execução raiz. */
 export function countDelegations(db: SqliteLike, runId: number): number {
   const row = db
     .prepare(
-      `WITH RECURSIVE up(id, parent_step_id, level) AS (
-         SELECT id, parent_step_id, 0 FROM workflow_runs WHERE id = ?
-         UNION ALL
-         SELECT r.id, r.parent_step_id, up.level + 1 FROM up
-           JOIN workflow_run_steps s ON s.id = up.parent_step_id
-           JOIN workflow_runs r ON r.id = s.run_id
-       ),
-       tree(id) AS (
-         SELECT * FROM (SELECT id FROM up ORDER BY level DESC LIMIT 1)
-         UNION ALL
-         SELECT r.id FROM tree
-           JOIN workflow_run_steps s ON s.run_id = tree.id
-           JOIN workflow_runs r ON r.parent_step_id = s.id
-       )
-       SELECT COUNT(*) AS n FROM workflow_run_steps
-       WHERE run_id IN (SELECT id FROM tree) AND node_type = 'delegacao' AND status != 'recusada'`
+      `${RUN_TREE}
+       SELECT (SELECT COUNT(*) FROM workflow_run_steps
+               WHERE run_id IN (SELECT id FROM tree) AND node_type = 'delegacao'
+                 AND status != 'recusada')
+            + (SELECT MAX(COUNT(*) - 1, 0) FROM tree) AS n`
     )
     .get(runId) as { n: number }
   return row.n
+}
+
+/** Ids da árvore da execução raiz de `runId`: o que um passo dela pode ver. */
+export function runTreeIds(db: SqliteLike, runId: number): number[] {
+  return (
+    db.prepare(`${RUN_TREE} SELECT id FROM tree ORDER BY id`).all(runId) as { id: number }[]
+  ).map((r) => r.id)
 }
 
 /** O passo nasce rodando, com a hora de início. */

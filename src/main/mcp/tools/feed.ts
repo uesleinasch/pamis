@@ -11,9 +11,10 @@ import type { FeedItem, FeedOrigin, FeedState, PublishFeedInput } from '@shared/
 import { feedDb, workflowDb } from '../../database'
 import { missingFeedLink } from '../../feedQueries'
 import { runRoute } from '../../teamIntake'
-import { getRun } from '../../workflowQueries'
+import { getRun, runTreeIds } from '../../workflowQueries'
 import { needsConfirmation } from '../confirmGuard'
 import { fail, ok } from '../reply'
+import { OUTSIDE_RUN_TREE } from '../stepPolicy'
 import type { ToolContext } from '../toolContext'
 import { childCallOptions, errorText } from './teams'
 
@@ -95,6 +96,7 @@ export function registerFeedTools(server: McpServer, ctx: ToolContext): void {
     async (args, extra) => {
       try {
         const feed = await feedService()
+        const tree = caller.kind === 'step' ? runTreeIds(workflowDb(), caller.runId) : null
 
         if (args.action === 'publish') {
           if (!args.title) return fail('validation', 'publish exige title.')
@@ -131,9 +133,12 @@ export function registerFeedTools(server: McpServer, ctx: ToolContext): void {
         }
 
         if (args.action === 'list') {
-          const { origin, state, unread, search, from, to, limit, offset } = args
-          const filters = { origin, state, unread, search, from, to, limit, offset }
-          return ok({ items: feed.listFeed(filters), counts: feed.countFeed() })
+          const { origin, state, unread, run_id, search, from, to, limit, offset } = args
+          const filters = { origin, state, unread, run_id, search, from, to, limit, offset }
+          return ok({
+            items: feed.listFeed(tree ? { ...filters, run_ids: tree } : filters),
+            counts: feed.countFeed()
+          })
         }
 
         if (args.action === 'counts') return ok(feed.countFeed())
@@ -190,6 +195,9 @@ export function registerFeedTools(server: McpServer, ctx: ToolContext): void {
         if (args.id === undefined) return fail('validation', `${args.action} exige id.`)
         const item = feed.getFeedItem(args.id)
         if (!item) return fail('not_found', `Item ${args.id} do Feed não existe.`)
+        if (tree && (item.run_id === null || !tree.includes(item.run_id))) {
+          return fail('forbidden', OUTSIDE_RUN_TREE)
+        }
 
         if (args.action === 'get') return ok({ item })
 

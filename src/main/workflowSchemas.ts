@@ -247,6 +247,7 @@ export const RUN_FILTERS = z.object({
   task_id: id.optional(),
   intake_id: id.optional(),
   parent_run_id: id.optional(),
+  ids: z.array(id).optional(),
   status: z.array(RUN_STATUS).optional(),
   limit: z.number().int().min(1).max(500).optional(),
   offset: z.number().int().min(0).optional()

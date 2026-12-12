@@ -130,6 +130,8 @@ import {
   resumeRefusal,
   runsToStart,
   skillPluginDir,
+  stepLeftovers,
+  runSettingsFor,
   skillPluginFiles,
   stepSkills,
   withSupportSkills
@@ -338,6 +340,12 @@ function killGroup(child: ChildProcess, signal: NodeJS.Signals): void {
   }
 }
 
+/** O que o passo deixou em segundo plano não sobrevive ao fim dele. */
+function endGroup(child: ChildProcess): void {
+  killGroup(child, 'SIGTERM')
+  setTimeout(() => killGroup(child, 'SIGKILL'), KILL_GRACE_MS).unref()
+}
+
 function writeSkillPlugin(ctx: RunContext, l: StepLaunch): string | null {
   const skills = stepSkills(
     wq.listSkills(workflowDb()),
@@ -356,23 +364,36 @@ function writeSkillPlugin(ctx: RunContext, l: StepLaunch): string | null {
   return dir
 }
 
-export function workflowGraphError(graph: WorkflowGraph, teamId: number | null): string | null {
+export function workflowGraphError(
+  graph: WorkflowGraph,
+  teamId: number | null,
+  memberIds?: number[]
+): string | null {
   const db = workflowDb()
   const issue = validateWorkflowGraph(graph, {
     teamId,
     agentIds: visibleAgentIds(wq.listAgents(db), teamId),
-    memberIds: teamId == null ? [] : listMembers(db, teamId).map((m) => m.id)
+    memberIds: memberIds ?? (teamId == null ? [] : listMembers(db, teamId).map((m) => m.id))
   }).find((i) => i.level === 'erro')
   return issue?.message ?? null
 }
 
 function prepare(run: WorkflowRun, sub?: SubRunOptions): RunContext {
   const db = workflowDb()
-  const workflow = wq.getWorkflow(db, run.workflow_id)
-  if (!workflow) throw new Error('Workflow não encontrado.')
-  const team = run.team_id != null ? (getTeam(db, run.team_id) ?? null) : null
-  const members = team ? listMembers(db, team.id) : []
-  const issue = workflowGraphError(run.graph_snapshot, team?.id ?? null)
+  const current = wq.getWorkflow(db, run.workflow_id)
+  if (!current) throw new Error('Workflow não encontrado.')
+  const saved = wq.readRunSettings(db, run.id)
+  const liveTeam = run.team_id != null ? (getTeam(db, run.team_id) ?? null) : null
+  const { workflow, team, members } = runSettingsFor(saved, {
+    workflow: current,
+    team: liveTeam,
+    members: liveTeam ? listMembers(db, liveTeam.id) : []
+  })
+  const issue = workflowGraphError(
+    run.graph_snapshot,
+    team?.id ?? null,
+    members.map((m) => m.id)
+  )
   if (issue) throw new Error(`O workflow tem erro e não roda: ${issue}`)
   if (run.graph_snapshot.nodes.some((n) => n.type === 'membro') && !isMcpRunning()) {
     throw new Error('Workflow com nó Membro precisa do servidor MCP ligado (Configurações → MCP).')
@@ -383,10 +404,13 @@ function prepare(run: WorkflowRun, sub?: SubRunOptions): RunContext {
       'Não achei o Claude Code. Instale-o ou aponte o binário na central de Workflows.'
     )
   }
-  const dirs = readRunDirs(db, { ...workflow, team_id: team?.id ?? null }, run.task_id)
-  const dirRefusal = runDirRefusal(dirs, homedir(), effectiveRunSettings(workflow, team).fullAccess)
-  if (dirRefusal) throw new Error(dirRefusal)
-  const cwd = runWorkingDir(dirs, homedir())
+  let cwd = saved ? run.working_dir : null
+  if (!cwd) {
+    const dirs = readRunDirs(db, { ...workflow, team_id: team?.id ?? null }, run.task_id)
+    const refusal = runDirRefusal(dirs, homedir(), effectiveRunSettings(workflow, team).fullAccess)
+    if (refusal) throw new Error(refusal)
+    cwd = runWorkingDir(dirs, homedir())
+  }
   if (!existsSync(cwd)) throw new Error(`A pasta de trabalho não existe: ${cwd}`)
   return {
     run,
@@ -478,6 +502,7 @@ function spawnClaude(
       if (settled) return
       settled = true
       stopListening()
+      endGroup(child)
       entry.procs.delete(child)
       handle(parser.end())
       if (stepLogs.get(stepId) === log) stepLogs.delete(stepId)
@@ -606,6 +631,7 @@ async function startStep(
     stepTokens.revoke(token)
     rmSync(mcpConfigPath, { force: true })
     rmSync(agentsPath, { force: true })
+    rmSync(skillPluginDir(runsDir(), run.id, l.step.id), { recursive: true, force: true })
   }
 }
 
@@ -999,7 +1025,7 @@ export async function runMemberWorkflow(
   const me = ctx.members.find((m) => m.id === caller.memberId) ?? null
   const refusal = subRunRefusal(me?.workflow_ids ?? null, workflowId, ctx.team ?? NO_DELEGATION, {
     depth: caller.depth,
-    delegations: 0,
+    delegations: wq.countDelegations(db, ctx.run.id),
     remainingUsd: remainingUsd(tree),
     busy: tree.busy.has(caller.stepId)
   })
@@ -1663,6 +1689,11 @@ async function execute(runId: number, sub?: SubRunOptions): Promise<void> {
     tree: null
   }
   live.set(runId, entry)
+  wq.saveRunSettings(workflowDb(), runId, {
+    workflow: ctx.workflow,
+    team: ctx.team,
+    members: ctx.members
+  })
   wq.updateRun(workflowDb(), runId, { status: 'rodando', working_dir: ctx.cwd })
   emit({ run_id: runId, status: 'rodando' })
   intakeChanged(runId)
@@ -1681,6 +1712,21 @@ function startQueued(): void {
   if (stopping) return
   const runs = wq.listRuns(workflowDb(), { status: wq.ACTIVE_RUN_STATUSES })
   for (const id of runsToStart(runs)) void execute(id)
+}
+
+/** Token, --mcp-config, agentes e plugin de passos que não acabaram pelo caminho normal. */
+function removeStepFiles(): void {
+  try {
+    const names = existsSync(runsDir()) ? readdirSync(runsDir()) : []
+    for (const name of names.filter((n) => /^\d+$/.test(n))) {
+      const dir = join(runsDir(), name)
+      for (const file of stepLeftovers(readdirSync(dir))) {
+        rmSync(join(dir, file), { recursive: true, force: true })
+      }
+    }
+  } catch (err) {
+    console.error('[workflows] falha ao limpar os arquivos dos passos:', err)
+  }
 }
 
 function prune(): void {
@@ -1800,6 +1846,7 @@ function closeInterrupted(status: 'falhou' | 'cancelada'): void {
 export function initWorkflowRunner(mcpSettled: Promise<void>): void {
   onFeedAnswered(questionAnswered)
   killOrphanSteps()
+  removeStepFiles()
   rmSync(join(app.getPath('userData'), 'workflow-plugin'), { recursive: true, force: true })
   closeInterrupted('falhou')
   prune()
@@ -1825,5 +1872,6 @@ export function shutdownWorkflowRunner(): void {
     for (const child of entry.procs) killGroup(child, 'SIGKILL')
   }
   live.clear()
+  removeStepFiles()
   closeInterrupted('cancelada')
 }

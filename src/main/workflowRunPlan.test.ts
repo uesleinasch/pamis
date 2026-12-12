@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import type { RunSettings } from './workflowQueries'
 import { describe, expect, it } from 'vitest'
 import type { AgentSkill } from '@shared/types'
 import {
@@ -22,6 +23,8 @@ import {
   runWorkingDir,
   runsToStart,
   skillPluginDir,
+  stepLeftovers,
+  runSettingsFor,
   skillPluginFiles,
   withSupportSkills,
   stepSkills,
@@ -110,6 +113,38 @@ describe('pausedInLane', () => {
   it('a aguardando resposta também segura a faixa', () => {
     const runs = [run(1, 'aguardando', 1, 9)]
     expect(pausedInLane({ workflow_id: 2, team_id: 9 }, runs)?.status).toBe('aguardando')
+  })
+})
+
+describe('runSettingsFor', () => {
+  const settings = (permission: 'restrito' | 'total', rules: string[]): RunSettings => ({
+    workflow: {
+      id: 1,
+      permission_mode: permission,
+      allowed_tools: rules.map((rule) => ({ rule }))
+    } as RunSettings['workflow'],
+    team: null,
+    members: []
+  })
+
+  it('sem retrato, usa o de agora', () => {
+    const now = settings('total', [])
+    expect(runSettingsFor(null, now)).toBe(now)
+  })
+
+  it('com retrato, a permissão é a do começo e as regras permitidas são as de agora', () => {
+    const got = runSettingsFor(settings('restrito', []), settings('total', ['Bash(ls)']))
+    expect(got.workflow.permission_mode).toBe('restrito')
+    expect(got.workflow.allowed_tools).toEqual([{ rule: 'Bash(ls)' }])
+  })
+})
+
+describe('stepLeftovers', () => {
+  it('sobra só o log: token, agentes e plugin do passo saem', () => {
+    expect(
+      stepLeftovers(['3.jsonl', '3.mcp.json', '3.agents.json', '3.plugin', '4.jsonl'])
+    ).toEqual(['3.mcp.json', '3.agents.json', '3.plugin'])
+    expect(stepLeftovers(['3.jsonl'])).toEqual([])
   })
 })
 
