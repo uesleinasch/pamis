@@ -1325,6 +1325,11 @@ Concluída e Só marcada.
   Travar ou só leitura escondem a alça e travam o campo Destino junto com o canvas, com a dica
   "Edição travada: destrave o canvas para mudar o destino."; o organograma não religa por aqui (trocar o chefe é ligar
   outro).
+  Ligar pelo teclado: o painel do nó (menos o Fim) tem o campo **Ligar a**, um por saída ("Sim:
+  ligar a" e "Não: ligar a" no nó com ramos), com as mesmas opções e recusas do Destino e a dica
+  "Ou arraste da alça de saída até outro nó."; travado junto com o canvas, a dica vira "Edição
+  travada: destrave o canvas para ligar.". O Início tem uma alça de entrada invisível, que só
+  aparece em vermelho quando uma ligação chega até ela; soltar ali diz "Nada liga no Início.".
   Arrastar um nó que faz parte da seleção (Ctrl+A ou o resultado de Duplicar e Colar) leva a
   seleção inteira. Ctrl+C copia a seleção (os nós, menos o Início, e as ligações entre eles; "Nó
   copiado" ou "N nós copiados") e Ctrl+V cola 48px abaixo e à direita, selecionando o que colou;

@@ -121,7 +121,33 @@ test('UI-WF-31 [A11Y-02] ligar nós pela alça e ver a recusa com o motivo', asy
   await expect(page.getByText('Nada liga no Início.')).toBeVisible()
   await expect(saved(page)).toHaveText('Salvo')
   expect(((await graphOf(pamis, id)).graph.edges as Json[]).length).toBe(2)
+  await canvasOf(page)
+    .getByLabel(/^Agente: /)
+    .click()
+  await propsOf(page).getByRole('textbox', { name: 'Prompt' }).fill('{{entrada}}')
   await expect(page.getByRole('button', { name: /^Problemas: / })).not.toHaveAccessibleName(/erro/)
+})
+
+test('[A11Y-01] ligar nós pelo teclado com o campo Ligar a', async () => {
+  const id = await newWorkflow(pamis, 'Teclado')
+  const page = await openEditor(pamis, id)
+  await addFromPalette(page, 'Revisor', /^Revisor E2E /)
+  await expect(saved(page)).toHaveText('Salvo')
+  const agentId = ((await graphOf(pamis, id)).graph.nodes as Json[]).find(
+    (n) => n.type === 'agente'
+  )?.id
+  await canvasOf(page)
+    .getByRole('group', { name: /^Início: / })
+    .focus()
+  await page.keyboard.press('Enter')
+  await propsOf(page).getByRole('combobox', { name: 'Ligar a' }).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('option', { name: /^Agente · Revisor E2E/ }).first()).toBeAttached()
+  await page.keyboard.press('Enter')
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect
+    .poll(async () => ((await graphOf(pamis, id)).graph.edges as Json[]).map((e) => e.target))
+    .toEqual([agentId])
 })
 
 test('UI-WF-32 Problemas lista o erro, leva ao nó e impede rodar', async () => {
@@ -194,7 +220,7 @@ test('UI-WF-34 falha ao salvar fica visível e tenta de novo', async () => {
     await nameField(page).fill('Falha ao salvar 2')
     await expect(page.getByText(/^Não consegui salvar: .*falha e2e/).first()).toBeVisible()
     await expect(page.getByRole('main').getByText('Não salvo')).toBeVisible()
-    await expect(saved(page)).toHaveCount(0)
+    await expect(saved(page)).toHaveText('Não salvo')
     const before = await runsOf(pamis, id)
     await runButton(page).click()
     await expect(page.getByText(/^Não consegui salvar: .*falha e2e/).first()).toBeVisible()

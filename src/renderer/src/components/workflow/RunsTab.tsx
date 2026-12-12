@@ -209,6 +209,7 @@ export function RunsTab({
             const { icon: Icon, label } = RUN_STATES[key]
             return {
               value: key,
+              'aria-label': label,
               label: (
                 <Flex component="span" align="center" gap={6}>
                   <Icon {...ICON} />
@@ -229,6 +230,7 @@ export function RunsTab({
             options={teams.map((t) => ({
               value: t.id,
               title: t.name,
+              'aria-label': t.name,
               label: <TeamLabel team={t} />
             }))}
           />

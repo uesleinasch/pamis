@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App,
@@ -682,6 +682,7 @@ function WorkflowEditor({
       (active
         ? 'Já há uma execução em andamento: esta entra na fila (Ctrl+Enter)'
         : 'Rodar (Ctrl+Enter)'))
+  const runTipId = useId()
   const activeState = active ? RUN_STATES[active.status] : null
 
   const palette = (
@@ -715,6 +716,7 @@ function WorkflowEditor({
         onOptions={() => setOptionsOpen(true)}
         locked={locked || !canEdit}
         onReconnect={onReconnect}
+        onConnect={onConnect}
       />
     </RegionBoundary>
   )
@@ -865,11 +867,15 @@ function WorkflowEditor({
                 type="primary"
                 icon={<Play {...ICON} />}
                 disabled={errors > 0 || !!blocked}
+                aria-describedby={runTipId}
                 onClick={() => void tryRun()}
               >
                 Rodar
               </Button>
             </Tooltip>
+            <span id={runTipId} className="sr-only">
+              {runTip}
+            </span>
           </Flex>
         </Flex>
       </div>

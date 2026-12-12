@@ -63,6 +63,8 @@ import {
   PALETTE_DRAG_TYPE,
   SKILL_DRAG_TYPE,
   arrangeGraph,
+  freeSpot,
+  nodeLabelId,
   nodeTitle,
   reconnectRefusal,
   selectedNodeIds,
@@ -494,7 +496,17 @@ function CanvasInner({
           x: r ? r.left + r.width / 2 : 0,
           y: r ? r.top + r.height / 2 : 0
         })
-        return { x: p.x - NODE_WIDTH / 2, y: p.y - 40 }
+        const at = { x: p.x - NODE_WIDTH / 2, y: p.y - 40 }
+        const spot = freeSpot(
+          at,
+          { width: NODE_WIDTH, height: NODE_HEIGHT },
+          graph.nodes.map((n) => ({
+            ...n.position,
+            ...(sizes.get(n.id) ?? { width: NODE_WIDTH, height: NODE_HEIGHT })
+          }))
+        )
+        if (spot.x !== at.x) fitNext.current = true
+        return spot
       },
       focus: (id) => {
         const n = graph.nodes.find((node) => node.id === id)
@@ -519,6 +531,7 @@ function CanvasInner({
       measured: sizes.get(n.id),
       selected: picked.has(n.id),
       deletable: false,
+      domAttributes: { 'aria-labelledby': nodeLabelId(n.id) },
       className:
         [
           dropOn === n.id ||

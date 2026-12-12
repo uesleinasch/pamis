@@ -306,8 +306,12 @@ export function WorkflowsPage(): React.JSX.Element {
             aria-label="Time"
             options={[
               { value: 'all', label: 'Todos os times' },
-              { value: 'global', label: <TeamLabel team={null} /> },
-              ...teams.map((t) => ({ value: t.id, label: <TeamLabel team={t} /> }))
+              { value: 'global', 'aria-label': 'Global', label: <TeamLabel team={null} /> },
+              ...teams.map((t) => ({
+                value: t.id,
+                'aria-label': t.name,
+                label: <TeamLabel team={t} />
+              }))
             ]}
           />
           <Tooltip title="Criar e configurar times: organograma, entrada, fila e limites">

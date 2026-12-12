@@ -119,7 +119,7 @@ test('UI-WF-60 acompanhar uma execução simples até Concluída', async () => {
   await pamis.goto('/workflows', 'Workflows')
   await page.getByRole('button', { name: `Rodar ${wf}` }).click()
   const modal = page.getByRole('dialog', { name: `Rodar ${wf}` })
-  await modal.getByRole('textbox', { name: 'Ex.: foque no caso de lista vazia' }).fill('olá')
+  await modal.getByRole('textbox', { name: 'Entrada' }).fill('olá')
   await modal.getByRole('button', { name: 'Rodar', exact: true }).click()
   const started = page.getByText(new RegExp(`^Execução #\\d+ de ${wf} disparada\\.$`))
   await expect(started).toBeVisible()
@@ -927,6 +927,30 @@ test('[A11Y-20] filtro de estado das Execuções anuncia o rótulo, não o códi
   const labels = /^(Rodando|Aguardando você|Pausada|Na fila|Concluída|Falhou|Cancelada)$/
   for (const option of await options.all()) await expect(option).toHaveAccessibleName(labels)
   await page.keyboard.press('Escape')
+})
+
+test('[A11Y-05] toda linha das Execuções tem o #id como link', async () => {
+  await runWorkflow(pamis, await seedWorkflow(pamis, name('Linha'), graphWithPrompt('oi')))
+  const { page } = pamis
+  await pamis.goto('/workflows?tab=runs', 'Workflows')
+  const rows = page
+    .getByRole('main')
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell') })
+  await expect(rows.first()).toBeVisible()
+  for (const row of await rows.all())
+    await expect(row.getByRole('link', { name: /^#\d+$/ })).toHaveCount(1)
+})
+
+test('[A11Y-08] estado da execução é anunciado como status', async () => {
+  const id = await runWorkflow(
+    pamis,
+    await seedWorkflow(pamis, name('Anúncio'), graphWithPrompt('oi'))
+  )
+  const page = await openRun(id)
+  await expect(
+    page.getByRole('main').getByRole('status').filter({ hasText: 'Concluída' })
+  ).toBeVisible()
 })
 
 async function subRunSetup(subGraph: Json): Promise<{ parent: number; subWf: string }> {

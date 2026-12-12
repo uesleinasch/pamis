@@ -202,7 +202,9 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
 - **Rodar** (botão ou `Ctrl+Enter`) recusa com Claude Code bloqueado ou com a gravação falha.
 - **Paleta** (esquerda): Nós, Membros (só em workflow de time), Agentes (inclusive os descobertos
   no Claude Code: usar um cria o registro dele), Skills e busca. Arrastar
-  para o canvas cria o nó onde soltou; duplo clique ou `Enter` cria no centro. Skill arrastada para
+  para o canvas cria o nó onde soltou; duplo clique ou `Enter` cria no centro
+  ou, se já houver nó ali, à direita do primeiro lugar livre (`freeSpot`), e o canvas se ajusta para
+  mostrar todos. Skill arrastada para
   cima de um nó Agente ou Membro vira etiqueta tracejada (vale só naquele passo); com `Enter`, vai
   para o nó Agente ou Membro selecionado. Enquanto a skill passa por cima de um desses nós, ele fica
   realçado.
@@ -238,7 +240,10 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   Organizar, o resto do painel, o menu e os atalhos continuam valendo. Só
   com o Início, o centro diz "Arraste um nó da paleta para o canvas e ligue o Início a ele".
   Arrastar da alça de saída até outro nó liga; a ligação é conferida por `canConnect`
-  (`shared/workflowGraph.ts`) e, recusada, diz o motivo. Uma ligação que fecha um laço pela Condição
+  (`shared/workflowGraph.ts`) e, recusada, diz o motivo. O Início tem uma alça de entrada invisível
+  (`ct-wf-closed`), que só aparece, em vermelho, quando uma ligação é arrastada até ela: soltar ali
+  diz "Nada liga no Início.". Cada alça tem `data-testid` `handle-<nó>-entrada`, `-saida`, `-sim` ou
+  `-nao`. Uma ligação que fecha um laço pela Condição
   nasce tracejada com "até 3×". Saídas da Condição e da Pergunta de confirmar levam o rótulo Sim/Não.
   **Religar**: a ligação selecionada, ou com o mouse em cima, mostra uma alça na ponta de chegada
   (só essa ponta religa). Ao arrastar, a ligação original fica tracejada a 35%, os nós que recusam
@@ -267,7 +272,9 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   trocar para Texto apaga a saída Não e a Sim vira a saída única, e o caminho inverso põe as saídas
   em Sim: `setQuestionAsk` em `workflowEditor.ts`), Pergunta com as variáveis, Prazo (Sem prazo, 1
   hora, 4 horas, 1 dia; a dica diz o que acontece sem resposta), Saída `{{no.<id>.saida}}` e, no
-  confirmar, as saídas; Fim ok ou falhou) e Apagar nó. A saída da Pergunta entra nas variáveis dos
+  confirmar, as saídas; Fim ok ou falhou), o campo **Ligar a** (nó com ramos: "Sim: ligar a" e "Não:
+  ligar a"), que é o caminho por teclado para criar ou trocar a ligação de cada saída (opções e
+  recusas como no Destino, travado junto com o canvas; `NodeLinks`), e Apagar nó. A saída da Pergunta entra nas variáveis dos
   outros nós. O campo Skills (`SkillsField`) é o mesmo no Agente e no Membro: as do
   agente (no Membro, o agente do cargo) sem borda e só leitura, no Membro também as dos agentes de
   apoio (`BotMessageSquare`, dica "Do agente de apoio <nome>"; `supportSkills` em

@@ -357,7 +357,11 @@ export function TeamCards({
                     <a
                       className="ct-wf-mono"
                       href={`#/teams/${t.id}?tab=tarefas`}
-                      aria-label={`Ver as ${t.task_count} tarefas do time`}
+                      aria-label={
+                        t.task_count === 1
+                          ? 'Ver a 1 tarefa do time'
+                          : `Ver as ${t.task_count} tarefas do time`
+                      }
                       onClick={(e) => {
                         e.preventDefault()
                         e.stopPropagation()

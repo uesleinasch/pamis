@@ -183,7 +183,11 @@ export function TeamEntryTab({ team }: { team: Team }): React.JSX.Element {
                     <Typography.Link
                       ellipsis
                       title={e.workflow_name}
-                      onClick={() => void navigate(`/workflows/${e.workflow_id}`)}
+                      href={`#/workflows/${e.workflow_id}`}
+                      onClick={(ev) => {
+                        ev.preventDefault()
+                        void navigate(`/workflows/${e.workflow_id}`)
+                      }}
                       style={{
                         display: 'block',
                         color: token.colorText,

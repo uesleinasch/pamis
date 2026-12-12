@@ -48,38 +48,39 @@ const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 
 export function SaveIndicator({ state }: { state: SaveState }): React.JSX.Element {
   const { token } = theme.useToken()
-  if (state === 'dirty')
-    return (
-      <Badge
-        status="warning"
-        text={
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Não salvo
-          </Typography.Text>
-        }
-      />
-    )
   const Icon = state === 'saving' ? LoaderCircle : CircleCheck
   return (
-    <Typography.Text
-      type="secondary"
-      role="status"
-      style={{
-        fontSize: 12,
-        whiteSpace: 'nowrap',
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 4
-      }}
-    >
-      <Icon
-        {...ICON}
-        size={13}
-        className={state === 'saving' ? 'animate-spin' : undefined}
-        color={token.colorTextTertiary}
-      />
-      {state === 'saving' ? 'Salvando…' : 'Salvo'}
-    </Typography.Text>
+    <span role="status" style={{ display: 'inline-flex' }}>
+      {state === 'dirty' ? (
+        <Badge
+          status="warning"
+          text={
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              Não salvo
+            </Typography.Text>
+          }
+        />
+      ) : (
+        <Typography.Text
+          type="secondary"
+          style={{
+            fontSize: 12,
+            whiteSpace: 'nowrap',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4
+          }}
+        >
+          <Icon
+            {...ICON}
+            size={13}
+            className={state === 'saving' ? 'animate-spin' : undefined}
+            color={token.colorTextTertiary}
+          />
+          {state === 'saving' ? 'Salvando…' : 'Salvo'}
+        </Typography.Text>
+      )}
+    </span>
   )
 }
 
@@ -302,6 +303,7 @@ export function CatalogLayout({
 
 export function MarkdownEditor({
   editorRef,
+  label,
   markdown,
   placeholder,
   onChange,
@@ -309,6 +311,7 @@ export function MarkdownEditor({
   readOnly
 }: {
   editorRef?: React.Ref<TaskNotesEditorHandle>
+  label: string
   markdown: string
   placeholder?: string
   onChange?: () => void
@@ -321,6 +324,7 @@ export function MarkdownEditor({
       <TaskNotesEditor
         ref={editorRef}
         owner={null}
+        label={label}
         placeholder={placeholder}
         initialContent={parsed.doc as JSONContent}
         onChange={onChange}
@@ -331,7 +335,13 @@ export function MarkdownEditor({
   )
 }
 
-export function ClaudeFileBody({ path }: { path: string | null }): React.JSX.Element {
+export function ClaudeFileBody({
+  path,
+  label
+}: {
+  path: string | null
+  label: string
+}): React.JSX.Element {
   const [file, setFile] = useState<{ path: string; text: string; version: number } | null>(null)
   const [error, setError] = useState<{ path: string; reason: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -375,7 +385,9 @@ export function ClaudeFileBody({ path }: { path: string | null }): React.JSX.Ele
       </div>
     )
   if (file?.path === path)
-    return <MarkdownEditor key={`${path}:${file.version}`} markdown={file.text} readOnly />
+    return (
+      <MarkdownEditor key={`${path}:${file.version}`} label={label} markdown={file.text} readOnly />
+    )
   return (
     <Flex justify="center" style={{ padding: 32 }}>
       <Spin />

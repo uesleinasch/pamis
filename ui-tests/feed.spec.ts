@@ -75,7 +75,7 @@ test.describe('respostas', () => {
         await pamis.mcp('workflow_runs', { action: 'cancel', run_id: run.id })
   })
 
-  test('UI-FEED-03 responder confirmar pelo Feed retoma a execução', async () => {
+  test('UI-FEED-03 [A11Y-07] responder confirmar pelo Feed retoma a execução', async () => {
     const wf = name('Pergunta')
     const run = await runWorkflow(pamis, await seedWorkflow(pamis, wf, askGraph()))
     await questionOf(pamis, run)

@@ -729,7 +729,9 @@ function RunScreen({
             #{run.id}
           </span>
         </Typography.Text>
-        <RunStateChip status={run.status} />
+        <span role="status">
+          <RunStateChip status={run.status} />
+        </span>
         <div style={{ flex: '1 1 320px', minWidth: 0 }}>{meta}</div>
         <Flex gap={8} wrap="wrap" justify="end">
           {isActive ? (
