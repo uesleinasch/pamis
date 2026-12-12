@@ -110,10 +110,10 @@ describe('pedido de permissão com o processo morto', () => {
     const [first, relaunch, next] = callsOf(runId)
     expect(relaunch.step).toBe(first.step)
     expect(relaunch.resumed).toBeTruthy()
-    expect(relaunch.args).toContain('Bash(npm test:*)')
-    expect(first.args).not.toContain('Bash(npm test:*)')
+    expect(relaunch.args).toContain('Bash(npm test)')
+    expect(first.args).not.toContain('Bash(npm test)')
     expect(next.step).not.toBe(first.step)
-    expect(next.args).not.toContain('Bash(npm test:*)')
+    expect(next.args).not.toContain('Bash(npm test)')
     expect(await allowedTools(w)).toEqual([])
   })
 
@@ -127,7 +127,7 @@ describe('pedido de permissão com o processo morto', () => {
     expect(stepOf(done, 'a').output).toContain('O usuário negou')
     const [, relaunch] = callsOf(runId)
     expect(relaunch.resumed).toBeTruthy()
-    expect(relaunch.args).not.toContain('Bash(npm test:*)')
+    expect(relaunch.args).not.toContain('Bash(npm test)')
   })
 })
 

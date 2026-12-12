@@ -1,38 +1,48 @@
-const SEPARATORS = new Set([';', '&', '|', '\n', '(', ')', '`', '{', '}'])
-const WRAPPERS = new Set([
-  'sudo',
-  'doas',
-  'env',
-  'command',
-  'builtin',
-  'exec',
-  'nohup',
-  'time',
-  'nice',
-  'ionice',
-  'timeout',
-  'stdbuf',
-  'xargs',
-  'rtk'
+const SEPARATORS = new Set([';', '&', '\n', '(', ')', '`'])
+const PREFIX_WORDS = new Set(['!', '{', 'if', 'then', 'elif', 'else', 'do', 'while', 'until'])
+const WRAPPERS = new Map<string, string[]>([
+  ['sudo', ['-u', '-g', '-U', '-C', '-D', '-h', '-p', '-r', '-t', '-T', '--user', '--group']],
+  ['doas', ['-u', '-C']],
+  ['env', ['-u', '--unset', '-C', '--chdir']],
+  ['command', []],
+  ['builtin', []],
+  ['exec', ['-a']],
+  ['nohup', []],
+  ['time', ['-f', '--format', '-o', '--output']],
+  ['nice', ['-n', '--adjustment']],
+  ['ionice', ['-c', '-n', '-p', '-P', '-u', '--class', '--classdata']],
+  ['timeout', ['-s', '--signal', '-k', '--kill-after']],
+  ['stdbuf', ['-i', '-o', '-e']],
+  ['setsid', []],
+  ['xargs', ['-a', '-d', '-E', '-I', '-L', '-n', '-P', '-s', '--arg-file', '--delimiter']],
+  ['rtk', []]
 ])
+const RTK_PASSTHROUGH = new Set(['proxy', 'bypass', 'err', 'test', 'summary'])
+const FIND_EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir'])
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'])
 const GIT_OPTIONS_WITH_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace'])
 const BROAD_PATH = /^(\.|\.\/|\.\.|\.\.\/|\*|:\/.*|:\(top\).*)$/
-const ASSIGNMENT = /^[A-Za-z_]\w*=/
-const WRAPPER_ARG = /^(-.*|\d+(\.\d+)?[smhd]?)$/
+const ASSIGNMENT = /^([A-Za-z_]\w*)=(.*)$/s
 
-function splitCommands(text: string): string[][] {
-  const commands: string[][] = []
+type Command = { words: string[]; piped: boolean }
+type Vars = Map<string, string>
+
+function splitCommands(text: string): Command[] {
+  const commands: Command[] = []
   let words: string[] = []
   let word: string | null = null
   let quote: '"' | "'" | null = null
+  let piped = false
   const endWord = (): void => {
     if (word !== null) words.push(word)
     word = null
   }
   const endCommand = (): void => {
     endWord()
-    if (words.length) commands.push(words)
+    if (words.length) {
+      commands.push({ words, piped })
+      piped = false
+    }
     words = []
   }
   for (let i = 0; i < text.length; i++) {
@@ -52,6 +62,10 @@ function splitCommands(text: string): string[][] {
     } else if (c === '$' && text[i + 1] === '(') {
       endCommand()
       i++
+    } else if (c === '|') {
+      endCommand()
+      if (text[i + 1] === '|') i++
+      else piped = true
     } else if (SEPARATORS.has(c)) {
       endCommand()
     } else if (/\s/.test(c)) {
@@ -69,18 +83,37 @@ const substitutions = (text: string): string[] =>
 
 const shortFlags = (arg: string): string => (/^-[A-Za-z]+$/.test(arg) ? arg.slice(1) : '')
 
-function unwrap(words: string[]): string[] {
+const basename = (word: string): string => word.split('/').pop() ?? word
+
+function unwrap(words: string[], vars: Vars): string[] {
   let i = 0
   while (i < words.length) {
-    const name = words[i].split('/').pop() ?? ''
-    if (ASSIGNMENT.test(words[i])) i++
-    else if (WRAPPERS.has(name)) {
+    const assignment = ASSIGNMENT.exec(words[i])
+    const wrapper = WRAPPERS.get(basename(words[i]))
+    if (assignment) {
+      vars.set(assignment[1], assignment[2])
       i++
-      while (i < words.length && WRAPPER_ARG.test(words[i])) i += /^-[ug]$/.test(words[i]) ? 2 : 1
+    } else if (PREFIX_WORDS.has(words[i])) i++
+    else if (wrapper) {
+      const name = basename(words[i++])
+      while (i < words.length && words[i].startsWith('-')) {
+        if (words[i] === '--') {
+          i++
+          break
+        }
+        i += wrapper.includes(words[i]) ? 2 : 1
+      }
+      if (name === 'timeout') i++
+      if (name === 'rtk' && RTK_PASSTHROUGH.has(words[i])) i++
     } else break
   }
   const rest = words.slice(i)
-  if (rest.length) rest[0] = rest[0].split('/').pop() ?? rest[0]
+  const variable = /^\$\{?(\w+)\}?$/.exec(rest[0] ?? '')?.[1]
+  if (variable && vars.has(variable)) {
+    const value = (vars.get(variable) ?? '').split(/\s+/).filter(Boolean)
+    return unwrap([...value, ...rest.slice(1)], new Map([...vars].filter(([k]) => k !== variable)))
+  }
+  if (rest.length) rest[0] = basename(rest[0])
   return rest
 }
 
@@ -125,14 +158,16 @@ function dangerousGit(words: string[]): string | null {
       return !onlyStaged && positional.some((a) => BROAD_PATH.test(a)) ? 'git restore .' : null
     }
     case 'stash':
-      return args[0] === 'drop' || args[0] === 'clear' ? `git stash ${args[0]}` : null
+      return positional[0] === 'drop' || positional[0] === 'clear'
+        ? `git stash ${positional[0]}`
+        : null
     default:
       return null
   }
 }
 
-function dangerousWords(raw: string[], depth: number): string | null {
-  const words = unwrap(raw)
+function dangerousWords(raw: string[], depth: number, vars: Vars, piped = false): string | null {
+  const words = unwrap(raw, vars)
   const [name, ...args] = words
   if (!name) return null
   if (name === 'git') return dangerousGit(words)
@@ -142,10 +177,23 @@ function dangerousWords(raw: string[], depth: number): string | null {
     )
     return recursive ? 'rm -r' : null
   }
+  if (name === 'find') {
+    if (args.includes('-delete')) return 'find -delete'
+    for (const [i, arg] of args.entries()) {
+      if (!FIND_EXEC.has(arg)) continue
+      const end = args.findIndex((a, j) => j > i && (a === ';' || a === '+'))
+      const found = dangerousWords(args.slice(i + 1, end < 0 ? undefined : end), depth, vars)
+      if (found) return found
+    }
+    return null
+  }
   if (name === 'eval') return check(args.join(' '), depth + 1)
   if (SHELLS.has(name)) {
     const flag = args.findIndex((a) => shortFlags(a).includes('c'))
-    return flag >= 0 && args[flag + 1] ? check(args[flag + 1], depth + 1) : null
+    if (flag >= 0) return args[flag + 1] ? check(args[flag + 1], depth + 1) : null
+    const here = args.findIndex((a) => a.startsWith('<<<'))
+    if (here >= 0) return check(args[here].slice(3) || (args[here + 1] ?? ''), depth + 1)
+    return piped ? 'pipe para shell' : null
   }
   return null
 }
@@ -156,14 +204,15 @@ function check(text: string, depth: number): string | null {
     const found = check(inner, depth + 1)
     if (found) return found
   }
-  for (const words of splitCommands(text)) {
-    const found = dangerousWords(words, depth)
+  const vars: Vars = new Map()
+  for (const { words, piped } of splitCommands(text)) {
+    const found = dangerousWords(words, depth, vars, piped)
     if (found) return found
   }
   return null
 }
 
-/** Rótulo do primeiro comando git/rm destrutivo do texto (compostos, wrappers e `sh -c` incluídos), ou null. */
+/** Rótulo do primeiro comando destrutivo do texto (git, rm -r, find -delete/-exec, pipe para shell), ou null. */
 export const dangerousCommand = (command: string): string | null => check(command, 0)
 
 export function commandGuardOutput(command: unknown): string {

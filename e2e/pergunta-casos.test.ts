@@ -248,12 +248,12 @@ describe('ask_permission (passo restrito)', () => {
     const { workflow } = await mcp('list_workflows', { workflow_id: ids.permissao })
     expect(workflow.allowed_tools).toContainEqual(
       expect.objectContaining({
-        rule: 'Bash(npm test:*)',
+        rule: 'Bash(npm test)',
         origin: expect.objectContaining({ run_id: runId, feed_item_id: item.id })
       })
     )
-    expect(argsOf(runId, 0)).not.toContain('Bash(npm test:*)')
-    expect(argsOf(runId, 1)).toContain('Bash(npm test:*)')
+    expect(argsOf(runId, 0)).not.toContain('Bash(npm test)')
+    expect(argsOf(runId, 1)).toContain('Bash(npm test)')
   })
 })
 
