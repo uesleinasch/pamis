@@ -244,8 +244,8 @@ const subCalls = new Map<number, () => void>()
 const pendingDelivery = new Map<number, number>()
 // Passo do grafo → respostas que chegaram com o processo vivo e a chamada que as esperava já caída.
 const queuedReplies = new Map<number, { item: FeedItem; reply: EngineReply }[]>()
-// Perguntas com a chamada do passo ainda aberta, à espera delas.
-const openAsks = new Set<number>()
+// Pergunta com a chamada do passo aberta → se a resposta chegou enquanto ela esperava.
+const openAsks = new Map<number, boolean>()
 let stopping = false
 let released = false
 let pruneTimer: ReturnType<typeof setInterval> | null = null
@@ -1372,9 +1372,11 @@ function queueReply(item: FeedItem, reply: EngineReply): void {
   const entry = item.run_id == null ? undefined : live.get(item.run_id)
   const tree = entry?.tree
   const stepId = item.step_id
-  if (!entry || !tree || entry.ctx.sub || stepId !== tree.root.stepId || openAsks.has(item.id)) {
+  if (openAsks.has(item.id)) {
+    openAsks.set(item.id, true)
     return
   }
+  if (!entry || !tree || entry.ctx.sub || stepId !== tree.root.stepId) return
   queuedReplies.set(stepId, [...(queuedReplies.get(stepId) ?? []), { item, reply }])
   releaseStepWaiting(entry.ctx, tree, stepId, `feed:${item.id}`, true)
 }
@@ -1549,7 +1551,7 @@ export async function askFromStep(
   )
   const resumable = holdStepWaiting(ctx, tree, caller.stepId, `feed:${item.id}`)
   const done = waitForChild(tree, caller.stepId, opts, 'Aguardando a resposta no Feed.')
-  openAsks.add(item.id)
+  openAsks.set(item.id, false)
   try {
     const stillLive = (): boolean => live.get(ctx.run.id) === entry && entry.tree === tree
     const answered = await waitForAnswer(
@@ -1557,10 +1559,11 @@ export async function askFromStep(
       Number.POSITIVE_INFINITY,
       { signal: AbortSignal.any([tree.signal, opts.signal]), onProgress: () => {} }
     )
+    const missed = openAsks.get(item.id)
     openAsks.delete(item.id)
-    if (!answered || answered.ask_state === 'aguardando' || !stillLive()) return null
-    if (opts.signal.aborted) {
-      queueReply(answered, replyOf(answered))
+    if (!answered || answered.ask_state === 'aguardando' || !stillLive() || opts.signal.aborted) {
+      const now = missed ? getFeedItem(item.id) : null
+      if (now && now.ask_state !== 'aguardando') resumeWaiting(now, replyOf(now))
       return null
     }
     writeStepNote(ctx.run.id, caller.stepId, replyNote(answered))
@@ -1614,7 +1617,10 @@ function releaseStepWaiting(
   key: string,
   resumable: boolean
 ): void {
-  if (!releaseWait(tree.waits, stepId, key)) return
+  if (!releaseWait(tree.waits, stepId, key)) {
+    emit({ run_id: ctx.run.id, status: resumable ? 'aguardando' : 'rodando', step_id: stepId })
+    return
+  }
   const db = workflowDb()
   // O processo pode ter acabado antes e o passo já ter o status final.
   if (wq.getRunStep(db, stepId)?.status !== 'aguardando') return
