@@ -42,6 +42,7 @@ interface StoredConfig {
   calendarId?: string
   calendarNamed?: string
   autoSync?: boolean
+  pendingDeletes?: number[]
 }
 
 const configPath = (): string => path.join(app.getPath('userData'), 'gcal-config.json')
@@ -319,6 +320,7 @@ export async function connectGcal(
   if (grantedPermissions(after.scopes).calendar) {
     if (after.calendarId) await ensureCalendarName(after.calendarId)
     else await recreateCalendar(undefined)
+    void retryGcalDeletes()
   }
   return getGcalStatus()
 }
@@ -368,11 +370,39 @@ async function runTaskSync(taskId: number): Promise<void> {
     timeZone,
     recreateCalendar: () => recreateCalendar(calendarId)
   })
+  const pending = readConfig().pendingDeletes
+  if (pending?.includes(taskId)) {
+    updateConfig({ pendingDeletes: pending.filter((id) => id !== taskId) })
+  }
 }
 
 export const syncTaskToGoogle = createKeyedQueue(runTaskSync)
 
+/** Task apagada fica pendente até um sync dela dar certo: sem isso, um erro deixa o evento órfão. */
+export function queueGcalDeletes(taskIds: number[]): void {
+  if (taskIds.length === 0) return
+  const pending = new Set([...(readConfig().pendingDeletes ?? []), ...taskIds])
+  updateConfig({ pendingDeletes: [...pending] })
+}
+
+let retryingDeletes = false
+
+export async function retryGcalDeletes(): Promise<void> {
+  if (retryingDeletes || !isGcalConnected()) return
+  retryingDeletes = true
+  try {
+    for (const id of readConfig().pendingDeletes ?? []) {
+      await syncTaskToGoogle(id).catch((error) =>
+        console.error(`[gcal] exclusão pendente da tarefa ${id} falhou de novo:`, error)
+      )
+    }
+  } finally {
+    retryingDeletes = false
+  }
+}
+
 export async function syncAllToGoogle(): Promise<{ success: number; failed: number }> {
+  await retryGcalDeletes()
   let success = 0
   let failed = 0
   for (const id of listGcalSyncedTaskIds()) {

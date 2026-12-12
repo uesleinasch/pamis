@@ -5,6 +5,7 @@ import { e2eApp, type Json } from './harness'
 const events = new Map<string, Json>()
 const inFlight = new Map<string, number>()
 let maxInFlight = 0
+let down = false
 let google: FakeServer
 
 const taskOfRequest = (req: Recorded): string | null =>
@@ -20,6 +21,9 @@ async function handleGoogle(req: Recorded): Promise<Reply> {
   if (path === '/calendar/v3/calendars/cal-e2e')
     return { body: { id: 'cal-e2e', summary: 'Pamis' } }
 
+  if (down && path.startsWith('/calendar/v3/calendars/cal-e2e/events')) {
+    return { status: 503, body: { error: { message: 'fora do ar' } } }
+  }
   const task = taskOfRequest(req)
   if (task) {
     inFlight.set(task, (inFlight.get(task) ?? 0) + 1)
@@ -127,5 +131,28 @@ describe('Integrações: Google Calendar (servidor falso)', () => {
     await mcp('delete_tasks', { ids: [t], confirm_token: token })
     await google.idle(1_500)
     expect(live(t)).toEqual([])
+  })
+
+  it('[APP-09] E2E-INT-08 exclusão com o Google fora do ar fica pendente e apaga os eventos depois', async () => {
+    const t = (await mcp('create_task', { name: 'Reunião de condomínio', due_date: '2026-12-20' }))
+      .created as number
+    await mcp('integrations', { action: 'gcal_sync', task_id: t, enabled: true })
+    await google.idle(1_500)
+    expect(live(t)).toHaveLength(1)
+
+    down = true
+    const token = (await call('delete_tasks', { ids: [t] })).body.confirm_token
+    await mcp('delete_tasks', { ids: [t], confirm_token: token })
+    await google.idle(3_000)
+    expect(live(t)).toHaveLength(1)
+
+    down = false
+    const other = (await mcp('create_task', { name: 'Pagar boleto', due_date: '2026-12-21' }))
+      .created as number
+    await mcp('integrations', { action: 'gcal_sync', task_id: other, enabled: true })
+    await mcp('update_task', { id: other, name: 'Pagar o boleto' })
+    await google.idle(3_000)
+    expect(live(t)).toEqual([])
+    expect(live(other)).toHaveLength(1)
   })
 })

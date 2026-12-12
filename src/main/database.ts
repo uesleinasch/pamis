@@ -117,6 +117,7 @@ import {
   repairTaskTree,
   taskDependencyRefusal
 } from './taskTreeQueries'
+import { clearTrashedAssets, ensureNoteAssetTrash, listTrashedAssets } from './noteAssetTrash'
 import {
   createMilestone,
   deleteMilestone,
@@ -462,6 +463,7 @@ export function initDatabase(): string[] {
   ensureTeamSchema(tagDb())
   ensureFeedSchema(tagDb())
   ensureTimerSchema(tagDb())
+  ensureNoteAssetTrash(tagDb())
 
   const versionProblem = stampSchemaVersion(tagDb())
   if (versionProblem) problems.push(versionProblem)
@@ -1483,6 +1485,12 @@ export function deleteTask(id: number): void {
 
 export function deleteTasks(ids: number[]): void {
   deleteTaskTrees(tagDb(), ids)
+}
+
+export const listTrashedNoteAssets = (): string[] => listTrashedAssets(tagDb())
+
+export function clearTrashedNoteAssets(filenames: string[]): void {
+  clearTrashedAssets(tagDb(), filenames)
 }
 
 export function archiveTask(id: number): void {

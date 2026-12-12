@@ -81,7 +81,6 @@ import {
   updateTaskDrawing,
   searchMentions,
   setTaskLocalExportPath,
-  deleteTask,
   deleteTasks,
   getDescendantTaskIds,
   repairTaskTreeData,
@@ -200,6 +199,8 @@ import {
   getGcalStatus,
   isGcalAutoSyncOn,
   isGcalConnected,
+  queueGcalDeletes,
+  retryGcalDeletes,
   saveGcalCredentials,
   setGcalAutoSync,
   syncAllToGoogle,
@@ -262,7 +263,13 @@ import {
   deleteTaskFromNotion,
   type NotionConfig
 } from './notion'
-import { saveNoteImage, registerAssetProtocol, ASSET_SCHEME } from './notesAssets'
+import {
+  saveNoteImage,
+  registerAssetProtocol,
+  ASSET_SCHEME,
+  purgeDeletedNoteAssets
+} from './notesAssets'
+import { deleteTasksWithEffects as runTaskDeletion } from './taskDeletion'
 import { deleteDrawingPreview, saveDrawingPreview } from './drawingAssets'
 import { exportTaskToLocal } from './localExport'
 import {
@@ -479,6 +486,7 @@ async function runGoogleSync(taskId: number): Promise<void> {
 // mesmo com o auto-sync desligado — nenhum "Ressincronizar" alcança uma task que não existe mais.
 function pushToGoogle(taskIds: number[]): void {
   if (taskIds.length === 0 || !isGcalConnected()) return
+  void retryGcalDeletes()
   const autoSync = isGcalAutoSyncOn()
   for (const id of taskIds) {
     if (autoSync || !getTask(id)) runGoogleSync(id).catch(() => undefined)
@@ -509,13 +517,7 @@ async function afterJiraIssueChange(taskId: number): Promise<void> {
 }
 
 function withSubtasks(taskIds: number[]): number[] {
-  return [...taskIds, ...taskIds.flatMap((id) => getDescendantTaskIds(id))]
-}
-
-function releaseDeletedTasks(taskIds: number[]): void {
-  cancelRunsOfTasks(taskIds)
-  disposeTerminalsForTasks(taskIds)
-  archiveInNotion(taskIds)
+  return [...new Set([...taskIds, ...taskIds.flatMap((id) => getDescendantTaskIds(id))])]
 }
 
 // Vai mesmo com o auto-sync desligado: depois da exclusão nenhuma sincronização alcança a página.
@@ -529,14 +531,23 @@ function archiveInNotion(taskIds: number[]): void {
   }
 }
 
-async function deleteTasksWithEffects(taskIds: number[]): Promise<void> {
-  if (taskIds.length === 0) return
-
-  const allIds = withSubtasks(taskIds)
-  releaseDeletedTasks(allIds)
-  const calendarIds = filterGcalSyncedIds(allIds)
-  deleteTasks(taskIds)
-  pushToGoogle(calendarIds)
+function deleteTasksWithEffects(taskIds: number[]): Promise<number[]> {
+  return runTaskDeletion(taskIds, {
+    withSubtasks,
+    calendarIds: filterGcalSyncedIds,
+    cancelRuns: cancelRunsOfTasks,
+    disposeTerminals: disposeTerminalsForTasks,
+    archiveInNotion,
+    deleteRows: deleteTasks,
+    removeFiles: async (ids) => {
+      await Promise.all(ids.map((id) => deleteDrawingPreview({ kind: 'task', id })))
+      await purgeDeletedNoteAssets()
+    },
+    deleteFromGoogle: (ids) => {
+      pushToGoogle(ids)
+      queueGcalDeletes(ids)
+    }
+  })
 }
 
 // Renomear, mesclar ou excluir uma tag muda o multi_select das tarefas no Notion, que só é
@@ -1195,11 +1206,8 @@ function setupIpcHandlers(): void {
   })
   // Reexporta silenciosamente se a task já tem um caminho local configurado.
   ipcMain.handle('notes:exportLocal', (_, taskId: number) => exportTaskLocal(taskId))
-  ipcMain.handle('task:delete', (_, id: number) => {
-    const calendarIds = filterGcalSyncedIds([id, ...getDescendantTaskIds(id)])
-    releaseDeletedTasks(withSubtasks([id]))
-    deleteTask(id)
-    pushToGoogle(calendarIds)
+  ipcMain.handle('task:delete', async (_, id: number) => {
+    await deleteTasksWithEffects(normalizeTaskIds([id]))
   })
   ipcMain.handle('task:bulkDelete', async (_, ids: number[]) => {
     await deleteTasksWithEffects(normalizeTaskIds(ids))
@@ -1940,7 +1948,7 @@ app.whenReady().then(async () => {
     },
     syncTagChange: (ids) => syncTasksAfterTagChange(ids),
     syncCalendar: (ids) => pushToGoogle(ids),
-    releaseTasks: (ids) => releaseDeletedTasks(ids),
+    deleteTasks: deleteTasksWithEffects,
     disposeProjectTerminals: (ids) => disposeTerminalsForProjects(ids),
     publishFeed,
     navigate: navigateMainWindow,
@@ -1984,6 +1992,15 @@ app.whenReady().then(async () => {
       }
     ],
     ['imagens das notas', registerAssetProtocol],
+    [
+      'limpeza das imagens apagadas',
+      () => {
+        void purgeDeletedNoteAssets().catch((error) =>
+          console.error('[notas] limpeza de imagens:', error)
+        )
+      }
+    ],
+    ['exclusões pendentes no Google', () => void retryGcalDeletes()],
     ['canais da janela', setupIpcHandlers],
     ['Feed', registerFeedIpc],
     ['Git', registerGitIpc],

@@ -24,7 +24,7 @@ interface WriteEffectDeps {
   integrations: IntegrationActions
   syncTagChange: (taskIds: number[]) => void
   syncCalendar: (taskIds: number[]) => void
-  releaseTasks: (taskIds: number[]) => void
+  deleteTasks: (taskIds: number[]) => Promise<number[]>
   disposeProjectTerminals: (projectIds: number[]) => void
   recordHistory: (taskId: number, summary: string) => void
   publishFeed: (input: PublishFeedInput) => FeedItem | null
@@ -157,11 +157,7 @@ export function afterProjectDeleted(projectId: number): void {
   deps.disposeProjectTerminals([projectId])
 }
 
-export function afterTasksDeleted(taskIds: number[]): void {
-  if (!deps) {
-    warnDepsMissing('o encerramento dos terminais e das execuções das tasks apagadas')
-    return
-  }
-  if (taskIds.length === 0) return
-  deps.releaseTasks(taskIds)
+/** Apaga as tasks (e as subtarefas) com os mesmos efeitos da exclusão pela tela. */
+export function deleteTasksWithEffects(taskIds: number[]): Promise<number[]> {
+  return ready().deleteTasks(taskIds)
 }

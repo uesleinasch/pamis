@@ -171,4 +171,24 @@ describe('Integrações: Notion (servidor falso)', () => {
     expect(fourth.isError).toBe(true)
     expect(fourth.body.message ?? '').not.toBe('')
   })
+
+  it('[CORE-07] E2E-INT-05 delete_tasks do MCP arquiva no Notion a task e a subtarefa', async () => {
+    const t = await create('Mudança de apartamento')
+    const sub = (await mcp('create_task', { name: 'Contratar frete', parent_task_id: t }))
+      .created as number
+    await notion.idle(2_000)
+    const pageOf = (task: number): string | undefined =>
+      [...pages.entries()].find(([, props]) => props['ID Local']?.number === task)?.[0]
+    const expected = [pageOf(t), pageOf(sub)]
+    expect(expected.every(Boolean)).toBe(true)
+
+    const token = (await call('delete_tasks', { ids: [t] })).body.confirm_token
+    await mcp('delete_tasks', { ids: [t], confirm_token: token })
+    await notion.idle(2_000)
+
+    const archived = notion.requests
+      .filter((r) => r.method === 'PATCH' && r.body?.archived === true)
+      .map((r) => /^\/v1\/pages\/([^/?]+)/.exec(r.path)?.[1])
+    expect(archived).toEqual(expect.arrayContaining(expected))
+  })
 })

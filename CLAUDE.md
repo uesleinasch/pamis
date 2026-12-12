@@ -278,6 +278,14 @@ header, and the extra height can be scrolled by a programmatic `scrollIntoView` 
   as `notebook_pages.search_text`. `searchQueries.ts` (pure, tested) owns the column's migration
   and `searchAll`, the text search over tasks, pages, history and projects behind the MCP tool
   `search`.
+- **Exclusão de task** tem um caminho só: `deleteTasksWithEffects` (`taskDeletion.ts`, puro e
+  testado; deps montadas em `index.ts`), usado por `task:delete`/`bulkDelete`/`deleteArchivedBefore`,
+  pela recorrência e, pelo `effects.deleteTasksWithEffects`, pelo `delete_tasks` do MCP. Com as
+  subtarefas, ele cancela as execuções (`cancelRunsOfTasks`), fecha os terminais, arquiva no
+  Notion (`archiveInNotion`, mesmo com o auto-sync desligado), apaga as linhas, o PNG do desenho e as imagens das notas e manda ao Google. As imagens vão por
+  lixeira: o trigger `note_assets_to_trash` (`noteAssetTrash.ts`) guarda o arquivo de toda linha
+  apagada de `note_assets` (cascata de task ou página inclusive) e `purgeDeletedNoteAssets`
+  (`notesAssets.ts`) apaga do disco, na exclusão e na abertura do app.
 - Screens that need a slice ask for that slice: `task:listRunning` (timer store),
   `task:listActiveLight` (task pickers), `schedule:getForDate` (today's tasks). Pulling the whole
   list to `Array.filter` it in the renderer is the pattern this replaced.
@@ -358,7 +366,7 @@ output a cada 10 ms, `seq` por envio para o replay não duplicar); `terminal.ts`
 importa `node-pty` sob demanda, para um binário com ABI errada degradar só o painel. As sessões
 morrem no `before-quit` e quando o dono é apagado. A sessão tem um dono (`TerminalOwner`: task ou
 projeto; a de projeto abre em `projects.working_dir`, pelo botão no cabeçalho do projeto):
-`task:delete`, `task:bulkDelete` e o `delete_tasks` do MCP (`afterTasksDeleted`) chamam
+a exclusão de task (`deleteTasksWithEffects`, ver "Task listings") chama
 `disposeTerminalsForTasks`; `project:delete` e o `manage_structure` do MCP (`afterProjectDeleted`)
 chamam `disposeTerminalsForProjects`. Shell e "timer no
 primeiro comando" ficam em `localStorage`. `start_command` com comando git/rm destrutivo
@@ -494,8 +502,10 @@ desmarcada = conjunto vazio = eventos apagados. `gcalSyncQueue.ts` serializa por
 `googleCalendar.ts` é o lado Electron: `userData/gcal-config.json` (refresh token via
 `safeStorage`), OAuth loopback + PKCE (`googleOAuth.ts`). Em `index.ts`, `autoSyncTask(id)` dispara
 Notion e Google; o Google só age em tasks com `gcal_sync = 1`, então **caminhos de exclusão filtram
-os ids com `filterGcalSyncedIds` antes de apagar** e chamam `pushToGoogle` depois. Handlers de time
-block também sincronizam. No MCP, use `afterCalendarChange(ids)`.
+os ids com `filterGcalSyncedIds` antes de apagar** e chamam `pushToGoogle` depois. A task apagada
+fica em `pendingDeletes` (`gcal-config.json`, `queueGcalDeletes`) até um sync dela dar certo:
+`retryGcalDeletes` tenta de novo na abertura, a cada `pushToGoogle`, ao conectar e no "Sincronizar
+tudo". Handlers de time block também sincronizam. No MCP, use `afterCalendarChange(ids)`.
 
 ## Jira
 
@@ -708,10 +718,12 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   passa os subordinados ao chefe; agente usado por membro ou nó e skill em uso são recusados.
   Apagar tarefa (IPC `task:delete`/`bulkDelete`/`deleteArchivedBefore` e `delete_tasks` do MCP)
   passa antes por `cancelRunsOfTasks` (workflowService), com as subtarefas: as execuções ativas
-  dela são canceladas (fila e pausada no banco; a que roda para pelo sinal) e as encerradas ficam
-  no histórico sem tarefa (`ON DELETE SET NULL`). As confirmações de exclusão e o preview do
+  dela são canceladas pelo `cancelRun` com o motivo "A tarefa foi apagada." (a fila primeiro; a que
+  tem processo para pelo sinal e guarda o motivo), com o encerramento de sempre (perguntas do Feed,
+  sub-runs, recebimento), e as encerradas ficam no histórico sem tarefa (`ON DELETE SET NULL`). As confirmações de exclusão e o preview do
   `delete_tasks` dizem quantas serão canceladas (`task:countActiveRuns`). Tirar a tarefa do time
-  cancela a fila do time antigo (a execução em curso termina).
+  cancela a fila do time antigo (a execução em curso termina). Enviar de novo ao time
+  (`resendToTeam`) é recusado enquanto o recebimento anterior tem run ativa (`INTAKE_IN_PROGRESS`).
 - **Agenda.** `workflowSchedule.ts` + varredura por minuto (`startWorkflowScheduler`), só com o app
   aberto (a bandeja conta): perdidos rodam uma vez ao abrir; ligar, retomar ou mudar zera atrasos;
   execução ativa ou grafo com erro pula a vez (pausada na faixa avisa uma vez por pausa); marca no
