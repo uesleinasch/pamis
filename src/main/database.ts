@@ -156,6 +156,12 @@ import {
   updateTimeEntry as updateTimeEntryQuery,
   type TimeEntryChange
 } from './timeEntryQueries'
+import {
+  cutOpenSessions,
+  ensureTimerSchema,
+  recordHeartbeat,
+  type CutSession
+} from './timerSessions'
 
 let db: Database.Database
 
@@ -538,6 +544,7 @@ export function initDatabase(): void {
   ensureWorkflowSchema(tagDb())
   ensureTeamSchema(tagDb())
   ensureFeedSchema(tagDb())
+  ensureTimerSchema(tagDb())
 }
 
 // ===================== MIGRAÇÃO: someday status =====================
@@ -699,6 +706,10 @@ export function workflowDb(): SqliteLike {
 export function feedDb(): SqliteLike {
   return tagDb()
 }
+
+export const cutOpenTimerSessions = (nowMs: number): CutSession[] => cutOpenSessions(tagDb(), nowMs)
+
+export const recordTimerHeartbeat = (nowMs: number): CutSession[] => recordHeartbeat(tagDb(), nowMs)
 
 export function listProjectMilestones(projectId: number): ProjectMilestone[] {
   return listMilestones(tagDb(), projectId)
@@ -1554,6 +1565,7 @@ export function deleteTasks(ids: number[]): void {
 }
 
 export function archiveTask(id: number): void {
+  stopTask(id)
   const stmt = db.prepare(
     'UPDATE tasks SET is_archived = 1, archived_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
   )
@@ -1571,6 +1583,7 @@ export function setTasksArchived(ids: number[], archived: boolean): void {
   if (ids.length === 0) return
 
   const transaction = db.transaction((taskIds: number[], value: number) => {
+    if (value === 1) taskIds.forEach((id) => stopTask(id))
     const stmt = db.prepare(
       `UPDATE tasks SET is_archived = ?,
         archived_at = CASE WHEN ? = 1 THEN CURRENT_TIMESTAMP ELSE NULL END,
@@ -1876,6 +1889,7 @@ export function resetTaskTimer(id: number): void {
 }
 
 export function addManualTimeEntry(taskId: number, seconds: number): void {
+  if (!Number.isInteger(seconds) || seconds <= 0) throw new Error('Tempo inválido.')
   const transaction = db.transaction(() => {
     const now = new Date().toISOString()
 
