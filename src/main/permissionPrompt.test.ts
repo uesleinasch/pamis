@@ -27,9 +27,9 @@ describe('permissionRule', () => {
     expect(permissionRule('Bash', { command })).toBe(rule)
   })
 
-  it('comando com * não ganha regra, porque * é curinga na regra do Claude Code', () => {
-    expect(permissionRule('Bash', { command: 'rm *.log' })).toBeNull()
-    expect(permissionRule('Bash', { command: 'ls src/*' })).toBeNull()
+  it('comando com * grava a regra com o curinga do Claude Code', () => {
+    expect(permissionRule('Bash', { command: 'rm *.log' })).toBe('Bash(rm *.log)')
+    expect(permissionRule('Bash', { command: 'ls src/*' })).toBe('Bash(ls src/*)')
   })
 
   it('WebFetch vira o domínio; o resto, o nome da ferramenta', () => {

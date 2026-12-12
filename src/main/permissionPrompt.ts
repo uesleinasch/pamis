@@ -14,11 +14,9 @@ const READABLE_FIELDS = ['command', 'url', 'query', 'file_path', 'notebook_path'
 const nonEmpty = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim() : null
 
-export function permissionRule(tool: string, input: ToolInput): string | null {
+export function permissionRule(tool: string, input: ToolInput): string {
   if (tool === 'Bash') {
     const command = nonEmpty(input.command)
-    // `*` numa regra Bash do Claude Code é curinga: a regra deixaria de ser exata.
-    if (command?.includes('*')) return null
     return command ? `Bash(${command})` : tool
   }
   if (tool === 'WebFetch') {

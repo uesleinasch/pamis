@@ -347,8 +347,8 @@ Passo com permissão restrita roda com `--permission-mode default --allowedTools
 sai com erro). Uma ferramenta fora da lista não é mais recusada na hora: o Claude Code chama
 `ask_permission` com `tool_name`, `input` e `tool_use_id`, e a tool publica no Feed um item
 `permissao` pelo `askFromStep` do runner (`permission_tool`, `permission_input` legível e
-`permission_rule`, a regra sugerida: `Bash(<comando exato>)`, nunca prefixo, e nenhuma se o
-comando tiver `*`, que é curinga na regra; `WebFetch(domain:<host>)` ou o nome da ferramenta). A resposta volta como um único
+`permission_rule`, a regra sugerida: `Bash(<comando exato>)`, nunca prefixo (o `*` do comando
+fica como curinga do Claude Code), `WebFetch(domain:<host>)` ou o nome da ferramenta). A resposta volta como um único
 bloco de texto com o JSON que o Claude Code espera: `{"behavior":"allow","updatedInput":<input>}`
 para `permitir`/`sempre`, `{"behavior":"deny","message":…}` para `negar`, prazo vencido, falha ou
 processo parado. As regras puras estão em `permissionPrompt.ts`.

@@ -653,7 +653,7 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `allow` dos outros e o bypass. `askPermission` publica o item sem `permission_rule`, então o Feed
   esconde "Sempre permitir" e nada vai para `allowed_tools` nem para `resumeGrants`: pede toda vez.
   A regra do "Sempre permitir" de Bash é o comando exato (`permissionRule`: `Bash(<comando>)`,
-  nunca prefixo); comando com `*` não ganha regra, porque `*` é curinga na regra do Claude Code.
+  nunca prefixo; `*` do comando fica na regra como o curinga do Claude Code).
 - **Poda de 7 dias.** `prune()` roda ao iniciar o runner e a cada 24 h: apaga execuções encerradas
   há mais de `RUN_RETENTION_DAYS` e os logs delas (`userData/workflow-runs/<run>/<passo>.jsonl`),
   com o plugin de skills de cada execução (`<run>/plugin`, `skillPluginDir`). Nada disso entra no
