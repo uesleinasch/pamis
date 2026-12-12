@@ -114,7 +114,9 @@ function fromPlaywright(json) {
           file: spec.file,
           name: [...titles, spec.title].filter(Boolean).join(' › '),
           ok: t.status === 'expected' || t.status === 'flaky',
-          error: last.error?.message ?? last.errors?.[0]?.message ?? ''
+          error: last.error?.message ?? last.errors?.[0]?.message ?? '',
+          where: last.error?.location ?? last.errors?.[0]?.location,
+          log: last.attachments?.find((a) => a.name === 'log do app')?.body
         })
       }
     }
@@ -122,7 +124,13 @@ function fromPlaywright(json) {
   }
   for (const s of json.suites ?? []) walk(s, [])
   for (const e of json.errors ?? [])
-    tests.push({ file: '(global)', name: '(erro)', ok: false, error: e.message ?? '' })
+    tests.push({
+      file: '(global)',
+      name: '(erro)',
+      ok: false,
+      error: e.message ?? '',
+      where: e.location
+    })
   return tests
 }
 
@@ -153,8 +161,17 @@ const passed = tests.filter((t) => t.ok).length
 console.log(
   `${suite}: ${tests.length} testes, ${passed} ok, ${regressions.length} regressões, ${expected.length} falhas esperadas (achado aberto)`
 )
-for (const t of regressions)
-  console.log(`  REGRESSÃO ${t.file} › ${t.name}\n            ${firstLine(t.error)}`)
+for (const t of regressions) {
+  const at = t.where ? ` @ ${relative(root, t.where.file)}:${t.where.line}` : ''
+  console.log(`  REGRESSÃO ${t.file} › ${t.name}\n            ${firstLine(t.error)}${at}`)
+  if (t.log)
+    Buffer.from(t.log, 'base64')
+      .toString()
+      .trim()
+      .split('\n')
+      .slice(-12)
+      .forEach((l) => console.log(`            | ${l.slice(0, 240)}`))
+}
 if (expected.length)
   console.log(
     `  achados abertos confirmados: ${[...new Set(expected.flatMap((t) => idsOf(t.name)))].join(', ')}`
