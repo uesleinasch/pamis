@@ -71,7 +71,9 @@ justamente as camadas que ligam as regras puras (bem testadas) ao app.
 
 Cobertura real das camadas que o unit não alcança: o main é medido no e2e (`NODE_V8_COVERAGE` +
 sourcemap) e o renderer no Playwright (cobertura JS do Chromium); os três relatórios são somados
-por área.
+por área. As três fontes passam pelo `ast-v8-to-istanbul` (a do vitest, e `scripts/v8-coverage.mjs`
+para e2e e UI), então contam as mesmas instruções por arquivo; `scripts/coverage-check.mjs` confere.
+Linha de base em [cobertura.md](cobertura.md).
 
 **Teste que expõe achado aberto.** O teste afirma o comportamento certo e tem o id do achado no
 nome (ex.: `[WF-02] for … do rm -rf pede permissão`). Ele fica vermelho até a correção. Nada de

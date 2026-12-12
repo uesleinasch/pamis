@@ -1,0 +1,78 @@
+# Cobertura: linha de base
+
+Medida em 2026-12-12, sobre `production` em `a4c3517` mais a correção da medição (subtarefa #1265,
+etapa 0). É o ponto de partida para as metas por área: crítica 80%, alta 70%, média 65%, baixa 60%.
+
+```bash
+node scripts/run-tests.mjs unit --coverage   # 2301 testes
+node scripts/run-tests.mjs e2e --coverage    # 186 testes (1 achado aberto)
+node scripts/run-tests.mjs ui --coverage     # 157 testes (4 achados abertos)
+node scripts/coverage-report.mjs --files 4
+node scripts/coverage-check.mjs
+```
+
+## Como é medido
+
+O número é de **linhas**: as linhas onde começa uma instrução, somadas das três fontes (unit,
+main no e2e, renderer no Playwright). As três convertem a cobertura V8 com o `ast-v8-to-istanbul`:
+o vitest por dentro, e `scripts/v8-coverage.mjs` para e2e e UI, pelos sourcemaps de `out/`.
+
+Antes desta medição, a UI usava o `v8-to-istanbul`, que marca **cada linha do arquivo** como
+instrução (linha vazia, import e tipo incluídos): `WorkflowEditorPage.tsx` tinha 962 instruções
+na UI contra 373 no unit, e 4997 instruções da UI caíam em linha que não é código. A soma das
+fontes ficava com 73 729 linhas; agora são 25 863.
+
+O `istanbul-lib-coverage` 3.2 soma por localização (`start`/`end` de cada instrução), não pela
+chave. As instruções de um mesmo trecho podem diferir na coluna entre fontes (o unit mapeia o
+código transformado pelo vite-node, e2e e UI o bundle do electron-vite), mas a linha de início é a
+mesma, e o relatório conta linhas. `scripts/coverage-check.mjs`:
+
+| Arquivo                                         | Fontes          | Instruções      | Linhas (iguais / soma)      |
+| ----------------------------------------------- | --------------- | --------------- | --------------------------- |
+| `src/renderer/src/pages/WorkflowEditorPage.tsx` | unit / ui       | 373 / 373       | 306 / 306 (303 / 309)       |
+| `src/main/workflowService.ts`                   | unit / e2e      | 326 / 327       | 287 / 289 (286 / 290)       |
+| `src/main/workflowRunner.ts`                    | unit / e2e      | 769 / 770       | 671 / 671 (669 / 673)       |
+| `src/shared/workflowGraph.ts`                   | unit / e2e / ui | 252 / 233 / 221 | 201 / 186 / 177 (162 / 201) |
+
+No shared, e2e e UI têm menos linhas porque o bundle deixa de fora as funções que o main ou o
+renderer não importam; as linhas que sobram estão todas no unit (a soma é a do unit). Nenhuma das
+três fontes põe instrução em linha vazia, comentário ou declaração de tipo.
+
+## Por área
+
+| Área                       | Nível   | Meta | Antes (UI linha a linha) | Agora      | Linhas      |
+| -------------------------- | ------- | ---- | ------------------------ | ---------- | ----------- |
+| C1 Notas e desenho         | crítica | 80%  | 69,9%                    | **59,5%**  | 725/1218    |
+| C2 Timer e tempo           | crítica | 80%  | 83,7%                    | 82,3%      | 306/372     |
+| C3/C4 Workflows e Times    | crítica | 80%  | 90,7%                    | 91,0%      | 2713/2981   |
+| C5 Backup                  | crítica | 80%  | 77,9%                    | **77,9%**  | 187/240     |
+| C7 Regras de tarefa        | crítica | 80%  | 69,8%                    | **69,8%**  | 935/1339    |
+| C6/A Ciclo do app (main)   | alta    | 70%  | 56,8%                    | **56,6%**  | 559/987     |
+| A Integrações Notion/Jira  | alta    | 70%  | 68,8%                    | **68,8%**  | 914/1329    |
+| A Servidor MCP (demais)    | alta    | 70%  | 63,3%                    | **63,3%**  | 883/1394    |
+| M Feed                     | média   | 65%  | 94,7%                    | 94,1%      | 239/254     |
+| M Google Calendar          | média   | 65%  | 70,1%                    | 70,1%      | 241/344     |
+| M Cadernos e export        | média   | 65%  | 57,6%                    | **57,6%**  | 272/472     |
+| M Telas de Workflows/Times | média   | 65%  | 89,3%                    | 84,4%      | 3056/3620   |
+| B Pasta, git e arquivos    | baixa   | 60%  | 94,3%                    | 94,3%      | 527/559     |
+| B Demais do main           | baixa   | 60%  | 76,4%                    | 76,4%      | 987/1292    |
+| B Shared                   | baixa   | 60%  | 94,8%                    | 97,8%      | 492/503     |
+| B Renderer e preload       | baixa   | 60%  | 45,6%                    | **36,5%**  | 3266/8959   |
+| **Total**                  |         |      | 63,67%                   | **63,03%** | 16302/25863 |
+
+Em negrito, as áreas abaixo da meta.
+
+## Maiores lacunas das áreas abaixo da meta
+
+Linhas sem cobertura, as 4 maiores de cada área.
+
+| Área                      | Arquivos                                                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1 Notas e desenho        | `SingleTaskPage.tsx` 55% (95), `editor/mention/MentionList.tsx` 1% (85), `editor/suggestionPopup.ts` 22% (32), `main/mcp/tools/notes.ts` 53% (31) |
+| C5 Backup                 | `main/backup.ts` 55% (49), `main/backupFiles.ts` 94% (4); as demais estão em 100%                                                                 |
+| C7 Regras de tarefa       | `main/database.ts` 52% (320), `main/mcp/tools/tasks.ts` 79% (70), `main/mcp/effects.ts` 79% (12), `main/milestoneQueries.ts` 97% (2)              |
+| C6/A Ciclo do app         | `main/index.ts` 57% (403), `main/rendererGuard.ts` 24% (22), `main/tray.ts` 75% (3); `devUserData.ts` em 100%                                     |
+| A Integrações Notion/Jira | `main/jira.ts` 52% (155), `main/notionNotebooks.ts` 3% (87), `main/notionBlocks.ts` 63% (75), `main/notion.ts` 80% (52)                           |
+| A Servidor MCP            | `mcp/tools/structure.ts` 42% (162), `mcp/codeMode/worker.ts` 0% (93), `mcp-bridge/index.ts` 0% (80), `mcp/tools/planning.ts` 6% (78)              |
+| M Cadernos e export       | `mcp/tools/notebooks.ts` 49% (64), `main/localExport.ts` 0% (50), `main/notebookIpc.ts` 41% (36), `main/notebookExport.ts` 0% (30)                |
+| B Renderer e preload      | `preload/index.ts` 0% (389), `review/ReviewStepBody.tsx` 1% (203), `calendar/CalendarGrid.tsx` 1% (181), `files/TaskFilesPanel.tsx` 2% (176)      |
