@@ -10,3 +10,6 @@
 | WF-09 — alcance do token de passo | **Só a própria árvore**: o passo vê só a run dele, as sub-runs e os itens do Feed ligados a elas; integrações são recusadas para token de passo. |
 | WF-13 — processo de fundo do passo | **Matar o grupo** de processos do passo ao fim normal, como no cancelamento. |
 | Guard de comando destrutivo — pipe para shell | **Pedir permissão** para `… \| sh`/`bash`/`zsh`. |
+| CORE-02 — status da task depois do corte | A task sai de `executando` e vai para `proximas` pelo `applyStatusChange`; o aviso no Feed diz isso. |
+| CORE-18 — `total_seconds` | **Um só escritor**, por deltas; nunca recalcular das sessões (totais antigos sem sessão ficam). |
+| WF-05 — "Sempre permitir" com `*` | Grava a regra também com `*` (curinga do Claude Code). Comando destrutivo continua sem regra. |
