@@ -18,6 +18,7 @@ export interface CalendarApiDeps {
   fetch: FetchFn
   getAccessToken: (forceRefresh: boolean) => Promise<string>
   sleep?: (ms: number) => Promise<void>
+  timeoutMs?: number
 }
 
 export interface CalendarApi {
@@ -28,6 +29,8 @@ export interface CalendarApi {
   updateEvent: (calendarId: string, taskId: number, event: DesiredEvent) => Promise<void>
   deleteEvent: (calendarId: string, eventId: string) => Promise<void>
 }
+
+export const REQUEST_TIMEOUT_MS = 30_000
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
@@ -56,7 +59,8 @@ export function createCalendarApi(deps: CalendarApiDeps): CalendarApi {
             Authorization: `Bearer ${token}`,
             ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
           },
-          body: body === undefined ? undefined : JSON.stringify(body)
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: AbortSignal.timeout(deps.timeoutMs ?? REQUEST_TIMEOUT_MS)
         })
       } catch (error) {
         if (retried) throw error

@@ -1,5 +1,5 @@
 import { Client } from '@notionhq/client'
-import { app } from 'electron'
+import { app, safeStorage } from 'electron'
 import path from 'path'
 import fs from 'fs'
 import type { NotesOwner, Task, Tag } from '@shared/types'
@@ -19,6 +19,8 @@ import { isNotionResourceGone } from './notionErrors'
 import { e2eBaseUrl } from './e2eOverride'
 import { createKeyedSerial } from './debouncedSerialQueue'
 import { publishFeed } from './mcp/effects'
+import { readJsonConfig, writeJsonAtomic } from './jsonConfigFile'
+import { openSecret, sealSecret, type Cipher } from './secretSeal'
 
 // Caminho do arquivo de configuração
 function configPath(): string {
@@ -73,22 +75,63 @@ let currentConfig: NotionConfig | null = null
 
 // ===================== CONFIGURAÇÃO =====================
 
+interface StoredNotionConfig extends NotionConfig {
+  keyEncrypted?: boolean
+}
+
+let unreadableKey: string | null = null
+
+const cipher = (): Cipher | null => (safeStorage?.isEncryptionAvailable() ? safeStorage : null)
+
+function writeStored(config: NotionConfig): void {
+  const sealed =
+    !config.apiKey && unreadableKey
+      ? { value: unreadableKey, encrypted: true }
+      : sealSecret(cipher(), config.apiKey)
+  writeJsonAtomic(configPath(), { ...config, apiKey: sealed.value, keyEncrypted: sealed.encrypted })
+}
+
 export function loadNotionConfig(): NotionConfig | null {
   try {
-    if (fs.existsSync(configPath())) {
-      const data = fs.readFileSync(configPath(), 'utf-8')
-      currentConfig = JSON.parse(data)
-      return currentConfig
+    if (!fs.existsSync(configPath())) return null
+    const { keyEncrypted, ...stored } = readJsonConfig<StoredNotionConfig>(configPath())
+    if (Object.keys(stored).length === 0) return null
+    const apiKey = openSecret(cipher(), { value: stored.apiKey ?? '', encrypted: !!keyEncrypted })
+    currentConfig = { ...stored, apiKey: apiKey ?? '' }
+    notionClient = null
+    if (apiKey === null) {
+      warnUnreadableKey(stored.apiKey)
+    } else if (!keyEncrypted && apiKey && cipher()) {
+      writeStored(currentConfig)
     }
+    return currentConfig
   } catch (error) {
     console.error('Erro ao carregar configuração do Notion:', error)
   }
   return null
 }
 
+function warnUnreadableKey(sealed: string): void {
+  if (unreadableKey === sealed) return
+  unreadableKey = sealed
+  try {
+    publishFeed({
+      origin: 'integracao',
+      sub_origin: 'Notion',
+      tone: 'aviso',
+      title: 'A chave do Notion não abre nesta máquina',
+      body: 'Ela é cifrada pelo chaveiro do sistema e veio de outra máquina (por um backup) ou o chaveiro mudou. Informe a chave de novo em Configurações → Notion; o banco "GTD APP" e as páginas continuam os mesmos.',
+      route: '/settings?section=notion'
+    })
+  } catch (error) {
+    console.error('[notion] falha ao avisar da chave ilegível:', error)
+  }
+}
+
 export function saveNotionConfig(config: NotionConfig): void {
   try {
-    fs.writeFileSync(configPath(), JSON.stringify(config, null, 2))
+    writeStored(config)
+    if (config.apiKey) unreadableKey = null
     currentConfig = config
     // Reinicializar cliente com nova configuração
     if (config.apiKey) {
@@ -116,6 +159,7 @@ export function clearNotionConfig(): void {
       fs.unlinkSync(configPath())
     }
     currentConfig = null
+    unreadableKey = null
     notionClient = null
   } catch (error) {
     console.error('Erro ao limpar configuração do Notion:', error)
