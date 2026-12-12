@@ -98,8 +98,8 @@ Ficam por compatibilidade com instalações e dados existentes, **não renomeie*
 
 ```bash
 npm run dev          # Run app with hot reload (electron-vite), com ELECTRON_DISABLE_SANDBOX=1
-npm run build        # typecheck (node + web) then build to out/
-npm run typecheck    # tsc for both tsconfig.node.json and tsconfig.web.json
+npm run build        # typecheck (node + web + tests) then build to out/
+npm run typecheck    # tsc for tsconfig.node.json, tsconfig.web.json, e2e/ and ui-tests/
 npm run lint         # eslint --cache
 npm run format       # prettier --write
 npm run start        # preview a built app
@@ -125,7 +125,7 @@ Single test file / single case:
 ```bash
 npx vitest run src/main/taskQuery.test.ts
 npx vitest run src/main/taskQuery.test.ts -t "nome do caso"
-npm run typecheck:node   # or typecheck:web — narrow the tsc run while iterating
+npm run typecheck:node   # or typecheck:web / typecheck:tests — narrow the tsc run while iterating
 ```
 
 Tests run on **vitest** (`vitest.config.ts`, `environment: 'node'`, include `src/**/*.test.ts`) and
@@ -199,7 +199,7 @@ renderer (React)  →  preload (window.api)  →  main (ipcMain.handle)  →  da
   when the preload sends more arguments than the tuple. Objects are `z.looseObject`: the known
   fields are typed and the unknown ones pass (the queries pick their own columns). The other IPC
   modules (`workflowIpc`, `filesIpc`, `gitIpc`, `notebookIpc`) validate on their own.
-- Task mutation handlers in `index.ts` call `autoSyncToNotion(...)` after the DB write when Notion auto-sync is enabled — keep that side effect in mind when touching task handlers.
+- Task mutation handlers in `index.ts` call `autoSyncTask(...)` after the DB write (Notion when auto-sync is enabled, Google for `gcal_sync` tasks, Jira description and worklog) — keep that side effect in mind when touching task handlers.
 
 ### Adding a feature (the cross-cutting path)
 
@@ -373,11 +373,11 @@ Notas e Desenho da task. Decisões em `docs/adr/0001-cadernos.md`; tela em `docs
 Cada task pode ter `working_dir` e `start_command` (colunas locais: não vão ao Notion nem ao Jira;
 `git_branch` e `pr_url`, gravadas pelo MCP com `setTaskGitLink`, seguem a mesma regra); sem
 `working_dir`, a task herda `projects.working_dir` (`effectiveWorkingDir` em `shared/workingDir.ts`). O
-painel (`components/terminal/`, montado em `App.tsx`) usa `@xterm/xterm`; o PTY é `node-pty`, só no
+painel (`components/terminal/`, montado em `components/shell/AppShell.tsx`) usa `@xterm/xterm`; o PTY é `node-pty`, só no
 main. `terminalSessions.ts` é puro e testado (sessões, ring buffer de ~200 KB, coalescência de
 output a cada 10 ms, `seq` por envio para o replay não duplicar); `terminal.ts` é o lado Electron e
 importa `node-pty` sob demanda, para um binário com ABI errada degradar só o painel. As sessões
-morrem no `before-quit` e quando o dono é apagado. A sessão tem um dono (`TerminalOwner`: task ou
+morrem no `before-quit`, na restauração de backup e quando o dono é apagado. A sessão tem um dono (`TerminalOwner`: task ou
 projeto; a de projeto abre em `projects.working_dir`, pelo botão no cabeçalho do projeto):
 a exclusão de task (`deleteTasksWithEffects`, ver "Task listings") chama
 `disposeTerminalsForTasks`; `project:delete` e o `manage_structure` do MCP (`afterProjectDeleted`)
@@ -575,7 +575,7 @@ A Pamis embrulha o [Handy](https://github.com/cjpais/Handy) sem fork: usa o AppI
 última release e só as interfaces públicas dele (CLI `--start-hidden`/`--toggle-transcription`,
 instância única, `settings_store.json`). `handy.ts` é o lado Electron (`userData/handy-config.json`,
 download, extração com `--appimage-extract` em `userData/handy/app`, processo filho em grupo próprio,
-morto no `before-quit`); `handyPlan.ts` e `minisign.ts` são puros e testados.
+morto no `before-quit` e na restauração de backup); `handyPlan.ts` e `minisign.ts` são puros e testados.
 
 - O download só é extraído depois de `verifyMinisign` conferir a assinatura `.sig` da release com
   `HANDY_PUBLIC_KEY` (a chave do updater do Handy). Se o upstream trocar a chave, atualizar a constante.
@@ -769,7 +769,8 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
 - **Retrato da execução.** Ao começar, a run grava em `workflow_runs.settings_snapshot` o workflow,
   o time e os membros que usou (`saveRunSettings`). A retomada (resposta no Feed, `continueRun`)
   usa esse retrato e a pasta gravada, não o que mudou depois (`runSettingsFor`); só as regras de
-  "Sempre permitir" (`allowed_tools`) valem as de agora.
+  "Sempre permitir" (`allowed_tools`) valem as de agora. O `team_snapshot` (organograma gravado por
+  `createRun`) é só exibição: cargos na tela da execução e no `workflow_runs` do MCP.
 - **Agentes do Claude Code no membro.** O membro aponta para `agents` com `source = 'claude'` e
   `external_name`, criado ou reaproveitado ao escolher na descoberta (`claudeDiscovery.ts`:
   `~/.claude`, plugins e `<pasta>/.claude` dos projetos ativos). O Claude Code roda sem o agente
@@ -934,7 +935,7 @@ description, notebooks) and waits up to 5 s for the sync jobs tracked by `syncDr
 (`app:getAutostart` / `app:setAutostart`) and launches the app straight into the tray.
 
 Falhas: `RegionBoundary` (`components/shell/`, sobre `react-error-boundary` + `Result` do antd)
-isola regiões — raiz em `main.tsx`, rota atual em `App.tsx` com reset por `pathname + search`. Erro
+isola regiões — raiz em `main.tsx`, rota atual em `components/shell/AppShell.tsx` com reset por `pathname + search`. Erro
 assíncrono (IPC) chega ao boundary por `useErrorBoundary().showBoundary`. `createRoot` manda todo
 erro ao main (`app:logRendererError`). `rendererGuard.ts` recarrega a janela cujo renderer morreu
 (até 3 vezes por minuto, regra em `rendererRecovery.ts`), oferece recarregar quando ela trava e
