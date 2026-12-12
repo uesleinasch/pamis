@@ -23,6 +23,7 @@ import { rememberSent, remoteAction } from './notesSync'
 import { ExternalChangeAlert } from '@renderer/components/workflow/CatalogEditor'
 import { useLeaveGuard } from '@renderer/components/workflow/useLeaveGuard'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
+import { registerPendingSave } from './pendingSaves'
 
 export interface TaskNotesEditorHandle {
   flushSave: () => Promise<void>
@@ -186,16 +187,14 @@ export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditor
       [persist, readOnly]
     )
 
-    // Ao trocar de dono ou sair da tela, grava a edição pendente a partir do documento guardado:
-    // a instância do editor já pode ter sido destruída e getJSON() falharia.
-    useEffect(() => {
-      return () => {
-        if (debounceRef.current) clearTimeout(debounceRef.current)
-        const doc = pendingDocRef.current
-        pendingDocRef.current = null
-        if (!doc) return
-        commit(JSON.stringify(doc.toJSON())).catch(() => undefined)
-      }
+    // Grava a edição pendente a partir do documento guardado: ao trocar de dono ou sair da tela, a
+    // instância do editor já pode ter sido destruída e getJSON() falharia.
+    const savePending = useCallback(async (): Promise<void> => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+      const doc = pendingDocRef.current
+      pendingDocRef.current = null
+      if (!doc) return
+      await commit(JSON.stringify(doc.toJSON()))
     }, [commit])
 
     useEffect(() => {
@@ -235,6 +234,14 @@ export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditor
       },
       [editor, commit]
     )
+
+    useEffect(() => {
+      const unregister = registerPendingSave(savePending)
+      return () => {
+        unregister()
+        savePending().catch(() => undefined)
+      }
+    }, [savePending])
 
     useEffect(() => {
       if (editor && editor.isEditable === readOnly) editor.setEditable(!readOnly, false)

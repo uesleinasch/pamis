@@ -508,6 +508,7 @@ interface API {
   ) => () => void
   sendDrawingRenderResult: (requestId: string, result: DrawingRenderResult) => Promise<void>
   onRendererRecovered: (callback: () => void) => () => void
+  onFlushBeforeQuit: (flush: () => Promise<void>) => () => void
   onNavigate: (callback: (path: string) => void) => () => void
 
   // Backup

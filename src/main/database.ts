@@ -165,17 +165,20 @@ import {
   recordHeartbeat,
   type CutSession
 } from './timerSessions'
+import { runMigration, stampSchemaVersion } from './schemaMigration'
 
 let db: Database.Database
 
 export const { atomically, afterCommit } = createAtomicWriter((fn) => db.transaction(fn)())
 
-export function initDatabase(): void {
+export function initDatabase(): string[] {
   // Resolvido aqui, não em escopo de módulo: app.getPath não pode ser chamado antes de o app estar pronto, e este módulo é importado por caminhos que rodam cedo demais para isso.
   const dbPath = path.join(app.getPath('userData'), 'ticktask.db')
   db = new Database(dbPath)
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
+  const problems: string[] = []
+  const alter = (sql: string): boolean => runMigration(tagDb(), sql, problems)
 
   // Criar tabela tasks
   db.exec(`
@@ -197,22 +200,14 @@ export function initDatabase(): void {
   `)
 
   // Migração: adicionar coluna category se não existir
-  try {
-    db.exec(
-      `ALTER TABLE tasks ADD COLUMN category TEXT DEFAULT 'normal' CHECK(category IN ('urgente', 'prioridade', 'normal', 'time_leak'))`
-    )
-  } catch {
-    // Coluna já existe
-  }
+  alter(
+    `ALTER TABLE tasks ADD COLUMN category TEXT DEFAULT 'normal' CHECK(category IN ('urgente', 'prioridade', 'normal', 'time_leak'))`
+  )
 
   // Migração: adicionar coluna project_id se não existir
-  try {
-    db.exec(
-      `ALTER TABLE tasks ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL`
-    )
-  } catch {
-    // Coluna já existe
-  }
+  alter(
+    `ALTER TABLE tasks ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL`
+  )
 
   // Migração: atualizar CHECK constraint de status para incluir 'someday'
   // SQLite não suporta ALTER CHECK — é necessário recriar a tabela
@@ -323,41 +318,13 @@ export function initDatabase(): void {
 
   // ===================== FASE 2: Migrações adicionais =====================
 
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN scheduled_date DATE')
-  } catch {
-    /* já existe */
-  }
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN due_date DATETIME')
-  } catch {
-    /* já existe */
-  }
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN recurrence_rule TEXT')
-  } catch {
-    /* já existe */
-  }
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN drawing TEXT')
-  } catch {
-    /* já existe */
-  }
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN parent_task_id INTEGER')
-  } catch {
-    /* já existe */
-  }
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN recurrence_source_id INTEGER')
-  } catch {
-    /* já existe */
-  }
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN day_order INTEGER')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE tasks ADD COLUMN scheduled_date DATE')
+  alter('ALTER TABLE tasks ADD COLUMN due_date DATETIME')
+  alter('ALTER TABLE tasks ADD COLUMN recurrence_rule TEXT')
+  alter('ALTER TABLE tasks ADD COLUMN drawing TEXT')
+  alter('ALTER TABLE tasks ADD COLUMN parent_task_id INTEGER')
+  alter('ALTER TABLE tasks ADD COLUMN recurrence_source_id INTEGER')
+  alter('ALTER TABLE tasks ADD COLUMN day_order INTEGER')
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS task_dependencies (
@@ -395,77 +362,33 @@ export function initDatabase(): void {
   `)
 
   // Migração: adicionar area_id à tabela projects
-  try {
-    db.exec(
-      'ALTER TABLE projects ADD COLUMN area_id INTEGER REFERENCES areas(id) ON DELETE SET NULL'
-    )
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE projects ADD COLUMN area_id INTEGER REFERENCES areas(id) ON DELETE SET NULL')
 
   // Migração: adicionar color à tabela projects
-  try {
-    db.exec("ALTER TABLE projects ADD COLUMN color TEXT DEFAULT '#6366f1'")
-  } catch {
-    /* já existe */
-  }
+  alter("ALTER TABLE projects ADD COLUMN color TEXT DEFAULT '#6366f1'")
 
-  try {
-    db.exec('ALTER TABLE projects ADD COLUMN working_dir TEXT')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE projects ADD COLUMN working_dir TEXT')
 
-  try {
-    db.exec(
-      'ALTER TABLE projects ADD COLUMN goal_id INTEGER REFERENCES goals(id) ON DELETE SET NULL'
-    )
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE projects ADD COLUMN goal_id INTEGER REFERENCES goals(id) ON DELETE SET NULL')
 
-  try {
-    db.exec('ALTER TABLE goals ADD COLUMN done_at TEXT')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE goals ADD COLUMN done_at TEXT')
 
-  try {
-    db.exec(
-      'ALTER TABLE projects ADD COLUMN next_task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL'
-    )
-  } catch {
-    /* já existe */
-  }
+  alter(
+    'ALTER TABLE projects ADD COLUMN next_task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL'
+  )
 
   // ===================== FASE 4.2: Energy Tracking =====================
-  try {
-    db.exec(
-      "ALTER TABLE tasks ADD COLUMN energy_level TEXT CHECK(energy_level IN ('alto', 'medio', 'baixo'))"
-    )
-  } catch {
-    /* já existe */
-  }
+  alter(
+    "ALTER TABLE tasks ADD COLUMN energy_level TEXT CHECK(energy_level IN ('alto', 'medio', 'baixo'))"
+  )
 
   // ===================== FASE 5: Notas ricas (Editor.js) =====================
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN notes TEXT')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE tasks ADD COLUMN notes TEXT')
 
   // Tiptap: caminho do arquivo de exportação local (Markdown) por task
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN local_export_path TEXT')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE tasks ADD COLUMN local_export_path TEXT')
 
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN gcal_sync INTEGER NOT NULL DEFAULT 0')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE tasks ADD COLUMN gcal_sync INTEGER NOT NULL DEFAULT 0')
 
   for (const column of [
     'scheduled_time',
@@ -487,27 +410,16 @@ export function initDatabase(): void {
     'git_branch',
     'pr_url'
   ]) {
-    try {
-      db.exec(`ALTER TABLE tasks ADD COLUMN ${column} TEXT`)
-    } catch {
-      /* já existe */
-    }
+    alter(`ALTER TABLE tasks ADD COLUMN ${column} TEXT`)
   }
 
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_jira_key ON tasks(jira_key)')
 
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN archived_at DATETIME')
+  if (alter('ALTER TABLE tasks ADD COLUMN archived_at DATETIME')) {
     db.exec('UPDATE tasks SET archived_at = updated_at WHERE is_archived = 1')
-  } catch {
-    /* já existe */
   }
 
-  try {
-    db.exec('ALTER TABLE time_entries ADD COLUMN jira_worklog_id TEXT')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE time_entries ADD COLUMN jira_worklog_id TEXT')
 
   // ===================== FASE 4.3: Blocos de Tempo =====================
 
@@ -550,6 +462,10 @@ export function initDatabase(): void {
   ensureTeamSchema(tagDb())
   ensureFeedSchema(tagDb())
   ensureTimerSchema(tagDb())
+
+  const versionProblem = stampSchemaVersion(tagDb())
+  if (versionProblem) problems.push(versionProblem)
+  return problems
 }
 
 // ===================== MIGRAÇÃO: someday status =====================
