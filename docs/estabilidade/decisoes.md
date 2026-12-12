@@ -13,3 +13,6 @@
 | CORE-02 — status da task depois do corte | A task sai de `executando` e vai para `proximas` pelo `applyStatusChange`; o aviso no Feed diz isso. |
 | CORE-18 — `total_seconds` | **Um só escritor**, por deltas; nunca recalcular das sessões (totais antigos sem sessão ficam). |
 | WF-05 — "Sempre permitir" com `*` | Grava a regra também com `*` (curinga do Claude Code). Comando destrutivo continua sem regra. |
+| CORE-05 — tasks órfãs já gravadas | **Soltar e avisar**: migração única põe `parent_task_id = NULL` nas órfãs e publica um aviso no Feed com quais. |
+| CORE-06 — dependências pai↔filha já gravadas | **Remover e avisar**: migração única remove e publica aviso no Feed com as tasks afetadas. |
+| CORE-10 — snapshot sem `MANIFEST.txt` | **Aceitar com confirmação**: a tela avisa que o backup não tem verificação de integridade e só restaura se o usuário confirmar. Com MANIFEST e arquivo divergente, recusa sempre. |
