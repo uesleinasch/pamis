@@ -14,6 +14,7 @@ interface FakeIssue {
 }
 const issues = new Map<string, FakeIssue>()
 let worklogDelayMs = 0
+let worklogDeleteStatus: (worklogId: string) => number = () => 204
 let nextWorklog = 9100
 let jira: FakeServer
 
@@ -76,6 +77,7 @@ function handleJira(req: Recorded): Reply {
   if (worklog) {
     if (req.method === 'POST')
       return { delayMs: worklogDelayMs, body: { id: String(nextWorklog++) } }
+    if (req.method === 'DELETE') return { status: worklogDeleteStatus(worklog[2].slice(1)) }
     return { status: 204 }
   }
   const issue = /^\/rest\/api\/3\/issue\/([^/]+)$/.exec(path)
@@ -249,6 +251,41 @@ describe('Integrações: Jira (servidor falso)', () => {
       ).toBeTruthy()
     }, 60_000)
   })
+
+  it('[APP-08] E2E-INT-13 zerar o tempo apaga todos os worklogs, mesmo com erro no meio', async () => {
+    issues.set('CONN-520', story('Zerar horas'))
+    await importNow()
+    const id = taskOf('CONN-520').id
+    for (const minutes of [5, 6, 7]) {
+      await mcp('timer', { action: 'add_manual_time', task_id: id, minutes })
+    }
+    const ids = await until('os três worklogs gravados', async () => {
+      const rows = query(
+        'SELECT jira_worklog_id FROM time_entries WHERE task_id = ? AND jira_worklog_id IS NOT NULL ORDER BY id',
+        [id]
+      )
+      return rows.length === 3 && rows.map((row) => String(row.jira_worklog_id))
+    })
+    const deletes = (worklogId: string): Recorded[] =>
+      jira.requests.filter(
+        (r) =>
+          r.method === 'DELETE' &&
+          r.path.split('?')[0] === `/rest/api/3/issue/CONN-520/worklog/${worklogId}`
+      )
+
+    worklogDeleteStatus = (worklogId) => (worklogId === ids[0] ? 503 : 204)
+    const token = (await call('time_entries', { action: 'reset', task_id: id })).body.confirm_token
+    await mcp('time_entries', { action: 'reset', task_id: id, confirm_token: token })
+    await until('os três DELETE', async () => ids.every((w) => deletes(w).length >= 1))
+
+    worklogDeleteStatus = () => 204
+    const before = deletes(ids[0]).length
+    await restart()
+    await until('o DELETE que falhou refeito', async () => deletes(ids[0]).length > before)
+    await sleep(2_000)
+    expect(deletes(ids[1])).toHaveLength(1)
+    expect(deletes(ids[2])).toHaveLength(1)
+  }, 60_000)
 
   it('[APP-18] E2E-INT-14 task importada e apagada volta com aviso no Feed', async () => {
     issues.set('CONN-600', story('Revisar contrato da API'))
