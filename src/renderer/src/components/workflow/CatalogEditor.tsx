@@ -48,38 +48,39 @@ const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 
 export function SaveIndicator({ state }: { state: SaveState }): React.JSX.Element {
   const { token } = theme.useToken()
-  if (state === 'dirty')
-    return (
-      <Badge
-        status="warning"
-        text={
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Não salvo
-          </Typography.Text>
-        }
-      />
-    )
   const Icon = state === 'saving' ? LoaderCircle : CircleCheck
   return (
-    <Typography.Text
-      type="secondary"
-      role="status"
-      style={{
-        fontSize: 12,
-        whiteSpace: 'nowrap',
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 4
-      }}
-    >
-      <Icon
-        {...ICON}
-        size={13}
-        className={state === 'saving' ? 'animate-spin' : undefined}
-        color={token.colorTextTertiary}
-      />
-      {state === 'saving' ? 'Salvando…' : 'Salvo'}
-    </Typography.Text>
+    <span role="status" style={{ display: 'inline-flex' }}>
+      {state === 'dirty' ? (
+        <Badge
+          status="warning"
+          text={
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              Não salvo
+            </Typography.Text>
+          }
+        />
+      ) : (
+        <Typography.Text
+          type="secondary"
+          style={{
+            fontSize: 12,
+            whiteSpace: 'nowrap',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4
+          }}
+        >
+          <Icon
+            {...ICON}
+            size={13}
+            className={state === 'saving' ? 'animate-spin' : undefined}
+            color={token.colorTextTertiary}
+          />
+          {state === 'saving' ? 'Salvando…' : 'Salvo'}
+        </Typography.Text>
+      )}
+    </span>
   )
 }
 

@@ -5,7 +5,7 @@ import { at, edge, seedAgent, seedTask, seedTeam, seedWorkflow } from './seeds'
 const canvas = (page: Page): Locator =>
   page.getByRole('application', { name: 'Organograma do time' })
 const props = (page: Page): Locator => page.getByRole('complementary', { name: 'Propriedades' })
-const saved = (page: Page): Locator => page.getByRole('status').filter({ hasText: 'Salvo' })
+const saved = (page: Page): Locator => page.getByRole('status').filter({ hasText: /^Salvo$/ })
 const memberCard = (page: Page, role: string): Locator =>
   canvas(page)
     .getByRole('group')

@@ -528,13 +528,15 @@ export function WfProps(props: WfPropsProps): React.JSX.Element | null {
 function targetOptions(
   graph: WorkflowGraph,
   refusal: (id: string) => string | null
-): { value: string; title: string; disabled: boolean; label: ReactNode }[] {
+): { value: string; title: string; 'aria-label': string; disabled: boolean; label: ReactNode }[] {
   return graph.nodes.map((n) => {
     const why = refusal(n.id)
     const name = `${NODE_LABELS[n.type]} · ${nodeTitle(n)}`
+    const title = why ? `${name}: ${why}` : name
     return {
       value: n.id,
-      title: why ? `${name}: ${why}` : name,
+      title,
+      'aria-label': title,
       disabled: !!why,
       label: (
         <span className="ct-ellipsis" style={{ display: 'block', maxWidth: 320 }}>
