@@ -1,8 +1,20 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { LIMITS, TRUNCATION_MARK } from './limits'
 import { runScript, type RunResult, type ScriptError } from './sandbox'
 
 const noApi = { api: {} }
+
+// CPU do processo inteiro (worker e threads do V8 incluídos), em ms: sob carga o relógio de parede
+// cresce e a CPU, não. SLACK cobre a subida do worker com o wasm e a folga do motor entre as conferências.
+const SLACK_MS = 1_000
+
+async function cpuOf<T>(fn: () => Promise<T>): Promise<{ value: T; cpu: number; mainCpu: number }> {
+  const start = process.cpuUsage()
+  const mainStart = process.threadCpuUsage()
+  const value = await fn()
+  const ms = ({ user, system }: NodeJS.CpuUsage): number => (user + system) / 1000
+  return { value, cpu: ms(process.cpuUsage(start)), mainCpu: ms(process.threadCpuUsage(mainStart)) }
+}
 
 function errorOf(r: RunResult): ScriptError {
   if (r.ok) throw new Error(`esperava erro, veio ${JSON.stringify(r.result)}`)
@@ -97,17 +109,18 @@ describe('runScript', () => {
   })
 
   it('laço infinito corta por CPU', async () => {
-    const started = Date.now()
-    const e = errorOf(await runScript('while (true) {}', noApi))
+    const { value, cpu } = await cpuOf(() => runScript('while (true) {}', noApi))
+    const e = errorOf(value)
     expect(e.code).toBe('timeout')
     expect(e.message).toContain('CPU')
-    expect(Date.now() - started).toBeLessThan(LIMITS.sliceCpuMs + 1500)
-  })
+    expect(cpu).toBeGreaterThanOrEqual(LIMITS.sliceCpuMs)
+    expect(cpu).toBeLessThan(LIMITS.sliceCpuMs + SLACK_MS)
+  }, 60_000)
 
   it('try/catch não segura o corte por CPU', async () => {
     const e = errorOf(await runScript('for (;;) { try { while (true) {} } catch {} }', noApi))
     expect(e.code).toBe('timeout')
-  })
+  }, 60_000)
 
   // O QuickJS só confere o corte a cada ~10 000 passos: com operação nativa pesada por volta, quem
   // corta é o main, depois da folga, e ele precisa seguir respondendo enquanto o script roda.
@@ -117,41 +130,57 @@ describe('runScript', () => {
       'JSON.stringify',
       'const a = Array.from({ length: 1e6 }, (_, i) => i); for (;;) JSON.stringify(a)'
     ]
-  ])('laço com %s por volta corta por CPU sem travar o main', async (_, code) => {
-    let lastTick = Date.now()
-    let maxGap = 0
-    const ticker = setInterval(() => {
-      maxGap = Math.max(maxGap, Date.now() - lastTick)
-      lastTick = Date.now()
-    }, 10)
-    const started = Date.now()
-    const e = errorOf(await runScript(code, noApi))
-    clearInterval(ticker)
-    maxGap = Math.max(maxGap, Date.now() - lastTick)
-    expect(e).toMatchObject({ code: 'timeout', message: expect.stringContaining('CPU') })
-    expect(Date.now() - started).toBeLessThan(LIMITS.sliceCpuMs + LIMITS.cpuGraceMs + 1000)
-    expect(maxGap).toBeLessThan(250)
-  })
+  ])(
+    'laço com %s por volta corta por CPU sem travar o main',
+    async (_, code) => {
+      const { value, cpu, mainCpu } = await cpuOf(() => runScript(code, noApi))
+      expect(errorOf(value)).toMatchObject({
+        code: 'timeout',
+        message: expect.stringContaining('CPU')
+      })
+      expect(cpu).toBeGreaterThanOrEqual(LIMITS.sliceCpuMs)
+      expect(cpu).toBeLessThan(LIMITS.sliceCpuMs + LIMITS.cpuGraceMs + SLACK_MS)
+      expect(mainCpu).toBeLessThan(250)
+    },
+    60_000
+  )
 
   it('CPU somada entre as chamadas corta no total', async () => {
     const api = { ping: async () => 1 }
-    const started = Date.now()
-    const e = errorOf(
-      await runScript(
+    const { value, cpu } = await cpuOf(() =>
+      runScript(
         `for (;;) { await pamis.ping(); const t = Date.now(); while (Date.now() - t < ${LIMITS.sliceCpuMs * 0.8}) {} }`,
         { api }
       )
     )
-    expect(e).toMatchObject({ code: 'timeout', message: expect.stringContaining('CPU') })
-    expect(Date.now() - started).toBeGreaterThanOrEqual(LIMITS.totalCpuMs)
-    expect(Date.now() - started).toBeLessThan(LIMITS.totalCpuMs + 1500)
-  }, 15_000)
+    expect(errorOf(value)).toMatchObject({
+      code: 'timeout',
+      message: expect.stringContaining('CPU')
+    })
+    expect(cpu).toBeGreaterThanOrEqual(LIMITS.totalCpuMs)
+    expect(cpu).toBeLessThan(LIMITS.totalCpuMs + SLACK_MS)
+  }, 120_000)
 
   it('relógio total corta tool que não responde', async () => {
-    const api = { feed: () => new Promise<never>(() => {}) }
-    const r = await runScript('await pamis.feed({}); return 1', { api, timeoutMs: 200 })
-    expect(errorOf(r).code).toBe('timeout')
-    expect(r.calls).toEqual([{ tool: 'feed', ok: false, pending: true }])
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let called = (): void => {}
+      const reached = new Promise<void>((r) => (called = r))
+      const api = {
+        feed: () => {
+          called()
+          return new Promise<never>(() => {})
+        }
+      }
+      const run = runScript('await pamis.feed({}); return 1', { api, timeoutMs: 200 })
+      await reached
+      vi.advanceTimersByTime(200)
+      const r = await run
+      expect(errorOf(r)).toMatchObject({ code: 'timeout', message: 'Tempo esgotado (0.2 s).' })
+      expect(r.calls).toEqual([{ tool: 'feed', ok: false, pending: true }])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('alocação gigante corta por memória', async () => {
@@ -161,7 +190,7 @@ describe('runScript', () => {
       await runScript('const a = []; for (;;) a.push(new ArrayBuffer(8 * 1024 * 1024))', noApi)
     )
     expect(growing.code).toBe('limit')
-  }, 15_000)
+  }, 60_000)
 
   it('recursão infinita é stack overflow', async () => {
     const e = errorOf(await runScript('const f = () => f(); f()', noApi))
@@ -252,5 +281,5 @@ describe('runScript', () => {
       const r = await runScript(code, { api, timeoutMs: i % 2 ? 5 : undefined })
       expect(r.ok).toBe(i % 2 === 0)
     }
-  }, 30_000)
+  }, 120_000)
 })

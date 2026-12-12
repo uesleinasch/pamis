@@ -50,7 +50,7 @@ export function TeamsPage(): React.JSX.Element {
     ],
     onClick: ({ key, domEvent }) => {
       domEvent.stopPropagation()
-      if (key === 'del') deleteTeam(team, team.task_count)
+      if (key === 'del') deleteTeam(team)
       else if (key === 'wfs') void navigate(`/workflows?team=${team.id}`)
       else open(team.id, key === 'org' ? undefined : (key as TeamTab))
     }

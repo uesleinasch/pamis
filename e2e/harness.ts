@@ -10,13 +10,13 @@ import {
   rmSync,
   writeFileSync
 } from 'node:fs'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import electronPath from 'electron'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { callTool, rpc } from './mcp.mjs'
+import { freePort } from './freePort'
 import { bridgeClient, type Bridge } from './bridge'
 
 const ROOT = resolve(__dirname, '..')
@@ -54,17 +54,6 @@ export async function until<T>(
     await sleep(150)
   }
   throw new Error(`Tempo esgotado esperando ${what}. ${last ?? ''}`)
-}
-
-function freePort(): Promise<number> {
-  return new Promise((done, fail) => {
-    const server = createServer()
-    server.once('error', fail)
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address()
-      server.close(() => done(typeof address === 'object' && address ? address.port : 0))
-    })
-  })
 }
 
 export const at = (x: number, y = 0): Json => ({ x, y })
@@ -213,7 +202,7 @@ export function e2eApp(options: E2eOptions = {}): {
     app.once('exit', (code, signal) => (exitInfo = { code, signal }))
     app.stdout?.on('data', keep)
     app.stderr?.on('data', keep)
-    await until('o MCP do app', () => mcp('list_workflows', {}))
+    await until(`o MCP do app na porta ${port}`, () => mcp('list_workflows', {}))
   }
 
   async function stop(signal: 'SIGTERM' | 'SIGKILL' = 'SIGTERM'): Promise<void> {

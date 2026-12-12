@@ -4,15 +4,11 @@ import type { Team } from '@shared/types'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { teamDeleteBlockers } from './teamMeta'
 
-export function useTeamDelete(): (
-  team: Pick<Team, 'id' | 'name'>,
-  taskCount: number,
-  onDone?: () => void
-) => void {
+export function useTeamDelete(): (team: Pick<Team, 'id' | 'name'>, onDone?: () => void) => void {
   const { message, modal } = App.useApp()
 
   return useCallback(
-    (team, taskCount, onDone) => {
+    (team, onDone) => {
       const refuse = (content: string): void => {
         modal.warning({
           title: `Não dá para excluir o time ${team.name}`,
@@ -20,11 +16,10 @@ export function useTeamDelete(): (
           okText: 'Entendi'
         })
       }
-      void window.api
-        .listWorkflows()
-        .then((workflows) => {
+      void Promise.all([window.api.listWorkflows(), window.api.listTeams()])
+        .then(([workflows, teams]) => {
           const blockers = teamDeleteBlockers(
-            taskCount,
+            teams.find((t) => t.id === team.id)?.task_count ?? 0,
             workflows.filter((w) => w.team_id === team.id).length
           )
           if (blockers) {

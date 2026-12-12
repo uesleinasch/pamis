@@ -169,8 +169,9 @@ Paleta à esquerda e painel à direita a partir de `xl`; abaixo, "Adicionar memb
   100). Nos de fábrica (3, 10, US$ 5) o cartão diz "Valores de fábrica"; fora deles aparece **Voltar
   aos de fábrica**.
 - **Excluir**: recusa com "Não dá para excluir o time …" quando há tarefas com o time ou workflows
-  dele (`teamDeleteBlockers`); o main também recusa time usado em nó Membro ou com execução ativa, e
-  o motivo aparece no mesmo aviso.
+  dele (`teamDeleteBlockers`, contados na hora do clique, não pelo resumo já carregado na tela); o
+  main também recusa time usado em nó Membro ou com execução ativa, e o motivo aparece no mesmo
+  aviso.
 
 ## Paleta e sidebar
 
