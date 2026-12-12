@@ -419,7 +419,8 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
   Tarefas", no padrão do "Time não encontrado". Detalhes em
   [resiliência](pesquisa/05-resiliencia-e-responsividade.md).
 - **Falha de carga dentro da tela:** quando só um bloco não carrega (o time da tarefa, a entrada
-  do time no envio, a execução, o workflow no editor, o arquivo do Claude Code no agente e na skill), ele mostra `LoadErrorAlert` (`Alert` de
+  do time no envio, a execução, o workflow no editor, o arquivo do Claude Code no agente e na skill, as execuções da central, as
+  skills do catálogo), ele mostra `LoadErrorAlert` (`Alert` de
   aviso com `TriangleAlert`, "Não deu para carregar …", a mensagem do erro e "Tentar de novo"), sem
   derrubar a rota; "Tentar de novo" volta ao `Spin` enquanto tenta. Recarga por evento que falha
   mantém o dado na tela e avisa por `message` (um aviso por vez, sem empilhar): "Não deu para

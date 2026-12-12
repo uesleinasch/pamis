@@ -78,6 +78,8 @@ do projeto").
 - **Vazio**: sem filtro, só o `Alert` acima; com filtro, "Nenhum agente com esses filtros." /
   "Nenhuma skill com esses filtros." e "Limpar filtros", que limpa busca, origem e time. O contador
   da aba só aparece depois que a lista carrega, e cada tabela fica num `RegionBoundary` próprio.
+  Falha ao ler as skills fica na aba Skills ("Não deu para carregar as skills" com Tentar de novo,
+  no lugar da tabela); a aba Agentes segue, com o mesmo aviso no topo.
 - **Agentes**: Agente (nome e descrição com reticências e dica), Origem, Modelo ("herda" quando
   vazio), Skills (até duas e `+N`, a partir de `xl`), Usado em ("N workflows · N cargos · N apoios", com a
   lista na dica, o apoio como "apoio de <cargo> (<time>)", a partir de `md`; vem de `agent:usage`) e `⋯` (Editar ou Ver, Excluir…).
@@ -94,7 +96,8 @@ do projeto").
   (`workflow_id`, `status`, `team_id`, `task_id`), não são aplicados no renderer; só o time do topo
   recorta a lista pelos workflows dele. À direita, "Execuções e transcrições ficam 7 dias".
 - Tabela, da mais nova para a mais antiga: `#id` e Workflow (abrem `/workflows/runs/:id`; o nome
-  corta com reticências e dica), Estado (`RunStateChip`, com ponto ao vivo em Rodando), Origem (a
+  corta com reticências e dica), Estado (`RunStateChip`, com ponto ao vivo em Rodando; também abre a
+  execução, "Abrir execução #id", como na aba Workflows; o protótipo não tem esse link), Origem (a
   partir de `md`: ícone de `RUN_ORIGINS` e o texto de `runOriginText`, com o time, a `#task` e a
   posição no recebimento, "2/3", quando houver), Início e Duração (a partir de `xl`; a duração conta ao vivo enquanto algo roda; na fila,
   "—") e Custo. Mais de 50 linhas paginam.
@@ -163,7 +166,9 @@ Com uma execução do workflow em andamento, avisa e o
 botão vira "Pôr na fila". Workflow com acesso total, próprio ou do time, exige marcar "Entendo e
 quero rodar com acesso total" a cada vez. `Ctrl+Enter` roda.
 
-A execução criada abre em `/workflows/runs/:id` (abaixo).
+A execução criada abre em `/workflows/runs/:id` (abaixo). A que entra na fila não abre: na central
+a tela muda para a aba Execuções, no editor vai para `/workflows?tab=runs` e, pela tarefa, ela fica no
+Histórico da tarefa.
 
 ## Editor (`pages/WorkflowEditorPage.tsx`)
 
@@ -472,4 +477,8 @@ resposta").
 - A paleta (`Ctrl+K`) tem "Ir para Workflows" (como toda tela da sidebar) e o grupo "Execuções":
   todas as ativas primeiro, completadas até 5 com as mais recentes, "Execução #id · workflow" com o
   estado na dica, abrindo a execução.
-- A aba fica num `RegionBoundary` próprio: um erro ao listar não derruba a central.
+- A aba fica num `RegionBoundary` próprio: um erro ao listar não derruba a central. A central lê
+  workflows e execuções em separado (`useWorkflows`); se só as execuções falham, a aba Execuções
+  mostra "Não deu para carregar as execuções" com Tentar de novo (`LoadErrorAlert`) e a aba
+  Workflows segue, com o mesmo aviso no topo, "—" em Última execução e 7 dias, e sem o contador da
+  aba Execuções.

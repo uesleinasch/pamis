@@ -53,6 +53,7 @@ export interface WorkflowListProps {
   workflows: Workflow[]
   teams: TeamSummary[]
   stats: Map<number, WorkflowRunStats>
+  runsFailed: boolean
   blocked: string | null
   menuFor: (workflow: Workflow) => MenuProps
   onOpen: (id: number) => void
@@ -98,13 +99,16 @@ function TriggerCell({
 
 function LastRunCell({
   stats,
+  failed,
   onOpenRun
 }: {
   stats: WorkflowRunStats
+  failed: boolean
   onOpenRun: (id: number) => void
 }): React.JSX.Element {
   const { token } = theme.useToken()
   const run = stats.last
+  if (failed) return <Typography.Text type="secondary">—</Typography.Text>
   if (!run) return <Typography.Text type="secondary">Nunca rodou</Typography.Text>
   return (
     <Flex align="center" gap={8} style={{ minWidth: 0 }}>
@@ -128,8 +132,15 @@ function LastRunCell({
   )
 }
 
-function WeekCell({ stats }: { stats: WorkflowRunStats }): React.JSX.Element {
+function WeekCell({
+  stats,
+  failed
+}: {
+  stats: WorkflowRunStats
+  failed: boolean
+}): React.JSX.Element {
   const { token } = theme.useToken()
+  if (failed) return <span>—</span>
   return (
     <Tooltip
       title={`${stats.runs7} ${stats.runs7 === 1 ? 'execução' : 'execuções'} nos últimos 7 dias`}
@@ -238,6 +249,7 @@ export function WorkflowTable({
   workflows,
   teams,
   stats,
+  runsFailed,
   blocked,
   menuFor,
   onOpen,
@@ -301,7 +313,9 @@ export function WorkflowTable({
       title: 'Última execução',
       key: 'last',
       width: 210,
-      render: (_: unknown, w: Workflow) => <LastRunCell stats={statsOf(w)} onOpenRun={onOpenRun} />
+      render: (_: unknown, w: Workflow) => (
+        <LastRunCell stats={statsOf(w)} failed={runsFailed} onOpenRun={onOpenRun} />
+      )
     },
     ...(screens.xl
       ? [
@@ -310,7 +324,7 @@ export function WorkflowTable({
             key: 'week',
             width: 120,
             align: 'right' as const,
-            render: (_: unknown, w: Workflow) => <WeekCell stats={statsOf(w)} />
+            render: (_: unknown, w: Workflow) => <WeekCell stats={statsOf(w)} failed={runsFailed} />
           }
         ]
       : []),
@@ -353,6 +367,7 @@ export function WorkflowCards({
   workflows,
   teams,
   stats,
+  runsFailed,
   blocked,
   menuFor,
   onOpen,
@@ -424,11 +439,11 @@ export function WorkflowCards({
                 </Flex>
                 <Flex align="center" gap={8} style={{ minWidth: 0 }}>
                   {label('Última')}
-                  <LastRunCell stats={s} onOpenRun={onOpenRun} />
+                  <LastRunCell stats={s} failed={runsFailed} onOpenRun={onOpenRun} />
                 </Flex>
                 <Flex align="center" gap={8} style={{ marginTop: 'auto' }}>
                   <Typography.Text type="secondary" ellipsis style={{ fontSize: 12, minWidth: 0 }}>
-                    7 dias: <WeekCell stats={s} />
+                    7 dias: <WeekCell stats={s} failed={runsFailed} />
                   </Typography.Text>
                   <span style={{ flex: 1 }} />
                   <Tooltip title={blocked ?? (s.active ? runHint(null, s) : null)}>

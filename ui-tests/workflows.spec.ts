@@ -442,6 +442,8 @@ test.describe('central com workflows', () => {
 
   test('UI-WF-15 [UI-102] falha ao listar execuções não derruba a central', async () => {
     const { page } = pamis
+    await waitStatus(pamis, await runWorkflow(pamis, ids.eco), 'ok')
+    await pamis.goto('/catalog', 'Agentes e Skills')
     await pamis.failIpc('workflowRun:list')
     try {
       await pamis.goto('/workflows?tab=runs', 'Workflows')
@@ -492,6 +494,7 @@ test.describe('central com workflows', () => {
         .filter((c) => c.run === runId)
         .every((c) => c.args.includes('--dangerously-skip-permissions'))
     ).toBe(true)
+    await openCentral(pamis)
     await runButton(page, 'Total').click()
     await expect(
       runDialog(page, 'Total').getByRole('checkbox', {
@@ -605,8 +608,8 @@ test.describe('central com workflows', () => {
     await page.getByRole('tab', { name: 'Detalhes' }).click()
     const field = page.getByRole('combobox', { name: 'Workflow da tarefa' })
     await field.click()
-    await expect(page.getByRole('option', { name: 'Pela tarefa 2' })).toHaveCount(1)
-    await expect(page.getByRole('option', { name: 'Só manual' })).toHaveCount(0)
+    await expect(page.getByTitle('Pela tarefa 2', { exact: true })).toHaveCount(1)
+    await expect(page.getByTitle('Só manual', { exact: true })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await pickOption(page, 'Workflow da tarefa', 'Pela tarefa 2')
     await expect

@@ -124,8 +124,6 @@ test('UI-WF-60 acompanhar uma execução simples até Concluída', async () => {
   const started = page.getByText(new RegExp(`^Execução #\\d+ de ${wf} disparada\\.$`))
   await expect(started).toBeVisible()
   const id = Number(/#(\d+)/.exec((await started.textContent()) ?? '')?.[1])
-  await page.getByRole('tab', { name: /Execuções/ }).click()
-  await page.getByRole('link', { name: `#${id}`, exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`#/workflows/runs/${id}$`))
   await expect(page.getByText(`Execução #${id}`, { exact: true })).toBeVisible()
   await expect(page.getByText('Manual', { exact: true }).first()).toBeVisible()
