@@ -78,7 +78,8 @@ dele os editores de notas e de desenho têm o seu. O `PageEditor` guarda o últi
 volte ao conteúdo de quando a página abriu. A página é relida a cada `notebooks:refresh` (que o
 `write_page` do MCP emite); notas novas de fora entram no editor pela mesma regra da tarefa
 (recarrega se não há edição pendente, senão o aviso "Esta página mudou fora daqui…", ver
-`02-detalhe-da-tarefa.md`).
+`02-detalhe-da-tarefa.md`). O desenho da página segue a mesma regra com `write_drawing`, que também
+emite `notebooks:refresh` (aviso "O desenho desta página mudou fora daqui…").
 
 Excluir confirma com `modal.confirm` dizendo quantas seções e páginas vão junto (conta pelo IPC na
 hora), que as tarefas não mudam e que no Notion as páginas vão para o arquivo só com o envio

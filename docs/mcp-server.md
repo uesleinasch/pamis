@@ -637,11 +637,13 @@ quando uma fatia passa do limite mais a folga (`cpuGraceMs`).
 - Deletar uma task pai apaga as subtarefas em cascata — não há como recuperar depois de confirmado.
 - `write_drawing` depende da janela principal: é ela que converte os elementos e gera o PNG
   (`drawing:renderRequest` → `lib/drawingRender.ts` → `drawing:renderResult`, com limite de 20 s).
-  A janela pode estar minimizada ou escondida na bandeja, mas precisa existir e ter terminado de
-  carregar. Se a aba Desenho da mesma task ou página estiver aberta no app, ela não recarrega
-  sozinha, e o próximo salvamento dela sobrescreve o que o MCP gravou. As notas não têm esse
-  problema: `write_notes` e `write_page` chegam ao editor aberto, que recarrega se não há edição
-  pendente e, se há, avisa sem sobrescrever.
+  A janela pode estar minimizada ou escondida na bandeja; logo depois de o app abrir, a tool
+  espera a janela terminar de carregar (até 10 s) antes de recusar. JSON e PNG são gravados juntos
+  (`drawingStore.ts`: PNG temporário renomeado depois do JSON, que volta ao anterior se o PNG
+  falhar), e um desenho que mudou enquanto era gerado (outra escrita do MCP ou save da tela) é
+  relido e gerado de novo, até 5 vezes. Notas e desenho chegam ao editor aberto: `write_notes`,
+  `write_page` e `write_drawing` recarregam o editor se não há edição pendente e, se há, ele avisa
+  sem sobrescrever.
 - `read_drawing` serve o PNG gerado no último save feito no app. Um desenho criado numa versão
   antiga do app, antes da coluna `drawing` existir, não tem imagem para servir.
 - Um passo de workflow (token do passo) só lê com `workflow_runs` (`list`, `get`) e só dispara os

@@ -130,6 +130,7 @@ export function SingleTaskPage(): React.JSX.Element {
   }, [placement])
 
   useEffect(() => setSavedNotes(null), [task?.notes])
+  useEffect(() => setSavedDrawing(null), [task?.drawing])
 
   const initialNotes = useMemo(
     () => parseNotes(savedNotes ?? task?.notes),

@@ -160,6 +160,7 @@ export const PageEditor = forwardRef<PageEditorHandle, PageEditorProps>(function
   const [savedNotes, setSavedNotes] = useState<string | null>(null)
   const [savedDrawing, setSavedDrawing] = useState<string | null>(null)
   useEffect(() => setSavedNotes(null), [page?.notes])
+  useEffect(() => setSavedDrawing(null), [page?.drawing])
   const initialContent = useMemo(() => parseNotes(savedNotes ?? page?.notes), [savedNotes, page])
   const owner = useMemo(() => ({ kind: 'page' as const, id: pageId }), [pageId])
   const touch = useCallback(() => setEditedAt(new Date()), [])

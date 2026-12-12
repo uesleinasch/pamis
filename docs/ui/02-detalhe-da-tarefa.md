@@ -395,6 +395,13 @@ A página relê a tarefa a cada `tasks:refresh` (`useTaskDetail`), então notas 
   (`useLeaveGuard`): Ficar volta ao aviso, Descartar sai com a versão de fora.
 - Uma releitura que devolve algo que o próprio editor gravou (os últimos 10 envios) é ignorada.
 
+O desenho segue a mesma regra (`TaskDrawingEditor`, `write_drawing` do MCP): sem edição pendente a
+cena é trocada pela nova; com edição pendente o aviso "Este desenho (O desenho desta página) mudou
+fora daqui…" aparece acima do Excalidraw, com os mesmos botões. Só conta como edição pendente uma
+mudança nos elementos ou na cor de fundo; seleção, zoom e rolagem não. Notas e Desenho ficam
+montados depois de abertos (a aba escondida fica com `hidden`), então trocar de aba com o aviso
+aberto não descarta nada: o aviso continua lá na volta. Esvaziar o desenho apaga o PNG.
+
 Recursos disponíveis:
 
 | Recurso | Como se aciona | Detalhes |
@@ -425,10 +432,10 @@ um `Loader2` girando ocupa a área.
 ### Persistência do conteúdo entre remontagens
 
 O editor grava direto pelo IPC, sem passar pelo hook de detalhe da tarefa. Para que uma remontagem
-(trocar entre Notas e Desenho, ou cruzar a largura `md`, que move a área de trabalho para dentro das
-abas) não restaure um conteúdo velho, a página guarda o último JSON salvo em estado local
-(`savedNotes` / `savedDrawing`) e o usa na remontagem; quando a releitura traz `notes` diferente,
-`savedNotes` é descartado e vale o do banco. Trocar de tarefa limpa esses caches, sai do
+(cruzar a largura `md`, que move a área de trabalho para dentro das abas) não restaure um conteúdo
+velho, a página guarda o último JSON salvo em estado local (`savedNotes` / `savedDrawing`) e o usa
+na remontagem; quando a releitura traz `notes` (ou `drawing`) diferente, o cache correspondente é
+descartado e vale o do banco. Trocar de tarefa limpa esses caches, sai do
 modo foco e volta para a aba **Notas**.
 
 ## Estados especiais

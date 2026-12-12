@@ -78,7 +78,6 @@ import {
   getTask,
   updateTask,
   updateTaskNotes,
-  updateTaskDrawing,
   searchMentions,
   setTaskLocalExportPath,
   deleteTasks,
@@ -270,7 +269,7 @@ import {
   purgeDeletedNoteAssets
 } from './notesAssets'
 import { deleteTasksWithEffects as runTaskDeletion } from './taskDeletion'
-import { deleteDrawingPreview, saveDrawingPreview } from './drawingAssets'
+import { deleteDrawingPreview, saveOwnerDrawing } from './drawingAssets'
 import { exportTaskToLocal } from './localExport'
 import {
   chooseBackupFolder,
@@ -313,7 +312,7 @@ import { isMcpRunning, setCodeModePermission, startMcpServer, stopMcpServer } fr
 import { mcpStartSettled } from './mcp/startGate'
 import { generateToken } from './mcp/config'
 import { registerWriteEffects } from './mcp/effects'
-import { createDrawingRenderBridge } from './drawingRenderBridge'
+import { createDrawingRenderBridge, waitFor, WINDOW_READY_WAIT_MS } from './drawingRenderBridge'
 import { TASK_HISTORY_MAX_LIMIT } from './taskHistoryQueries'
 import { historyNoteFromDoc } from './historyNote'
 import type { HandyStatus, TaskHistoryView } from '@shared/types'
@@ -999,9 +998,16 @@ async function claudeRunner(): Promise<ClaudeRunner | null> {
 
 // ===================== IPC HANDLERS =====================
 
-const drawingRenderBridge = createDrawingRenderBridge((requestId, payload) => {
-  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoading()) return false
-  mainWindow.webContents.send('drawing:renderRequest', requestId, payload)
+const drawingRenderBridge = createDrawingRenderBridge(async (requestId, payload) => {
+  const win = await waitFor(
+    () =>
+      mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()
+        ? mainWindow
+        : null,
+    WINDOW_READY_WAIT_MS
+  )
+  if (!win) return false
+  win.webContents.send('drawing:renderRequest', requestId, payload)
   return true
 })
 
@@ -1160,19 +1166,10 @@ function setupIpcHandlers(): void {
     updateTaskNotes(id, notes)
     scheduleJiraDescriptionPush(id)
   })
-  // O PNG alimenta MCP, Notion e export local. Gravá-lo junto do JSON evita que essas três
-  // saídas passem a servir um preview defasado quando só uma das escritas falha.
   ipcMain.handle(
     'drawing:save',
     async (_, taskId: number, drawing: string | null, preview: Uint8Array | null) => {
-      const owner = { kind: 'task', id: taskId } as const
-      if (drawing === null) {
-        updateTaskDrawing(taskId, null)
-        await deleteDrawingPreview(owner)
-        return
-      }
-      if (preview) await saveDrawingPreview(owner, preview)
-      updateTaskDrawing(taskId, drawing)
+      await saveOwnerDrawing({ kind: 'task', id: taskId }, { drawing, preview })
     }
   )
   ipcMain.handle('drawing:renderResult', (_, requestId: string, result: DrawingRenderResult) =>
