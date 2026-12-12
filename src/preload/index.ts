@@ -775,6 +775,13 @@ const api = {
     ipcRenderer.on('app:rendererRecovered', listener)
     return () => ipcRenderer.removeListener('app:rendererRecovered', listener)
   },
+  onFlushBeforeQuit: (flush: () => Promise<void>): (() => void) => {
+    const listener = (): void => {
+      void flush().finally(() => ipcRenderer.send('app:flushedBeforeQuit'))
+    }
+    ipcRenderer.on('app:flushBeforeQuit', listener)
+    return () => ipcRenderer.removeListener('app:flushBeforeQuit', listener)
+  },
   onNavigate: (callback: (path: string) => void): (() => void) => {
     const listener = (_: Electron.IpcRendererEvent, path: string): void => callback(path)
     ipcRenderer.on('app:navigate', listener)

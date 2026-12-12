@@ -2076,30 +2076,52 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', () => {})
 
 const QUIT_SYNC_WAIT_MS = 5_000
+const QUIT_RENDERER_FLUSH_MS = 2_000
 let quitting = false
 
-// Sair espera os envios em andamento (com teto). Um quit cancelado e pedido de novo não chega ao
+function flushRendererSaves(): Promise<void> {
+  const win = mainWindow
+  if (!win || win.isDestroyed() || win.webContents.isCrashed() || win.webContents.isLoading()) {
+    return Promise.resolve()
+  }
+  return new Promise((done) => {
+    const finish = (): void => {
+      clearTimeout(timer)
+      ipcMain.removeListener('app:flushedBeforeQuit', finish)
+      done()
+    }
+    const timer = setTimeout(finish, QUIT_RENDERER_FLUSH_MS)
+    ipcMain.on('app:flushedBeforeQuit', finish)
+    win.webContents.send('app:flushBeforeQuit')
+  })
+}
+
+// Sair grava as notas pendentes da janela e espera os envios em andamento (com teto). Um quit cancelado e pedido de novo não chega ao
 // will-quit (visto com SIGTERM), por isso a saída termina em app.exit.
 app.on('before-quit', (event) => {
   isQuitting = true
   event.preventDefault()
   if (quitting) return
   quitting = true
-  flushJiraDescriptionPushes()
-  flushNotebookSync()
-  void drainSyncs(QUIT_SYNC_WAIT_MS).then((drained) => {
-    if (!drained) console.error('[quit] sincronizações ainda em andamento ao sair')
-    globalShortcut.unregisterAll()
-    destroyTray()
-    killAllTerminals()
-    shutdownHandy()
-    stopWorkflowScheduler()
-    shutdownWorkflowRunner()
-    if (notificationInterval) clearInterval(notificationInterval)
-    stopAutoBackupScheduler()
-    void stopMcpServer()
-    stopTimerGuard()
-    closeDatabase()
-    app.exit(0)
-  })
+  void flushRendererSaves()
+    .then(() => {
+      flushJiraDescriptionPushes()
+      flushNotebookSync()
+      return drainSyncs(QUIT_SYNC_WAIT_MS)
+    })
+    .then((drained) => {
+      if (!drained) console.error('[quit] sincronizações ainda em andamento ao sair')
+      globalShortcut.unregisterAll()
+      destroyTray()
+      killAllTerminals()
+      shutdownHandy()
+      stopWorkflowScheduler()
+      shutdownWorkflowRunner()
+      if (notificationInterval) clearInterval(notificationInterval)
+      stopAutoBackupScheduler()
+      void stopMcpServer()
+      stopTimerGuard()
+      closeDatabase()
+      app.exit(0)
+    })
 })

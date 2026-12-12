@@ -884,8 +884,10 @@ renderer reads them through `lib/workflowPrefs.ts` (`useWorkflowPrefs`, `useCale
 `useTimeLeakThresholds`; `getWorkflowPrefs()` outside React, e.g. the timer store).
 
 Closing the main window **hides** it — the app lives on in a tray icon (`src/main/tray.ts`: Abrir
-Pamis / Captura rápida / Sair); only "Sair" actually quits. `before-quit` first flushes the debounced
-pushes (Jira description, notebooks) and waits up to 5 s for the sync jobs tracked by `syncDrain.ts`
+Pamis / Captura rápida / Sair); only "Sair" actually quits. `before-quit` first asks the main window to save
+the notes still in the editor's debounce (`app:flushBeforeQuit` → `flushPendingSaves` in
+`components/editor/pendingSaves.ts`, up to 2 s), then flushes the debounced pushes (Jira
+description, notebooks) and waits up to 5 s for the sync jobs tracked by `syncDrain.ts`
 (`trackSync`: the keyed and debounced queues and the Notion auto-sync), then shuts down and ends with
 `app.exit(0)`. A sync job that must finish before the database closes goes through `trackSync`. Autostart is toggled from Settings
 (`app:getAutostart` / `app:setAutostart`) and launches the app straight into the tray.

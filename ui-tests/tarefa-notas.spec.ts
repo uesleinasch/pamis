@@ -182,3 +182,16 @@ test('E2E-NOT-09 [CORE-08] apagar a task apaga a imagem colada nas notas e o PNG
   expect(noteAssetFiles(pamis).filter((f) => added.includes(f))).toEqual([])
   expect(existsSync(drawingPng(pamis, id))).toBe(false)
 })
+
+test('[APP-07] nota digitada logo antes de sair do app é gravada', async () => {
+  const { page } = pamis
+  const id = await sprintTask('Fechar o dia')
+  await openTask(id, 'Revisar backlog')
+  await page.getByText('Revisar backlog', { exact: true }).click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' antes de sair')
+  await pamis.stop()
+  const [{ notes_text: text }] = pamis.sql('SELECT notes_text FROM tasks WHERE id = ?', id)
+  await pamis.start()
+  expect(text).toContain('antes de sair')
+})
