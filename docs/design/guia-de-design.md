@@ -412,7 +412,11 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
   continua funcionando. Seus dados estão salvos no banco local.", botões "Tentar de novo" e "Copiar
   detalhes". Erros assíncronos (IPC) chegam ao boundary por `useErrorBoundary().showBoundary`
   (`react-error-boundary`); `createRoot` registra `onCaughtError`/`onUncaughtError`; o main trata
-  `render-process-gone` e `unresponsive`. Detalhes em
+  `render-process-gone` e `unresponsive`. Quando a recarga desiste (quatro quedas em um minuto),
+  o main publica um aviso de erro no Feed e, nas janelas principal e do timer, abre o diálogo
+  nativo "… parou e não foi recarregada." com Recarregar e Agora não. O painel do terminal tem o
+  seu boundary. Rota desconhecida mostra o `Result` 404 "Esta tela não existe" com "Ir para
+  Tarefas", no padrão do "Time não encontrado". Detalhes em
   [resiliência](pesquisa/05-resiliencia-e-responsividade.md).
 - **Falha de carga dentro da tela:** quando só um bloco não carrega (o time da tarefa, a entrada
   do time no envio, a execução, o workflow no editor, o arquivo do Claude Code no agente e na skill), ele mostra `LoadErrorAlert` (`Alert` de

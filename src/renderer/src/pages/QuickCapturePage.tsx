@@ -3,7 +3,6 @@ import { CircleCheck, Inbox, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Kbd } from '@renderer/components/shell/Kbd'
 import { useAuxWindow } from '@renderer/hooks/useAuxWindow'
-import { usePersistedState } from '@renderer/hooks/usePersistedState'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 
 const CLOSE_AFTER_CAPTURE_MS = 1200
@@ -14,13 +13,11 @@ function closeWindow(): void {
   void window.api.closeQuickCapture()
 }
 
-const DRAFT_KEY = 'pamis:quickCaptureDraft'
-
 export function QuickCapturePage(): React.JSX.Element {
   useAuxWindow()
   const { token } = theme.useToken()
   const { density } = useThemeSettings()
-  const [name, setName] = usePersistedState(DRAFT_KEY, '')
+  const [name, setName] = useState('')
   const [state, setState] = useState<CaptureState>('editing')
   const inputRef = useRef<InputRef>(null)
   const trimmed = name.trim()
@@ -30,18 +27,13 @@ export function QuickCapturePage(): React.JSX.Element {
     return () => clearTimeout(timeout)
   }, [])
 
-  const discard = useCallback((): void => {
-    setName('')
-    closeWindow()
-  }, [setName])
-
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') discard()
+      if (event.key === 'Escape') closeWindow()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [discard])
+  }, [])
 
   useEffect(() => {
     if (state !== 'captured') return
@@ -54,7 +46,6 @@ export function QuickCapturePage(): React.JSX.Element {
     setState('saving')
     try {
       await window.api.quickCapture(trimmed)
-      window.localStorage.removeItem(DRAFT_KEY)
       setState('captured')
     } catch (error) {
       console.error('Erro ao capturar:', error)
@@ -75,7 +66,7 @@ export function QuickCapturePage(): React.JSX.Element {
             size="small"
             aria-label="Fechar"
             icon={<X size={14} strokeWidth={1.75} />}
-            onClick={discard}
+            onClick={closeWindow}
           />
         </Tooltip>
       </div>

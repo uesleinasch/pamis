@@ -137,9 +137,7 @@ sustenta o "mind like water" do GTD.
 
 400×140, centrada horizontalmente e posicionada a 1/3 da altura da tela. Sem moldura, transparente,
 sempre no topo, fora da barra de tarefas, sem sombra. **Fecha ao perder o foco** (no main) e com
-`Esc` (no renderer, em qualquer ponto da janela). O texto digitado fica como rascunho
-(`pamis:quickCaptureDraft` no `localStorage`): fechar por perda de foco o guarda e a próxima
-captura abre com ele; `Esc`, o `X` e a captura feita o apagam.
+`Esc` (no renderer, em qualquer ponto da janela).
 
 ## Aparência
 

@@ -21,7 +21,7 @@ export function guardRenderer(window: BrowserWindow, label: string): void {
     const notice = rendererGaveUpNotice(label, details.reason)
     if (!notice) return
     tellFeed(notice)
-    void offerReload(notice.title)
+    if (label !== 'captura') void offerReload(`${notice.title}.`)
   })
 
   function reload(): void {
