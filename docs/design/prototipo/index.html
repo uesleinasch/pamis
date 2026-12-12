@@ -7464,6 +7464,15 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const n = graph.nodes.find(x => x.id === selected.id);
     if (!n) return null;
     const t = NODE_TYPES[n.type];
+    const linkTo = (base, to) => {
+      if (to === base.to) return;
+      const why = relinkRefusal(graph, base, to);
+      if (why) { message.warning(why); return; }
+      const path = wfPath(graph.edges.filter(x => x.id !== base.id), to, base.from);
+      checkpoint();
+      setGraph(g => ({ ...g, edges: g.edges.filter(x => !(x.from === base.from && x.out === base.out)).concat([{ id: base.id || 'e' + Date.now(), from: base.from, out: base.out, to, loop: !!path, max: path ? (base.max || 3) : undefined }]) }));
+      if (path) message.info('Laço criado: volta até 3 vezes. Clique na ligação tracejada para mudar o limite.');
+    };
     const probs = problems.filter(p => p.node === n.id);
     const sess = sessions[n.id];
     const set = (patch, noCk) => updateNode(n.id, patch, noCk);
@@ -7611,6 +7620,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ${probs.map((p, i) => html`<${Alert} key=${i} type=${p.level === 'erro' ? 'error' : 'warning'} showIcon style=${{ marginBottom: 8, overflowWrap: 'anywhere' }} message=${p.text} />`)}
         ${probs.length ? html`<div style=${{ height: 6 }}></div>` : null}
         ${body}
+        ${n.type !== 'fim' ? html`<${Form} layout="vertical" component="div">${(n.type === 'condicao' || (n.type === 'pergunta' && n.ask !== 'texto') ? ['sim', 'nao'] : ['main']).map(o => {
+          const cur = graph.edges.find(x => x.from === n.id && x.out === o);
+          const base = cur || { id: null, from: n.id, out: o, to: null };
+          return html`<div key=${o}>${F(o === 'main' ? 'Ligar a' : (o === 'sim' ? 'Sim' : 'Não') + ': ligar a', html`<${Select} value=${cur ? cur.to : undefined} placeholder="Escolha o próximo nó" disabled=${!!locked} style=${{ width: '100%' }} popupMatchSelectWidth=${false}
+              onChange=${v => linkTo(base, v)} options=${graph.nodes.map(m => { const why = relinkRefusal(graph, base, m.id); const name = NODE_TYPES[m.type].label + ' · ' + m.title;
+                return { value: m.id, disabled: !!why, title: why ? name + ': ' + why : name, label: html`<span className="ct-ellipsis" style=${{ display: 'block', maxWidth: 320 }}>${name}${why ? html`<span style=${{ color: 'var(--ct-text-3)' }}> · ${why}</span>` : null}</span>` }; })} />`,
+            locked ? 'Edição travada: destrave o canvas para ligar.' : 'Ou arraste da alça de saída até outro nó.')}</div>`;
+        })}<//>` : null}
         ${n.type !== 'inicio' ? html`<${Divider} style=${{ margin: '8px 0 12px' }} />
           <${Flex} gap=${8} wrap="wrap">
             <${Tooltip} title="Ctrl+D"><${Button} icon=${lu('CopyPlus')} onClick=${() => duplicate(n.id)}>Duplicar<//><//>

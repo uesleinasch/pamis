@@ -95,7 +95,11 @@ function TaskLink({
     <Typography.Link
       ellipsis
       title={label}
-      onClick={() => void navigate(`/task/${id}`)}
+      href={`#/task/${id}`}
+      onClick={(e) => {
+        e.preventDefault()
+        void navigate(`/task/${id}`)
+      }}
       style={{
         display: 'block',
         minWidth: 0,

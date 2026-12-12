@@ -330,10 +330,11 @@ function SkillEditor({
           readOnly={readOnly}
         >
           {readOnly ? (
-            <ClaudeFileBody path={path} />
+            <ClaudeFileBody path={path} label="Corpo" />
           ) : (
             <MarkdownEditor
               editorRef={editorRef}
+              label="Corpo"
               markdown={skill.body}
               placeholder="Escreva o passo a passo da skill: o que fazer, em que ordem e o que conferir. Digite / para ver os blocos."
               onChange={() => {

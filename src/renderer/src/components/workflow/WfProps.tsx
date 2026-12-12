@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Children, cloneElement, isValidElement, useId, type ReactNode } from 'react'
 import {
   Alert,
   App,
@@ -62,7 +62,13 @@ import type {
   WorkflowGraph,
   WorkflowNode
 } from '@shared/types'
-import { effectiveRunSettings, MAX_LOOPS_LIMIT } from '@shared/workflowGraph'
+import {
+  canConnect,
+  effectiveRunSettings,
+  hasBranches,
+  MAX_LOOPS_LIMIT,
+  type Connection
+} from '@shared/workflowGraph'
 import { Field, Section } from '@renderer/components/shell/SectionHeader'
 import { KeyCombo } from '@renderer/components/shell/Kbd'
 import { CLAUDE_AGENT, catalogRoute, claudeAgentOptions, type AgentOption } from './catalog'
@@ -114,6 +120,7 @@ export interface WfPropsProps {
   onOptions: () => void
   locked: boolean
   onReconnect: (edgeId: string, target: string) => void
+  onConnect: (connection: Connection) => void
 }
 
 export function Head({
@@ -133,7 +140,7 @@ export function Head({
   )
 }
 
-export const F = ({
+export function F({
   label,
   extra,
   children
@@ -141,11 +148,16 @@ export const F = ({
   label: string
   extra?: ReactNode
   children: ReactNode
-}): React.JSX.Element => (
-  <Form.Item label={label} extra={extra} style={{ marginBottom: 14 }}>
-    {children}
-  </Form.Item>
-)
+}): React.JSX.Element {
+  const id = useId()
+  const [control, ...rest] = Children.toArray(children)
+  return (
+    <Form.Item label={label} htmlFor={id} extra={extra} style={{ marginBottom: 14 }}>
+      {isValidElement<{ id?: string }>(control) ? cloneElement(control, { id }) : control}
+      {rest}
+    </Form.Item>
+  )
+}
 
 export function PermissionLabel({ total }: { total: boolean }): React.JSX.Element {
   return total ? (
@@ -355,7 +367,8 @@ export function WfProps(props: WfPropsProps): React.JSX.Element | null {
     onDuplicate,
     onOptions,
     locked,
-    onReconnect
+    onReconnect,
+    onConnect
   } = props
   const navigate = useNavigate()
   const graph = view.workflow.graph
@@ -418,26 +431,7 @@ export function WfProps(props: WfPropsProps): React.JSX.Element | null {
                   disabled={locked}
                   onChange={(target) => onReconnect(edge.id, target)}
                   popupMatchSelectWidth={false}
-                  options={graph.nodes.map((n) => {
-                    const why = reconnectRefusal(graph, edge, n.id)
-                    const name = `${NODE_LABELS[n.type]} · ${nodeTitle(n)}`
-                    return {
-                      value: n.id,
-                      title: why ? `${name}: ${why}` : name,
-                      disabled: !!why,
-                      label: (
-                        <span className="ct-ellipsis" style={{ display: 'block', maxWidth: 320 }}>
-                          {name}
-                          {why && (
-                            <span style={{ color: 'var(--ant-color-text-tertiary)' }}>
-                              {' '}
-                              · {why}
-                            </span>
-                          )}
-                        </span>
-                      )
-                    }
-                  })}
+                  options={targetOptions(graph, (id) => reconnectRefusal(graph, edge, id))}
                 />
               </F>
               {loop && (
@@ -506,6 +500,9 @@ export function WfProps(props: WfPropsProps): React.JSX.Element | null {
           open={(route) => void navigate(route)}
           onOptions={onOptions}
         />
+        {node.type !== 'fim' && (
+          <NodeLinks graph={graph} node={node} locked={locked} onConnect={onConnect} />
+        )}
         {node.type !== 'inicio' && (
           <>
             <Divider style={{ margin: '8px 0 12px' }} />
@@ -525,6 +522,75 @@ export function WfProps(props: WfPropsProps): React.JSX.Element | null {
         )}
       </div>
     </>
+  )
+}
+
+function targetOptions(
+  graph: WorkflowGraph,
+  refusal: (id: string) => string | null
+): { value: string; title: string; disabled: boolean; label: ReactNode }[] {
+  return graph.nodes.map((n) => {
+    const why = refusal(n.id)
+    const name = `${NODE_LABELS[n.type]} · ${nodeTitle(n)}`
+    return {
+      value: n.id,
+      title: why ? `${name}: ${why}` : name,
+      disabled: !!why,
+      label: (
+        <span className="ct-ellipsis" style={{ display: 'block', maxWidth: 320 }}>
+          {name}
+          {why && <span style={{ color: 'var(--ant-color-text-tertiary)' }}> · {why}</span>}
+        </span>
+      )
+    }
+  })
+}
+
+function NodeLinks({
+  graph,
+  node,
+  locked,
+  onConnect
+}: {
+  graph: WorkflowGraph
+  node: WorkflowNode
+  locked: boolean
+  onConnect: (connection: Connection) => void
+}): React.JSX.Element {
+  const outputs = hasBranches(node) ? (['sim', 'nao'] as const) : [undefined]
+  return (
+    <Form layout="vertical" component="div">
+      {outputs.map((output) => {
+        const conn = { source: node.id, ...(output ? { output } : {}) }
+        const current = graph.edges.find(
+          (e) => e.source === node.id && (e.output ?? undefined) === output
+        )
+        return (
+          <F
+            key={output ?? 'saida'}
+            label={output ? `${output === 'sim' ? 'Sim' : 'Não'}: ligar a` : 'Ligar a'}
+            extra={
+              locked
+                ? 'Edição travada: destrave o canvas para ligar.'
+                : 'Ou arraste da alça de saída até outro nó.'
+            }
+          >
+            <Select
+              value={current?.target}
+              placeholder="Escolha o próximo nó"
+              disabled={locked}
+              onChange={(target: string) => onConnect({ ...conn, target })}
+              popupMatchSelectWidth={false}
+              options={targetOptions(graph, (id) => {
+                if (id === current?.target) return null
+                const check = canConnect(graph, { ...conn, target: id })
+                return check.ok ? null : check.reason
+              })}
+            />
+          </F>
+        )
+      })}
+    </Form>
   )
 }
 

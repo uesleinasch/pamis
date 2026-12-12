@@ -29,24 +29,11 @@ import type { Team, UpdateTeamInput } from '@shared/types'
 import { TEAM_DEFAULT_LIMITS } from '@shared/teamTree'
 import { ColorSwatches } from '@renderer/components/color/ColorSwatches'
 import { OptCard } from '@renderer/components/workflow/WfOptions'
+import { F } from '@renderer/components/workflow/WfProps'
 import { isFactoryLimits } from './teamMeta'
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 const MODELS = [{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }]
-
-const F = ({
-  label,
-  extra,
-  children
-}: {
-  label: string
-  extra?: ReactNode
-  children: ReactNode
-}): React.JSX.Element => (
-  <Form.Item label={label} extra={extra} style={{ marginBottom: 14 }}>
-    {children}
-  </Form.Item>
-)
 
 export function CardTitle({
   icon: Icon,
@@ -119,6 +106,7 @@ export function TeamConfigTab({
           >
             <Space.Compact style={{ width: '100%', maxWidth: 480 }}>
               <Input
+                aria-label="Pasta de trabalho"
                 className="ct-wf-mono"
                 value={team.working_dir ?? ''}
                 placeholder="~/Code/…"

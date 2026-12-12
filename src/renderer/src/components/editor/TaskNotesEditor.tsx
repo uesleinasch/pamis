@@ -33,6 +33,7 @@ interface TaskNotesEditorProps {
   owner: NotesOwner | null
   save?: (notes: string) => Promise<void>
   placeholder?: string
+  label?: string
   initialContent: JSONContent
   onSaved?: (notes: string) => void
   onChange?: () => void
@@ -50,7 +51,16 @@ interface SyncState {
 
 export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditorProps>(
   function TaskNotesEditor(
-    { owner, save, placeholder, initialContent, onSaved, onChange, readOnly = false },
+    {
+      owner,
+      save,
+      placeholder,
+      label = 'Notas',
+      initialContent,
+      onSaved,
+      onChange,
+      readOnly = false
+    },
     ref
   ) {
     const kind = owner?.kind
@@ -135,7 +145,12 @@ export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditor
         content: initialContent,
         editable: !readOnly,
         editorProps: {
-          attributes: { class: 'notes-editor-content p-5 min-h-[200px] focus:outline-none' },
+          attributes: {
+            class: 'notes-editor-content p-5 min-h-[200px] focus:outline-none',
+            role: 'textbox',
+            'aria-multiline': 'true',
+            'aria-label': label
+          },
           handleClickOn: (view, _pos, node) => {
             if (node.type.name !== 'mention') return false
             const route = mentionRoute(node.attrs.entityType, node.attrs.id)

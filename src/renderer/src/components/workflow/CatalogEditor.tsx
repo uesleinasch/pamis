@@ -302,6 +302,7 @@ export function CatalogLayout({
 
 export function MarkdownEditor({
   editorRef,
+  label,
   markdown,
   placeholder,
   onChange,
@@ -309,6 +310,7 @@ export function MarkdownEditor({
   readOnly
 }: {
   editorRef?: React.Ref<TaskNotesEditorHandle>
+  label: string
   markdown: string
   placeholder?: string
   onChange?: () => void
@@ -321,6 +323,7 @@ export function MarkdownEditor({
       <TaskNotesEditor
         ref={editorRef}
         owner={null}
+        label={label}
         placeholder={placeholder}
         initialContent={parsed.doc as JSONContent}
         onChange={onChange}
@@ -331,7 +334,13 @@ export function MarkdownEditor({
   )
 }
 
-export function ClaudeFileBody({ path }: { path: string | null }): React.JSX.Element {
+export function ClaudeFileBody({
+  path,
+  label
+}: {
+  path: string | null
+  label: string
+}): React.JSX.Element {
   const [file, setFile] = useState<{ path: string; text: string; version: number } | null>(null)
   const [error, setError] = useState<{ path: string; reason: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -375,7 +384,9 @@ export function ClaudeFileBody({ path }: { path: string | null }): React.JSX.Ele
       </div>
     )
   if (file?.path === path)
-    return <MarkdownEditor key={`${path}:${file.version}`} markdown={file.text} readOnly />
+    return (
+      <MarkdownEditor key={`${path}:${file.version}`} label={label} markdown={file.text} readOnly />
+    )
   return (
     <Flex justify="center" style={{ padding: 32 }}>
       <Spin />

@@ -599,10 +599,11 @@ function AgentEditor({
           readOnly={readOnly}
         >
           {readOnly ? (
-            <ClaudeFileBody path={path} />
+            <ClaudeFileBody path={path} label="Instruções" />
           ) : (
             <MarkdownEditor
               editorRef={editorRef}
+              label="Instruções"
               markdown={agent.instructions}
               placeholder="Escreva as instruções: o papel do agente, como trabalhar e como responder. Digite / para ver os blocos."
               onChange={() => {
