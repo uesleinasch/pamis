@@ -58,6 +58,26 @@ describe('post', () => {
     expect((error as NodeJS.ErrnoException).code).toBeUndefined()
   })
 
+  it('espera uma chamada longa enquanto o app responde à sonda', async () => {
+    const port = await listen((req, res) => {
+      if (req.url === '/ping') return void res.writeHead(404).end()
+      setTimeout(() => res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}'), 120)
+    })
+    const reply = await post(target(port), '{}', { intervalMs: 20, timeoutMs: 50 })
+    expect(reply.status).toBe(200)
+  })
+
+  it('rejeita sem código de erro quando o app aceita a conexão e não responde mais', async () => {
+    const port = await listen(() => undefined)
+    const began = Date.now()
+    const error = await post(target(port), '{}', { intervalMs: 20, timeoutMs: 50 }).catch(
+      (reason: unknown) => reason
+    )
+    expect((error as Error).message).toMatch(/não responde/)
+    expect((error as NodeJS.ErrnoException).code).toBeUndefined()
+    expect(Date.now() - began).toBeLessThan(1_000)
+  })
+
   it('rejeita com ECONNREFUSED quando ninguém escuta a porta', async () => {
     const port = await listen(() => undefined)
     const current = server

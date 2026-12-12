@@ -25,9 +25,45 @@ function connectionDropped(): Error {
   return new Error('a Pamis fechou a conexão antes de responder')
 }
 
-export function post(target: PostTarget, payload: string): Promise<HttpReply> {
-  return new Promise((resolve, reject) => {
+export interface Liveness {
+  intervalMs: number
+  timeoutMs: number
+}
+
+// Uma chamada legítima pode esperar horas (feed wait); o que falha é a sonda de um app travado.
+export const LIVENESS: Liveness = { intervalMs: 10_000, timeoutMs: 10_000 }
+
+export function appResponds(port: number, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const request = http.get({ host: HOST, port, path: '/ping' }, (response) => {
+      response.resume()
+      resolve(true)
+    })
+    request.setTimeout(timeoutMs, () => {
+      request.destroy()
+      resolve(false)
+    })
+    request.on('error', () => resolve(false))
+  })
+}
+
+export function post(
+  target: PostTarget,
+  payload: string,
+  liveness: Liveness = LIVENESS
+): Promise<HttpReply> {
+  return new Promise((resolveReply, rejectReply) => {
     let responded = false
+    let settled = false
+    let probeTimer: NodeJS.Timeout | undefined
+    const settle = (): boolean => {
+      if (settled) return false
+      settled = true
+      clearTimeout(probeTimer)
+      return true
+    }
+    const resolve = (reply: HttpReply): void => void (settle() && resolveReply(reply))
+    const reject = (error: Error): void => void (settle() && rejectReply(error))
     const request = http.request(
       {
         host: HOST,
@@ -64,6 +100,17 @@ export function post(target: PostTarget, payload: string): Promise<HttpReply> {
 
     request.on('error', (error) => reject(responded ? connectionDropped() : error))
     request.end(payload)
+
+    const watch = (): void => {
+      probeTimer = setTimeout(async () => {
+        const alive = await appResponds(target.port, liveness.timeoutMs)
+        if (settled) return
+        if (alive) return watch()
+        reject(new Error('a Pamis está aberta mas não responde; tente de novo ou reinicie o app'))
+        request.destroy()
+      }, liveness.intervalMs)
+    }
+    watch()
   })
 }
 
