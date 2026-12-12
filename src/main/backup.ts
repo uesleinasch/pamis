@@ -265,8 +265,8 @@ export async function inspectSnapshot(dir: string): Promise<BackupSnapshot> {
     throw new Error(`A pasta escolhida não é um backup da Pamis (não tem ${DB_FILE}).`)
   }
   const counts = readDbCounts(path.join(dir, DB_FILE))
-  await verifySnapshot(dir)
-  return describeSnapshot(dir, counts)
+  const verified = await verifySnapshot(dir)
+  return { ...(await describeSnapshot(dir, counts)), verified }
 }
 
 /** Copia o snapshot para a pasta de dados e confere a cópia, com o app ainda aberto. */

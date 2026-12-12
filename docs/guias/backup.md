@@ -41,8 +41,9 @@ fez à mão, com **Fazer backup agora**, nunca são apagados.
    recente para o mais antigo. Clique em **Restaurar** no desejado — ou em **Restaurar de outra
    pasta…** para escolher qualquer pasta que tenha um `ticktask.db`.
 2. O app verifica a integridade do banco e confere cada arquivo com o `MANIFEST.txt`. Backup com
-   arquivo faltando ou alterado é recusado, dizendo quais, e nada muda. Se estiver tudo certo, ele
-   mostra as contagens para você confirmar.
+   arquivo faltando ou alterado é recusado, dizendo quais, e nada muda. Backup sem `MANIFEST.txt`
+   não pode ser conferido: o app pergunta se você quer restaurar mesmo assim. Se estiver tudo
+   certo, ele mostra as contagens para você confirmar.
 3. Confirmado, o app copia o backup, guarda os dados atuais em `pre-restore-<data>/`, dentro da
    pasta de dados, e reinicia. Se a troca falhar, os dados anteriores voltam. Ficam só as três
    pastas `pre-restore-` mais recentes.

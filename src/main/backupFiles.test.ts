@@ -64,7 +64,7 @@ afterEach(() => {
 
 describe('verifySnapshot', () => {
   it('[CORE-10] aceita o snapshot que confere com o MANIFEST', async () => {
-    await expect(verifySnapshot(snap)).resolves.toBeUndefined()
+    await expect(verifySnapshot(snap)).resolves.toBe(true)
   })
 
   it('[CORE-10] recusa pasta que sumiu dizendo o que falta', async () => {
@@ -77,15 +77,24 @@ describe('verifySnapshot', () => {
     await expect(verifySnapshot(snap)).rejects.toThrow(/notes-assets\/1\/a\.png/)
   })
 
-  it('[CORE-10] recusa snapshot sem MANIFEST ou com MANIFEST ilegível', async () => {
+  it('[CORE-10] recusa MANIFEST ilegível', async () => {
     put(snap, 'MANIFEST.txt', 'tasks: 1\n')
     await expect(verifySnapshot(snap)).rejects.toThrow(/ilegível/)
+  })
+
+  it('snapshot sem MANIFEST não é conferido: devolve false para a tela perguntar', async () => {
     rmSync(join(snap, 'MANIFEST.txt'))
-    await expect(verifySnapshot(snap)).rejects.toThrow(/não tem MANIFEST\.txt/)
+    await expect(verifySnapshot(snap)).resolves.toBe(false)
   })
 })
 
 describe('copyToStaging', () => {
+  it('copia snapshot sem MANIFEST sem conferir os arquivos', async () => {
+    rmSync(join(snap, 'MANIFEST.txt'))
+    const staging = await copyToStaging(snap, data)
+    expect(read(staging, 'ticktask.db')).toBe('banco do backup')
+  })
+
   it('copia o snapshot para dentro da pasta de dados e confere a cópia', async () => {
     const staging = await copyToStaging(snap, data)
     expect(dirname(staging)).toBe(data)

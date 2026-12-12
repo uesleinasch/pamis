@@ -195,6 +195,18 @@ test.describe('snapshot estragado', () => {
     await stillIntact()
   })
 
+  test('E2E-BKP-06 snapshot sem MANIFEST pergunta antes e só restaura se o usuário confirmar', async () => {
+    await tryRestore('sem-manifest', (dir) => rmSync(join(dir, 'MANIFEST.txt')), /MANIFEST/)
+    const dialog = pamis.page.getByRole('dialog', {
+      name: 'Este backup não tem verificação de integridade. Restaurar mesmo assim?'
+    })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Restaurar mesmo assim' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(dialog).toBeHidden()
+    await stillIntact()
+  })
+
   test('E2E-BKP-06 [CORE-10] imagem das notas adulterada é recusada pelo MANIFEST', async () => {
     const mentions = /notes-assets|imagem|imagens|MANIFEST/i
     const before = await tryRestore(

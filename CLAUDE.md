@@ -551,7 +551,8 @@ token é cifrado com `safeStorage` e não abre em outra máquina.
 
 Restaurar pelo app (`backupFiles.ts`, sem electron, testado com pasta real): `backup:inspect`
 confere o `integrity_check` e o sha256 de cada arquivo do `MANIFEST.txt` (`verifySnapshot`;
-faltou ou mudou, recusa dizendo quais). Com o app ainda aberto, o snapshot é copiado para
+faltou ou mudou, recusa dizendo quais). Snapshot sem `MANIFEST.txt` volta com `verified: false` e a
+tela pergunta "Este backup não tem verificação de integridade. Restaurar mesmo assim?". Com o app ainda aberto, o snapshot é copiado para
 `userData/restore-staging/` e a cópia é conferida de novo (`copyToStaging`). Só então o main para
 o que toca o banco (bandeja, terminais, Handy, agendadores de prazo, backup, workflows, Jira e
 Feed, runner, MCP), fecha o banco e troca item a item por `rename` (`swapInSnapshot`: `-wal`/`-shm`

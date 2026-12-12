@@ -29,12 +29,15 @@ export async function sha256(file: string): Promise<string> {
     .digest('hex')
 }
 
-export async function verifySnapshot(dir: string): Promise<void> {
+/** false quando o snapshot não tem MANIFEST.txt; com ele, recusa arquivo faltando ou diferente. */
+export async function verifySnapshot(dir: string): Promise<boolean> {
+  const manifest = path.join(dir, MANIFEST_FILE)
+  if (!(await fs.promises.lstat(manifest).catch(() => null))) return false
   let text: string
   try {
-    text = await fs.promises.readFile(path.join(dir, MANIFEST_FILE), 'utf-8')
+    text = await fs.promises.readFile(manifest, 'utf-8')
   } catch {
-    throw new Error(`O backup não tem ${MANIFEST_FILE}: não dá para conferir se está completo.`)
+    throw new Error(`Não consegui ler o ${MANIFEST_FILE} do backup.`)
   }
   const hashes = parseManifestHashes(text)
   if (!hashes) throw new Error(`O ${MANIFEST_FILE} do backup está ilegível.`)
@@ -49,6 +52,7 @@ export async function verifySnapshot(dir: string): Promise<void> {
   }
   const problem = manifestProblem(missing, changed)
   if (problem) throw new Error(problem)
+  return true
 }
 
 /** Copia o snapshot para dentro da pasta de dados, onde a troca vira só renomear. */

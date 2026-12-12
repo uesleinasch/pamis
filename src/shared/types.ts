@@ -514,6 +514,8 @@ export interface BackupSnapshot {
   createdAt: string
   sizeBytes: number
   counts: BackupCounts
+  /** false: snapshot sem MANIFEST.txt, os arquivos não puderam ser conferidos. */
+  verified?: boolean
 }
 
 export interface BackupStatus {

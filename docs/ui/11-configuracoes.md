@@ -188,7 +188,8 @@ tarefas." ou "A aba Arquivos saiu das tarefas.".
   qualquer pasta com `ticktask.db`.
 - Restaurar sempre passa por `backup:inspect` (abre o banco só leitura, roda `integrity_check` e
   confere o sha256 de cada arquivo do `MANIFEST.txt`; o erro vai por `message.error` e diz os
-  arquivos) e por um `modal.confirm` com as contagens, dizendo o que acontece (dados atuais para
+  arquivos; sem `MANIFEST.txt`, o título do confirm vira "Este backup não tem verificação de
+  integridade. Restaurar mesmo assim?" e o botão, "Restaurar mesmo assim") e por um `modal.confirm` com as contagens, dizendo o que acontece (dados atuais para
   pre-restore, reinício) e o que não volta (conexão com o Google). Confirmado, o main copia e
   confere o snapshot em `userData/restore-staging/`, para MCP, agendadores, terminais e ditado,
   fecha o banco, troca os itens por `rename` (os atuais para `userData/pre-restore-<carimbo>/`,
