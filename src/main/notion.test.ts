@@ -241,3 +241,60 @@ describe('replacePageBody', () => {
     expect(fake.state.blocks.map((b) => b.id)).toEqual(['old-1', 'sub', 'old-2'])
   })
 })
+
+describe('banco GTD APP e conexão', () => {
+  const gtd = {
+    object: 'database',
+    id: 'db-achado',
+    title: [{ plain_text: 'GTD APP' }],
+    properties: { Nome: {}, 'ID Local': {} }
+  }
+
+  it('reaproveita o banco "GTD APP" achado pela busca', async () => {
+    notion.saveNotionConfig({ apiKey: 'secret', autoSync: true })
+    fake.client.search.mockResolvedValueOnce({ results: [gtd] })
+    await expect(notion.findOrCreateDatabase()).resolves.toBe('db-achado')
+    expect(savedConfig().databaseId).toBe('db-achado')
+    expect(fake.client.databases.create).not.toHaveBeenCalled()
+  })
+
+  it('cria o banco na primeira página acessível quando não acha nenhum', async () => {
+    notion.saveNotionConfig({ apiKey: 'secret', autoSync: true })
+    fake.client.search
+      .mockResolvedValueOnce({ results: [] })
+      .mockResolvedValueOnce({ results: [{ id: 'pg-1', parent: { type: 'workspace' } }] })
+    fake.client.databases.create.mockResolvedValueOnce({ id: 'db-novo' })
+
+    await expect(notion.findOrCreateDatabase()).resolves.toBe('db-novo')
+    expect(fake.client.databases.create).toHaveBeenCalledWith(
+      expect.objectContaining({ parent: { type: 'page_id', page_id: 'pg-1' } })
+    )
+    expect(savedConfig()).toMatchObject({ databaseId: 'db-novo', pageId: 'pg-1' })
+  })
+
+  it('sincronizar todas conta sucessos e falhas e grava a última sincronização', async () => {
+    fake.client.pages.create.mockRejectedValueOnce(new Error('falhou'))
+    await expect(notion.syncAllTasks([task(20), task(21)])).resolves.toEqual({
+      success: 1,
+      failed: 1
+    })
+    expect(notion.getNotionConfig()?.lastSync).toBeTruthy()
+  })
+
+  it('testar conexão diz se a chave funciona', async () => {
+    fake.client.search.mockResolvedValueOnce({ results: [{ id: 'pg-1' }] })
+    await expect(notion.testNotionConnection()).resolves.toMatchObject({ success: true })
+    fake.client.search.mockRejectedValueOnce(new Error('API token is invalid.'))
+    await expect(notion.testNotionConnection()).resolves.toEqual({
+      success: false,
+      message: 'Falha na conexão: API token is invalid.'
+    })
+  })
+
+  it('limpar a configuração apaga o arquivo e a sincronização passa a recusar', async () => {
+    notion.clearNotionConfig()
+    expect(notion.getNotionConfig()).toBeNull()
+    expect(() => notion.getNotionClient()).toThrow('Notion não está configurado')
+    await expect(notion.syncTaskToNotion(task(30))).rejects.toThrow('Notion não está configurado')
+  })
+})
