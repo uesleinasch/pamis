@@ -11,6 +11,7 @@ import { z } from 'zod'
 import {
   addTaskDependency,
   archiveTask,
+  atomically,
   countTasks,
   countTimeBlocksForTask,
   createTaskWithSubtasks,
@@ -723,6 +724,12 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         if (refusal) return refusal
       }
 
+      let teamChange:
+        | {
+            teamId: number | null
+            assign: Awaited<ReturnType<typeof teamService>>['assignTaskToTeam']
+          }
+        | undefined
       if (args.team !== undefined) {
         let teamId: number | null = null
         if (args.team !== null) {
@@ -747,32 +754,28 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
           )
           if (refusal) return refusal
         }
-        const { assignTaskToTeam } = await teamService()
-        try {
-          assignTaskToTeam(args.id, teamId, 'mcp')
-        } catch (error) {
-          return fail('app_state', error instanceof Error ? error.message : String(error))
-        }
+        teamChange = { teamId, assign: (await teamService()).assignTaskToTeam }
       }
 
-      if (args.status !== undefined && args.status !== current.status) {
-        try {
-          changeTaskStatus(args.id, args.status)
-        } catch (error) {
-          return fail('app_state', error instanceof Error ? error.message : String(error))
-        }
-      }
-
-      if (Object.keys(patch).length > 0) updateTask(args.id, patch)
-      if (args.working_dir !== undefined || args.start_command !== undefined) {
-        setTaskWorkspace(args.id, {
-          working_dir: args.working_dir,
-          start_command: args.start_command
+      try {
+        atomically(() => {
+          teamChange?.assign(args.id, teamChange.teamId, 'mcp')
+          if (args.status !== undefined && args.status !== current.status) {
+            changeTaskStatus(args.id, args.status)
+          }
+          if (Object.keys(patch).length > 0) updateTask(args.id, patch)
+          if (args.working_dir !== undefined || args.start_command !== undefined) {
+            setTaskWorkspace(args.id, {
+              working_dir: args.working_dir,
+              start_command: args.start_command
+            })
+          }
+          if (args.git_branch !== undefined || args.pr_url !== undefined) {
+            setTaskGitLink(args.id, { git_branch: args.git_branch, pr_url: args.pr_url })
+          }
         })
-      }
-
-      if (args.git_branch !== undefined || args.pr_url !== undefined) {
-        setTaskGitLink(args.id, { git_branch: args.git_branch, pr_url: args.pr_url })
+      } catch (error) {
+        return fail('app_state', error instanceof Error ? error.message : String(error))
       }
 
       recordOperation(args.id, fieldsChangedSummary(args))

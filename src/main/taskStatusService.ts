@@ -18,7 +18,6 @@ export interface StatusChangeDeps {
   createNextRecurrence: (id: number) => { id: number } | null
   getNextOccurrences: (id: number) => NextOccurrence[]
   deleteTasks: (ids: number[]) => void
-  unlinkRecurrence: (ids: number[]) => void
   getTaskDependents: (id: number) => number[]
   syncCalendar: (ids: number[]) => void
   autoSync: (id: number) => void
@@ -53,11 +52,8 @@ export function isUntouchedOccurrence(o: NextOccurrence): boolean {
 }
 
 function undoNextRecurrence(deps: StatusChangeDeps, id: number): void {
-  const occurrences = deps.getNextOccurrences(id)
-  const untouched = occurrences.filter(isUntouchedOccurrence).map((o) => o.id)
-  const worked = occurrences.filter((o) => !isUntouchedOccurrence(o)).map((o) => o.id)
-  if (worked.length > 0) deps.unlinkRecurrence(worked)
-  if (untouched.length > 0) deps.deleteTasks(untouched)
+  const untouched = deps.getNextOccurrences(id).filter(isUntouchedOccurrence)
+  if (untouched.length > 0) deps.deleteTasks(untouched.map((o) => o.id))
 }
 
 function openSubtasks(deps: Pick<StatusChangeDeps, 'getSubtasks'>, id: number): StatusTask[] {

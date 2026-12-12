@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { nextRecurrence } from './recurrence'
+import { nextOccurrenceInput, nextRecurrence } from './recurrence'
 
 const anyDay = new Date(2026, 5, 15, 12)
 
@@ -86,5 +86,71 @@ describe('nextRecurrence', () => {
     } finally {
       process.env.TZ = 'America/Sao_Paulo'
     }
+  })
+})
+
+describe('nextOccurrenceInput', () => {
+  const source = {
+    id: 7,
+    name: 'Pagar o aluguel',
+    description: 'Transferência para a imobiliária',
+    time_limit_seconds: 1800,
+    category: 'prioridade' as const,
+    project_id: 3,
+    scheduled_date: '2027-01-05',
+    scheduled_time: '09:00',
+    scheduled_end_time: '09:30',
+    due_date: '2027-01-10',
+    due_time: '18:00',
+    recurrence_rule: '{"type":"monthly"}',
+    energy_level: 'baixo' as const,
+    gcal_sync: true,
+    external_url: 'https://banco.example/boleto',
+    workflow_id: 4
+  }
+
+  it('leva os campos da origem e anda prazo e agenda pelo mesmo intervalo', () => {
+    expect(nextOccurrenceInput(source, anyDay)).toEqual({
+      name: 'Pagar o aluguel',
+      description: 'Transferência para a imobiliária',
+      time_limit_seconds: 1800,
+      category: 'prioridade',
+      project_id: 3,
+      scheduled_date: '2027-02-05',
+      scheduled_time: '09:00',
+      scheduled_end_time: '09:30',
+      due_date: '2027-02-10',
+      due_time: '18:00',
+      recurrence_rule: '{"type":"monthly","dayOfMonth":5}',
+      recurrence_source_id: 7,
+      energy_level: 'baixo',
+      gcal_sync: true,
+      external_url: 'https://banco.example/boleto',
+      workflow_id: 4
+    })
+  })
+
+  it('sem agenda, o prazo anda a partir de hoje', () => {
+    const next = nextOccurrenceInput(
+      {
+        ...source,
+        scheduled_date: undefined,
+        due_date: '2026-06-15',
+        recurrence_rule: '{"type":"daily"}'
+      },
+      anyDay
+    )
+    expect(next).toMatchObject({ scheduled_date: '2026-06-16', due_date: '2026-06-16' })
+  })
+
+  it('sem prazo não inventa prazo nem hora', () => {
+    const next = nextOccurrenceInput({ ...source, due_date: undefined }, anyDay)
+    expect(next?.due_date).toBeUndefined()
+    expect(next?.due_time).toBeUndefined()
+  })
+
+  it('sem regra ou com regra ilegível não cria nada', () => {
+    expect(nextOccurrenceInput({ ...source, recurrence_rule: undefined }, anyDay)).toBeNull()
+    expect(nextOccurrenceInput({ ...source, recurrence_rule: '{' }, anyDay)).toBeNull()
   })
 })

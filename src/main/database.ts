@@ -43,11 +43,11 @@ import type {
   NotesOwner,
   ProjectMilestone,
   CreateMilestoneInput,
-  UpdateMilestoneInput,
-  RecurrenceRule
+  UpdateMilestoneInput
 } from '@shared/types'
 import { DEFAULT_CONTEXTS } from '@shared/types'
-import { nextRecurrence } from './recurrence'
+import { nextOccurrenceInput } from './recurrence'
+import { createAtomicWriter } from './atomicWrite'
 import { assertWorkingDir } from './protectedPaths'
 import { toStatusCounts, type TaskStatusCounts } from '@shared/taskStatusCounts'
 import type { MentionGroup, MentionType } from '@shared/mentions'
@@ -167,6 +167,8 @@ import {
 } from './timerSessions'
 
 let db: Database.Database
+
+export const { atomically, afterCommit } = createAtomicWriter((fn) => db.transaction(fn)())
 
 export function initDatabase(): void {
   // Resolvido aqui, não em escopo de módulo: app.getPath não pode ser chamado antes de o app estar pronto, e este módulo é importado por caminhos que rodam cedo demais para isso.
@@ -2203,35 +2205,27 @@ export function updateDayOrder(taskId: number, order: number): void {
 
 export function createNextRecurrence(sourceTaskId: number): Task | null {
   const source = getTask(sourceTaskId)
-  if (!source || !source.recurrence_rule) return null
-
-  let rule: RecurrenceRule
-  try {
-    rule = JSON.parse(source.recurrence_rule)
-  } catch {
+  if (!source) return null
+  if (db.prepare('SELECT 1 FROM tasks WHERE recurrence_source_id = ?').get(sourceTaskId)) {
     return null
   }
+  const input = nextOccurrenceInput(source, new Date())
+  if (!input) return null
 
-  const next = nextRecurrence(rule, source.scheduled_date, new Date())
-  const tags = getTaskTags(sourceTaskId)
-  const ctxs = getTaskContexts(sourceTaskId)
-
-  return createTask({
-    name: source.name,
-    description: source.description,
-    time_limit_seconds: source.time_limit_seconds,
-    category: source.category,
-    project_id: source.project_id || undefined,
-    scheduled_date: next.date,
-    recurrence_rule: JSON.stringify(next.rule),
-    recurrence_source_id: sourceTaskId,
-    tagIds: tags.map((t) => t.id),
-    contextIds: ctxs.map((c) => c.id),
-    gcal_sync: Boolean(source.gcal_sync),
-    scheduled_time: source.scheduled_time,
-    scheduled_end_time: source.scheduled_end_time,
-    external_url: source.external_url
-  })
+  return db.transaction(() => {
+    const next = createTask({
+      ...input,
+      tagIds: getTaskTags(sourceTaskId).map((t) => t.id),
+      contextIds: getTaskContexts(sourceTaskId).map((c) => c.id)
+    })
+    // Copia o valor já aceito na origem: assertWorkingDir recusaria pasta gravada antes da trava.
+    db.prepare('UPDATE tasks SET working_dir = ?, start_command = ? WHERE id = ?').run(
+      source.working_dir ?? null,
+      source.start_command ?? null,
+      next.id
+    )
+    return getTask(next.id)!
+  })()
 }
 
 export function getNextOccurrences(sourceTaskId: number): NextOccurrence[] {
@@ -2250,11 +2244,6 @@ export function getNextOccurrences(sourceTaskId: number): NextOccurrence[] {
     )
     .all(sourceTaskId) as (Omit<NextOccurrence, 'has_drawing'> & { has_drawing: number })[]
   return rows.map((row) => ({ ...row, has_drawing: Boolean(row.has_drawing) }))
-}
-
-export function unlinkRecurrence(ids: number[]): void {
-  const stmt = db.prepare('UPDATE tasks SET recurrence_source_id = NULL WHERE id = ?')
-  db.transaction(() => ids.forEach((id) => stmt.run(id)))()
 }
 
 // ===================== FASE 2: PRAZO / NOTIFICAÇÕES =====================

@@ -214,6 +214,10 @@ header, and the extra height can be scrolled by a programmatic `scrollIntoView` 
 - 32 tables: `tasks`, `time_entries`, `tags`, `task_tags`, `projects`, `contexts`, `task_contexts`, `weekly_reviews`, `task_dependencies`, `areas`, `goals`, `time_blocks`, `note_assets`, `notebooks`, `notebook_sections`, `notebook_pages`, `task_status_events`, `task_history`, `app_prefs`, `project_milestones`, plus Workflows e Times (`workflowQueries.ts`, `teamQueries.ts`): `agents`, `agent_skills`, `agent_skill_links`, `workflows`, `workflow_runs`, `workflow_run_steps`, `agent_teams`, `team_members`, `team_member_workflows`, `team_member_agents`, `team_entry_workflows`, e o Feed (`feedQueries.ts`): `feed_items`.
 - **Migrations are imperative, inline in `initDatabase()`** — `CREATE TABLE IF NOT EXISTS` plus guarded `ALTER TABLE`s. Changing a `CHECK` constraint requires the create-new-table-and-copy dance (see the `tasks_new` rebuild around `src/main/database.ts:375`, used to widen the task `status` CHECK). There is no migration framework — follow the existing pattern.
 - All queries use better-sqlite3 prepared statements; multi-step writes use `db.transaction(...)`.
+  Uma operação que junta vários serviços (time + status + campos em `task:update`/`update_task`,
+  finalizar pai com as filhas) roda em `atomically` (`database.ts`, sobre `atomicWrite.ts`): tudo
+  ou nada, e o que sai do banco (sync, fila do time, eventos, Feed) vai por `afterCommit`, que
+  só roda depois do commit e é descartado no rollback.
 - `tasks.status_changed_at` (when the status last changed, used by the health indicators in
   `healthQueries.ts`) is kept by two SQLite triggers, not by the handlers, so every writer (IPC, MCP,
   Jira import) is covered. Two more triggers append every status change (and the creation) to
