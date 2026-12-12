@@ -439,7 +439,7 @@ test('UI-WF-41 atalhos de seleção, cópia e apagar; o Início fica', async () 
   await canvas.getByLabel(/^Início: /).click()
   await page.keyboard.press('Delete')
   await expect(
-    page.getByText('O Início nasce com o workflow e não pode ser apagado.')
+    page.getByText('O Início nasce com o workflow e não pode ser apagado.', { exact: true })
   ).toBeVisible()
   await expect(canvas.getByLabel(/^Início: /)).toHaveCount(1)
 })
