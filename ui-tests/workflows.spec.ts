@@ -608,8 +608,8 @@ test.describe('central com workflows', () => {
     await page.getByRole('tab', { name: 'Detalhes' }).click()
     const field = page.getByRole('combobox', { name: 'Workflow da tarefa' })
     await field.click()
-    await expect(page.getByRole('option', { name: 'Pela tarefa 2' })).toHaveCount(1)
-    await expect(page.getByRole('option', { name: 'Só manual' })).toHaveCount(0)
+    await expect(page.getByTitle('Pela tarefa 2', { exact: true })).toHaveCount(1)
+    await expect(page.getByTitle('Só manual', { exact: true })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await pickOption(page, 'Workflow da tarefa', 'Pela tarefa 2')
     await expect
