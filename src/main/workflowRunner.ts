@@ -94,7 +94,6 @@ import {
   questionOutcome,
   resumeRun,
   startRun,
-  stepReplyPrompt,
   subRunReplyPrompt,
   type EngineReply,
   type MemberSession,
@@ -113,7 +112,6 @@ import {
   isPermissionGranted,
   permissionDecision,
   permissionInputText,
-  permissionReplyPrompt,
   permissionRule,
   type PermissionDecision,
   type ToolInput
@@ -137,6 +135,7 @@ import {
   withSupportSkills
 } from './workflowRunPlan'
 import { readClaudeBinaryPref } from './workflowPrefsStore'
+import { holdWait, parksAtEnd, QUESTION_EXPIRED, releaseWait, replyOf } from './stepWaiting'
 
 const KILL_GRACE_MS = 5000
 const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000
@@ -147,7 +146,6 @@ const LOGIN_SHELL_TIMEOUT_MS = 5000
 const NO_DELEGATION: DelegationLimits = { max_delegation_depth: 0, max_delegations_per_run: 0 }
 const SUB_STEP_WAITING =
   'O passo da sub-execução parou esperando resposta: só o passo de uma execução de topo retoma.'
-const QUESTION_EXPIRED = 'O prazo da pergunta venceu sem resposta.'
 const STEP_ENDED = 'O passo que perguntou terminou.'
 const RUN_ENDED: Record<'ok' | 'falhou' | 'cancelada', string> = {
   ok: 'A execução terminou.',
@@ -167,6 +165,8 @@ interface StepTree {
   touched: Record<number, MemberSession>
   holds: Map<number, () => () => void>
   busy: Set<number>
+  /** Esperas abertas por passo: o passo só sai de aguardando quando a última acaba. */
+  waits: Map<number, Set<string>>
   delegates: Set<number>
   signal: AbortSignal
   /** O passo do grafo e o estado do motor ao começá-lo: base para retomar por --resume. */
@@ -242,6 +242,10 @@ const live = new Map<number, LiveRun>()
 const subCalls = new Map<number, () => void>()
 // Passo pai → sub-execução que terminou antes de a run dele gravar o aguardando.
 const pendingDelivery = new Map<number, number>()
+// Passo do grafo → respostas que chegaram com o processo vivo e a chamada que as esperava já caída.
+const queuedReplies = new Map<number, { item: FeedItem; reply: EngineReply }[]>()
+// Pergunta com a chamada do passo aberta → se a resposta chegou enquanto ela esperava.
+const openAsks = new Map<number, boolean>()
 let stopping = false
 let released = false
 let pruneTimer: ReturnType<typeof setInterval> | null = null
@@ -664,6 +668,7 @@ async function runStep(
     touched: {},
     holds: new Map([[step.id, req.hold]]),
     busy: new Set(),
+    waits: new Map(),
     delegates: new Set(),
     signal: req.signal,
     root: { stepId: step.id, state: req.state, nodeId: node.id, iteration: req.iteration }
@@ -685,8 +690,15 @@ async function runStep(
     })
     if (stopping) return result
     const cancelled = entry.controller.signal.aborted
-    if (!cancelled && wq.getRunStep(db, step.id)?.status === 'aguardando') {
+    if (
+      parksAtEnd({
+        cancelled,
+        stepStatus: wq.getRunStep(db, step.id)?.status,
+        queuedReply: queuedReplies.has(step.id)
+      })
+    ) {
       wq.updateRunStep(db, step.id, {
+        status: 'aguardando',
         claude_session_id: result.sessionId,
         cost_usd: result.costUsd
       })
@@ -698,6 +710,7 @@ async function runStep(
         waitingStepId: step.id
       }
     }
+    queuedReplies.delete(step.id)
     const error = result.ok
       ? null
       : cancelled
@@ -1016,12 +1029,10 @@ export async function runMemberWorkflow(
   try {
     await execute(sub.id, { baseDepth: caller.depth + 1, budgetUsd: remainingUsd(tree) })
     if (wq.getRun(db, sub.id)?.status === 'aguardando') {
-      parked = holdStepWaiting(ctx, tree, caller.stepId)
+      parked = holdStepWaiting(ctx, tree, caller.stepId, `run:${sub.id}`)
       await ended
     }
     if (stopping) throw new Error('O app está fechando.')
-    const paused = wq.getRun(db, sub.id)
-    if (paused?.status === 'pausada') close(sub.id, 'cancelada', subRunPaused(paused))
     const end = wq.getRun(db, sub.id) ?? sub
     const result = {
       run_id: end.id,
@@ -1037,7 +1048,7 @@ export async function runMemberWorkflow(
         deliverToParent(sub.id)
         return result
       }
-      releaseStepWaiting(ctx, caller.stepId, parked)
+      releaseStepWaiting(ctx, tree, caller.stepId, `run:${sub.id}`, parked)
     }
     addChildCost(ctx, tree, end.cost_usd)
     return result
@@ -1049,14 +1060,10 @@ export async function runMemberWorkflow(
   }
 }
 
-const subRunPaused = (run: Pick<WorkflowRun, 'pause_reason'>): string =>
-  `A sub-execução parou: ${run.pause_reason ?? 'laço no limite'}`
-
-/** Sub-execução encerrada ou pausada: acorda o run_workflow que a espera ou entrega ao passo pai. */
+/** Sub-execução encerrada: acorda o run_workflow que a espera ou entrega ao passo pai. */
 function subRunEnded(run: WorkflowRun): void {
   const call = subCalls.get(run.id)
   if (call) return call()
-  if (run.status === 'pausada') return close(run.id, 'cancelada', subRunPaused(run))
   deliverToParent(run.id)
 }
 
@@ -1085,6 +1092,10 @@ function deliverToParent(subId: number): void {
 }
 
 function deliverPending(stepId: number): void {
+  const replies = queuedReplies.get(stepId)
+  const next = replies?.shift()
+  if (!replies?.length) queuedReplies.delete(stepId)
+  if (next) return resumeWaiting(next.item, next.reply)
   const subId = pendingDelivery.get(stepId)
   if (subId === undefined) return
   pendingDelivery.delete(stepId)
@@ -1178,7 +1189,7 @@ function afterChange(runId: number, status: WorkflowRunStatus, detail: string | 
     })
   }
   intakeChanged(runId)
-  if (run?.parent_step_id != null && (ended || status === 'pausada')) subRunEnded(run)
+  if (run?.parent_step_id != null && ended) subRunEnded(run)
   pump()
 }
 
@@ -1216,6 +1227,13 @@ async function advance(
     return
   }
   if (stopping) return
+  if (state.status === 'pausada' && entry.ctx.sub) {
+    state = {
+      ...state,
+      status: 'cancelada',
+      error: `A sub-execução parou: ${state.pauseReason ?? 'laço no limite'}`
+    }
+  }
   if (state.status === 'aguardando' && entry.ctx.sub && state.waiting?.kind !== 'pergunta') {
     close(runId, 'cancelada', SUB_STEP_WAITING)
     return
@@ -1311,13 +1329,26 @@ function waitingState(runId: number): SavedState | null {
   return state
 }
 
-/** Run em aguardando sem processo vivo: a resposta (ou o prazo vencido) a faz seguir. */
+/**
+ * Run em aguardando sem processo vivo: a resposta (ou o prazo vencido) a faz seguir. Com o processo
+ * vivo e a chamada que esperava a pergunta já caída, a resposta fica para o fim do processo.
+ */
 function resumeWaiting(item: FeedItem, reply: EngineReply): void {
   const db = workflowDb()
   const runId = item.run_id
+  if (runId != null && live.has(runId)) return queueReply(item, reply)
   const state = runId == null ? null : waitingState(runId)
   if (runId == null || !state?.waiting || state.waiting.step_id !== item.step_id) return
   const stepId = state.waiting.step_id
+  if (
+    item.kind === 'permissao' &&
+    stepId != null &&
+    item.permission_rule &&
+    item.answer !== null &&
+    isPermissionGranted(item.answer)
+  ) {
+    resumeGrants.set(stepId, item.permission_rule)
+  }
   const node = state.graph.nodes.find((n) => n.id === state.waiting?.node_id)
   if (state.waiting.kind === 'pergunta' && stepId != null && node) {
     const outcome = questionOutcome(node, reply)
@@ -1334,6 +1365,20 @@ function resumeWaiting(item: FeedItem, reply: EngineReply): void {
     writeStepNote(runId, stepId, replyNote(item, { session: state.waiting.session_id }))
   }
   continueRun(runId, state, reply)
+}
+
+/** Guarda a resposta da pergunta cuja chamada caiu e solta a espera dela no passo vivo. */
+function queueReply(item: FeedItem, reply: EngineReply): void {
+  const entry = item.run_id == null ? undefined : live.get(item.run_id)
+  const tree = entry?.tree
+  const stepId = item.step_id
+  if (openAsks.has(item.id)) {
+    openAsks.set(item.id, true)
+    return
+  }
+  if (!entry || !tree || entry.ctx.sub || stepId !== tree.root.stepId) return
+  queuedReplies.set(stepId, [...(queuedReplies.get(stepId) ?? []), { item, reply }])
+  releaseStepWaiting(entry.ctx, tree, stepId, `feed:${item.id}`, true)
 }
 
 function continueRun(runId: number, state: SavedState, reply: EngineReply): void {
@@ -1396,28 +1441,14 @@ function questionAnswered(item: FeedItem): void {
       console.error('[workflows] falha ao gravar a regra no workflow:', err)
     }
   }
-  if (
-    permission &&
-    !live.has(item.run_id) &&
-    item.step_id != null &&
-    item.permission_rule &&
-    isPermissionGranted(item.answer)
-  ) {
-    resumeGrants.set(item.step_id, item.permission_rule)
-  }
-  resumeWaiting(item, {
-    answer: item.answer,
-    prompt: permission
-      ? permissionReplyPrompt(item)
-      : stepReplyPrompt([item.title, item.body].filter(Boolean).join('\n'), item.answer)
-  })
+  resumeWaiting(item, replyOf(item))
 }
 
 /** Varredura de minuto: perguntas com prazo vencido expiram e as runs delas seguem (ou falham). */
 export function sweepQuestionDeadlines(): void {
   if (!released) return
   for (const item of expireDueQuestions(QUESTION_EXPIRED)) {
-    if (item.run_id != null) resumeWaiting(item, { expired: QUESTION_EXPIRED })
+    if (item.run_id != null) resumeWaiting(item, replyOf(item))
   }
 }
 
@@ -1518,8 +1549,9 @@ export async function askFromStep(
     caller.stepId,
     askedNote(question, label, new Date(), ctx.workflow.step_timeout_seconds)
   )
-  const resumable = holdStepWaiting(ctx, tree, caller.stepId)
+  const resumable = holdStepWaiting(ctx, tree, caller.stepId, `feed:${item.id}`)
   const done = waitForChild(tree, caller.stepId, opts, 'Aguardando a resposta no Feed.')
+  openAsks.set(item.id, false)
   try {
     const stillLive = (): boolean => live.get(ctx.run.id) === entry && entry.tree === tree
     const answered = await waitForAnswer(
@@ -1527,11 +1559,18 @@ export async function askFromStep(
       Number.POSITIVE_INFINITY,
       { signal: AbortSignal.any([tree.signal, opts.signal]), onProgress: () => {} }
     )
-    if (!answered || answered.ask_state === 'aguardando' || !stillLive()) return null
+    const missed = openAsks.get(item.id)
+    openAsks.delete(item.id)
+    if (!answered || answered.ask_state === 'aguardando' || !stillLive() || opts.signal.aborted) {
+      const now = missed ? getFeedItem(item.id) : null
+      if (now && now.ask_state !== 'aguardando') resumeWaiting(now, replyOf(now))
+      return null
+    }
     writeStepNote(ctx.run.id, caller.stepId, replyNote(answered))
-    releaseStepWaiting(ctx, caller.stepId, resumable)
+    releaseStepWaiting(ctx, tree, caller.stepId, `feed:${item.id}`, resumable)
     return answered
   } finally {
+    openAsks.delete(item.id)
     done()
   }
 }
@@ -1541,10 +1580,11 @@ export async function askFromStep(
  * aguardando e, se for o passo do grafo de uma run de topo, a run também, com o estado do motor
  * para retomar por --resume caso o processo acabe antes. Devolve se o passo retoma assim.
  */
-function holdStepWaiting(ctx: RunContext, tree: StepTree, stepId: number): boolean {
+function holdStepWaiting(ctx: RunContext, tree: StepTree, stepId: number, key: string): boolean {
   const db = workflowDb()
-  wq.updateRunStep(db, stepId, { status: 'aguardando' })
   const resumable = !ctx.sub && stepId === tree.root.stepId
+  if (!holdWait(tree.waits, stepId, key)) return resumable
+  wq.updateRunStep(db, stepId, { status: 'aguardando' })
   if (resumable) {
     const session = wq.getRunStep(db, stepId)?.claude_session_id ?? null
     wq.updateRun(db, ctx.run.id, { status: 'aguardando' })
@@ -1570,7 +1610,17 @@ function holdStepWaiting(ctx: RunContext, tree: StepTree, stepId: number): boole
   return resumable
 }
 
-function releaseStepWaiting(ctx: RunContext, stepId: number, resumable: boolean): void {
+function releaseStepWaiting(
+  ctx: RunContext,
+  tree: StepTree,
+  stepId: number,
+  key: string,
+  resumable: boolean
+): void {
+  if (!releaseWait(tree.waits, stepId, key)) {
+    emit({ run_id: ctx.run.id, status: resumable ? 'aguardando' : 'rodando', step_id: stepId })
+    return
+  }
   const db = workflowDb()
   // O processo pode ter acabado antes e o passo já ter o status final.
   if (wq.getRunStep(db, stepId)?.status !== 'aguardando') return

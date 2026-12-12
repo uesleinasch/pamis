@@ -638,7 +638,11 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   começo do nó, para o relógio e espera. Se o processo acabar com a pergunta aberta, o motor para
   em aguardando (`waitingStepId`) e a resposta relança o mesmo passo (`resumeStepId`) com
   `--resume <claude_session_id>` (gravado no `init` do stream) e `stepReplyPrompt` como prompt.
-  Na tela, a execução lista as perguntas abertas dela (`useFeed` com `run_id`) com `FeedAnswer`
+  Se só a chamada cair (processo vivo), a resposta ou o prazo vencido vai para `queuedReplies` e o
+  fim do processo para o passo e relança do mesmo jeito (`parksAtEnd`, `stepWaiting.ts`, puro). Cada
+  pergunta ou sub-execução aberta é uma espera do passo (`tree.waits`, por chave `feed:<id>` /
+  `run:<id>`): o passo só volta a rodar quando a última fecha. Sub-execução que para no laço vira
+  `cancelada` no `advance`, sem passar por `pausada`. Na tela, a execução lista as perguntas abertas dela (`useFeed` com `run_id`) com `FeedAnswer`
   e "Abrir no Feed" (`/feed?id=`); o contador de Workflows da sidebar soma pausadas e aguardando.
 - **Token do passo.** Cada passo recebe um token MCP próprio (`stepTokens` em `mcp/auth.ts`), só
   em memória, gravado no `--mcp-config` do passo e revogado (arquivo apagado) quando ele termina.
