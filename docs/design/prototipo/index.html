@@ -3873,7 +3873,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           ${capture === 'erro'
             ? html`<${Text} type="danger" role="alert" style=${{ fontSize: 12, flex: 1 }}>Não foi possível capturar. Tente de novo.<//>`
             : capture === 'rascunho' && shownText.trim()
-              ? html`<${Text} type="secondary" role="status" style=${{ fontSize: 12, flex: 1, display: 'inline-flex', gap: 6, alignItems: 'center', minWidth: 0 }}><${Lu} n="PencilLine" style=${{ color: 'var(--ct-text-3)', flexShrink: 0 }} /><span className="ct-ellipsis">Rascunho guardado</span><${Button} type="link" size="small" style=${{ padding: '0 2px', height: 'auto', fontSize: 12 }} onClick=${() => { setText(''); setCapture('vazio'); }}>Descartar<//><//>`
+              ? html`<${Text} type="secondary" style=${{ fontSize: 12, flex: 1, display: 'inline-flex', gap: 6, alignItems: 'center', minWidth: 0 }}><${Lu} n="PencilLine" style=${{ color: 'var(--ct-text-3)', flexShrink: 0 }} /><span role="status" className="ct-ellipsis">Rascunho guardado</span><${Button} type="link" size="small" style=${{ padding: '0 4px', minHeight: 24, fontSize: 12 }} onClick=${() => { setText(''); setCapture('vazio'); }}>Descartar<//><//>`
               : html`<${Text} type="secondary" style=${{ fontSize: 12, flex: 1, display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>${kbd('Enter')} captura · ${kbd('Esc')} fecha<//>`}
           <${Button} type="primary" size="small" disabled=${!shownText.trim()} onClick=${() => setCapture('capturado')}>Capturar<//>
         </div>`}
