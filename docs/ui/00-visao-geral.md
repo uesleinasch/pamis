@@ -277,7 +277,9 @@ Todas as três carregam **o mesmo bundle do renderer** e se diferenciam pelo has
 Regras de exibição do float, decididas no processo principal (não pelo renderer):
 
 - **Minimizar** ou **fechar** a janela principal → mostra o float **se houver timer rodando**.
-- **Restaurar** ou **focar** a janela principal → esconde o float.
+- Timer que começa com a janela principal escondida ou minimizada (ex.: `work_session start` do
+  MCP com o app na bandeja) → mostra o float.
+- **Mostrar**, **restaurar** ou **focar** a janela principal → esconde o float.
 - Fechar a janela principal não encerra o app: ele fica na bandeja.
 
 O app também registra um **ícone de bandeja** (Abrir Pamis · Captura rápida · Sair) e um **atalho

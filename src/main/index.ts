@@ -282,6 +282,7 @@ import {
   tellFeed,
   tellSyncError
 } from './feedService'
+import { startTimerGuard, stopTimerGuard } from './timerGuard'
 import { registerFeedIpc } from './feedIpc'
 import { registerGitIpc } from './gitIpc'
 import { registerFilesIpc } from './filesIpc'
@@ -643,6 +644,8 @@ function clearFloatWindowState(): void {
 
 function updateFloatWindow(timers: FloatTimerData[]): void {
   currentTimers = timers
+  const mainHidden = !mainWindow?.isVisible() || mainWindow.isMinimized()
+  if (timers.length > 0 && mainHidden && !floatWindow?.isVisible()) showFloatWindow()
   if (floatWindow && !floatWindow.isDestroyed() && floatWindow.isVisible()) {
     // Redimensionar a cada tick repinta a janela transparente sem necessidade.
     const [, currentHeight] = floatWindow.getSize()
@@ -877,7 +880,9 @@ function createWindow(route?: string): void {
     icon: icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      sandbox: false,
+      // O float e os avisos de time leak vêm do timer desta janela, que roda escondida na bandeja.
+      backgroundThrottling: false
     }
   })
   guardRenderer(mainWindow, 'principal')
@@ -908,6 +913,10 @@ function createWindow(route?: string): void {
   })
 
   mainWindow.on('restore', () => {
+    hideFloatWindow()
+  })
+
+  mainWindow.on('show', () => {
     hideFloatWindow()
   })
 
@@ -1233,6 +1242,7 @@ function setupIpcHandlers(): void {
   // Archive
   ipcMain.handle('task:archive', (_, id: number) => {
     archiveTask(id)
+    mainWindow?.webContents.send('tasks:refresh')
     autoSyncTask(id)
   })
   ipcMain.handle('task:unarchive', (_, id: number) => {
@@ -1260,6 +1270,7 @@ function setupIpcHandlers(): void {
     if (taskIds.length === 0) return
 
     setTasksArchived(taskIds, archived === true)
+    mainWindow?.webContents.send('tasks:refresh')
     for (const id of taskIds) {
       autoSyncTask(id)
     }
@@ -1745,6 +1756,7 @@ function setupIpcHandlers(): void {
     stopWorkflowScheduler()
     shutdownWorkflowRunner()
     await stopMcpServer()
+    stopTimerGuard()
     closeDatabase()
     try {
       await restoreSnapshot(staging)
@@ -1951,6 +1963,13 @@ app.whenReady().then(() => {
   initWorkflowRunner(mcpSettled)
   startWorkflowScheduler()
   startFeedRetention()
+  startTimerGuard({
+    changeStatus: applyStatusChange,
+    afterCut: (ids) => {
+      mainWindow?.webContents.send('tasks:refresh')
+      for (const id of ids) void autoSyncTask(id)
+    }
+  })
   startJiraScheduler(() => {
     runJiraImport().catch(() => undefined)
   })
@@ -2017,5 +2036,6 @@ app.on('before-quit', () => {
   if (notificationInterval) clearInterval(notificationInterval)
   stopAutoBackupScheduler()
   void stopMcpServer()
+  stopTimerGuard()
   closeDatabase()
 })

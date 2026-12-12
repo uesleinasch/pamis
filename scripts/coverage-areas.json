@@ -19,6 +19,8 @@
       "target": 80,
       "paths": [
         "src/main/timeEntryQueries.ts",
+        "src/main/timerSessions.ts",
+        "src/main/timerGuard.ts",
         "src/main/mcp/tools/timer.ts",
         "src/main/mcp/tools/workSession.ts",
         "src/renderer/src/stores/timerStore.ts",
