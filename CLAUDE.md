@@ -503,6 +503,8 @@ todos puros e testados — e `jira.ts` (lado Electron: `userData/jira-config.jso
   espaço/projeto da issue). `spaceProjects` (config) leva cada espaço a um projeto local: vale para
   task nova e para task vinculada ainda sem projeto. O status no Jira muda apenas
   pelo seletor de transições (`jira:transition`), nunca ao mover a task na Pamis.
+- Task importada e apagada na Pamis volta na próxima importação se a issue segue atribuída, com
+  aviso no Feed (`importedKeys` na config guarda as chaves já importadas; `returnedIssueKeys`).
 - A importação também grava o tipo da issue (`jira_issue_type`, e a classe em `jira_issue_kind`:
   epic/story/task/bug/subtask) e a issue pai (`jira_parent_key`/`jira_parent_summary`). A
   hierarquia do Jira **não** vira subtarefa local (`parent_task_id`): isso tiraria a issue da lista e
@@ -513,14 +515,18 @@ todos puros e testados — e `jira.ts` (lado Electron: `userData/jira-config.jso
   ids **antes** de apagar as sessões e depois os apaga no Jira (`captureJiraWorklogs` →
   `deleteJiraWorklogs`). Editar ou excluir uma sessão (`timeEntry:update`/`timeEntry:delete`,
   `timeEntryQueries.ts`) atualiza ou apaga o worklog dela (`syncEditedTimeEntry`/
-  `syncDeletedTimeEntry`). Regras puras em `jiraWorklog.ts`.
+  `syncDeletedTimeEntry`). Exclusões de worklog passam por uma fila guardada em
+  `jira-config.json` (`pendingWorklogDeletes`): um erro não para as outras, e as que falham por
+  rede, 5xx, 401 ou 429 são refeitas na abertura e a cada minuto. Regras puras em `jiraWorklog.ts`.
 - O painel lateral (`components/jira/JiraFieldsSheet.tsx`) lê `issue?expand=editmeta` e grava cada
   campo com PUT na issue (`jira:updateField`). Depois de transição ou edição, a task é relida do
   Jira (nome, prazo, status Jira).
 - **Descrição ↔ notas**: a importação converte a descrição (ADF) em notas Tiptap; salvar as notas
   envia de volta (`scheduleJiraDescriptionPush`, com debounce, chamado por `task:updateNotes` e por
   `autoSyncTask`, então cobre o MCP). `jira_desc_hash`/`jira_notes_hash` guardam o último estado
-  sincronizado dos dois lados e evitam laço. Se a descrição mudou no Jira, ela vence. Imagens do
+  sincronizado dos dois lados e evitam laço. Se a descrição mudou no Jira, ela vence: o envio
+  confere o hash remoto antes do PUT (`planDescriptionPush`) e, se mudou, aplica a do Jira e avisa
+  no Feed com o texto local descartado. Imagens do
   Jira viram o marcador `🖼 jira-media:<id>` nas notas e voltam como o nó original no envio;
   imagens locais não vão ao Jira.
 - Tasks com `jira_key` só vão ao Notion com o opt-in ligado: todo caminho que sincroniza com o
