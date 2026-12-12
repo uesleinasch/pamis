@@ -9,7 +9,6 @@ import {
   rmSync,
   writeFileSync
 } from 'node:fs'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -22,6 +21,7 @@ import {
   type Page
 } from '@playwright/test'
 import electronPath from 'electron'
+import { freePort } from '../e2e/freePort'
 import { callTool } from '../e2e/mcp.mjs'
 import { saveCoverage, startCoverage } from './coverage'
 
@@ -77,17 +77,6 @@ export async function choose(page: Page, combobox: Locator, label: string): Prom
   await combobox.click()
   if (await combobox.isEditable()) await combobox.fill(label)
   await page.getByRole('listbox').locator('..').getByTitle(label, { exact: true }).click()
-}
-
-function freePort(): Promise<number> {
-  return new Promise((done, fail) => {
-    const server = createServer()
-    server.once('error', fail)
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address()
-      server.close(() => done(typeof address === 'object' && address ? address.port : 0))
-    })
-  })
 }
 
 export interface Pamis {
@@ -162,7 +151,7 @@ export function setupPamis(
     app.process().stdout?.on('data', keep)
     app.process().stderr?.on('data', keep)
     page = await mainWindow(app)
-    await until('o MCP do app', () => mcp('list_workflows', {}))
+    await until(`o MCP do app na porta ${port}`, () => mcp('list_workflows', {}))
     if (await startCoverage(page)) await page.reload()
     await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
     await app.evaluate(({ BrowserWindow }) => {
