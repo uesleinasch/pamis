@@ -94,7 +94,7 @@ export async function runScript(code: string, options: RunOptions): Promise<RunR
   running++
   let closed = false
   let cpuMs = 0
-  let sliceStart = 0
+  let sliceStart: number | undefined
   let cpuTimer: NodeJS.Timeout | undefined
   let clock: NodeJS.Timeout | undefined
 
@@ -110,6 +110,21 @@ export async function runScript(code: string, options: RunOptions): Promise<RunR
         () => finish(fail('timeout', 'TimeoutError', `Tempo esgotado (${timeoutMs / 1000} s).`)),
         timeoutMs
       )
+      // O prazo do timer é de relógio, mas o corte confere a CPU do worker: sob carga a fatia leva mais
+      // tempo de parede sem gastar mais CPU.
+      const watchCpu = (start: number, budget: number, wait: number): void => {
+        cpuTimer = setTimeout(() => {
+          worker.cpuUsage().then(
+            ({ user, system }) => {
+              if (closed || start !== sliceStart) return
+              const used = (user + system) / 1000 - start
+              if (used >= budget) cpuOut()
+              else watchCpu(start, budget, budget - used)
+            },
+            () => undefined
+          )
+        }, wait)
+      }
       const reply = (id: number, value: unknown): void => {
         if (!closed) worker.postMessage({ id, reply: JSON.stringify(value) } satisfies WorkerReply)
       }
@@ -150,14 +165,13 @@ export async function runScript(code: string, options: RunOptions): Promise<RunR
       worker.on('message', (m: WorkerMessage) => {
         if (closed) return
         if (m.type === 'slice' && m.busy) {
-          sliceStart = Date.now()
-          cpuTimer = setTimeout(
-            cpuOut,
-            Math.min(LIMITS.sliceCpuMs, LIMITS.totalCpuMs - cpuMs) + LIMITS.cpuGraceMs
-          )
+          sliceStart = m.cpuMs
+          const budget = Math.min(LIMITS.sliceCpuMs, LIMITS.totalCpuMs - cpuMs) + LIMITS.cpuGraceMs
+          watchCpu(m.cpuMs, budget, budget)
         } else if (m.type === 'slice') {
           clearTimeout(cpuTimer)
-          cpuMs += Date.now() - sliceStart
+          cpuMs += m.cpuMs - (sliceStart ?? m.cpuMs)
+          sliceStart = undefined
         } else if (m.type === 'call') call(m.id, m.tool, m.args)
         else if (m.type === 'log')
           pushLog(logs, m.level === 'log' ? m.text : `[${m.level}] ${m.text}`)

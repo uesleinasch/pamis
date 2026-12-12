@@ -25,7 +25,7 @@ export type WorkerOutcome =
   | { ok: false; cpu: true }
 
 export type WorkerMessage =
-  | { type: 'slice'; busy: boolean }
+  | { type: 'slice'; busy: boolean; cpuMs: number }
   | { type: 'call'; id: number; tool: string; args: string }
   | { type: 'log'; level: string; text: string }
   | { type: 'done'; outcome: WorkerOutcome }
@@ -130,6 +130,11 @@ function toScriptError(
   }
 }
 
+function threadCpuMs(): number {
+  const { user, system } = process.threadCpuUsage()
+  return (user + system) / 1000
+}
+
 // Tempo, CPU, chamadas e logs são contados no main, que encerra o worker no prazo. O que vive até o
 // fim não é liberado: o worker é descartado inteiro ao fim de cada execução.
 async function run(input: WorkerInput, post: (m: WorkerMessage) => void): Promise<WorkerOutcome> {
@@ -145,15 +150,15 @@ async function run(input: WorkerInput, post: (m: WorkerMessage) => void): Promis
   let interrupted = false
   rt.setInterruptHandler(() => {
     if (sliceStart === undefined) return false
-    const used = Date.now() - sliceStart
+    const used = threadCpuMs() - sliceStart
     interrupted = used > sliceCpuMs || cpuMs + used > totalCpuMs
     return interrupted
   })
 
   let fault: ScriptError | undefined
   const slice = <T>(fn: () => T): T | undefined => {
-    post({ type: 'slice', busy: true })
-    const start = (sliceStart = Date.now())
+    const start = (sliceStart = threadCpuMs())
+    post({ type: 'slice', busy: true, cpuMs: start })
     try {
       return fn()
     } catch (e) {
@@ -161,8 +166,9 @@ async function run(input: WorkerInput, post: (m: WorkerMessage) => void): Promis
       return undefined
     } finally {
       sliceStart = undefined
-      cpuMs += Date.now() - start
-      post({ type: 'slice', busy: false })
+      const end = threadCpuMs()
+      cpuMs += end - start
+      post({ type: 'slice', busy: false, cpuMs: end })
     }
   }
   const cpuOut: WorkerOutcome = { ok: false, cpu: true }
