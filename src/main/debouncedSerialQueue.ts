@@ -42,3 +42,16 @@ export function createDebouncedSerialQueue(defaultDelayMs: number): DebouncedSer
     }
   }
 }
+
+export function createKeyedSerial<K>(): <T>(key: K, run: () => Promise<T>) => Promise<T> {
+  const tails = new Map<K, Promise<unknown>>()
+  return (key, run) => {
+    const job = (tails.get(key) ?? Promise.resolve()).then(run)
+    const tail = job.catch(() => undefined)
+    tails.set(key, tail)
+    void tail.then(() => {
+      if (tails.get(key) === tail) tails.delete(key)
+    })
+    return job
+  }
+}

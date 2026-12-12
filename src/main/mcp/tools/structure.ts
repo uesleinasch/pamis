@@ -28,6 +28,7 @@ import {
   listGoals,
   listProjects,
   listTagsWithUsage,
+  listTaskIdsWithContext,
   listTaskIdsWithTag,
   mergeTags,
   updateArea,
@@ -575,6 +576,7 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
               if (!isUniqueConstraintError(error)) throw error
               return fail('validation', `Já existe um contexto chamado "${patch.name}".`)
             }
+            if (patch.name !== undefined) afterTagChange(listTaskIdsWithContext(targetId))
             break
           }
           case 'tag': {
@@ -590,6 +592,7 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
               if (!(error instanceof Error)) throw error
               return fail('validation', error.message)
             }
+            if (patch.name !== undefined) afterTagChange(listTaskIdsWithTag(targetId))
             break
           }
           case 'area': {
@@ -634,7 +637,12 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
       const consumed = ctx.confirmStore.consume(args.confirm_token, operation)
       if (!consumed.ok) return fail(consumed.code, consumed.message)
 
-      const affectedByTagDeletion = args.entity === 'tag' ? listTaskIdsWithTag(targetId) : []
+      const affectedLabelTasks =
+        args.entity === 'tag'
+          ? listTaskIdsWithTag(targetId)
+          : args.entity === 'context'
+            ? listTaskIdsWithContext(targetId)
+            : []
 
       switch (args.entity) {
         case 'project':
@@ -654,7 +662,7 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
           deleteGoal(targetId)
           break
       }
-      if (args.entity === 'tag') afterTagChange(affectedByTagDeletion)
+      afterTagChange(affectedLabelTasks)
       broadcastRefresh()
       return ok({ deleted: targetId })
     }

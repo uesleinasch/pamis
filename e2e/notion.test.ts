@@ -89,6 +89,36 @@ describe('Integrações: Notion (servidor falso)', () => {
     await notion.idle(1_000)
   })
 
+  it('[APP-11] renomear o contexto ressincroniza a task e apagá-la pelo MCP arquiva a página', async () => {
+    await mcp('manage_structure', { entity: 'context', action: 'create', name: '@rua' })
+    const t = (await mcp('create_task', { name: 'Passar no banco', contexts: ['@rua'] }))
+      .created as number
+    await notion.idle(1_000)
+    await mcp('manage_structure', {
+      entity: 'context',
+      action: 'update',
+      target: '@rua',
+      name: '@centro'
+    })
+    await notion.idle(1_000)
+
+    const writes = notion.requests.filter(
+      (r) => (r.method === 'POST' || r.method === 'PATCH') && localId(r.body) === t
+    )
+    const contexts = writes.at(-1)?.body?.properties?.Contextos?.multi_select
+    expect(contexts?.map((c: Json) => c.name)).toEqual(['@centro'])
+    const pageId = [...pages.entries()].find(([, props]) => props['ID Local']?.number === t)?.[0]
+
+    const token = (await call('delete_tasks', { ids: [t] })).body.confirm_token
+    await mcp('delete_tasks', { ids: [t], confirm_token: token })
+    await notion.idle(1_000)
+
+    const archived = notion.requests.filter(
+      (r) => r.method === 'PATCH' && r.path === `/v1/pages/${pageId}` && r.body?.archived === true
+    )
+    expect(archived).toHaveLength(1)
+  })
+
   it('E2E-INT-03 erro de validação de uma task não desliga a integração', async () => {
     failName = 'Contexto, com vírgula'
     const bad = await create(failName)

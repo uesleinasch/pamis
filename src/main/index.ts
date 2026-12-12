@@ -110,6 +110,7 @@ import {
   listTags,
   listTagsWithUsage,
   listTaskIdsWithTag,
+  listTaskIdsWithContext,
   updateTag,
   mergeTags,
   getOrCreateTag,
@@ -508,6 +509,18 @@ function withSubtasks(taskIds: number[]): number[] {
 function releaseDeletedTasks(taskIds: number[]): void {
   cancelRunsOfTasks(taskIds)
   disposeTerminalsForTasks(taskIds)
+  archiveInNotion(taskIds)
+}
+
+// Vai mesmo com o auto-sync desligado: depois da exclusão nenhuma sincronização alcança a página.
+function archiveInNotion(taskIds: number[]): void {
+  if (!getNotionConfig()?.databaseId) return
+  for (const id of taskIds) {
+    deleteTaskFromNotion(id).catch((error) => {
+      console.error(`Erro ao arquivar a tarefa ${id} no Notion:`, error)
+      tellSyncError('Notion', error instanceof Error ? error.message : 'Erro desconhecido')
+    })
+  }
 }
 
 async function deleteTasksWithEffects(taskIds: number[]): Promise<void> {
@@ -516,19 +529,6 @@ async function deleteTasksWithEffects(taskIds: number[]): Promise<void> {
   const allIds = withSubtasks(taskIds)
   releaseDeletedTasks(allIds)
   const calendarIds = filterGcalSyncedIds(allIds)
-  const config = getNotionConfig()
-  if (config?.autoSync && config.databaseId) {
-    await Promise.all(
-      allIds.map(async (id) => {
-        try {
-          await deleteTaskFromNotion(id)
-        } catch (error) {
-          console.error(`Erro ao deletar tarefa ${id} do Notion:`, error)
-        }
-      })
-    )
-  }
-
   deleteTasks(taskIds)
   pushToGoogle(calendarIds)
 }
@@ -1178,18 +1178,6 @@ function setupIpcHandlers(): void {
   ipcMain.handle('notes:exportLocal', (_, taskId: number) => exportTaskLocal(taskId))
   ipcMain.handle('task:delete', (_, id: number) => {
     const calendarIds = filterGcalSyncedIds([id, ...getDescendantTaskIds(id)])
-    const config = getNotionConfig()
-    if (config?.autoSync && config.databaseId) {
-      // Excluir também as subtarefas do Notion
-      for (const childId of getDescendantTaskIds(id)) {
-        deleteTaskFromNotion(childId).catch((error) => {
-          console.error('Erro ao deletar subtarefa do Notion:', error)
-        })
-      }
-      deleteTaskFromNotion(id).catch((error) => {
-        console.error('Erro ao deletar do Notion:', error)
-      })
-    }
     releaseDeletedTasks(withSubtasks([id]))
     deleteTask(id)
     pushToGoogle(calendarIds)
@@ -1465,14 +1453,21 @@ function setupIpcHandlers(): void {
   })
   ipcMain.handle(
     'context:update',
-    (_, id: number, data: { name?: string; icon?: string; color?: string }) =>
+    (_, id: number, data: { name?: string; icon?: string; color?: string }) => {
       updateContext(id, data)
+      if (data.name !== undefined) syncTasksAfterTagChange(listTaskIdsWithContext(id))
+    }
   )
-  ipcMain.handle('context:delete', (_, id: number) => deleteContext(id))
+  ipcMain.handle('context:delete', (_, id: number) => {
+    const affected = listTaskIdsWithContext(id)
+    deleteContext(id)
+    syncTasksAfterTagChange(affected)
+  })
   ipcMain.handle('context:getTaskContexts', (_, taskId: number) => getTaskContexts(taskId))
-  ipcMain.handle('context:setTaskContexts', (_, taskId: number, contextIds: number[]) =>
+  ipcMain.handle('context:setTaskContexts', (_, taskId: number, contextIds: number[]) => {
     setTaskContexts(taskId, contextIds)
-  )
+    autoSyncTask(taskId)
+  })
 
   // ===================== WEEKLY REVIEWS =====================
   ipcMain.handle('review:create', () => createWeeklyReview())
@@ -1506,7 +1501,7 @@ function setupIpcHandlers(): void {
   })
   ipcMain.handle('quickCapture:capture', (_, name: string) => {
     const task = createTask({ name })
-    // Notificar a janela principal para atualizar
+    autoSyncTask(task.id)
     mainWindow?.webContents.send('tasks:refresh')
     tellFeed({
       origin: 'sistema',
@@ -1575,7 +1570,7 @@ function setupIpcHandlers(): void {
   ipcMain.handle('schedule:getForDate', (_, date: string) => getTasksForDate(date))
   ipcMain.handle('task:scheduleForDate', (_, taskId: number, date: string | null) => {
     updateTask(taskId, { scheduled_date: date })
-    autoSyncToGoogle(taskId)
+    autoSyncTask(taskId)
   })
 
   // ===================== FASE 4.3: Blocos de Tempo =====================
