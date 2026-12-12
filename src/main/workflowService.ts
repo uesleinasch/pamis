@@ -43,7 +43,6 @@ import {
   resolveClaudeBinary,
   resumeLoop,
   runsDir,
-  stopRuns,
   sweepQuestionDeadlines,
   workflowGraphError
 } from './workflowRunner'
@@ -651,11 +650,14 @@ const TASK_DELETED = 'A tarefa foi apagada.'
 
 /** Recebe as tarefas já com as subtarefas; chamar antes de apagar. */
 export function cancelRunsOfTasks(taskIds: number[]): number {
-  const { cancelled, running } = wq.cancelTaskRuns(workflowDb(), taskIds, TASK_DELETED)
-  if (cancelled.length + running.length === 0) return 0
-  stopRuns(cancelled, running)
-  refreshWorkflows()
-  return cancelled.length + running.length
+  const runs = wq.activeTaskRuns(workflowDb(), taskIds)
+  // A fila sai antes: cancelar uma run que segura a vez poria a seguinte da mesma task para rodar.
+  const queuedFirst = [...runs].sort(
+    (a, b) => Number(b.status === 'fila') - Number(a.status === 'fila')
+  )
+  for (const run of queuedFirst) cancelRun(run.id, TASK_DELETED)
+  if (runs.length > 0) refreshWorkflows()
+  return runs.length
 }
 
 export const countRunsOfTasks = (taskIds: number[]): number =>
