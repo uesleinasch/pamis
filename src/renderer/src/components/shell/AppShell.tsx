@@ -133,7 +133,9 @@ export function AppShell(): React.JSX.Element {
             <Outlet />
           </RegionBoundary>
         </Content>
-        <TerminalPanel />
+        <RegionBoundary region="terminal">
+          <TerminalPanel />
+        </RegionBoundary>
         <StatusBar />
       </Layout>
       <CommandPalette />
