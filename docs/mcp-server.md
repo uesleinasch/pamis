@@ -347,8 +347,8 @@ Passo com permissão restrita roda com `--permission-mode default --allowedTools
 sai com erro). Uma ferramenta fora da lista não é mais recusada na hora: o Claude Code chama
 `ask_permission` com `tool_name`, `input` e `tool_use_id`, e a tool publica no Feed um item
 `permissao` pelo `askFromStep` do runner (`permission_tool`, `permission_input` legível e
-`permission_rule`, a regra sugerida: `Bash(<comando> <subcomando>:*)`, o comando exato se tiver
-sintaxe de shell, `WebFetch(domain:<host>)` ou o nome da ferramenta). A resposta volta como um único
+`permission_rule`, a regra sugerida: `Bash(<comando exato>)`, nunca prefixo, e nenhuma se o
+comando tiver `*`, que é curinga na regra; `WebFetch(domain:<host>)` ou o nome da ferramenta). A resposta volta como um único
 bloco de texto com o JSON que o Claude Code espera: `{"behavior":"allow","updatedInput":<input>}`
 para `permitir`/`sempre`, `{"behavior":"deny","message":…}` para `negar`, prazo vencido, falha ou
 processo parado. As regras puras estão em `permissionPrompt.ts`.
@@ -395,9 +395,9 @@ entra em `sh -c`/`eval`.
 - O item de comando destrutivo vem sem `permission_rule`: o Feed não mostra "Sempre permitir" e
   nada é gravado no workflow, então cada vez pede de novo, inclusive na retomada por `--resume`.
 - `create_task`/`update_task` recusam `start_command` com um desses comandos (configure pela tela
-  da task, que é a permissão direta do usuário). O detector não é uma barreira completa
-  (`find -delete`, script que apaga por dentro e afins passam); ele cobre a forma que o Claude
-  escreve.
+  da task, que é a permissão direta do usuário). O detector cobre laços, `if`, `!`, `find -delete`
+  e `-exec`, wrappers com opções, `<<<` e pipe para shell, mas não é uma barreira completa: script
+  que apaga por dentro, variável vinda de fora do comando e `env -S` passam.
 
 ## Regras de status
 

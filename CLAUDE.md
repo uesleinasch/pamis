@@ -644,12 +644,16 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `ELECTRON_RUN_AS_NODE=1 <process.execPath> <commandGuardHook?modulePath>`, lido de dentro do
   `app.asar`, com `onFailure: "block"`. O script roda o detector puro `dangerousCommand.ts`
   (`git push --force`/`--delete`/`+ref`/`:ref`, `reset --hard`, `clean`, `branch -D`,
-  `checkout -- .`, `restore .`, `stash drop/clear`, `rm -r`; compostos, `$()`, wrappers como
-  `sudo`/`env`/`rtk`, `git -C` e `sh -c` incluídos) e devolve `ask`, que vai ao `ask_permission`
+  `checkout -- .`, `restore .`, `stash drop/clear`, `rm -r`, `find -delete` e `-exec`, pipe para
+  `sh`/`bash`/`zsh`; compostos, laços e `if` (`do`, `then`, `!`, `{`), `$()`, `<<<`, comando em
+  variável atribuída no texto, wrappers como `sudo`/`timeout`/`xargs`/`rtk` com as opções que levam
+  valor, `git -C` e `sh -c` incluídos) e devolve `ask`, que vai ao `ask_permission`
   (Feed) ou, sem MCP, é negado. Regra `ask`/`deny` do Claude Code não serve: ela casa o comando
   depois de outros hooks o reescreverem (o `rtk` do usuário escapa dela); o `ask` de um hook vence o
   `allow` dos outros e o bypass. `askPermission` publica o item sem `permission_rule`, então o Feed
   esconde "Sempre permitir" e nada vai para `allowed_tools` nem para `resumeGrants`: pede toda vez.
+  A regra do "Sempre permitir" de Bash é o comando exato (`permissionRule`: `Bash(<comando>)`,
+  nunca prefixo); comando com `*` não ganha regra, porque `*` é curinga na regra do Claude Code.
 - **Poda de 7 dias.** `prune()` roda ao iniciar o runner e a cada 24 h: apaga execuções encerradas
   há mais de `RUN_RETENTION_DAYS` e os logs delas (`userData/workflow-runs/<run>/<passo>.jsonl`),
   com o plugin de skills de cada execução (`<run>/plugin`, `skillPluginDir`). Nada disso entra no

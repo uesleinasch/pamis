@@ -9,22 +9,17 @@ export type PermissionDecision =
   | { behavior: 'deny'; message: string }
 
 const INPUT_TEXT_LIMIT = 1000
-const SHELL_SYNTAX = /[;&|<>`$()\n\\]/
-const SUBCOMMAND = /^[a-z][\w:-]*$/i
 const READABLE_FIELDS = ['command', 'url', 'query', 'file_path', 'notebook_path', 'path', 'pattern']
 
 const nonEmpty = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim() : null
 
-export function permissionRule(tool: string, input: ToolInput): string {
+export function permissionRule(tool: string, input: ToolInput): string | null {
   if (tool === 'Bash') {
     const command = nonEmpty(input.command)
-    if (!command) return tool
-    if (SHELL_SYNTAX.test(command)) return `Bash(${command})`
-    const words = command.split(/\s+/)
-    const prefix =
-      words.length > 1 && SUBCOMMAND.test(words[1]) ? words.slice(0, 2) : words.slice(0, 1)
-    return `Bash(${prefix.join(' ')}:*)`
+    // `*` numa regra Bash do Claude Code é curinga: a regra deixaria de ser exata.
+    if (command?.includes('*')) return null
+    return command ? `Bash(${command})` : tool
   }
   if (tool === 'WebFetch') {
     try {

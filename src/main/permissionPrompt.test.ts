@@ -11,19 +11,25 @@ const item = (patch: Partial<FeedItem>): FeedItem =>
   ({ ask_state: 'respondida', answer: null, expired_reason: null, ...patch }) as FeedItem
 
 describe('permissionRule', () => {
-  it('Bash vira prefixo do comando e do subcomando', () => {
-    expect(permissionRule('Bash', { command: 'npm test' })).toBe('Bash(npm test:*)')
-    expect(permissionRule('Bash', { command: 'git status --short' })).toBe('Bash(git status:*)')
-    expect(permissionRule('Bash', { command: 'ls -la src' })).toBe('Bash(ls:*)')
-    expect(permissionRule('Bash', { command: 'pwd' })).toBe('Bash(pwd:*)')
-    expect(permissionRule('Bash', { command: 'cat foo.txt' })).toBe('Bash(cat:*)')
+  it.each([
+    ['npm test', 'Bash(npm test)'],
+    ['python3 tool.py', 'Bash(python3 tool.py)'],
+    ['node scripts/x.js --flag', 'Bash(node scripts/x.js --flag)'],
+    ['bash build.sh', 'Bash(bash build.sh)'],
+    ['sh deploy.sh', 'Bash(sh deploy.sh)'],
+    ['npx cowsay oi', 'Bash(npx cowsay oi)'],
+    ['rm notas.txt', 'Bash(rm notas.txt)'],
+    ['cat x.md', 'Bash(cat x.md)'],
+    ['  git status --short ', 'Bash(git status --short)'],
+    ['git push && rm -rf x', 'Bash(git push && rm -rf x)'],
+    ['echo $(id)', 'Bash(echo $(id))']
+  ])('Bash vira a regra do comando exato: %s', (command, rule) => {
+    expect(permissionRule('Bash', { command })).toBe(rule)
   })
 
-  it('comando composto fica exato, para a regra não liberar mais do que foi pedido', () => {
-    expect(permissionRule('Bash', { command: 'git push && rm -rf x' })).toBe(
-      'Bash(git push && rm -rf x)'
-    )
-    expect(permissionRule('Bash', { command: 'echo $(id)' })).toBe('Bash(echo $(id))')
+  it('comando com * não ganha regra, porque * é curinga na regra do Claude Code', () => {
+    expect(permissionRule('Bash', { command: 'rm *.log' })).toBeNull()
+    expect(permissionRule('Bash', { command: 'ls src/*' })).toBeNull()
   })
 
   it('WebFetch vira o domínio; o resto, o nome da ferramenta', () => {
