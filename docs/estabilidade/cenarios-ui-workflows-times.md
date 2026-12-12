@@ -1679,7 +1679,7 @@ O item do Feed com `route` arbitrária não pode ser semeado: o `feed publish` d
 | UI-WF-31 (ligar nós pela alça) | vermelho [A11Y-02] (sem alça com seletor estável; pelo teclado é A11Y-01) |
 | UI-WF-33 (Título e Prompt do painel têm rótulo) | vermelho [A11Y-10] |
 | UI-WF-34 ("Não salvo" anunciado como status) | vermelho [A11Y-04] |
-| UI-WF-38 (voltar pelo histórico com o aviso aberto pergunta) | vermelho [UI-103] |
+| UI-WF-38 (voltar pelo histórico com o aviso aberto pergunta) | verde (UI-103 corrigido no #1247) |
 | UI-WF-42 (nó com foco tem nome acessível) | vermelho [A11Y-12] |
 | UI-WF-44 | não implementado: precisa ligar nós pela alça (A11Y-02) e o "Limite de voltas" não tem nome (A11Y-10) |
 | UI-WF-45, 48, 49, 50 | não implementado (P2/visual) |
@@ -1730,7 +1730,7 @@ que fica.
 | Cenário | Estado |
 | --- | --- |
 | UI-AG-01 a 08 | verde |
-| Carregar a versão nova enquanto digita fica com a versão de fora (UI-AG-04) | vermelho [UI-301] |
+| Carregar a versão nova enquanto digita fica com a versão de fora (UI-AG-04) | verde (UI-301 corrigido no #1247) |
 | UI-AG-09 (ao vivo) | verde |
 | falha ao ler skills fica na aba Skills (UI-AG-09) | vermelho [UI-302] |
 | editor de instruções do agente é uma caixa de texto com nome | vermelho [A11Y-30] |

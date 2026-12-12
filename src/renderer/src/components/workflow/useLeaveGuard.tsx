@@ -2,9 +2,14 @@ import { useEffect, useRef } from 'react'
 import { App, Flex, Typography, theme } from 'antd'
 import { TriangleAlert } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { createLeaveGuard, hashRoute } from './leaveGuard'
+import { createLeaveGuard, createPopDispatcher, hashRoute } from './leaveGuard'
 
 type HistoryWrite = History['pushState']
+
+// Registrado no import, antes do HashRouter: no window os ouvintes de popstate rodam na ordem de
+// registro, e o do router desmontaria a tela antes de o guard reverter a volta.
+const popGuards = createPopDispatcher<PopStateEvent>()
+window.addEventListener('popstate', popGuards.dispatch, true)
 
 function historyIdx(state: unknown): unknown {
   return (state as { idx?: unknown } | null)?.idx
@@ -111,13 +116,13 @@ export function useLeaveGuard(active: boolean, subject: string | LeaveTexts): vo
       released = true
       if (history.pushState === pushState) history.pushState = original.pushState
       if (history.replaceState === replaceState) history.replaceState = original.replaceState
-      window.removeEventListener('popstate', onPop, true)
+      popGuards.delete(onPop)
       document.removeEventListener('click', onClick, true)
     }
 
     history.pushState = pushState
     history.replaceState = replaceState
-    window.addEventListener('popstate', onPop, true)
+    popGuards.add(onPop)
     document.addEventListener('click', onClick, true)
     return release
   }, [active, subject, modal, token.colorWarning])

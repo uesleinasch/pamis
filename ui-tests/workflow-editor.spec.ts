@@ -354,6 +354,13 @@ test('UI-WF-38 [UI-103] voltar pelo histórico com o aviso aberto pergunta "Sair
   await page.evaluate(() => history.back())
   await expect(page.getByRole('dialog', { name: 'Sair sem salvar?' })).toBeVisible()
   await expect(nameField(page)).toHaveValue('Voltar local')
+  await page
+    .getByRole('dialog', { name: 'Sair sem salvar?' })
+    .getByRole('button', { name: 'Descartar' })
+    .click()
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Workflows', exact: true })
+  ).toBeVisible()
 })
 
 test('UI-WF-39 workflow excluído por fora e falha de leitura', async () => {
