@@ -388,8 +388,12 @@ describe('delegação', () => {
 
     await wf.cancel(id)
 
-    const run = await waitRun(id, 'cancelada')
-    const [delegation] = stepOf(run, 'membro').children as Json[]
+    await waitRun(id, 'cancelada')
+    // a delegação só é gravada quando o processo dela sai, que pode ser depois do pai
+    const delegation = await until('a delegação encerrada', async () => {
+      const [child] = stepOf(await getRun(id), 'membro').children as Json[]
+      return child && !['rodando', 'aguardando'].includes(child.status) && child
+    })
     expect(delegation).toMatchObject({ status: 'cancelada', error: 'Delegação cancelada.' })
     for (const pid of [parent.pid, child.pid]) {
       await until(`o fim do processo ${pid}`, async () => !isAlive(pid))

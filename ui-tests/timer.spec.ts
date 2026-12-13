@@ -27,6 +27,11 @@ const floatVisible = (pamis: Pamis): Promise<boolean> =>
     )
   )
 
+const floatExists = (pamis: Pamis): Promise<boolean> =>
+  pamis.app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().some((w) => w.webContents.getURL().includes('#/float'))
+  )
+
 const floatPage = (pamis: Pamis): Promise<Page> =>
   until('a janela do float', async () =>
     pamis.app.windows().find((p) => p.url().includes('#/float'))
@@ -48,6 +53,8 @@ test.describe('float do timer', () => {
     await mainWindow(pamis, 'show')
     await until('o float escondido', async () => !(await floatVisible(pamis)))
     await pamis.mcp('timer', { action: 'stop', task_id: id })
+    // o main só sabe do timer parado quando a janela principal relê o banco e desfaz o float
+    await until('o float desfeito com o timer parado', async () => !(await floatExists(pamis)))
   })
 
   test('E2E-APP-06 [APP-14] timer iniciado pelo agente com a janela na bandeja mostra o float', async () => {

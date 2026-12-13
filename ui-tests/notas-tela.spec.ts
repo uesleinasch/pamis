@@ -144,7 +144,11 @@ test.describe('menção @ nas notas', () => {
 
     await pamis.goto(`/task/${id}`, 'Tarefa')
     await editor.locator('.mention', { hasText: 'Ata de kickoff' }).click()
-    await expect(page).toHaveURL(new RegExp(`#/notebooks\\?page=${page_.page_id}$`))
+    // a tela consome o ?page= ao abrir a página, então o estado final é a página aberta
+    await expect(page.getByRole('textbox', { name: 'Título da página' })).toHaveValue(
+      'Ata de kickoff'
+    )
+    await expect(page).toHaveURL(/#\/notebooks$/)
   })
 })
 
