@@ -94,6 +94,7 @@ nav:
       - Fluxo git: desenvolvimento/fluxo-git.md
   - Releases:
       - releases/index.md
+      - v4.3.0: releases/v4.3.0.md
       - v4.2.1: releases/v4.2.1.md
       - v4.2.0: releases/v4.2.0.md
       - v4.1.0: releases/v4.1.0.md
