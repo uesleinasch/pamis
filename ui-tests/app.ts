@@ -262,6 +262,12 @@ export function setupPamis(
       await p.evaluate((r) => {
         window.location.hash = r
       }, route)
+      // o HashRouter troca de rota numa transição: até ela entrar, a tela anterior segue clicável
+      await p.waitForFunction(
+        () =>
+          document.querySelector<HTMLElement>('main[data-route]')?.dataset.route ===
+          window.location.hash.slice(1)
+      )
       if (title)
         await expect(p.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible()
     },

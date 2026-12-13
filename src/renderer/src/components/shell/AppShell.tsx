@@ -124,7 +124,11 @@ export function AppShell(): React.JSX.Element {
             <ShellHeader onOpenMenu={drawerMode ? () => setDrawerOpen(true) : undefined} />
           </RegionBoundary>
         </Header>
-        <Content style={{ minHeight: 0, overflow: 'hidden' }}>
+        {/* lido pelos testes de UI: a troca de rota é uma transição e a tela antiga segue na DOM até ela terminar */}
+        <Content
+          style={{ minHeight: 0, overflow: 'hidden' }}
+          data-route={location.pathname + location.search}
+        >
           <RegionBoundary
             region={screenTitle(location.pathname)}
             resetKeys={[regionResetKey(location.pathname, location.search)]}
