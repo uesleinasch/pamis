@@ -190,3 +190,6 @@ origens do Feed, tema escuro, busca). Acharam UI-601 e A11Y-60 (ver
 Por arquivo: `TodayPage.tsx` 0% → 100%, `CalendarPage.tsx` 1% → 68%, `CalendarGrid.tsx` 1% → 72%,
 `ProjectsPage.tsx` 1% → 67%, `NotebooksPage.tsx` 35% → 69%, `TaskListView.tsx` 58% → 76%,
 `preload/index.ts` 58% → 64%, `hooks/` 51% → 59%. O total soma unit e UI, sem o e2e.
+
+As duas frentes juntas (esta e a da revisão semanal acima), medidas na mesma rodada: **B Renderer e
+preload 60,6%** (5544/9148), acima da meta de 60%; total de unit + UI 73,21%.
