@@ -8,6 +8,17 @@ const level = (page: Page, name: string): Locator => page.getByRole('region', { 
 const goalRow = (page: Page, name: string): Locator =>
   page.locator('.ct-hzgoal').filter({ hasText: name })
 
+// O menu do antd entra deslizando: até a animação acabar, o item sob o mouse parado muda sozinho.
+const motionDone = (page: Page): Promise<unknown> =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined))
+    )
+  )
+
 async function menu(page: Page, of: string, item: string): Promise<void> {
   await page.getByRole('button', { name: `Mais ações de ${of}`, exact: true }).click()
   await page.getByRole('menuitem', { name: item }).click()
@@ -115,13 +126,14 @@ test.describe('horizontes', () => {
     await expect(page.getByText('Atualizada')).toBeVisible()
 
     await page.getByRole('button', { name: 'Mais ações de Publicar dois livros' }).click()
-    // O submenu abre no hover, ainda animando; levar o mouse até ele passa por cima de outro item.
+    const moveTo = page.getByRole('menuitem', { name: 'Mover para' })
     const target = page.getByRole('menuitem', { name: 'H5 — Propósito' })
-    await expect(async () => {
-      await page.getByRole('menuitem', { name: 'Mover para' }).hover()
-      await expect(target).toBeVisible({ timeout: 1_000 })
-    }).toPass()
-    await target.dispatchEvent('click')
+    await expect(moveTo).toBeVisible()
+    await motionDone(page)
+    await moveTo.hover()
+    await expect(target).toBeVisible()
+    await motionDone(page)
+    await target.click()
     await expect(page.getByText('Movida para H5')).toBeVisible()
     await expect(level(page, 'Propósito')).toContainText('Publicar dois livros')
     await expect(level(page, 'Visão')).not.toContainText('Publicar dois livros')
