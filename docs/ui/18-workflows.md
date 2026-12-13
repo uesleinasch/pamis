@@ -40,7 +40,8 @@ ao vivo quando há alguma em andamento.
   só cards) e "Novo workflow", que cria um workflow vazio e abre `/workflows/:id`.
 - Selo **Entrada do time** (`ArrowDownToLine`) ao lado do nome, na tabela e no card, quando o
   workflow está ligado na entrada de um time; a dica diz a posição, o time e o modo.
-- Card: Gatilho, Time (`TeamLabel`) e Última execução, com 7 dias e Rodar no rodapé.
+- Card: nome (`Typography.Link`, reticências e dica; `Tab` chega nele e `Enter` abre), `⋯`, Gatilho,
+  Time (`TeamLabel`) e Última execução, com 7 dias e Rodar no rodapé.
 - Tabela: Workflow (nome e descrição com reticências e dica), Gatilho (a partir de `lg`), Time
   (`TeamLabel`, a partir de `xl`), Última
   execução (chip de estado, `#id` e hora; o chip abre `/workflows/runs/:id`), 7 dias (execuções e
