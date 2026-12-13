@@ -385,7 +385,7 @@ test.describe('formatação nas notas', () => {
     })
   })
 
-  test('selecionar texto mostra a barra flutuante; Negrito marca e grava a seleção', async () => {
+  test('[UI-604] selecionar texto mostra a barra flutuante; Negrito marca e grava a seleção', async () => {
     const { page } = pamis
     const id = await createTask(pamis, 'Aviso aos clientes')
     await pamis.mcp('write_notes', { task_id: id, markdown: 'Prazo final amanhã' })

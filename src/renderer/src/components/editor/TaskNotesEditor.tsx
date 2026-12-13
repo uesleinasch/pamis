@@ -167,6 +167,14 @@ export const TaskNotesEditor = forwardRef<TaskNotesEditorHandle, TaskNotesEditor
               .catch(() => undefined)
               .finally(() => navigateRef.current(route))
             return true
+          },
+          handleDOMEvents: {
+            // o ProseMirror reescreve no DOM, num timer, a seleção do clique/foco; o Chromium atende
+            // tecla antes de timer, então lê a seleção nova já no keyup (domObserver é interno)
+            keyup: (view) => {
+              ;(view as unknown as { domObserver: { flush: () => void } }).domObserver.flush()
+              return false
+            }
           }
         },
         onUpdate: ({ editor }) => {
