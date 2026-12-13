@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { setupPamis } from './app'
+import { motionDone, setupPamis } from './app'
 import { createTask } from './mcp-extra'
 import { createStructure } from './sessoes'
 
@@ -7,17 +7,6 @@ const level = (page: Page, name: string): Locator => page.getByRole('region', { 
 
 const goalRow = (page: Page, name: string): Locator =>
   page.locator('.ct-hzgoal').filter({ hasText: name })
-
-// O menu do antd entra deslizando: até a animação acabar, o item sob o mouse parado muda sozinho.
-const motionDone = (page: Page): Promise<unknown> =>
-  page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => undefined))
-    )
-  )
 
 async function menu(page: Page, of: string, item: string): Promise<void> {
   await page.getByRole('button', { name: `Mais ações de ${of}`, exact: true }).click()

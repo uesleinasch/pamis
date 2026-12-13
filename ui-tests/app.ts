@@ -49,6 +49,17 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, what: string): P
   return Promise.race([promise, expired]).finally(() => clearTimeout(timer))
 }
 
+// O menu do antd entra deslizando: até a animação acabar, o item sob o mouse parado muda sozinho.
+export const motionDone = (page: Page): Promise<unknown> =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined))
+    )
+  )
+
 export async function until<T>(
   what: string,
   probe: () => Promise<T | null | undefined | false>,

@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { setupPamis, until, type Json } from './app'
+import { motionDone, setupPamis, until, type Json } from './app'
 
 const pamis = setupPamis()
 
@@ -65,8 +65,14 @@ test('caderno, seção e páginas criados, editados, movidos e excluídos pela t
 
   await page.getByText('Resumo do livro', { exact: true }).hover()
   await actions.click()
-  await page.getByRole('menuitem', { name: 'Mover para a seção' }).hover()
-  await page.getByRole('menuitem', { name: 'Geral' }).click()
+  const moveTo = page.getByRole('menuitem', { name: 'Mover para a seção' })
+  await expect(moveTo).toBeVisible()
+  await motionDone(page)
+  await moveTo.hover()
+  const geralItem = page.getByRole('menuitem', { name: 'Geral' })
+  await expect(geralItem).toBeVisible()
+  await motionDone(page)
+  await geralItem.click()
   await expect(page.getByText('Página movida para Geral.')).toBeVisible()
   expect(
     pamis.sql(
