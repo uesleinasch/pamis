@@ -253,6 +253,8 @@ export const RUN_FILTERS = z.object({
   offset: z.number().int().min(0).optional()
 })
 
+export const AUTO_MODE = z.boolean()
+
 export const RESUME_ACTION = z.discriminatedUnion('type', [
   z.object({ type: z.literal('continuar'), loops: z.number().int().min(1).max(MAX_LOOPS_LIMIT) }),
   z.object({ type: z.literal('sair') }),

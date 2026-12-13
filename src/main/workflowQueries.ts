@@ -179,6 +179,9 @@ export function ensureWorkflowSchema(db: SqliteLike): void {
   if (!runColumns.some((c) => c.name === 'settings_snapshot')) {
     db.prepare('ALTER TABLE workflow_runs ADD COLUMN settings_snapshot TEXT').run()
   }
+  if (!runColumns.some((c) => c.name === 'auto_mode')) {
+    db.prepare('ALTER TABLE workflow_runs ADD COLUMN auto_mode INTEGER NOT NULL DEFAULT 0').run()
+  }
   const stepColumns = db.prepare("PRAGMA table_info('workflow_run_steps')").all() as {
     name: string
   }[]
@@ -1026,6 +1029,22 @@ export function runTreeIds(db: SqliteLike, runId: number): number[] {
   return (
     db.prepare(`${RUN_TREE} SELECT id FROM tree ORDER BY id`).all(runId) as { id: number }[]
   ).map((r) => r.id)
+}
+
+/** Auto mode da árvore da execução: fica na execução raiz e vale para as sub-execuções. */
+export function runAutoMode(db: SqliteLike, runId: number): boolean {
+  const row = db
+    .prepare(
+      `${RUN_TREE} SELECT auto_mode FROM workflow_runs WHERE id = (SELECT MIN(id) FROM tree)`
+    )
+    .get(runId) as { auto_mode: number } | undefined
+  return row?.auto_mode === 1
+}
+
+export function setRunAutoMode(db: SqliteLike, runId: number, on: boolean): void {
+  db.prepare(
+    `${RUN_TREE} UPDATE workflow_runs SET auto_mode = ? WHERE id = (SELECT MIN(id) FROM tree)`
+  ).run(runId, on ? 1 : 0)
 }
 
 /** O passo nasce rodando, com a hora de início. */

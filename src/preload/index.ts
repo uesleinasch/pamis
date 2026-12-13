@@ -261,6 +261,8 @@ const api = {
   getWorkflowRunLog: (runId: number, stepId: number): Promise<string | null> =>
     ipcRenderer.invoke('workflowRun:log', runId, stepId),
   cancelWorkflowRun: (id: number): Promise<void> => ipcRenderer.invoke('workflowRun:cancel', id),
+  setWorkflowRunAutoMode: (id: number, on: boolean): Promise<void> =>
+    ipcRenderer.invoke('workflowRun:setAutoMode', id, on),
   resumeWorkflowRunLoop: (id: number, action: ResumeAction): Promise<void> =>
     ipcRenderer.invoke('workflowRun:resumeLoop', id, action),
   getClaudeStatus: (): Promise<ClaudeStatus> => ipcRenderer.invoke('claude:status'),

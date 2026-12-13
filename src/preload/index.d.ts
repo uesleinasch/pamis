@@ -221,6 +221,7 @@ interface API {
   getWorkflowRun: (id: number) => Promise<WorkflowRunDetail>
   getWorkflowRunLog: (runId: number, stepId: number) => Promise<string | null>
   cancelWorkflowRun: (id: number) => Promise<void>
+  setWorkflowRunAutoMode: (id: number, on: boolean) => Promise<void>
   resumeWorkflowRunLoop: (id: number, action: ResumeAction) => Promise<void>
   getClaudeStatus: () => Promise<ClaudeStatus>
   pickClaudeBinary: () => Promise<ClaudeStatus | null>

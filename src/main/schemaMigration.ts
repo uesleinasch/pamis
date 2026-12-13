@@ -1,7 +1,7 @@
 import type { SqliteLike } from './tagQueries'
 
 // Subir junto com toda migração nova de initDatabase: um app antigo que abre um banco mais novo avisa.
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)

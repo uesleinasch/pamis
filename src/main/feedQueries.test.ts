@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { feedAnswerError, isFeedDeletable } from '@shared/feed'
+import { autoModeAnswer, feedAnswerError, isFeedDeletable } from '@shared/feed'
 import type { PublishFeedInput } from '@shared/types'
 import type { SqliteLike } from './tagQueries'
 import {
@@ -272,6 +272,21 @@ describe('pergunta ligada a execução encerrada', () => {
       run_id: 66
     })!
     expect(live.ask_state).toBe('aguardando')
+  })
+})
+
+describe('autoModeAnswer', () => {
+  it('permite permissão com regra e responde sim à confirmação', () => {
+    expect(autoModeAnswer({ kind: 'permissao', permission_rule: 'Bash(npm test)' })).toBe(
+      'permitir'
+    )
+    expect(autoModeAnswer({ kind: 'confirmar', permission_rule: null })).toBe('sim')
+  })
+
+  it('deixa o comando destrutivo e a pergunta de texto para o usuário', () => {
+    expect(autoModeAnswer({ kind: 'permissao', permission_rule: null })).toBeNull()
+    expect(autoModeAnswer({ kind: 'texto', permission_rule: null })).toBeNull()
+    expect(autoModeAnswer({ kind: 'informativo', permission_rule: null })).toBeNull()
   })
 })
 

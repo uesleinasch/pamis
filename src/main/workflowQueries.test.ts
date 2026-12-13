@@ -10,6 +10,8 @@ import {
   closeWaitingSteps,
   countDelegations,
   runTreeIds,
+  runAutoMode,
+  setRunAutoMode,
   recordRefusedDelegation,
   createAgent,
   createRun,
@@ -580,6 +582,22 @@ describe('runs', () => {
         .sort((a, b) => a - b)
     ).toEqual(tree)
     expect(listRuns(db, { ids: [] })).toEqual([])
+  })
+
+  it('guarda o auto mode na execução raiz e vale para toda a árvore', () => {
+    const wf = createWorkflow(db, { name: 'W' })
+    const root = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    const step = createRunStep(db, { run_id: root.id, node_id: 'n1', node_type: 'membro' })
+    const sub = createRun(db, { workflow_id: wf.id, origin: 'membro', parent_step_id: step.id })
+    const other = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+
+    expect(runAutoMode(db, sub.id)).toBe(false)
+    setRunAutoMode(db, sub.id, true)
+    expect(runAutoMode(db, root.id)).toBe(true)
+    expect(runAutoMode(db, sub.id)).toBe(true)
+    expect(runAutoMode(db, other.id)).toBe(false)
+    setRunAutoMode(db, root.id, false)
+    expect(runAutoMode(db, sub.id)).toBe(false)
   })
 
   it('poda só runs encerradas há mais de 7 dias, com os logs dos passos', () => {
