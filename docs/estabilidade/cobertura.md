@@ -11,6 +11,32 @@ node scripts/coverage-report.mjs --files 4
 node scripts/coverage-check.mjs
 ```
 
+## Resultado final (2026-12-13, production 641ee51)
+
+Todas as áreas na meta. Suítes: unit 2358, e2e 216, ui 235, todas verdes e `known-failures.json`
+vazio. O CI soma as três coberturas no job `cobertura` e falha se uma área cair abaixo da meta
+(`node scripts/coverage-report.mjs --check`). As seções abaixo são o histórico do caminho.
+
+| Área | Nível | Cobertura | Meta |
+| --- | --- | --- | --- |
+| C1 Notas e desenho | crítica | 84,8% | 80% |
+| C2 Timer e tempo | crítica | 84,7% | 80% |
+| C3/C4 Workflows e Times | crítica | 94,2% | 80% |
+| C5 Backup | crítica | 97,5% | 80% |
+| C7 Regras de tarefa | crítica | 92,7% | 80% |
+| C6 Ciclo do app (main) | alta | 80,7% | 70% |
+| Integrações Notion/Jira | alta | 87,6% | 70% |
+| Servidor MCP (demais) | alta | 93,5% | 70% |
+| Feed | média | 98,1% | 65% |
+| Google Calendar | média | 70,1% | 65% |
+| Cadernos e export | média | 93,9% | 65% |
+| Telas de Workflows/Times | média | 84,3% | 65% |
+| Pasta, git e arquivos | baixa | 94,8% | 60% |
+| Demais do main | baixa | 77,7% | 60% |
+| Shared | baixa | 97,8% | 60% |
+| Renderer e preload | baixa | 63,6% | 60% |
+| **Total** | | **79,7%** (20 664/25 938) | |
+
 ## Como é medido
 
 O número é de **linhas**: as linhas onde começa uma instrução, somadas das três fontes (unit,

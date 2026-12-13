@@ -9,6 +9,16 @@
 
 Classificação por área e metas: [áreas críticas](areas-criticas.md).
 
+## Resultado (2026-12-13)
+
+- Todos os achados da análise e os que os testes acharam (WF-20, UI-1xx a UI-7xx, A11Y-01 a
+  A11Y-60) foram corrigidos nos PRs #331–#360; `scripts/known-failures.json` está vazio. Lista e PR
+  de cada um em [épico de correção](epico-correcao.md); decisões em [decisões](decisoes.md).
+- Testes: unit 2358, e2e 216 (app real isolado), UI 235 (Playwright), todos verdes.
+- Cobertura real somada (unit + e2e + ui, por AST): **79,7%**, de 31,6%; todas as áreas na meta
+  (críticas ≥ 80%, altas ≥ 70%, médias ≥ 65%, baixas ≥ 60%). Tabela em [cobertura](cobertura.md).
+- CI: jobs `test`, `e2e`, `ui` com cobertura e o portão `cobertura` por área.
+
 ## Números
 
 | | Crítico | Alto | Médio | Baixo | Total |
