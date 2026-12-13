@@ -16,7 +16,7 @@
 | CORE-05 — tasks órfãs já gravadas | **Soltar e avisar**: migração única põe `parent_task_id = NULL` nas órfãs e publica um aviso no Feed com quais. |
 | CORE-06 — dependências pai↔filha já gravadas | **Remover e avisar**: migração única remove e publica aviso no Feed com as tasks afetadas. |
 | CORE-10 — snapshot sem `MANIFEST.txt` | **Aceitar com confirmação**: a tela avisa que o backup não tem verificação de integridade e só restaura se o usuário confirmar. Com MANIFEST e arquivo divergente, recusa sempre. |
-| Captura rápida — texto perdido ao fechar por perda de foco | **Rascunho que sobrevive**: fechar sem capturar guarda o texto e reabrir a captura o traz de volta. Mockup antes do código (protótipo `#janelas`, estado Rascunho; Pamis #1268); a implementação espera a aprovação do usuário. |
+| Captura rápida — texto perdido ao fechar por perda de foco | **Rascunho que sobrevive**: fechar sem capturar guarda o texto e reabrir a captura o traz de volta. Mockup antes do código (protótipo `#janelas`, estado Rascunho; Pamis #1268), aprovado e implementado com o rascunho no `localStorage` da janela. |
 | UI-101 — mensagem ao Rodar | **Só navegar**: Rodar que abre a página da execução não mostra "Execução #N … disparada". A mensagem fica só quando a execução entra na fila (não navega). Os testes de UI leem o id da execução pela URL `/workflows/runs/:id`. |
 | UI-102 — chip de Estado na aba Execuções | **Fica**: o chip abre a execução ("Abrir execução #N"), como a coluna Última execução; o protótipo passa a mostrá-lo. |
 | Recorrência — dados antigos | **Sem migração**: a regra nova vale daqui pra frente; ocorrências já gravadas ficam como estão. |

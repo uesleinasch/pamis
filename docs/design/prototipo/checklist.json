@@ -1757,7 +1757,7 @@
     {
       "id": "F8.6",
       "fase": "F8",
-      "titulo": "Captura rápida guarda rascunho: perder o foco, Esc ou o app fechar guardam o texto; ao reabrir volta no campo com \"Rascunho guardado · Descartar\" no lugar das teclas; Capturar ou Descartar apagam · mockup #1268",
+      "titulo": "Captura rápida guarda rascunho: perder o foco, Esc ou o app fechar guardam o texto; ao reabrir volta no campo com \"Rascunho guardado · Descartar\" no lugar das teclas; Capturar ou Descartar apagam · #1268",
       "check": {
         "tipo": "contem-todos",
         "arquivos": "src/renderer/src/pages/QuickCapturePage.tsx",
