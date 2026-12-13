@@ -407,7 +407,7 @@ Recursos disponíveis:
 | Recurso | Como se aciona | Detalhes |
 | --- | --- | --- |
 | **Barra flutuante** | selecionar texto | negrito, itálico, tachado, código, marca-texto, **tamanho da fonte** (12/14/16/18/24/32 + Padrão), link (via `window.prompt`) |
-| **Menu de barra** | digitar `/` | Título 1/2/3, Lista, Lista numerada, Checklist, Citação, Código, Divisor, Tabela, Imagem — navegável por ↑↓ e Enter |
+| **Menu de barra** | digitar `/` | Título 1/2/3, Lista, Lista numerada, Checklist, Citação, Código, Divisor, Tabela, Imagem — navegável por ↑↓ e Enter; o mouse só troca o item quando se move |
 | **Menções** | digitar `@` | busca tarefas, páginas de caderno, projetos e contextos (sem arquivados), em grupos de até 5 com "Mais N resultados" (pede o grupo de novo, até 50); cada item mostra a origem embaixo (projeto / tarefa pai, caderno / seção, área) e a tarefa o ícone do status. A busca aceita espaço e para de buscar depois de um texto terminado em espaço sem resultado. O popup (`suggestionPopup.ts` + `popupPlacement.ts`, o mesmo do `/`) só segue o mouse quando ele se move: o ponteiro parado sob a lista que aparece ou rola não troca o item escolhido pelas setas. Vira para cima perto do fim da janela, encosta a 8px das bordas e rola por dentro. Vira um chip azul-índigo no texto; contexto não dobra o `@`. Clicar no chip salva a nota e abre a task, o projeto ou a página (contexto não navega) |
 | **Alça de arraste** | passar o mouse à esquerda de um bloco | `GripVertical` para reordenar blocos |
 | **Menu de tabela** | botão direito | dentro de tabela: adicionar/excluir coluna e linha, mesclar, dividir, excluir tabela (vermelho); fora: "Inserir tabela" |

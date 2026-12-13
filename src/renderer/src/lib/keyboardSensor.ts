@@ -5,8 +5,7 @@ type SensorInternals = {
   handleKeyDown: (event: Event) => void
 }
 
-// O KeyboardSensor só passa a ouvir o teclado num setTimeout, e o Chromium atende tecla antes de
-// timer: a seta logo depois de pegar o card ia para o navegador, que rolava o quadro 40 px.
+// O KeyboardSensor registra o keydown num setTimeout, e o Chromium atende tecla antes de timer.
 // shortcut: usa campos privados do KeyboardSensor (@dnd-kit/core 6.3); conferir ao subir a versão.
 export class ImmediateKeyboardSensor extends KeyboardSensor {
   constructor(props: KeyboardSensorProps) {
