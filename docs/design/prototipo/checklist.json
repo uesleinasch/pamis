@@ -2977,7 +2977,8 @@
       "titulo": "Switch Auto mode conferido no app, claro e escuro, de 400 px a monitor largo: alinhado com Cancelar, quebra junto sem vazar · #1278",
       "check": {
         "tipo": "manual"
-      }
+      },
+      "validado": "2026-12-13"
     },
     {
       "id": "N.1",
