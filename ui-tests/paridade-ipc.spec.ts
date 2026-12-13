@@ -169,3 +169,77 @@ test('[CORE-20] dependência posta e tirada pela tela sincroniza a tarefa e atua
   )
   expect(await refreshes()).toBeGreaterThan(before)
 })
+
+const LABELS = [
+  {
+    entity: 'tag',
+    kind: 'tags',
+    prop: 'Fonte/Tags',
+    calls: ['updateTag', 'mergeTags', 'deleteTag'],
+    names: ['rascunho', 'blog'],
+    renamed: 'rascunhos'
+  },
+  {
+    entity: 'context',
+    kind: 'contexts',
+    prop: 'Contextos',
+    calls: ['updateContext', 'mergeContexts', 'deleteContext'],
+    names: ['@padaria', '@feira'],
+    renamed: '@mercado'
+  }
+] as const
+
+for (const label of LABELS) {
+  test(`renomear, mesclar e excluir ${label.entity} pela tela reenvia a tarefa ao Notion`, async () => {
+    if (label.entity === 'context')
+      for (const name of label.names)
+        await pamis.mcp('manage_structure', { entity: 'context', action: 'create', name })
+    const id = await createTask(pamis, `Divulgar o evento (${label.entity})`, {
+      [label.kind]: [...label.names]
+    })
+    await until('a tarefa no Notion', async () =>
+      [...pages.values()].some((p) => p['ID Local']?.number === id)
+    )
+    const rows = (await pamis.mcp('list_structure', {}))[label.kind] as Json[]
+    const [first, second] = label.names.map((name) => rows.find((r) => r.name === name)!.id)
+    const [rename, merge, remove] = label.calls
+    const call = (method: string, args: unknown[]): Promise<unknown> =>
+      pamis.page.evaluate(
+        ([m, a]) =>
+          (
+            (window as unknown as Api).api as unknown as Record<
+              string,
+              (...x: unknown[]) => unknown
+            >
+          )[m as string](...(a as unknown[])),
+        [method, args] as const
+      )
+    const sent = async (
+      expected: string[],
+      what: string,
+      act: () => Promise<unknown>
+    ): Promise<unknown> => {
+      await notion.idle(500)
+      const since = notion.requests.length
+      const result = await act()
+      const want = JSON.stringify([...expected].sort())
+      await until(what, async () =>
+        writesOf(id, since).some(
+          (props) =>
+            JSON.stringify(
+              ((props[label.prop]?.multi_select ?? []) as Json[]).map((o) => o.name).sort()
+            ) === want
+        )
+      )
+      return result
+    }
+
+    await sent([label.renamed, label.names[1]], 'o nome novo no Notion', () =>
+      call(rename, [first, { name: label.renamed }])
+    )
+    expect(
+      await sent([label.names[1]], 'a mescla no Notion', () => call(merge, [first, second]))
+    ).toBe(1)
+    await sent([], 'a exclusão no Notion', () => call(remove, [second]))
+  })
+}
