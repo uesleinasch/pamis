@@ -114,4 +114,15 @@ export interface PreloadApi {
   addDependency: (taskId: number, dependsOnId: number) => Promise<void>
   removeDependency: (taskId: number, dependsOnId: number) => Promise<void>
   onTasksRefresh: (callback: () => void) => () => void
+  updateTag: (id: number, data: { name: string }) => Promise<void>
+  mergeTags: (sourceId: number, targetId: number) => Promise<number>
+  deleteTag: (id: number) => Promise<void>
+  updateContext: (id: number, data: { name: string }) => Promise<void>
+  mergeContexts: (sourceId: number, targetId: number) => Promise<number>
+  deleteContext: (id: number) => Promise<void>
+  getAppPrefs: () => Promise<Json>
+  setCaptureShortcut: (accelerator: string) => Promise<Json>
+  mcpGetStatus: () => Promise<Json>
+  mcpSetEnabled: (enabled: boolean) => Promise<Json>
+  mcpRegenerateToken: () => Promise<Json>
 }

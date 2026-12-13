@@ -55,6 +55,7 @@ Achados que os testes e2e e de UI acharam depois da análise (`analise/`). Descr
 | A11Y-33 | Tarefa da Fila e workflow da Entrada sem `href`, fora do Tab | #1262 | #344 |
 | Relógio do modo código | O sandbox do modo código media a fatia de CPU com `Date.now()` (relógio de parede): sob carga, script legítimo era cortado como "CPU esgotada". Agora mede com `process.threadCpuUsage()` no worker e `worker.cpuUsage()` no main | #1266 | #346 |
 | E2E-APP-07 | O teste esperava o aviso "prazo hoje" a qualquer hora, mas ele só sai a partir das 9h (`DAY_NOTICE_HOUR`); no CI (UTC) falhava entre 21h e 6h de Brasília. O teste passou a seguir a regra | #1265 | #354 |
+| Aviso do timer flutuante | O aviso de janela que caiu e não voltou dizia "O timer flutuante parou e não foi recarregada". Agora é "A janela do timer flutuante…" (`rendererGuard.test.ts`) | #1265 | este PR |
 
 **CORE-20 (paridade IPC × MCP), o que ainda falta no código.** `task:scheduleForDate` já chama
 `autoSyncTask`. Seguem sem o efeito que o MCP tem: `project:delete` (não ressincroniza as tasks que

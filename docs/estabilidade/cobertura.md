@@ -76,3 +76,38 @@ Linhas sem cobertura, as 4 maiores de cada área.
 | A Servidor MCP            | `mcp/tools/structure.ts` 42% (162), `mcp/codeMode/worker.ts` 0% (93), `mcp-bridge/index.ts` 0% (80), `mcp/tools/planning.ts` 6% (78)              |
 | M Cadernos e export       | `mcp/tools/notebooks.ts` 49% (64), `main/localExport.ts` 0% (50), `main/notebookIpc.ts` 41% (36), `main/notebookExport.ts` 0% (30)                |
 | B Renderer e preload      | `preload/index.ts` 0% (389), `review/ReviewStepBody.tsx` 1% (203), `calendar/CalendarGrid.tsx` 1% (181), `files/TaskFilesPanel.tsx` 2% (176)      |
+
+## Ciclo do app e Servidor MCP (#1265)
+
+Três trechos de código rodavam nos testes e não entravam na medição:
+
+- **Worker do modo código** (`mcp/codeMode/worker.ts`, 0%). O main lê o bundle e o roda com
+  `new Worker(texto, { eval: true })`: o Node grava a cobertura do worker, mas com a URL
+  `[worker eval]`, que a conversão descartava.
+- **Ponte stdio** (`src/mcp-bridge/index.ts`, 0%). Roda da cópia que o app grava no userData (que o
+  e2e apaga antes da conversão) e o harness a matava com `SIGKILL`, e processo morto por sinal não
+  grava o `NODE_V8_COVERAGE`. Agora `close()` fecha o stdin, como o cliente MCP, e a ponte sai sozinha.
+- **Main na suíte de UI**. O Playwright só coletava a janela; os handlers IPC que as telas chamam
+  ficavam de fora. `ui-tests/app.ts` passa o `NODE_V8_COVERAGE` ao app, e `writeCoverage` converte
+  `out/renderer` e `out/main`.
+
+`scripts/v8-coverage.mjs` liga o script sem URL de `out/` (o `[worker eval]` e a cópia da ponte,
+pelo nome) ao arquivo de `out/` com o mesmo tamanho em caracteres, que é o fim do maior intervalo
+da cobertura do script; sem um único arquivo com esse tamanho, o script fica de fora.
+
+Testes novos: `rendererGuard.test.ts` e `tray.test.ts` (unit, Electron falso), `e2e/mcp-estrutura.test.ts`
+(`manage_structure`, `plan_day`, `agenda`, `weekly_review`, `organize_overview`), `e2e/ponte.test.ts`
+(configuração lida a cada chamada, resposta em voo entregue ao fechar o stdin, app fechado aberto
+pela ponte), `ui-tests/configuracoes-ipc.spec.ts` (atalho da captura, MCP ligar/desligar e token
+regenerado) e, em `paridade-ipc.spec.ts`, renomear, mesclar e excluir tag e contexto pela tela.
+
+| Área                     | Antes  | Depois    | Linhas      |
+| ------------------------ | ------ | --------- | ----------- |
+| C6/A Ciclo do app (main) | 56,8%  | **70,6%** | 706/1000    |
+| A Servidor MCP (demais)  | 63,3%  | **88,8%** | 1237/1393   |
+| Total                    | 63,03% | 66,18%    | 17148/25913 |
+
+Por arquivo: `index.ts` 57% → 69%, `rendererGuard.ts` 24% → 100%, `tray.ts` 75% → 100%,
+`codeMode/worker.ts` 0% → 88%, `mcp-bridge/index.ts` 0% → 99%, `tools/structure.ts` 42% → 81%,
+`tools/planning.ts` 6% → 100%. A coleta do main na UI também
+sobe as áreas do main que as telas exercitam.

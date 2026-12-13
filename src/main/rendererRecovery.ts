@@ -20,7 +20,7 @@ export function shouldReloadRenderer(
 
 const WINDOW_NAMES: Record<string, string> = {
   principal: 'A janela principal',
-  float: 'O timer flutuante',
+  float: 'A janela do timer flutuante',
   captura: 'A captura rápida'
 }
 

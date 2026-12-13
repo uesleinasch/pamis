@@ -104,7 +104,7 @@ export function e2eApp(options: E2eOptions = {}): {
   query: (statement: string, params?: unknown[], db?: string) => Json[]
   spawnRaw: (args?: string[]) => RawApp
   secondInstance: (args: string[], timeoutMs?: number) => Promise<number | null>
-  bridge: () => Bridge
+  bridge: (env?: Record<string, string>) => Bridge
   backupScript: (args: string[], input?: string) => { status: number; output: string }
   codeMode: (method: string, params: Json) => Promise<Json>
   classic: (method: string, params: Json) => Promise<Json>
@@ -295,9 +295,8 @@ export function e2eApp(options: E2eOptions = {}): {
       clearTimeout(timer)
       return code
     },
-    bridge() {
-      const env = appEnv()
-      env.ELECTRON_RUN_AS_NODE = '1'
+    bridge(extraEnv = {}) {
+      const env = { ...appEnv(), ...extraEnv, ELECTRON_RUN_AS_NODE: '1' }
       const proc = spawn(ELECTRON, [join(userData, 'mcp-bridge.js')], {
         env,
         stdio: ['pipe', 'pipe', 'pipe']
