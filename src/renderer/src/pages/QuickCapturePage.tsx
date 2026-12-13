@@ -151,7 +151,7 @@ export function QuickCapturePage(): React.JSX.Element {
                 }}
               >
                 <PencilLine
-                  size={14}
+                  size={token.fontSizeSM}
                   strokeWidth={1.75}
                   color={token.colorTextTertiary}
                   style={{ flexShrink: 0 }}

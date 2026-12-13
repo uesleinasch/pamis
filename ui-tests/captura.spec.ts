@@ -78,7 +78,10 @@ test.describe('captura rápida: rascunho', () => {
   test('Esc fecha e guarda o rascunho', async () => {
     let page = await openCapture(pamis)
     await page.getByRole('textbox', { name: FIELD }).fill('Ligar para o contador')
-    await page.keyboard.press('Escape')
+    const closed = page.waitForEvent('close')
+    // A janela fecha no keydown e o keyup do press não tem mais para onde ir.
+    await page.keyboard.down('Escape').catch(() => undefined)
+    await closed
     await until('a captura fechada', async () => !(await captureOpen(pamis)))
 
     page = await openCapture(pamis)
