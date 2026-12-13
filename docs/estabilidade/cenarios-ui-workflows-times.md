@@ -281,6 +281,16 @@ UI com Playwright". Resumo do que estes cenários supõem:
   horizontal (`document.documentElement.scrollWidth <= clientWidth`).
 - **Prioridade:** P2. **[visual: usuário]**
 
+### UI-WF-94 — Nome do workflow pelo teclado
+
+- **Regra:** doc 18, "Card" (nome é `Typography.Link` com reticências e dica; `Tab` chega nele e
+  `Enter` abre).
+- **Dados:** S-WF-ECO.
+- **Passos:** em Cards e em Tabela, levar o foco ao link "Eco"; `Enter`.
+- **Espera:** a dica com o nome inteiro abre no foco, nas duas visões; `Enter` abre
+  `/workflows/<id>`. O anel de foco inteiro, sem corte, é conferido pelo usuário.
+- **Prioridade:** P1. **[visual: usuário]**
+
 ## Modal Rodar
 
 ### UI-WF-20 — Rodar pela central abre a execução
@@ -1359,6 +1369,16 @@ UI com Playwright". Resumo do que estes cenários supõem:
   com ação de recuperar e as outras seguem funcionando; `?member=` abre o Organograma com o
   Engenheiro selecionado e o painel dele aberto.
 - **Prioridade:** P1.
+
+### UI-TIME-25 — Nome do card pelo teclado
+
+- **Regra:** doc 19, "Card" (nome é `Typography.Link` com reticências e dica; `Tab` chega nele e
+  `Enter` abre).
+- **Dados:** time com nome longo.
+- **Passos:** levar o foco ao link do nome no card; `Enter`.
+- **Espera:** a dica com o nome inteiro abre no foco; `Enter` abre `/teams/<id>`. O anel de foco
+  inteiro, sem corte, é conferido pelo usuário.
+- **Prioridade:** P1. **[visual: usuário]**
 
 ## Feed
 

@@ -206,7 +206,7 @@ function NameLink({
 }): React.JSX.Element {
   const { token } = theme.useToken()
   return (
-    <Tooltip title={workflow.name}>
+    <Tooltip title={workflow.name} trigger={['hover', 'focus']}>
       <Typography.Link
         href={`#/workflows/${workflow.id}`}
         ellipsis

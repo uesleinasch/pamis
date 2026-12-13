@@ -531,6 +531,20 @@ test.describe('lista, organograma e configuração', () => {
     await expect(page.getByRole('link', { name: 'Ver a 1 tarefa do time' })).toBeVisible()
   })
 
+  test('UI-TIME-25 nome do card pelo teclado: dica com o nome e Enter abre o time', async () => {
+    const { page } = pamis
+    const name = 'Squad do Teclado com Nome Bem Comprido'
+    const team = (
+      await pamis.mcp('manage_teams', { entity: 'team', action: 'create', fields: { name } })
+    ).id as number
+    await pamis.goto('/teams', 'Times')
+    const link = page.getByRole('link', { name, exact: true })
+    await link.focus()
+    await expect(page.getByRole('tooltip').filter({ hasText: name })).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`#/teams/${team}$`))
+  })
+
   test('UI-TIME-04 Reporta a não oferece quem está abaixo e o líder único fica no topo', async () => {
     const { page } = pamis
     const t = await seedTeam(pamis, agent, 'Squad Ciclo')

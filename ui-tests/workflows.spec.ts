@@ -409,6 +409,19 @@ test.describe('central com workflows', () => {
     await expect(page.getByRole('table')).toBeVisible()
   })
 
+  test('UI-WF-94 nome do workflow pelo teclado: dica com o nome e Enter abre o editor', async () => {
+    const { page } = pamis
+    await openCentral(pamis)
+    const view = page.getByRole('radiogroup', { name: 'Visualização' })
+    for (const mode of ['Cards', 'Tabela']) {
+      await view.getByText(mode, { exact: true }).click()
+      await page.getByRole('link', { name: 'Eco', exact: true }).focus()
+      await expect(page.getByRole('tooltip').filter({ hasText: /^Eco$/ })).toBeVisible()
+    }
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`#/workflows/${ids.eco}$`))
+  })
+
   test('[A11Y-11] opções do filtro Time têm o nome do time', async () => {
     const { page } = pamis
     await openCentral(pamis)

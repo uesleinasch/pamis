@@ -45,7 +45,7 @@ function NameLink({
 }): React.JSX.Element {
   const { token } = theme.useToken()
   return (
-    <Tooltip title={team.name}>
+    <Tooltip title={team.name} trigger={['hover', 'focus']}>
       <Typography.Link
         href={`#/teams/${team.id}`}
         ellipsis
