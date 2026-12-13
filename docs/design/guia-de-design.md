@@ -1027,8 +1027,8 @@ as ações para resolver ali mesmo (E5).
     Horizontes.
 - **Fechar a revisão:** resumo (Inbox no começo → agora, coletados, processados, projetos com
   próxima ação nova, cobranças, tarefas tiradas das listas), duração e os passos sem marcar.
-  Dá para concluir com passos pulados: a confirmação diz que eles ficam registrados como pulados
-  ("uma revisão parcial vale mais que nenhuma"). O histórico guarda passos feitos e pulados.
+  Dá para concluir com passos sem marcar: só passo pendente pede confirmação, que diz que ele fica
+  registrado como pulado ("uma revisão parcial vale mais que nenhuma"). O histórico guarda passos feitos e pulados.
 - **Retomar:** a revisão em andamento fica no banco. Sair da tela ("Abrir a tela" ou a sidebar) e
   voltar cai de novo no passo em que estava. Pausada, ou ao abrir o app de novo, a entrada mostra um
   `Alert` "Revisão em andamento · N de 10 · próximo: …" com "Retomar" (primário) e "Descartar"
