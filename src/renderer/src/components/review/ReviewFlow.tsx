@@ -64,6 +64,7 @@ import {
   stepNumber,
   summaryRows,
   systemRows,
+  notDoneSteps,
   unmarkedSteps,
   unmarkedText,
   type ReviewView,
@@ -241,6 +242,7 @@ export function ReviewFlow({
   }
 
   const unmarked = unmarkedSteps(review)
+  const notDone = notDoneSteps(review)
   const finish = (): void => {
     const save = async (): Promise<void> => {
       savedNotes.current = notes
@@ -348,7 +350,7 @@ export function ReviewFlow({
           ))}
         </div>
       )}
-      {unmarked.length > 0 && <Alert type="info" showIcon title={unmarkedText(unmarked)} />}
+      {notDone.length > 0 && <Alert type="info" showIcon title={unmarkedText(notDone)} />}
       <Typography.Text type="secondary">Duração: {elapsed} min.</Typography.Text>
     </Flex>
   )

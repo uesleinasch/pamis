@@ -111,3 +111,21 @@ Por arquivo: `index.ts` 57% → 69%, `rendererGuard.ts` 24% → 100%, `tray.ts` 
 `codeMode/worker.ts` 0% → 88%, `mcp-bridge/index.ts` 0% → 99%, `tools/structure.ts` 42% → 81%,
 `tools/planning.ts` 6% → 100%. A coleta do main na UI também
 sobe as áreas do main que as telas exercitam.
+
+## Revisão semanal, Dashboard, Horizontes e Arquivo (#1265)
+
+Specs novos em `ui-tests/`: `revisao-semanal.spec.ts` (os dez passos movendo tarefas de verdade,
+pausar e retomar, descartar, concluir com pendentes), `dashboard.spec.ts` (períodos comparados,
+agrupamentos, mapa de calor, filtro de projeto, falha isolada na seção), `horizontes.spec.ts`
+(filtro por área, criar/editar/mover/excluir meta, concluir e reabrir, excluir área) e
+`arquivo.spec.ts` (resumo, filtros no SQL, desarquivar com desfazer, excluir de vez, limpar por
+corte). Sessões de tempo em datas passadas vêm de `ui-tests/sessoes.ts`. O fluxo da revisão achou o
+UI-701 (`epico-correcao.md`).
+
+| Área                 | Antes | Depois    | Linhas    |
+| -------------------- | ----- | --------- | --------- |
+| B Renderer e preload | 38,2% | **48,2%** | 4324/8968 |
+
+Medido com unit + UI (o resto da suíte como "antes"). Por arquivo: `ReviewStepBody.tsx` 1% → 94%,
+`ReviewFlow.tsx` 3% → 80%, `HorizonsPage.tsx` 1% → 80%, `ArchivePage.tsx` 3% → 88%,
+`DashboardPeriod.tsx` 3% → 76%, `WeeklyReviewPage.tsx` 3% → 92%.
