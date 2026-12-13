@@ -269,6 +269,35 @@ describe('agentes e skills', () => {
     )
   })
 
+  it('workflow com nó Membro conta para o agente principal do membro', () => {
+    const dev = createAgent(db, { name: 'Dev' })
+    const rev = createAgent(db, { name: 'Revisor' })
+    const team = createTeam(db, { name: 'Core' })
+    const member = createMember(db, {
+      team_id: team.id,
+      role: 'Executor',
+      agent_id: dev.id,
+      support_agents: [{ agent_id: rev.id, when_to_use: 'revisar' }]
+    })
+    const wf = createWorkflow(db, {
+      name: 'Entrega',
+      team_id: team.id,
+      graph: {
+        nodes: [
+          { id: 'm1', type: 'membro', position: { x: 0, y: 0 }, member_id: member.id },
+          { id: 'm2', type: 'membro', position: { x: 1, y: 0 }, member_id: member.id }
+        ],
+        edges: []
+      }
+    })
+
+    const usage = listAgentUsage(db)
+    expect(usage.find((u) => u.agent_id === dev.id)?.workflows).toEqual([
+      { workflow_id: wf.id, workflow_name: 'Entrega' }
+    ])
+    expect(usage.find((u) => u.agent_id === rev.id)?.workflows).toEqual([])
+  })
+
   it('recusa apagar skill usada em nó; vínculo com agente não impede', () => {
     const used = createSkill(db, { name: 'A' })
     const linked = createSkill(db, { name: 'B' })
