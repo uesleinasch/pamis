@@ -256,6 +256,7 @@ em lote depois da W16, da W20 e da W22.
 | Validação visual A05/A07 | Usuário confere painel, cartão, catálogo e log no app rodando, nos dois temas, com nome e "Quando usar" longos | W.77 |
 | Página Agentes e Skills (#1166) | Mockup (#1202) e código: as abas Agentes e Skills saem da central e viram a página `/catalog` (`?tab=skills`) no grupo Automação (`Bot`), com o seletor de time no cabeçalho, busca, origem, Procurar no Claude Code, Novo agente/Nova skill e o vazio com Limpar filtros; agente e skill em `/catalog/agents/:id` e `/catalog/skills/:id` (as rotas antigas redirecionam, `catalogRoute`/`catalogTabRoute`), Voltar para a página; a central fica com Workflows e Execuções e ganha o atalho Agentes e Skills; conferir no app | W.82–W.85 |
 | Rodar só navega (#1268) | Rodar que abre a página da execução não mostra mensagem (só a que entra na fila avisa); o chip de Estado da aba Execuções abre a execução, agora também no protótipo. | W.88, W.89 |
+| Auto mode da execução (#1278) | Switch Auto mode no cabeçalho da execução ativa: aprova os pedidos de permissão e responde Sim às confirmações da execução e das sub-execuções; comando destrutivo e pergunta de texto esperam. Regra na dica, aberta também pelo foco; no protótipo `#execucao`. | W.90, W.91 |
 
 O protótipo diz `/teams` e as notas da W17 dizem `/times`; vale o protótipo (o guia fixa
 `/teams`), e o item W.24 aceita as duas.
