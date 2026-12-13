@@ -129,3 +129,37 @@ UI-701 (`epico-correcao.md`).
 Medido com unit + UI (o resto da suíte como "antes"). Por arquivo: `ReviewStepBody.tsx` 1% → 94%,
 `ReviewFlow.tsx` 3% → 80%, `HorizonsPage.tsx` 1% → 80%, `ArchivePage.tsx` 3% → 88%,
 `DashboardPeriod.tsx` 3% → 76%, `WeeklyReviewPage.tsx` 3% → 92%.
+
+## Integrações Notion/Jira e Cadernos (#1265)
+
+Testes novos, cada um sobre uma regra do app:
+
+- `notionBlocks.test.ts`: marcas e listas do editor atual e as notas antigas do Editor.js viram
+  blocos do Notion; nota ilegível manda corpo vazio sem quebrar o sync.
+- `e2e/cadernos-notion.test.ts` (Notion falso, `PAMIS_E2E_NOTION_URL`): a raiz antiga "Cadernos
+  TickTask" é renomeada no lugar; duas páginas numa seção nova criam a seção uma vez (fila única com
+  debounce); reescrever o corpo preserva o bloco `child_page`; mover de seção arquiva e recria com a
+  subpágina; o desenho sobe como imagem; apagar página ou seção e substituir as notas pedem
+  `confirm_token`, e `mode=section` troca só a seção.
+- `e2e/jira.test.ts` (Jira falso): board e JQL na mesma importação sem duplicar (upsert por
+  `jira_key`); transição pede confirmação, muda só `jira_status` e não reaproveita o token; sessão
+  editada ou apagada atualiza ou apaga o worklog (sessão curta apaga e limpa o vínculo).
+- `ui-tests/jira.spec.ts`: Configurações → Jira (salvar e testar, board marcado alimenta a
+  importação, trocar o e-mail sem token recusa, desconectar mantém as tasks) e o painel Campos do
+  Jira (editmeta lido, PUT por campo, nome relido, status muda só no Jira).
+- `ui-tests/exportar.spec.ts`: exportar tarefa (frontmatter, imagem e desenho em `assets/`, o
+  `export_task` do MCP reexporta no mesmo arquivo), página e caderno (pasta por seção, subpágina na
+  pasta da mãe, nome repetido com " (2)", imagens num `assets/` comum).
+- `ui-tests/cadernos.spec.ts`: criar, renomear, mover de seção e excluir caderno, seção e páginas
+  pela tela.
+
+| Área                      | Antes  | Depois    | Linhas      |
+| ------------------------- | ------ | --------- | ----------- |
+| A Integrações Notion/Jira | 69,5%  | **87,6%** | 1164/1329   |
+| M Cadernos e export       | 67,2%  | **93,9%** | 443/472     |
+| Total                     | 68,85% | 71,46%    | 18529/25930 |
+
+Por arquivo: `jira.ts` 52% → 79%, `notionNotebooks.ts` 3% → 84%, `notionBlocks.ts` 64% → 98%,
+`localExport.ts` 64% → 100%, `notebookExport.ts` 0% → 100%, `notebookIpc.ts` 41% → 85%,
+`mcp/tools/notebooks.ts` 60% → 91%. O "antes" é a medição das três suítes sobre `a274f13` (#356).
+Achado: A11Y-40 (campos do painel do Jira sem nome acessível), corrigido no #359.
