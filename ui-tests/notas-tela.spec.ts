@@ -24,7 +24,9 @@ const projectId = (name: string): number =>
 async function openNotes(taskId: number): Promise<Locator> {
   await pamis.goto(`/task/${taskId}`, 'Tarefa')
   const editor = pamis.page.getByRole('textbox', { name: 'Notas' })
+  await expect(editor).toHaveAttribute('contenteditable', 'true')
   await editor.click()
+  await expect(editor).toBeFocused()
   await pamis.page.keyboard.press('Control+End')
   return editor
 }
