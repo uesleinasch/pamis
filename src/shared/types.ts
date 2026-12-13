@@ -1326,6 +1326,7 @@ export interface WorkflowRunDetail extends WorkflowRun {
   steps: WorkflowRunStepNode[]
   parent_run_id: number | null
   sub_runs: WorkflowRunSummary[]
+  auto_mode: boolean
 }
 
 export type ClaudeItemSource = 'usuario' | 'projeto' | 'plugin'

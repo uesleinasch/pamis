@@ -67,14 +67,17 @@ import { stepTokens, type StepIdentity } from './mcp/auth'
 import { readMcpConfig } from './mcp/store'
 import { broadcastRefresh, changeTaskStatus } from './mcp/effects'
 import {
+  answerFeed,
   expireDueQuestions,
   expireQuestions,
   getFeedItem,
+  listFeed,
   onFeedAnswered,
   publishFeed,
   tellFeed
 } from './feedService'
-import { sqlTime } from './feedQueries'
+import { FEED_MAX_LIMIT, sqlTime } from './feedQueries'
+import { autoModeAnswer } from '@shared/feed'
 import { waitForAnswer } from './mcp/tools/feed'
 import { isMcpRunning } from './mcp/transport'
 import {
@@ -1306,6 +1309,41 @@ async function advance(
   afterChange(runId, state.status, state.status === 'pausada' ? state.pauseReason : state.error)
   const waitingStep = state.status === 'aguardando' ? state.waiting?.step_id : null
   if (waitingStep != null) deliverPending(waitingStep)
+  if (state.status === 'aguardando' && state.waiting?.kind === 'pergunta') autoAnswerOpen(runId)
+}
+
+const answeredByAutoMode = (
+  runId: number,
+  question: Pick<FeedItem, 'kind' | 'permission_rule'>
+): boolean => autoModeAnswer(question) !== null && wq.runAutoMode(workflowDb(), runId)
+
+/** Com o auto mode da árvore ligado, responde as perguntas abertas dela pelo mesmo caminho do Feed. */
+function autoAnswerOpen(runId: number): void {
+  const db = workflowDb()
+  if (!wq.runAutoMode(db, runId)) return
+  const open = listFeed({
+    run_ids: wq.runTreeIds(db, runId),
+    state: 'aguardando',
+    limit: FEED_MAX_LIMIT
+  })
+  for (const item of open) {
+    const answer = autoModeAnswer(item)
+    if (!answer) continue
+    try {
+      answerFeed(item.id, answer)
+    } catch (err) {
+      console.error('[workflows] auto mode não respondeu a pergunta:', err)
+    }
+  }
+}
+
+export function setAutoMode(runId: number, on: boolean): void {
+  const db = workflowDb()
+  const run = wq.getRun(db, runId)
+  if (!run) throw new Error('Execução não encontrada.')
+  wq.setRunAutoMode(db, runId, on)
+  if (on) autoAnswerOpen(runId)
+  emit({ run_id: runId, status: wq.getRun(db, runId)?.status ?? run.status })
 }
 
 /** Nó Pergunta: grava o passo em aguardando e publica a pergunta no Feed. */
@@ -1323,20 +1361,24 @@ function recordWaiting(ctx: RunContext, state: EngineState): EngineState {
   })
   wq.updateRunStep(db, step.id, { status: 'aguardando' })
   const minutes = node?.deadline_minutes
-  publishFeed({
-    origin: 'workflow',
-    kind: node?.ask === 'texto' ? 'texto' : 'confirmar',
-    ...questionFeedText(w.question ?? ''),
-    expires_at: minutes ? sqlTime(new Date(Date.now() + minutes * 60_000)) : null,
-    workflow_id: ctx.workflow.id,
-    run_id: ctx.run.id,
-    step_id: step.id,
-    node_id: w.node_id,
-    step_label: node?.title?.trim() || 'Pergunta',
-    task_id: ctx.run.task_id ?? null,
-    team_id: ctx.team?.id ?? null,
-    route: runRoute(ctx.run.id)
-  })
+  const kind = node?.ask === 'texto' ? 'texto' : 'confirmar'
+  publishFeed(
+    {
+      origin: 'workflow',
+      kind,
+      ...questionFeedText(w.question ?? ''),
+      expires_at: minutes ? sqlTime(new Date(Date.now() + minutes * 60_000)) : null,
+      workflow_id: ctx.workflow.id,
+      run_id: ctx.run.id,
+      step_id: step.id,
+      node_id: w.node_id,
+      step_label: node?.title?.trim() || 'Pergunta',
+      task_id: ctx.run.task_id ?? null,
+      team_id: ctx.team?.id ?? null,
+      route: runRoute(ctx.run.id)
+    },
+    { silent: answeredByAutoMode(ctx.run.id, { kind, permission_rule: null }) }
+  )
   return { ...state, waiting: { ...w, step_id: step.id } }
 }
 
@@ -1571,19 +1613,26 @@ export async function askFromStep(
   const step = wq.getRunStep(db, caller.stepId)
   const member = ctx.members.find((m) => m.id === caller.memberId)
   const label = stepLabel(ctx, caller)
-  const item = publishFeed({
-    origin: member ? 'time' : 'workflow',
-    ...question,
-    workflow_id: ctx.workflow.id,
-    run_id: ctx.run.id,
-    step_id: caller.stepId,
-    node_id: step?.node_id ?? null,
-    step_label: label,
-    task_id: ctx.run.task_id ?? null,
-    team_id: ctx.team?.id ?? null,
-    member_id: caller.memberId,
-    route: runRoute(ctx.run.id)
+  const silent = answeredByAutoMode(ctx.run.id, {
+    kind: question.kind,
+    permission_rule: question.permission_rule ?? null
   })
+  const item = publishFeed(
+    {
+      origin: member ? 'time' : 'workflow',
+      ...question,
+      workflow_id: ctx.workflow.id,
+      run_id: ctx.run.id,
+      step_id: caller.stepId,
+      node_id: step?.node_id ?? null,
+      step_label: label,
+      task_id: ctx.run.task_id ?? null,
+      team_id: ctx.team?.id ?? null,
+      member_id: caller.memberId,
+      route: runRoute(ctx.run.id)
+    },
+    { silent }
+  )
   if (!item) throw new Error('A pergunta não chegou ao Feed.')
   writeStepNote(
     ctx.run.id,
@@ -1593,6 +1642,7 @@ export async function askFromStep(
   const resumable = holdStepWaiting(ctx, tree, caller.stepId, `feed:${item.id}`)
   const done = waitForChild(tree, caller.stepId, opts, 'Aguardando a resposta no Feed.')
   openAsks.set(item.id, false)
+  autoAnswerOpen(ctx.run.id)
   try {
     const stillLive = (): boolean => live.get(ctx.run.id) === entry && entry.tree === tree
     const answered = await waitForAnswer(

@@ -43,6 +43,7 @@ import {
   resolveClaudeBinary,
   resumeLoop,
   runsDir,
+  setAutoMode,
   sweepQuestionDeadlines,
   workflowGraphError
 } from './workflowRunner'
@@ -62,6 +63,7 @@ import * as wq from './workflowQueries'
 import * as tq from './teamQueries'
 import * as it from './teamIntake'
 import {
+  AUTO_MODE,
   CREATE_AGENT,
   CREATE_MEMBER,
   CREATE_SKILL,
@@ -515,8 +517,13 @@ export function getRunDetail(id: unknown): WorkflowRunDetail {
       found.parent_step_id !== null
         ? (wq.getRunStep(db, found.parent_step_id)?.run_id ?? null)
         : null,
-    sub_runs: wq.listRuns(db, { parent_run_id: found.id })
+    sub_runs: wq.listRuns(db, { parent_run_id: found.id }),
+    auto_mode: wq.runAutoMode(db, found.id)
   }
+}
+
+export function setRunAutoMode(id: unknown, on: unknown): void {
+  setAutoMode(parseInput(ID, id), parseInput(AUTO_MODE, on))
 }
 
 /** O stream-json do passo, como o Claude Code escreveu; null se o log não existe (ou foi podado). */

@@ -8120,6 +8120,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [tab, setTab] = useState('log');
     const [tick, setTick] = useState(0);
     const [extra, setExtra] = useState(2);
+    const [autoMode, setAutoMode] = useState(false);
     const [open, setOpen] = useState({});
     const run0 = WF_RUNS.find(r => r.id === runId) || WF_RUNS.find(r => r.id === 62);
     const notifs = useNotifs();
@@ -8325,6 +8326,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${Tooltip} title="Sessões do Claude Code usadas"><span><${Lu} n="MessagesSquare" /> ${sim.sessions} ${sim.sessions === 1 ? 'sessão' : 'sessões'}</span><//>
         <//>
         <span style=${{ flex: 1 }}></span>
+        ${ACTIVE.includes(run.status) ? html`<${Tooltip} trigger=${['hover', 'focus']} title=${'Aprova os pedidos de permissão e responde Sim às confirmações de ' + (run.origin === 'membro' ? 'a execução de topo e as sub-execuções dela' : 'esta execução') + '. Comando destrutivo e pergunta de texto continuam esperando você.'}>
+            <${Flex} align="center" gap=${6}>
+              <${Switch} id=${'run-auto-' + run.id} size="small" checked=${autoMode} onChange=${on => { setAutoMode(on); message.success(on ? 'Auto mode ligado' : 'Auto mode desligado'); }} />
+              <label htmlFor=${'run-auto-' + run.id} style=${{ whiteSpace: 'nowrap' }}>Auto mode</label>
+            <//>
+          <//>` : null}
         ${ACTIVE.includes(run.status)
           ? html`<${Popconfirm} title=${'Cancelar a execução #' + run.id + '?'} description="O passo em andamento é interrompido. O que já foi feito fica." okText="Cancelar execução" cancelText="Voltar" onConfirm=${() => { setOv({ status: 'cancelada', after: 'encerrar' }); message.info('Execução #' + run.id + ' cancelada'); }}>
               <${Button} icon=${lu('CircleStop')}>Cancelar<//>

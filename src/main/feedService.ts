@@ -32,11 +32,14 @@ function refreshFeed(): void {
 }
 
 /** Grava no Feed e mostra a notificação do sistema se a origem estiver ligada. */
-export function publishFeed(input: PublishFeedInput): FeedItem | null {
+export function publishFeed(
+  input: PublishFeedInput,
+  opts: { silent?: boolean } = {}
+): FeedItem | null {
   const item = fq.publishFeedItem(feedDb(), input)
   if (!item) return null
   refreshFeed()
-  if (getWorkflowPrefs().feedSystemNotices[item.origin]) {
+  if (!opts.silent && getWorkflowPrefs().feedSystemNotices[item.origin]) {
     showSystemNotification(item.title, item.body, item.route ?? undefined)
   }
   return item

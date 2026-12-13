@@ -2962,6 +2962,24 @@
       "guarda": true
     },
     {
+      "id": "W.90",
+      "fase": "W",
+      "titulo": "Execução ativa tem o Switch Auto mode no cabeçalho, com rótulo e a regra na dica aberta também pelo foco (aprova permissões e Confirmar; destrutivo e texto esperam) · #1278",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/pages/WorkflowRunPage.tsx",
+        "padroes": ["setWorkflowRunAutoMode", "Auto mode", "trigger=\\{\\['hover',\\s*'focus'\\]\\}", "aria-describedby"]
+      }
+    },
+    {
+      "id": "W.91",
+      "fase": "W",
+      "titulo": "Switch Auto mode conferido no app, claro e escuro, de 400 px a monitor largo: alinhado com Cancelar, quebra junto sem vazar · #1278",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
       "id": "N.1",
       "fase": "N",
       "titulo": "Header: sino do Feed (Bell) com Badge de não lidos, na cor de Aguardando quando há pergunta, abrindo o painel do Feed · mockup #1162",

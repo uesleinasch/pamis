@@ -26,6 +26,7 @@ vi.mock('../../workflowService', () => ({
   getRunDetail: vi.fn(),
   cancelWorkflowRun: vi.fn(),
   resumeWorkflowRun: vi.fn(),
+  setRunAutoMode: vi.fn(),
   runRoute: (id: number) => `/workflows/runs/${id}`
 }))
 vi.mock('../../workflowRunner', () => ({ runMemberWorkflow: vi.fn() }))
@@ -277,6 +278,17 @@ describe('workflow_runs', () => {
     expect(body(result)).toEqual({ run_id: 1, status: 'cancelada', pause_reason: null })
   })
 
+  it('liga e desliga o auto mode, com on obrigatório', async () => {
+    vi.mocked(service.getRunDetail).mockReturnValue(
+      detail({ status: 'aguardando', auto_mode: true })
+    )
+    const handler = tools().get('workflow_runs')!
+    const result = await handler({ action: 'auto_mode', run_id: 1, on: true })
+    expect(service.setRunAutoMode).toHaveBeenCalledWith(1, true)
+    expect(body(result)).toEqual({ run_id: 1, auto_mode: true, status: 'aguardando' })
+    expect(body(await handler({ action: 'auto_mode', run_id: 1 })).code).toBe('validation')
+  })
+
   it('responde à pausa do laço', async () => {
     vi.mocked(service.getRunDetail).mockReturnValue(detail({ status: 'rodando' }))
     const handler = tools().get('workflow_runs')!
@@ -307,5 +319,7 @@ describe('workflow_runs', () => {
     )
     expect(body(await handler({ action: 'cancel', run_id: 1 })).code).toBe('app_state')
     expect(service.cancelWorkflowRun).not.toHaveBeenCalled()
+    expect(body(await handler({ action: 'auto_mode', run_id: 1, on: true })).code).toBe('app_state')
+    expect(service.setRunAutoMode).not.toHaveBeenCalled()
   })
 })
