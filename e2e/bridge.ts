@@ -59,6 +59,11 @@ export function bridgeClient(proc: ChildProcess): Bridge {
       const frame = await request('tools/list', {})
       return (frame.result.tools as Json[]).map((tool) => tool.name as string)
     },
-    close: () => proc.kill('SIGKILL')
+    // Sai pelo fim do stdin, como o cliente MCP fecha: morta por sinal, a ponte não grava a
+    // cobertura do NODE_V8_COVERAGE.
+    close() {
+      proc.stdin?.end()
+      setTimeout(() => proc.kill('SIGKILL'), 5_000).unref()
+    }
   }
 }

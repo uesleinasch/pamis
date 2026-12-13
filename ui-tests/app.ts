@@ -23,7 +23,7 @@ import {
 import electronPath from 'electron'
 import { freePort } from '../e2e/freePort'
 import { callTool } from '../e2e/mcp.mjs'
-import { saveCoverage, startCoverage } from './coverage'
+import { mainCoverageDir, saveCoverage, startCoverage } from './coverage'
 
 export const ROOT = resolve(__dirname, '..')
 const ELECTRON = electronPath as unknown as string
@@ -145,6 +145,8 @@ export function setupPamis(
     delete env.XDG_CURRENT_DESKTOP
     delete env.ELECTRON_RUN_AS_NODE
     delete env.WAYLAND_DISPLAY
+    const coverage = mainCoverageDir()
+    if (coverage) env.NODE_V8_COVERAGE = coverage
     app = await _electron.launch({
       executablePath: join(dir, 'electron.sh'),
       args: [ROOT, '--no-sandbox'],

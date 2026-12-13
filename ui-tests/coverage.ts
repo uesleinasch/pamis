@@ -28,6 +28,12 @@ export async function saveCoverage(page: Page): Promise<void> {
   )
 }
 
+/** Pasta do NODE_V8_COVERAGE do processo main, convertida junto com a da janela. */
+export function mainCoverageDir(): string | undefined {
+  const dir = target()
+  return dir && raw(dir)
+}
+
 export function resetCoverage(): void {
   const dir = target()
   if (dir) rmSync(dir, { recursive: true, force: true })
@@ -38,6 +44,7 @@ export async function writeCoverage(): Promise<void> {
   if (!dir || !existsSync(raw(dir))) return
   const { convertV8Coverage } = await import('../scripts/v8-coverage.mjs')
   const map = await convertV8Coverage(dir, 'out/renderer')
+  map.merge(await convertV8Coverage(dir, 'out/main'))
   writeFileSync(join(dir, 'coverage-final.json'), JSON.stringify(map.toJSON()))
   rmSync(raw(dir), { recursive: true, force: true })
 }
