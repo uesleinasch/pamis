@@ -53,8 +53,8 @@ Achados que os testes e2e e de UI acharam depois da análise (`analise/`). Descr
 | A11Y-30 | Editor Tiptap sem papel de caixa de texto nem nome | #1262 | #344 |
 | A11Y-32 | Campos do time sem rótulo | #1262 | #344 |
 | A11Y-33 | Tarefa da Fila e workflow da Entrada sem `href`, fora do Tab | #1262 | #344 |
-| UI-401 | Modo foco: com o cursor nas notas, Esc não saía (o ProseMirror faz `preventDefault` em todo Esc e o `FocusOverlay` o tomava como consumido); o menu `@`/`/` aberto agora é lido na captura | #1265 | a abrir |
-| UI-402 | Ao sair do modo foco o teclado não voltava ao botão Modo foco: o `FocusOverlay` guardava o `body` (o botão já tinha saído da tela) como quem abriu | #1265 | a abrir |
+| UI-401 | Modo foco: com o cursor nas notas, Esc não saía (o ProseMirror faz `preventDefault` em todo Esc e o `FocusOverlay` o tomava como consumido); o menu `@`/`/` aberto agora é lido na captura | #1265 | #356 |
+| UI-402 | Ao sair do modo foco o teclado não voltava ao botão Modo foco: o `FocusOverlay` guardava o `body` (o botão já tinha saído da tela) como quem abriu | #1265 | #356 |
 | Relógio do modo código | O sandbox do modo código media a fatia de CPU com `Date.now()` (relógio de parede): sob carga, script legítimo era cortado como "CPU esgotada". Agora mede com `process.threadCpuUsage()` no worker e `worker.cpuUsage()` no main | #1266 | #346 |
 | E2E-APP-07 | O teste esperava o aviso "prazo hoje" a qualquer hora, mas ele só sai a partir das 9h (`DAY_NOTICE_HOUR`); no CI (UTC) falhava entre 21h e 6h de Brasília. O teste passou a seguir a regra | #1265 | #354 |
 
