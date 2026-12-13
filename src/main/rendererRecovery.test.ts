@@ -40,6 +40,8 @@ describe('recuperação do renderer', () => {
     expect(crashed?.title).toMatch(/^A janela principal parou/)
     expect(crashed?.body).toContain(`${MAX_RELOADS_IN_WINDOW + 1} vezes`)
     expect(rendererGaveUpNotice('float', 'launch-failed')?.body).toContain('launch-failed')
-    expect(rendererGaveUpNotice('float', 'crashed')?.title).toMatch(/^O timer flutuante/)
+    expect(rendererGaveUpNotice('float', 'crashed')?.title).toBe(
+      'A janela do timer flutuante parou e não foi recarregada'
+    )
   })
 })
