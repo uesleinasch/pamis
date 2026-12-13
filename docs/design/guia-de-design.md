@@ -1125,7 +1125,7 @@ janela não tem sobra em volta do cartão para desenhá-la; a borda separa do qu
   Inbox" e o texto em cinza (`role="status"`), e fecha sozinha em 1,2 s. Erro mantém o texto no
   campo e troca as teclas do rodapé por "Não foi possível capturar. Tente de novo." em `error`
   (`role="alert"`), sem mudar a altura. Perder o foco ou `Esc` fecha. Cria só o nome, no Inbox.
-  **Rascunho** (mockup #1268, aguardando aprovação): fechar sem capturar (perder o foco, `Esc` ou o
+  **Rascunho** (mockup #1268, aprovado): fechar sem capturar (perder o foco, `Esc` ou o
   app fechar) guarda o texto; ao reabrir, ele volta no campo com o cursor no fim, e o rodapé troca
   as teclas por `PencilLine` + "Rascunho guardado" (`role="status"` só no texto) e o link
   "Descartar" (alvo de 24px), sem mudar a altura. Capturar ou Descartar apagam o rascunho; campo vazio não guarda nada. O texto não some

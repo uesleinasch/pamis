@@ -193,7 +193,7 @@ Sem mudança visível nas telas atuais, exceto a fonte.
 | ------------------------------------- | ------- | ----- |
 | F8-a Timer flutuante e captura rápida | Redesenho no tema (guia §8 "Janelas auxiliares", protótipo `#janelas`), claro/escuro e densidade da janela principal, sem cor fixa. Captura: cartão com "Capturar para o Inbox", `Input` grande, `Kbd` Enter/Esc, "Capturar"; confirmação "Capturado no Inbox" que fecha em 1,2 s e erro que mantém o texto. Timer: linhas com `LiveDot`, nome que abre a tarefa na janela principal, tempo mono, "Pausar", fundo de time leak; rodapé "N em andamento", "Pausar todos", "Abrir Pamis". Geometrias atuais (captura 400×140, timer 300px), sem sombra. Backend leve: o `float:update` passa a levar a categoria da tarefa (para o nível de time leak) e um IPC novo `float:openTask` mostra a janela principal na tarefa. | F8.1, F8.3, F8.4, F8.5 |
 | F8-b Conferir                         | Usuário confere as duas janelas. | F8.2 |
-| F8-c Rascunho da captura rápida (#1268) | Mockup primeiro (estado Rascunho em `#janelas`); o código só começa depois do "aprovado". Perder o foco, `Esc` ou o app fechar guardam o texto; ao reabrir ele volta no campo e "Rascunho guardado · Descartar" (`PencilLine`) ocupa o lugar das teclas, sem mudar a altura. Capturar ou Descartar apagam. | F8.6, F8.7 |
+| F8-c Rascunho da captura rápida (#1268) | Mockup aprovado (estado Rascunho em `#janelas`) e código: rascunho no `localStorage` (`pamis:quickCaptureDraft`). Perder o foco, `Esc` ou o app fechar guardam o texto; ao reabrir ele volta no campo e "Rascunho guardado · Descartar" (`PencilLine`) ocupa o lugar das teclas, sem mudar a altura. Capturar ou Descartar apagam. | F8.6, F8.7 |
 
 ## F9 — Limpeza do legado
 

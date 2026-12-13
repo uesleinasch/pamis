@@ -10,6 +10,7 @@ import {
   dialog,
   nativeTheme,
   protocol,
+  session,
   type IpcMainInvokeEvent
 } from 'electron'
 import { copyFileSync, existsSync } from 'fs'
@@ -745,6 +746,7 @@ function createQuickCaptureWindow(): void {
 
   quickCaptureWindow.on('closed', () => {
     quickCaptureWindow = null
+    session.defaultSession.flushStorageData()
   })
 }
 
