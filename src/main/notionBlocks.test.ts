@@ -4,7 +4,9 @@ import {
   inlineNodesToRichText,
   notesToNotionBlocks,
   collectImageAssetIds,
-  plainTextToRichText
+  plainTextToRichText,
+  editorJsToNotionBlocks,
+  htmlToRichText
 } from './notionBlocks'
 
 const doc = (content: unknown[]): string => JSON.stringify({ type: 'doc', content })
@@ -178,5 +180,120 @@ describe('plainTextToRichText', () => {
 
   it('para em 100 pedaços, o máximo do Notion por propriedade', () => {
     expect(plainTextToRichText('z'.repeat(2000 * 101))).toHaveLength(100)
+  })
+})
+
+const texts = (block: { [key: string]: unknown }): string =>
+  ((block[block.type as string] as { rich_text: { text: { content: string } }[] }).rich_text ?? [])
+    .map((t) => t.text.content)
+    .join('')
+
+describe('marcas e listas do editor atual', () => {
+  it('sublinhado, riscado, código, quebra de linha e link vazio viram anotações do Notion', () => {
+    const rt = inlineNodesToRichText([
+      { type: 'text', text: 'u', marks: [{ type: 'underline' }, { type: 'strike' }] },
+      { type: 'hardBreak' },
+      { type: 'text', text: 'c', marks: [{ type: 'code' }, { type: 'link', attrs: { href: '' } }] }
+    ])
+    expect(rt.map((r) => r.text.content)).toEqual(['u', '\n', 'c'])
+    expect(rt[0].annotations).toMatchObject({ underline: true, strikethrough: true })
+    expect(rt[2].annotations.code).toBe(true)
+    expect(rt[2].text.link).toBeNull()
+  })
+
+  it('cada item de lista com marcadores ou numerada vira um bloco, pelo primeiro parágrafo', () => {
+    const item = (text: string): unknown => ({
+      type: 'listItem',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text }] }]
+    })
+    const blocks = prosemirrorToNotionBlocks(
+      doc([
+        { type: 'bulletList', content: [item('leite'), item('pão')] },
+        { type: 'orderedList', content: [item('abrir'), item('fechar')] }
+      ])
+    )
+    expect(blocks.map((b) => [b.type, texts(b)])).toEqual([
+      ['bulleted_list_item', 'leite'],
+      ['bulleted_list_item', 'pão'],
+      ['numbered_list_item', 'abrir'],
+      ['numbered_list_item', 'fechar']
+    ])
+  })
+
+  it('notas ilegíveis ou de formato desconhecido mandam corpo vazio, sem quebrar o sync', () => {
+    expect(prosemirrorToNotionBlocks('{não é json')).toEqual([])
+    expect(collectImageAssetIds('{não é json')).toEqual([])
+    expect(notesToNotionBlocks(JSON.stringify({ outro: 'formato' }))).toEqual([])
+    expect(notesToNotionBlocks('{não é json')).toEqual([])
+    expect(editorJsToNotionBlocks('{não é json')).toEqual([])
+  })
+})
+
+describe('notas antigas do Editor.js', () => {
+  it('HTML inline vira anotações, links, quebras e entidades decodificadas', () => {
+    const rt = htmlToRichText(
+      '<b>forte <i>e itálico</i></b> <u>sub</u> <s>risco</s> <code>x()</code> <mark>alto</mark>' +
+        '<br><a href="https://ex.com">link</a> &lt;tag&gt; &amp; &quot;aspas&quot; <span>solto</span>'
+    )
+    const by = (text: string): (typeof rt)[number] => rt.find((r) => r.text.content === text)!
+    expect(by('forte ').annotations.bold).toBe(true)
+    expect(by('e itálico').annotations).toMatchObject({ bold: true, italic: true })
+    expect(by('sub').annotations.underline).toBe(true)
+    expect(by('risco').annotations.strikethrough).toBe(true)
+    expect(by('x()').annotations.code).toBe(true)
+    expect(by('alto').annotations.color).toBe('yellow_background')
+    expect(by('link').text.link).toEqual({ url: 'https://ex.com' })
+    expect(rt.map((r) => r.text.content).join('')).toBe(
+      'forte e itálico sub risco x() alto\nlink <tag> & "aspas" solto'
+    )
+    expect(htmlToRichText('')).toEqual([])
+  })
+
+  it('blocos viram cabeçalhos, listas, tarefas, citação, código e divisória', () => {
+    const blocks = editorJsToNotionBlocks(
+      JSON.stringify({
+        blocks: [
+          { type: 'header', data: { text: 'Título', level: 1 } },
+          { type: 'header', data: { text: 'Seção' } },
+          { type: 'header', data: { text: 'Detalhe', level: 4 } },
+          { type: 'list', data: { style: 'ordered', items: ['um', { content: 'dois' }] } },
+          { type: 'list', data: { style: 'unordered', items: [{ text: 'solto' }] } },
+          {
+            type: 'list',
+            data: {
+              style: 'checklist',
+              items: [{ content: 'feito', meta: { checked: true } }, 'antigo']
+            }
+          },
+          { type: 'checklist', data: { items: [{ text: 'velho', checked: true }, {}] } },
+          { type: 'quote', data: { text: 'citação' } },
+          { type: 'code', data: { code: 'a'.repeat(2500) } },
+          { type: 'delimiter', data: {} },
+          { type: 'embed', data: { url: 'x' } }
+        ]
+      })
+    )
+    expect(blocks.map((b) => b.type)).toEqual([
+      'heading_1',
+      'heading_2',
+      'heading_3',
+      'numbered_list_item',
+      'numbered_list_item',
+      'bulleted_list_item',
+      'to_do',
+      'to_do',
+      'to_do',
+      'to_do',
+      'quote',
+      'code',
+      'divider'
+    ])
+    expect(blocks.slice(3, 6).map(texts)).toEqual(['um', 'dois', 'solto'])
+    const checked = blocks
+      .filter((b) => b.type === 'to_do')
+      .map((b) => (b.to_do as { checked: boolean }).checked)
+    expect(checked).toEqual([true, false, true, false])
+    expect(texts(blocks[11])).toHaveLength(2000)
+    expect(editorJsToNotionBlocks(null)).toEqual([])
   })
 })

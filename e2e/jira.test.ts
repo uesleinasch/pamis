@@ -11,6 +11,9 @@ interface FakeIssue {
   hierarchyLevel: number
   parent?: string
   description: string
+  /** Só no board 42 (a consulta JQL não acha). */
+  boardOnly?: boolean
+  onBoard?: boolean
 }
 const issues = new Map<string, FakeIssue>()
 let worklogDelayMs = 0
@@ -32,6 +35,11 @@ const story = (summary: string, description = '', parent?: string): FakeIssue =>
   parent,
   description
 })
+
+const TRANSITIONS = [
+  { id: '21', to: { name: 'In Progress', statusCategory: { key: 'indeterminate' } } },
+  { id: '31', to: { name: 'Done', statusCategory: { key: 'done' } } }
+]
 
 function rawIssue(key: string): Json {
   const issue = issues.get(key)!
@@ -71,7 +79,23 @@ function handleJira(req: Recorded): Reply {
         }
       }
     }
-    return { body: { issues: [...issues.keys()].map(rawIssue) } }
+    const found = [...issues].filter(([, issue]) => !issue.boardOnly).map(([key]) => key)
+    return { body: { issues: found.map(rawIssue) } }
+  }
+  if (path === '/rest/agile/1.0/board/42/issue') {
+    const onBoard = [...issues].filter(([, i]) => i.boardOnly || i.onBoard).map(([key]) => key)
+    return { body: { total: onBoard.length, issues: onBoard.map(rawIssue) } }
+  }
+  const transitions = /^\/rest\/api\/3\/issue\/([^/]+)\/transitions$/.exec(path)
+  if (transitions) {
+    const issue = issues.get(decodeURIComponent(transitions[1]))
+    if (req.method === 'POST' && issue) {
+      const to = TRANSITIONS.find((t) => t.id === req.body?.transition?.id)
+      if (!to) return { status: 400, body: { errorMessages: ['transição inválida'] } }
+      Object.assign(issue, { status: to.to.name, category: to.to.statusCategory.key })
+      return { status: 204 }
+    }
+    return { body: { transitions: TRANSITIONS } }
   }
   const worklog = /^\/rest\/api\/3\/issue\/([^/]+)\/worklog(\/[^/]+)?$/.exec(path)
   if (worklog) {
@@ -108,6 +132,7 @@ const app = e2eApp({
       email: 'e2e@example.com',
       apiToken: 'token-e2e',
       tokenEncrypted: false,
+      boardIds: [42],
       jqlQueries: ['project = CONN'],
       worklogSince: '2020-01-01T00:00:00.000Z'
     }
@@ -309,5 +334,105 @@ describe('Integrações: Jira (servidor falso)', () => {
       "SELECT id FROM feed_items WHERE origin = 'integracao' AND (title LIKE '%CONN-600%' OR body LIKE '%CONN-600%')"
     )
     expect(warnings.length).toBeGreaterThanOrEqual(1)
+  })
+  it('E2E-INT-16 board e consulta JQL na mesma importação, sem duplicar a issue dos dois', async () => {
+    issues.set('CONN-700', { ...story('Só no board'), boardOnly: true })
+    issues.set('CONN-701', { ...story('No board e na JQL'), onBoard: true })
+    await importNow()
+
+    expect(jira.requests.some((r) => r.path.startsWith('/rest/agile/1.0/board/42/issue'))).toBe(
+      true
+    )
+    expect(
+      query(
+        "SELECT jira_key, COUNT(*) AS n FROM tasks WHERE jira_key IN ('CONN-700','CONN-701') GROUP BY jira_key"
+      )
+    ).toEqual([
+      { jira_key: 'CONN-700', n: 1 },
+      { jira_key: 'CONN-701', n: 1 }
+    ])
+  })
+
+  it('E2E-INT-17 transição pede confirmação, muda só o status do Jira e não reaproveita o token', async () => {
+    issues.set('CONN-800', story('Publicar release'))
+    await importNow()
+    const id = taskOf('CONN-800').id
+    const localStatus = taskOf('CONN-800').status
+    const posts = (): Recorded[] =>
+      jira.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/CONN-800/transitions'))
+
+    const listed = await mcp('integrations', { action: 'jira_transitions', task_id: id })
+    expect(listed.transitions.map((t: Json) => t.name)).toEqual(['In Progress', 'Done'])
+
+    const args = { action: 'jira_transition', task_id: id, transition_id: '31' }
+    const ask = await call('integrations', args)
+    expect(ask.body).toMatchObject({ code: 'needs_confirmation', jira_status: 'To Do' })
+    expect(posts()).toEqual([])
+
+    const done = await mcp('integrations', { ...args, confirm_token: ask.body.confirm_token })
+    expect(done.jira_status).toBe('Done')
+    expect(posts().map((r) => r.body?.transition?.id)).toEqual(['31'])
+    expect(taskOf('CONN-800')).toMatchObject({ jira_status: 'Done', status: localStatus })
+
+    const again = await call('integrations', { ...args, confirm_token: ask.body.confirm_token })
+    expect(again.isError).toBe(true)
+    expect(posts()).toHaveLength(1)
+  })
+
+  it('E2E-INT-18 sessão editada ou apagada leva o worklog junto', async () => {
+    issues.set('CONN-900', story('Revisar logs'))
+    await importNow()
+    const id = taskOf('CONN-900').id
+    const worklogOf = (minutes: number): Promise<Json> =>
+      until(`o worklog da sessão de ${minutes} min`, async () =>
+        query(
+          'SELECT id, jira_worklog_id FROM time_entries WHERE task_id = ? AND duration_seconds = ? AND jira_worklog_id IS NOT NULL',
+          [id, minutes * 60]
+        ).at(0)
+      )
+    const sent = (method: string, worklogId: string): Recorded[] =>
+      jira.requests.filter(
+        (r) =>
+          r.method === method &&
+          r.path.split('?')[0] === `/rest/api/3/issue/CONN-900/worklog/${worklogId}`
+      )
+    const end = Date.now() - 3_600_000
+    const span = (seconds: number): Json => ({
+      start: new Date(end - seconds * 1000).toISOString(),
+      end: new Date(end).toISOString()
+    })
+
+    await mcp('timer', { action: 'add_manual_time', task_id: id, minutes: 30 })
+    const first = await worklogOf(30)
+    await mcp('time_entries', { action: 'update', entry_id: first.id, ...span(45 * 60) })
+    await until('o PUT do worklog editado', async () => sent('PUT', first.jira_worklog_id).length)
+    expect(sent('PUT', first.jira_worklog_id)[0].body?.timeSpentSeconds).toBe(2700)
+
+    await mcp('time_entries', { action: 'update', entry_id: first.id, ...span(30) })
+    await until(
+      'o DELETE do worklog curto',
+      async () => sent('DELETE', first.jira_worklog_id).length
+    )
+    await until(
+      'o vínculo do worklog limpo',
+      async () =>
+        query('SELECT jira_worklog_id FROM time_entries WHERE id = ?', [first.id])[0]
+          .jira_worklog_id === null
+    )
+
+    await mcp('timer', { action: 'add_manual_time', task_id: id, minutes: 12 })
+    const second = await worklogOf(12)
+    const ask = await call('time_entries', { action: 'delete', entry_id: second.id })
+    expect(ask.body.code).toBe('needs_confirmation')
+    expect(sent('DELETE', second.jira_worklog_id)).toEqual([])
+    await mcp('time_entries', {
+      action: 'delete',
+      entry_id: second.id,
+      confirm_token: ask.body.confirm_token
+    })
+    await until(
+      'o DELETE do worklog apagado',
+      async () => sent('DELETE', second.jira_worklog_id).length
+    )
   })
 })

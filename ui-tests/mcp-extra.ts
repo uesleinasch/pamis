@@ -102,11 +102,13 @@ export async function killApp(userData: string): Promise<void> {
 export interface PreloadApi {
   saveDrawing: (id: number, drawing: string | null, preview: Uint8Array | null) => Promise<void>
   saveNoteImage: (
-    owner: { kind: 'task'; id: number },
+    owner: { kind: 'task' | 'page'; id: number },
     bytes: Uint8Array,
     filename: string,
     mime: string
   ) => Promise<{ assetId: string; src: string }>
+  updateTaskNotes: (id: number, notes: string | null) => Promise<void>
+  savePageNotes: (id: number, notes: string | null) => Promise<void>
   deleteTask: (id: number) => Promise<void>
   bulkDeleteTasks: (ids: number[]) => Promise<void>
   deleteProject: (id: number) => Promise<void>
