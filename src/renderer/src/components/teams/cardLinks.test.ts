@@ -90,6 +90,7 @@ describe('nome dos cartões como link de teclado', () => {
         workflows: [workflow],
         teams: [],
         stats: new Map(),
+        runsFailed: false,
         blocked: null,
         menuFor: () => ({ items: [] }),
         onOpen: noop,
