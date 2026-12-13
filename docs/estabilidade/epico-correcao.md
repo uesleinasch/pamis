@@ -60,6 +60,8 @@ Achados que os testes e2e e de UI acharam depois da análise (`analise/`). Descr
 | E2E-APP-07 | O teste esperava o aviso "prazo hoje" a qualquer hora, mas ele só sai a partir das 9h (`DAY_NOTICE_HOUR`); no CI (UTC) falhava entre 21h e 6h de Brasília. O teste passou a seguir a regra | #1265 | #354 |
 | Aviso do timer flutuante | O aviso de janela que caiu e não voltou dizia "O timer flutuante parou e não foi recarregada". Agora é "A janela do timer flutuante…" (`rendererGuard.test.ts`) | #1265 | este PR |
 | A11Y-40 | Campos do painel Campos do Jira (texto, número, data, seleção, etiquetas, usuário) sem nome acessível: o rótulo ao lado não é ligado ao controle. Agora cada editor leva o nome do campo (`ui-tests/jira.spec.ts`) | #1265 | #359 |
+| UI-601 | Projeto, tag ou contexto criado com a lista de tarefas aberta (pelo MCP, por outra janela) não aparecia nos filtros nem no "Mover para projeto" até sair da tela: `TaskListView` só lia as opções ao montar. Agora relê a cada `tasks:refresh` | #1265 | este PR |
+| A11Y-60 | Campos sem nome acessível nos modais Novo projeto (Nome, Resultado desejado, Descrição, Área de foco, Meta) e Novo caderno/Nova seção (Nome): o `Form.Item` sem `name` não liga o rótulo ao campo. Agora com `htmlFor` + `id`, como o Novo time | #1265 | este PR |
 
 **CORE-20 (paridade IPC × MCP), o que ainda falta no código.** `task:scheduleForDate` já chama
 `autoSyncTask`. Seguem sem o efeito que o MCP tem: `project:delete` (não ressincroniza as tasks que

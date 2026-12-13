@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { Page } from '@playwright/test'
 
-const RENDERER = join(resolve(__dirname, '..'), 'out', 'renderer')
+const OUT = join(resolve(__dirname, '..'), 'out')
+const WINDOW_SCRIPTS = [join(OUT, 'renderer'), join(OUT, 'preload')]
 const target = (): string | undefined => process.env.PAMIS_COVERAGE
 const raw = (dir: string): string => join(dir, 'raw')
 
@@ -18,9 +19,12 @@ export async function startCoverage(page: Page): Promise<boolean> {
 export async function saveCoverage(page: Page): Promise<void> {
   const dir = target()
   if (!dir) return
-  const result = (await page.coverage.stopJSCoverage())
-    .filter((e) => e.url.startsWith('file://') && fileURLToPath(e.url).startsWith(RENDERER))
-    .map((e) => ({ url: e.url, functions: e.functions }))
+  const result = (await page.coverage.stopJSCoverage()).flatMap((e) => {
+    const file = e.url.startsWith('file://') ? fileURLToPath(e.url) : e.url
+    return WINDOW_SCRIPTS.some((scripts) => file.startsWith(scripts))
+      ? [{ url: pathToFileURL(file).href, functions: e.functions }]
+      : []
+  })
   mkdirSync(raw(dir), { recursive: true })
   writeFileSync(
     join(raw(dir), `${randomBytes(6).toString('hex')}.json`),
@@ -44,6 +48,7 @@ export async function writeCoverage(): Promise<void> {
   if (!dir || !existsSync(raw(dir))) return
   const { convertV8Coverage } = await import('../scripts/v8-coverage.mjs')
   const map = await convertV8Coverage(dir, 'out/renderer')
+  map.merge(await convertV8Coverage(dir, 'out/preload'))
   map.merge(await convertV8Coverage(dir, 'out/main'))
   writeFileSync(join(dir, 'coverage-final.json'), JSON.stringify(map.toJSON()))
   rmSync(raw(dir), { recursive: true, force: true })

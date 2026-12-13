@@ -14,7 +14,7 @@ node scripts/coverage-check.mjs
 ## Como é medido
 
 O número é de **linhas**: as linhas onde começa uma instrução, somadas das três fontes (unit,
-main no e2e, renderer no Playwright). As três convertem a cobertura V8 com o `ast-v8-to-istanbul`:
+main no e2e, renderer e preload no Playwright). As três convertem a cobertura V8 com o `ast-v8-to-istanbul`:
 o vitest por dentro, e `scripts/v8-coverage.mjs` para e2e e UI, pelos sourcemaps de `out/`.
 
 Antes desta medição, a UI usava o `v8-to-istanbul`, que marca **cada linha do arquivo** como
@@ -163,3 +163,33 @@ Por arquivo: `jira.ts` 52% → 79%, `notionNotebooks.ts` 3% → 84%, `notionBloc
 `localExport.ts` 64% → 100%, `notebookExport.ts` 0% → 100%, `notebookIpc.ts` 41% → 85%,
 `mcp/tools/notebooks.ts` 60% → 91%. O "antes" é a medição das três suítes sobre `a274f13` (#356).
 Achado: A11Y-40 (campos do painel do Jira sem nome acessível), corrigido no #359.
+
+## Telas de tarefas, calendário, projetos, cadernos e configurações (#1265)
+
+O preload (`src/preload/index.ts`) roda em toda janela, mas ficava em 0%: o Playwright entrega o
+script dele com o caminho do arquivo, sem `file://`, e `saveCoverage` só guardava URLs `file://`
+de `out/renderer`. Agora guarda também `out/preload` (o caminho vira URL antes da conversão) e
+`writeCoverage` converte as duas pastas. Só a medição: com os testes de antes, o preload sai de 0%
+para 58% e a área de 38,2% para 40,7%.
+
+Testes novos, com dados semeados pelo MCP e o que a tela mostra: `ui-tests/hoje.spec.ts` (ordem do
+plano, carga dos blocos), `tarefas-listas.spec.ts` (contadores das abas, busca, ações em massa,
+botão Hoje, carregar mais, filtro e ordem por prazo, agrupar por projeto, aba e visão depois de
+reabrir), `calendario.spec.ts` (Novo bloco, A agendar, arrastar, Delete e Desfazer, Mês → Dia),
+`projetos.spec.ts` (lista, Novo projeto, marcos, Kanban pelo teclado com a bloqueada recusada),
+`cadernos-navegacao.spec.ts` (caderno, seção, página e subpágina, busca pelo texto das notas, página aberta
+depois de reabrir) e `configuracoes.spec.ts` (jornada e início da semana em Hoje, aba Arquivos,
+origens do Feed, tema escuro, busca). Acharam UI-601 e A11Y-60 (ver
+[épico de correção](epico-correcao.md)).
+
+| Área                 | Antes (preload medido) | Depois    | Linhas      |
+| -------------------- | ---------------------- | --------- | ----------- |
+| B Renderer e preload | 40,7%                  | **51,0%** | 4632/9079   |
+| Total                | 65,21%                 | 69,41%    | 18065/26027 |
+
+Por arquivo: `TodayPage.tsx` 0% → 100%, `CalendarPage.tsx` 1% → 68%, `CalendarGrid.tsx` 1% → 72%,
+`ProjectsPage.tsx` 1% → 67%, `NotebooksPage.tsx` 35% → 69%, `TaskListView.tsx` 58% → 76%,
+`preload/index.ts` 58% → 64%, `hooks/` 51% → 59%. O total soma unit e UI, sem o e2e.
+
+As duas frentes juntas (esta e a da revisão semanal acima), medidas na mesma rodada: **B Renderer e
+preload 60,6%** (5544/9148), acima da meta de 60%; total de unit + UI 73,21%.

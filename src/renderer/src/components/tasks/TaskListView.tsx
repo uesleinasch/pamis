@@ -254,9 +254,13 @@ export function TaskListView({
   const remaining = total - tasks.length
 
   useEffect(() => {
-    window.api.listTags().then(setAvailableTags).catch(console.error)
-    window.api.listContexts().then(setAvailableContexts).catch(console.error)
-    window.api.listProjects().then(setAvailableProjects).catch(console.error)
+    const loadOptions = (): void => {
+      window.api.listTags().then(setAvailableTags).catch(console.error)
+      window.api.listContexts().then(setAvailableContexts).catch(console.error)
+      window.api.listProjects().then(setAvailableProjects).catch(console.error)
+    }
+    loadOptions()
+    return window.api.onTasksRefresh(loadOptions)
   }, [])
 
   useEffect(() => {

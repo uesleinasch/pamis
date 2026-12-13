@@ -1,0 +1,175 @@
+import { expect, test } from '@playwright/test'
+import { setupPamis, type Json, type Pamis } from './app'
+import { createTask } from './mcp-extra'
+
+const pamis = setupPamis()
+
+async function project(app: Pamis, name: string, fields: Json = {}): Promise<number> {
+  const created = await app.mcp('manage_structure', {
+    entity: 'project',
+    action: 'create',
+    name,
+    fields
+  })
+  return created.created.id as number
+}
+
+const tab = (label: string): ReturnType<Pamis['page']['getByRole']> =>
+  pamis.page.getByRole('tab', { name: new RegExp(`^${label}`) })
+
+test('lista conta por status, avisa do projeto ativo sem próxima ação e filtra só esses', async () => {
+  const { page } = pamis
+  await project(pamis, 'Reforma da cozinha', { outcome: 'Cozinha pronta para usar' })
+  const feita = await createTask(pamis, 'Comprar os azulejos', {
+    status: 'proximas',
+    project: 'Reforma da cozinha'
+  })
+  await pamis.mcp('update_task', { id: feita, status: 'finalizada' })
+  await createTask(pamis, 'Contratar o pedreiro', {
+    status: 'proximas',
+    project: 'Reforma da cozinha'
+  })
+  await project(pamis, 'Viagem ao Chile')
+  await createTask(pamis, 'Pesquisar passagens', { status: 'inbox', project: 'Viagem ao Chile' })
+  await project(pamis, 'Curso de piano', { status: 'someday' })
+
+  await pamis.goto('/projects', 'Projetos')
+  await expect(tab('Ativos')).toHaveAttribute('aria-selected', 'true')
+  await expect(tab('Ativos')).toHaveText(/2$/)
+  await expect(tab('Someday')).toHaveText(/1$/)
+  await expect(tab('Todos')).toHaveText(/3$/)
+
+  const cozinha = page.locator('.ant-card').filter({ hasText: 'Reforma da cozinha' })
+  await expect(cozinha).toContainText('Cozinha pronta para usar')
+  await expect(cozinha).toContainText('1/2')
+  await expect(cozinha).toContainText('Contratar o pedreiro')
+  await expect(page.locator('.ant-card').filter({ hasText: 'Viagem ao Chile' })).toContainText(
+    'Sem próxima ação'
+  )
+
+  await expect(page.getByText('1 projeto ativo está sem próxima ação.')).toBeVisible()
+  await page.getByRole('button', { name: 'Mostrar só esses' }).click()
+  await expect(page.getByRole('link', { name: 'Viagem ao Chile' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Reforma da cozinha' })).toBeHidden()
+  await page.getByRole('button', { name: 'Mostrar todos' }).click()
+
+  await page.getByRole('textbox', { name: 'Buscar projetos' }).fill('cozinha')
+  await expect(page.getByRole('link', { name: 'Reforma da cozinha' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Viagem ao Chile' })).toBeHidden()
+  await page.getByRole('textbox', { name: 'Buscar projetos' }).fill('')
+})
+
+test('Novo projeto cria e abre o projeto; adicionar tarefa nele cria em Próximas', async () => {
+  const { page } = pamis
+  await pamis.goto('/projects', 'Projetos')
+  await page.getByRole('button', { name: 'Novo projeto' }).click()
+  const modal = page.getByRole('dialog', { name: 'Novo projeto' })
+  await modal.getByRole('textbox', { name: 'Nome' }).fill('Lançar o podcast')
+  await modal.getByRole('textbox', { name: 'Resultado desejado' }).fill('Primeiro episódio no ar')
+  await modal.getByRole('button', { name: 'Criar projeto' }).click()
+
+  await expect(page).toHaveURL(/#\/project\/\d+$/)
+  const id = Number(/project\/(\d+)/.exec(page.url())?.[1])
+  expect(pamis.sql('SELECT name, outcome, status FROM projects WHERE id = ?', id)).toEqual([
+    { name: 'Lançar o podcast', outcome: 'Primeiro episódio no ar', status: 'active' }
+  ])
+
+  const add = page.getByRole('textbox', { name: 'Adicionar tarefa ao projeto' })
+  await add.fill('Gravar o episódio piloto')
+  await add.press('Enter')
+  await expect(page.getByText('Tarefa criada em Lançar o podcast')).toBeVisible()
+  await expect(add).toHaveValue('')
+  expect(
+    pamis.sql(
+      'SELECT status FROM tasks WHERE project_id = ? AND name = ?',
+      id,
+      'Gravar o episódio piloto'
+    )
+  ).toEqual([{ status: 'proximas' }])
+  await expect(page.getByRole('link', { name: 'Gravar o episódio piloto' }).first()).toBeVisible()
+  await expect(page.getByText('0 de 1 tarefas')).toBeVisible()
+})
+
+test('marco criado pela tela conta as tarefas feitas/total e é concluído quando todas fecham', async () => {
+  const { page } = pamis
+  const id = await project(pamis, 'Mudança de apartamento')
+  await pamis.goto(`/project/${id}`, 'Projeto')
+  await page.getByRole('button', { name: 'Novo marco' }).first().click()
+  const modal = page.getByRole('dialog', { name: 'Novo marco' })
+  await modal.getByRole('textbox', { name: 'Nome' }).fill('Caixas prontas')
+  await modal.getByRole('button', { name: 'Criar marco' }).click()
+  await expect(page.getByText('Marco criado')).toBeVisible()
+  await expect(page.getByText('Nenhuma tarefa neste marco')).toBeVisible()
+  const [milestone] = pamis.sql('SELECT id, kind FROM project_milestones WHERE project_id = ?', id)
+  expect(milestone.kind).toBe('desenvolvimento')
+
+  const a = await createTask(pamis, 'Comprar caixas', {
+    status: 'proximas',
+    project: id,
+    milestone: milestone.id
+  })
+  const b = await createTask(pamis, 'Embalar a louça', {
+    status: 'proximas',
+    project: id,
+    milestone: milestone.id
+  })
+  await pamis.mcp('update_task', { id: a, status: 'finalizada' })
+  await expect(page.getByRole('progressbar', { name: '1 de 2 tarefas' })).toBeVisible()
+  await expect(page.getByText('1 de 2 tarefas', { exact: true })).toBeVisible()
+
+  await pamis.mcp('update_task', { id: b, status: 'finalizada' })
+  await expect(page.getByText('Todas as tarefas feitas.')).toBeVisible()
+  await page.getByRole('button', { name: 'Concluir marco', exact: true }).last().click()
+  await expect(page.getByText('Marco concluído')).toBeVisible()
+  expect(
+    pamis.sql('SELECT done_at FROM project_milestones WHERE id = ?', milestone.id)[0].done_at
+  ).not.toBeNull()
+  await expect(page.getByRole('button', { name: 'Reabrir marco' })).toBeVisible()
+})
+
+async function kanbanProject(name: string): Promise<{ livre: number; bloqueada: number }> {
+  const id = await project(pamis, name)
+  const livre = await createTask(pamis, 'Fotografar os pães', { status: 'inbox', project: id })
+  const bloqueada = await createTask(pamis, 'Publicar o cardápio', {
+    status: 'proximas',
+    project: id
+  })
+  const antes = await createTask(pamis, 'Fechar os preços', { status: 'inbox', project: id })
+  await pamis.mcp('task_dependencies', { action: 'add', task_id: bloqueada, depends_on_id: antes })
+  await pamis.goto(`/project/${id}`, 'Projeto')
+  await pamis.page.getByRole('radiogroup', { name: 'Visão' }).getByText('Kanban').click()
+  await expect(
+    pamis.page.getByText('Arraste um card para outra coluna para mudar o status.')
+  ).toBeVisible()
+  return { livre, bloqueada }
+}
+
+/** Espaço pega o card, seta → leva à próxima coluna, espaço solta (o leitor de tela anuncia cada passo). */
+async function moveRight(name: string, from: string, to: string): Promise<void> {
+  const { page } = pamis
+  const announced = (text: string): Promise<void> =>
+    expect(page.getByRole('status').filter({ hasText: text })).toBeAttached()
+  await page.locator('[data-kanban-card]').filter({ hasText: name }).focus()
+  await page.keyboard.press('Space')
+  await announced(`Sobre a coluna ${from}.`)
+  // O dnd-kit mede as colunas depois de pegar o card; a seta antes disso não acha a coluna seguinte.
+  await page.waitForTimeout(300)
+  await page.keyboard.press('ArrowRight')
+  await announced(`Sobre a coluna ${to}.`)
+  await page.keyboard.press('Space')
+}
+
+test('Kanban do projeto: espaço, seta e espaço mudam o status; a bloqueada não entra em Executando', async () => {
+  const { page } = pamis
+  const { livre, bloqueada } = await kanbanProject('Site da padaria')
+
+  await moveRight('Fotografar os pães', 'Inbox', 'Aguardando')
+  await expect(page.getByText('Movida para Aguardando')).toBeVisible()
+  expect(pamis.sql('SELECT status FROM tasks WHERE id = ?', livre)[0].status).toBe('aguardando')
+
+  await moveRight('Publicar o cardápio', 'Próximas', 'Executando')
+  await expect(page.locator('.ant-message-error')).toContainText(
+    'Tarefa bloqueada por dependências não concluídas'
+  )
+  expect(pamis.sql('SELECT status FROM tasks WHERE id = ?', bloqueada)[0].status).toBe('proximas')
+})
