@@ -7,6 +7,7 @@ instaladores (`.deb` e AppImage) e a lista de commits da versão.
 
 | Versão | Data | Resumo |
 | --- | --- | --- |
+| [v4.4.0](v4.4.0.md) | 13/12/2026 | auto mode na execução: aprova permissões e confirmações de um workflow em andamento (destrutivo e texto esperam), também pelo MCP; "Usado em" do agente conta o nó Membro |
 | [v4.3.0](v4.3.0.md) | 13/12/2026 | estabilidade: mais de 60 defeitos corrigidos (notas sem perda, tempo certo, guard de comandos, app que sempre abre, backup conferido), rascunho da captura rápida, modo código do MCP |
 | [v4.2.1](v4.2.1.md) | 12/12/2026 | correção: o cliente MCP volta a conectar (a ponte stdio fechava ao iniciar na v4.2.0) |
 | [v4.2.0](v4.2.0.md) | 11/12/2026 | Feed (sino, tela, respostas, notificação por origem), nó Pergunta, pedido de permissão e modo iterativo nos workflows, abas Git e Arquivos na tarefa, página Agentes e Skills, contexto da task no MCP |
