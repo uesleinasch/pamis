@@ -66,7 +66,7 @@ test.describe('menção @ nas notas', () => {
     expect(md).toContain(`@[${chosen}](task:${chosen === 'Fatura de março' ? march : april})`)
   })
 
-  test('grupo com mais de 5 mostra "Mais N resultados", que abre o grupo inteiro; clique insere', async () => {
+  test('[UI-605] grupo com mais de 5 mostra "Mais N resultados", que abre o grupo inteiro; clique insere', async () => {
     const { page } = pamis
     for (let n = 1; n <= 7; n++) await createTask(pamis, `Etiqueta lote ${n}`)
     const id = await createTask(pamis, 'Imprimir etiquetas')
