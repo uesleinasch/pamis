@@ -32,7 +32,7 @@ async function openNotes(taskId: number): Promise<Locator> {
 }
 
 test.describe('menção @ nas notas', () => {
-  test('@ busca tarefas e projetos em grupos; ↑↓ escolhe com volta e Enter grava o chip', async () => {
+  test('[UI-603] @ busca tarefas e projetos em grupos; ↑↓ escolhe com volta e Enter grava o chip', async () => {
     const { page } = pamis
     await pamis.mcp('manage_structure', {
       entity: 'project',
@@ -330,7 +330,7 @@ test.describe('página da tarefa', () => {
 test.describe('formatação nas notas', () => {
   const slashMenu = (): Locator => pamis.page.locator('[data-suggestion-popup]')
 
-  test('/ lista os 11 comandos, filtra pelo texto e Enter aplica o escolhido', async () => {
+  test('[UI-603] / lista os 11 comandos, filtra pelo texto e Enter aplica o escolhido', async () => {
     const { page } = pamis
     const id = await createTask(pamis, 'Roteiro da apresentação')
     const editor = await openNotes(id)
