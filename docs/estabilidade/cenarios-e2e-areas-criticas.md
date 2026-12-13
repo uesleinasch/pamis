@@ -1056,6 +1056,7 @@ Servidor HTTP falso em `e2e/fakeHttp.ts` (H6); `src/main/e2eOverride.ts` lê
 | TAR-15 | `tarefas.test.ts` › E2E-TAR-15 (dois casos) | task bloqueada: verde (o time já recusa task bloqueada); [CORE-11] subtarefa com pai bloqueado: vermelho, o time fica gravado |
 | TAR-16 | `tarefas.test.ts` › E2E-TAR-16 | verde |
 | TAR-17 | `tarefas.test.ts` › E2E-TAR-17 | verde |
+| TAR-18 a TAR-25 | `regras-tarefa.test.ts` (retrato GTD, filtros e ordem do `search_tasks`, campos do `update_task`, marcos, área/meta/projeto, contextos e tags, `plan_day`/`agenda`, migração do banco sem `someday`) | verde |
 | MCP-01 | `mcp.test.ts` › E2E-MCP-01 | verde |
 | MCP-02 | `mcp.test.ts` › E2E-MCP-02 | verde (ajustado: o token é descartado já na primeira tentativa com outra operação, como diz `docs/mcp-server.md`; o passo 4 do roteiro pede token novo) |
 | MCP-03 | `mcp.test.ts` › E2E-MCP-03 | verde |
@@ -1078,7 +1079,7 @@ Servidor HTTP falso em `e2e/fakeHttp.ts` (H6); `src/main/e2eOverride.ts` lê
 | BKP-03 | `backup.test.ts` › E2E-BKP-03 | verde (primeira metade; `backup:inspect` do snapshot do script precisa de H5) |
 | BKP-04 | `backup.test.ts` › [CORE-02] E2E-BKP-04 | vermelho [CORE-02] |
 | BKP-05 | `backup.test.ts` › E2E-BKP-05 | verde |
-| BKP-08 | — | não implementado: a primeira conferência roda 2 min depois da abertura e depois de hora em hora; sem gatilho (H8, mudança em `src/`) o teste levaria minutos |
+| BKP-08 | `src/main/backup.test.ts` › runAutoBackupIfDue (unit) | verde: a regra roda no `runAutoBackupIfDue` com pasta e SQLite reais (node:sqlite no lugar do better-sqlite3); a conferência de hora em hora do `index.ts` segue sem e2e (H8) |
 | APP-01 | `ciclo.test.ts` › [CORE-03] [APP-06] E2E-APP-01 | vermelho [CORE-03]/[APP-06] (só vê a saída do processo; se a correção abrir janela de erro, precisa de H5) |
 | APP-02 | `ciclo.test.ts` › E2E-APP-02 | verde (sem conferir as janelas: H5) |
 | APP-03 | `ciclo.test.ts` › E2E-APP-03 | verde (passo de workflow; o PTY precisa de H5) |

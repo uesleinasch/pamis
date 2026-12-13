@@ -22,6 +22,30 @@ describe('efeitos de escrita (MCP)', () => {
     warnSpy.mockRestore()
   })
 
+  it('antes do boot, o que só acompanha a escrita avisa e o que precisa do app recusa', async () => {
+    const effects = await loadEffects()
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    effects.recordOperation(7, 'Notas substituídas')
+    effects.afterTagChange([7])
+    effects.afterCalendarChange([7])
+    expect(warnSpy).toHaveBeenCalledTimes(3)
+    expect(await effects.renderDrawing({} as never)).toEqual({
+      ok: false,
+      error: 'A Pamis ainda está iniciando.'
+    })
+    for (const call of [
+      () => effects.startTaskTimer(7),
+      () => effects.deleteProjectWithEffects(3),
+      () => effects.navigateApp('/task/7'),
+      () => effects.publishFeed({} as never)
+    ]) {
+      expect(call).toThrow('A Pamis ainda está iniciando')
+    }
+
+    warnSpy.mockRestore()
+  })
+
   it('afterTaskWrite dispara autoSync e o refresh, nessa ordem, sem esperar o autoSync', async () => {
     const { registerWriteEffects, afterTaskWrite } = await loadEffects()
     const calls: string[] = []
