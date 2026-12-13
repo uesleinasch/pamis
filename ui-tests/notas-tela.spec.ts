@@ -330,7 +330,7 @@ test.describe('página da tarefa', () => {
 test.describe('formatação nas notas', () => {
   const slashMenu = (): Locator => pamis.page.locator('[data-suggestion-popup]')
 
-  test('[UI-603] / lista os 11 comandos, filtra pelo texto e Enter aplica o escolhido', async () => {
+  test('/ lista os 11 comandos, filtra pelo texto e Enter aplica o escolhido', async () => {
     const { page } = pamis
     const id = await createTask(pamis, 'Roteiro da apresentação')
     const editor = await openNotes(id)

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Editor, Range } from '@tiptap/core'
 import type { PopupComponentProps } from '../suggestionPopup'
 
@@ -9,20 +9,19 @@ export interface SlashItem {
 
 export function SlashMenu(props: PopupComponentProps<SlashItem>): React.JSX.Element {
   const { items, command, registerKeyHandler } = props
-  const [view, setView] = useState({ items, index: 0 })
-  if (view.items !== items) setView({ items, index: 0 })
-  const index = view.items === items ? view.index : 0
-  const setIndex = (i: number): void => setView((v) => ({ ...v, index: i }))
+  const [index, setIndex] = useState(0)
 
-  useLayoutEffect(() => {
+  useEffect(() => setIndex(0), [items])
+
+  useEffect(() => {
     registerKeyHandler((e) => {
       if (!items.length) return false
       if (e.key === 'ArrowDown') {
-        setIndex((index + 1) % items.length)
+        setIndex((i) => (i + 1) % items.length)
         return true
       }
       if (e.key === 'ArrowUp') {
-        setIndex((index - 1 + items.length) % items.length)
+        setIndex((i) => (i - 1 + items.length) % items.length)
         return true
       }
       if (e.key === 'Enter') {
@@ -32,7 +31,7 @@ export function SlashMenu(props: PopupComponentProps<SlashItem>): React.JSX.Elem
       }
       return false
     })
-  })
+  }, [items, index, command, registerKeyHandler])
 
   if (!items.length) {
     return (

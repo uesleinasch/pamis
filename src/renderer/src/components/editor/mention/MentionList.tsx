@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Ellipsis, FileText, Folder } from 'lucide-react'
 import type { MentionGroup, MentionItem, MentionType } from '@shared/mentions'
 import { STATUS_LABELS } from '@shared/types'
@@ -14,8 +14,6 @@ const GROUP_LABEL: Record<MentionType, string> = {
   project: 'Projetos',
   context: 'Contextos'
 }
-
-type Expanded = Partial<Record<MentionType, MentionItem[]>>
 
 type Row = { kind: 'item'; item: MentionItem } | { kind: 'more'; type: MentionType; count: number }
 
@@ -66,13 +64,17 @@ export function MentionList(
   props: PopupComponentProps<MentionGroup, MentionItem>
 ): React.JSX.Element | null {
   const { items: groups, query, command, editor, registerKeyHandler } = props
-  // zera no render, não em efeito: a seta apertada antes do efeito seria desfeita
-  const [view, setView] = useState({ groups, index: 0, expanded: {} as Expanded })
-  if (view.groups !== groups) setView({ groups, index: 0, expanded: {} })
-  const { index, expanded } = view.groups === groups ? view : { index: 0, expanded: {} as Expanded }
-  const setIndex = (i: number): void => setView((v) => ({ ...v, index: i }))
+  const [index, setIndex] = useState(0)
+  const [expanded, setExpanded] = useState<Partial<Record<MentionType, MentionItem[]>>>({})
+  const queryRef = useRef(query)
   const listId = useId()
   const mode = readThemeMode()
+  queryRef.current = query
+
+  useEffect(() => {
+    setIndex(0)
+    setExpanded({})
+  }, [groups])
 
   const rows: Row[] = []
   for (const g of groups) {
@@ -88,11 +90,10 @@ export function MentionList(
   const choose = (row: Row | undefined): void => {
     if (!row) return
     if (row.kind === 'item') return command(row.item)
-    void window.api.searchMentions(query, row.type).then(([group]) => {
-      if (group)
-        setView((v) =>
-          v.groups === groups ? { ...v, expanded: { ...v.expanded, [row.type]: group.items } } : v
-        )
+    const asked = query
+    void window.api.searchMentions(asked, row.type).then(([group]) => {
+      if (group && queryRef.current === asked)
+        setExpanded((e) => ({ ...e, [row.type]: group.items }))
     })
   }
 
@@ -116,8 +117,7 @@ export function MentionList(
     }
   })
 
-  // layout effect: duas setas seguidas precisam ler o índice já atualizado
-  useLayoutEffect(() => {
+  useEffect(() => {
     registerKeyHandler((e) => {
       if (!rows.length) return false
       if (e.key === 'ArrowDown') {
