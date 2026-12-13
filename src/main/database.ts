@@ -1477,12 +1477,6 @@ export function setNoteAssetUpload(
   ).run(fileUploadId, uploadedAt, assetId)
 }
 
-export function clearNoteAssetUpload(assetId: string): void {
-  db.prepare(
-    'UPDATE note_assets SET notion_file_upload_id = NULL, notion_uploaded_at = NULL WHERE asset_id = ?'
-  ).run(assetId)
-}
-
 export function getDescendantTaskIds(parentId: number): number[] {
   return descendantTaskIds(tagDb(), [parentId])
 }
@@ -1694,21 +1688,6 @@ export function updateTaskStatus(id: number, status: TaskStatus): void {
     'UPDATE tasks SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
   )
   stmt.run(status, id)
-}
-
-export function updateTasksStatus(ids: number[], status: TaskStatus): void {
-  if (ids.length === 0) return
-
-  const transaction = db.transaction((taskIds: number[], nextStatus: TaskStatus) => {
-    const stmt = db.prepare(
-      'UPDATE tasks SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-    )
-    for (const id of taskIds) {
-      stmt.run(nextStatus, id)
-    }
-  })
-
-  transaction(ids, status)
 }
 
 export function moveTasksToProject(ids: number[], projectId: number | null): void {
