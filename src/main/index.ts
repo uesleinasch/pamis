@@ -2100,7 +2100,6 @@ let quitting = false
 
 const SHUTDOWN_WAIT_MS = 3_000
 
-// Sem destruir a janela: o clique que pediu a restauração ainda espera a resposta dela.
 function blankWindows(): Promise<void> {
   const blanked = BrowserWindow.getAllWindows().map((win) => {
     win.hide()
@@ -2129,6 +2128,9 @@ async function shutDown(): Promise<void> {
   stopWorkflowScheduler()
   await Promise.all([shutdownWorkflowRunner(), stopMcpServer(), blankWindows()])
   stopTimerGuard()
+  // Em branco não basta: uma chamada de IPC que a página mandou antes ainda chega depois do
+  // about:blank (ou do loadURL rejeitado) e rodaria com o banco fechado.
+  for (const win of BrowserWindow.getAllWindows()) win.destroy()
   closeDatabase()
 }
 
