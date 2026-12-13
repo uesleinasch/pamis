@@ -152,14 +152,12 @@ async function moveRight(name: string, from: string, to: string): Promise<void> 
   await page.locator('[data-kanban-card]').filter({ hasText: name }).focus()
   await page.keyboard.press('Space')
   await announced(`Sobre a coluna ${from}.`)
-  // O dnd-kit mede as colunas depois de pegar o card; a seta antes disso não acha a coluna seguinte.
-  await page.waitForTimeout(300)
   await page.keyboard.press('ArrowRight')
   await announced(`Sobre a coluna ${to}.`)
   await page.keyboard.press('Space')
 }
 
-test('Kanban do projeto: espaço, seta e espaço mudam o status; a bloqueada não entra em Executando', async () => {
+test('[UI-602] Kanban do projeto: espaço, seta e espaço mudam o status; a bloqueada não entra em Executando', async () => {
   const { page } = pamis
   const { livre, bloqueada } = await kanbanProject('Site da padaria')
 

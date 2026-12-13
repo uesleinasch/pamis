@@ -1,3 +1,4 @@
+import { closeIpc } from './ipcGate'
 import { isIsoDate } from '@shared/archiveAge'
 import {
   app,
@@ -2129,6 +2130,7 @@ async function shutDown(): Promise<void> {
   stopWorkflowScheduler()
   await Promise.all([shutdownWorkflowRunner(), stopMcpServer(), blankWindows()])
   stopTimerGuard()
+  closeIpc()
   closeDatabase()
 }
 

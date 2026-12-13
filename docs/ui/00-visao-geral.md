@@ -126,6 +126,10 @@ cada um o seu `RegionBoundary`: se um quebra, os outros continuam. Rota desconhe
 do Feed ou do `open_in_app`) mostra `NotFoundPage`: `Result` 404 "Esta tela não existe" com
 **Ir para Tarefas**, no mesmo padrão do "Time não encontrado".
 
+O `HashRouter` troca de rota numa transição (`startTransition`): até ela entrar, a tela anterior
+segue na tela e clicável. O `Content` (`<main>`) leva `data-route` com a rota já desenhada
+(`pathname + search`); os testes de UI (`goto` em `ui-tests/app.ts`) esperam por ele.
+
 Abaixo do breakpoint `lg` (992px) a sidebar fica sempre recolhida em 64px e o item "Recolher menu"
 some; abaixo de `md` (768px) ela sai e abre num `Drawer` pelo botão de menu do header, que fecha ao
 navegar (`Grid.useBreakpoint`).

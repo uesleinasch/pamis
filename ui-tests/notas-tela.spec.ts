@@ -32,7 +32,7 @@ async function openNotes(taskId: number): Promise<Locator> {
 }
 
 test.describe('menção @ nas notas', () => {
-  test('@ busca tarefas e projetos em grupos; ↑↓ escolhe com volta e Enter grava o chip', async () => {
+  test('[UI-603] @ busca tarefas e projetos em grupos; ↑↓ escolhe com volta e Enter grava o chip', async () => {
     const { page } = pamis
     await pamis.mcp('manage_structure', {
       entity: 'project',
@@ -144,7 +144,11 @@ test.describe('menção @ nas notas', () => {
 
     await pamis.goto(`/task/${id}`, 'Tarefa')
     await editor.locator('.mention', { hasText: 'Ata de kickoff' }).click()
-    await expect(page).toHaveURL(new RegExp(`#/notebooks\\?page=${page_.page_id}$`))
+    // a tela consome o ?page= ao abrir a página, então o estado final é a página aberta
+    await expect(page.getByRole('textbox', { name: 'Título da página' })).toHaveValue(
+      'Ata de kickoff'
+    )
+    await expect(page).toHaveURL(/#\/notebooks$/)
   })
 })
 

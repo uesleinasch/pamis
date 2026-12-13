@@ -59,6 +59,9 @@ test('caderno, seção e páginas criados, editados, movidos e excluídos pela t
   await until('a subpágina no banco', async () =>
     row('SELECT id FROM notebook_pages WHERE parent_page_id = ?', resumo.id)
   )
+  // o menu de ações é montado da árvore: aberto antes de ela ter a subpágina, ganha um item no
+  // lugar do cursor quando ela chega
+  await expect(page.getByRole('treeitem').filter({ hasText: 'Página sem título' })).toBeVisible()
 
   await page.getByText('Resumo do livro', { exact: true }).hover()
   await actions.click()

@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fakeServer, type FakeServer, type Recorded, type Reply } from './fakeHttp'
-import { e2eApp, type Json } from './harness'
+import { e2eApp, until, type Json } from './harness'
 
 const pages = new Map<string, Json>()
 let failName: string | null = null
@@ -78,13 +78,19 @@ describe('Integrações: Notion (servidor falso)', () => {
     const created = mcp('create_task', { name: 'Comprar presente da Ana' })
     const t = (await created).created as number
     await mcp('work_session', { action: 'start', task_id: t })
+    const lastWrite = (): Recorded | undefined =>
+      notion.requests
+        .filter((r) => (r.method === 'POST' || r.method === 'PATCH') && localId(r.body) === t)
+        .at(-1)
+    // o sync começa depois da resposta do MCP: ocioso antes do primeiro envio não quer dizer feito
+    await until(
+      'a task enviada como Executando',
+      async () => lastWrite()?.body?.properties?.Status?.select?.name === 'Executando'
+    )
     await notion.idle(2_000)
 
     expect(pageCreations(t)).toHaveLength(1)
-    const lastWrite = notion.requests
-      .filter((r) => (r.method === 'POST' || r.method === 'PATCH') && localId(r.body) === t)
-      .at(-1)
-    expect(lastWrite?.body?.properties?.Status?.select?.name).toBe('Executando')
+    expect(lastWrite()?.body?.properties?.Status?.select?.name).toBe('Executando')
     await mcp('work_session', { action: 'pause', task_id: t, summary: 'e2e' })
     await notion.idle(1_000)
   })
