@@ -2,7 +2,6 @@ import { createContext, useContext } from 'react'
 import {
   DndContext,
   closestCenter,
-  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
@@ -10,6 +9,7 @@ import {
   type DraggableAttributes,
   type DraggableSyntheticListeners
 } from '@dnd-kit/core'
+import { ImmediateKeyboardSensor } from '@renderer/lib/keyboardSensor'
 import {
   SortableContext,
   horizontalListSortingStrategy,
@@ -48,7 +48,7 @@ export function SortableGroups({
 }: SortableGroupsProps): React.JSX.Element {
   const sensors = useSensors(
     useSensor(PointerSensor),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(ImmediateKeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
 
   const handleDragEnd = ({ active, over }: DragEndEvent): void => {
