@@ -54,6 +54,7 @@ Achados que os testes e2e e de UI acharam depois da análise (`analise/`). Descr
 | A11Y-32 | Campos do time sem rótulo | #1262 | #344 |
 | A11Y-33 | Tarefa da Fila e workflow da Entrada sem `href`, fora do Tab | #1262 | #344 |
 | Relógio do modo código | O sandbox do modo código media a fatia de CPU com `Date.now()` (relógio de parede): sob carga, script legítimo era cortado como "CPU esgotada". Agora mede com `process.threadCpuUsage()` no worker e `worker.cpuUsage()` no main | #1266 | #346 |
+| E2E-APP-07 | O teste esperava o aviso "prazo hoje" a qualquer hora, mas ele só sai a partir das 9h (`DAY_NOTICE_HOUR`); no CI (UTC) falhava entre 21h e 6h de Brasília. O teste passou a seguir a regra | #1265 | #354 |
 
 **CORE-20 (paridade IPC × MCP), o que ainda falta no código.** `task:scheduleForDate` já chama
 `autoSyncTask`. Seguem sem o efeito que o MCP tem: `project:delete` (não ressincroniza as tasks que

@@ -135,21 +135,20 @@ describe('Ciclo do app', () => {
       query(
         `SELECT task_id, COUNT(*) AS n FROM feed_items WHERE origin = 'prazo' AND task_id IN (${today}, ${tomorrow}) GROUP BY task_id ORDER BY task_id`
       )
-    for (let i = 0; i < 3; i++) await restart()
-    expect(perTask()).toEqual([
-      { task_id: today, n: 1 },
+    // O aviso do dia só sai a partir das 9h (dueNotifications.ts); o CI roda em UTC.
+    const expected = (): Json[] => [
+      ...(new Date().getHours() >= 9 ? [{ task_id: today, n: 1 }] : []),
       { task_id: tomorrow, n: 1 }
-    ])
+    ]
+    for (let i = 0; i < 3; i++) await restart()
+    expect(perTask()).toEqual(expected())
 
     const [item] = query("SELECT id FROM feed_items WHERE origin = 'prazo' AND task_id = ?", [
-      today
+      tomorrow
     ])
     await mcp('feed', { action: 'mark', ids: [item.id] })
     await restart()
-    expect(perTask()).toEqual([
-      { task_id: today, n: 1 },
-      { task_id: tomorrow, n: 1 }
-    ])
+    expect(perTask()).toEqual(expected())
   })
 
   it('E2E-APP-08 abertura repetida não muda o schema', async () => {
