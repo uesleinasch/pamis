@@ -72,9 +72,11 @@ export async function fakeServer(
     url: `http://127.0.0.1:${port}`,
     requests,
     async idle(quietMs, timeoutMs = 30_000) {
-      const deadline = Date.now() + timeoutMs
+      const called = Date.now()
+      const deadline = called + timeoutMs
       while (Date.now() < deadline) {
-        if (pending === 0 && Date.now() - last >= quietMs) return
+        // o silêncio conta da chamada: o envio que a ação recém-feita dispara ainda pode não ter saído
+        if (pending === 0 && Date.now() - Math.max(last, called) >= quietMs) return
         await sleep(100)
       }
       throw new Error(`o servidor falso não ficou ocioso por ${quietMs} ms`)
