@@ -380,11 +380,16 @@ export function listAgentUsage(db: SqliteLike): AgentUsage[] {
   }
   const workflows = db
     .prepare(
-      `SELECT DISTINCT json_extract(n.value, '$.agent_id') AS agent_id, w.id AS workflow_id,
-              w.name AS workflow_name
-       FROM workflows w, json_each(w.graph, '$.nodes') n
-       WHERE json_extract(n.value, '$.agent_id') IS NOT NULL
-       ORDER BY w.name, w.id`
+      `SELECT DISTINCT used.agent_id, used.workflow_id, used.workflow_name FROM (
+         SELECT CASE json_extract(n.value, '$.type') WHEN 'membro' THEN m.agent_id
+                  ELSE json_extract(n.value, '$.agent_id') END AS agent_id,
+                w.id AS workflow_id, w.name AS workflow_name
+         FROM workflows w
+         JOIN json_each(w.graph, '$.nodes') n
+         LEFT JOIN team_members m ON m.id = json_extract(n.value, '$.member_id')
+       ) used
+       WHERE used.agent_id IS NOT NULL
+       ORDER BY used.workflow_name, used.workflow_id`
     )
     .all() as { agent_id: number; workflow_id: number; workflow_name: string }[]
   for (const { agent_id, ...workflow } of workflows) entry(agent_id).workflows.push(workflow)

@@ -125,7 +125,7 @@ Rotas `/catalog/agents/:id` e `/catalog/skills/:id` (`catalogRoute`). As antigas
   execução a partir de nome e descrição). Grava 400 ms depois da última tecla.
 - **Lateral do agente**: Configuração (Modelo com "Herdar do workflow" e as sugestões opus, sonnet e
   haiku; Ferramentas em tags), Skills vinculadas (vincular uma skill do Claude Code cria o registro
-  dela; `X` desvincula), Usado em (workflows), Usado pelos membros (cargo · time) e Apoio de (os membros que chamam
+  dela; `X` desvincula), Usado em (workflows com nó Agente dele ou nó Membro de um cargo que ele ocupa; o apoio não conta), Usado pelos membros (cargo · time) e Apoio de (os membros que chamam
   o agente como apoio, com link para o organograma e o "quando usar" em até duas linhas, ou "Sem
   “quando usar”" em aviso).
 - **Lateral da skill**: Configuração (só a explicação) e Agentes que usam.
