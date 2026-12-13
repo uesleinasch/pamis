@@ -710,6 +710,14 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   leva a regra só naquele relançamento (`resumeGrants`). Regras puras em `permissionPrompt.ts`; todo
   passo tem tool timeout de 6 h e, com o MCP ligado, o `--permission-prompt-tool` (no total, só
   chega o que o Claude Code não libera nem com `--dangerously-skip-permissions`).
+- **Auto mode da execução.** `workflow_runs.auto_mode` da execução raiz (`runAutoMode`/
+  `setRunAutoMode` em `workflowQueries.ts`, sobre a árvore) vale para as sub-execuções. Ligado,
+  `autoAnswerOpen` (runner) responde pelo `answerFeed` as perguntas abertas da árvore que
+  `autoModeAnswer` (`shared/feed.ts`) aceita: permissão com regra → `permitir`, Confirmar → `sim`;
+  permissão sem regra (o comando destrutivo) e Texto esperam o usuário. Roda ao ligar
+  (`workflowRun:setAutoMode`, Switch no cabeçalho da execução), depois de `askFromStep` registrar a
+  espera (`openAsks`) e no fim do `advance` que parou num nó Pergunta; essas perguntas são
+  publicadas com `publishFeed(…, { silent: true })`, sem notificação do sistema.
 - **Comando destrutivo.** Todo passo (restrito e total) leva por `--settings` um hook `PreToolUse`
   do Bash (`commandGuardSettings`/`commandGuardCommand` em `claudeArgs.ts`):
   `ELECTRON_RUN_AS_NODE=1 <process.execPath> <commandGuardHook?modulePath>`, lido de dentro do

@@ -357,6 +357,11 @@ bloco de texto com o JSON que o Claude Code espera: `{"behavior":"allow","update
 para `permitir`/`sempre`, `{"behavior":"deny","message":…}` para `negar`, prazo vencido, falha ou
 processo parado. As regras puras estão em `permissionPrompt.ts`.
 
+Com o **Auto mode** da execução ligado (Switch no cabeçalho da execução), o item é publicado sem
+notificação do sistema e respondido `permitir` na hora, pelo mesmo `answerFeed` do Feed; o pedido
+de comando destrutivo (sem `permission_rule`) continua esperando o usuário. Ver
+`docs/ui/18-workflows.md`, "Execução".
+
 - **Sempre permitir** (`sempre`) grava a regra em `workflows.allowed_tools` (coluna JSON, também
   em `write_workflow`), que `buildClaudeArgs` soma às do agente em todo passo restrito daquele
   workflow, inclusive delegação. A execução em curso enxerga a regra a partir do próximo passo
