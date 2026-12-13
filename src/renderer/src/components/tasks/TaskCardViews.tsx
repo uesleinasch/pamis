@@ -380,7 +380,8 @@ function DraggableBoard(
   const [activeId, setActiveId] = useState<number | null>(null)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: columnCoordinates })
+    // Rolagem suave: sob carga ela parava no meio e a seta não chegava à coluna fora da vista.
+    useSensor(KeyboardSensor, { coordinateGetter: columnCoordinates, scrollBehavior: 'auto' })
   )
   const columnOf = (taskId: number): string | undefined =>
     columns.find((col) => col.tasks.some((task) => task.id === taskId))?.key

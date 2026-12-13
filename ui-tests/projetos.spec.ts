@@ -157,7 +157,7 @@ async function moveRight(name: string, from: string, to: string): Promise<void> 
   await page.keyboard.press('Space')
 }
 
-test('Kanban do projeto: espaço, seta e espaço mudam o status; a bloqueada não entra em Executando', async () => {
+test('[UI-602] Kanban do projeto: espaço, seta e espaço mudam o status; a bloqueada não entra em Executando', async () => {
   const { page } = pamis
   const { livre, bloqueada } = await kanbanProject('Site da padaria')
 
