@@ -151,7 +151,10 @@ export function MentionList(
       ref: on
         ? (el: HTMLButtonElement | null) => el?.scrollIntoView({ block: 'nearest' })
         : undefined,
-      onMouseEnter: () => setIndex(i),
+      // o Chromium manda mouseover ao ponteiro parado quando a lista aparece ou rola sob ele
+      onMouseMove: (e: React.MouseEvent) => {
+        if (e.movementX || e.movementY) setIndex(i)
+      },
       onMouseDown: (e: React.MouseEvent) => e.preventDefault(),
       onClick: () => choose(row)
     }
