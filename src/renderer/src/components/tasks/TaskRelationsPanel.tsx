@@ -19,7 +19,13 @@ import {
   theme
 } from 'antd'
 import { CornerLeftUp, ExternalLink, ListChecks, ListTree, Lock, Plus, X } from 'lucide-react'
-import type { JiraChildrenResult, Task, TaskDependency, TaskListItem } from '@shared/types'
+import type {
+  JiraChildrenResult,
+  Task,
+  TaskDependency,
+  TaskListItem,
+  TaskStatus
+} from '@shared/types'
 import { StatusChip } from '@renderer/components/chips/StatusChip'
 import { SequenceList } from '@renderer/components/tasks/SequenceList'
 import { Section } from '@renderer/components/shell/SectionHeader'
@@ -41,9 +47,109 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof Error ? errorMessage(error) : fallback
 }
 
-function ParentTask({ parent }: { parent: Exclude<ParentTaskState, null> }): React.JSX.Element {
+interface TaskPickerProps {
+  label: string
+  placeholder: string
+  exclude: number[]
+  excludeStatus?: TaskStatus[]
+  disabled?: boolean
+  onPick: (id: number) => void
+}
+
+function TaskPicker({
+  label,
+  placeholder,
+  exclude,
+  excludeStatus,
+  disabled,
+  onPick
+}: TaskPickerProps): React.JSX.Element {
+  const { message } = App.useApp()
+  const [options, setOptions] = useState<TaskListItem[]>([])
+  const [searching, setSearching] = useState(false)
+  const searchSeq = useRef(0)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+    },
+    []
+  )
+
+  const search = (text: string): void => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(async () => {
+      const seq = ++searchSeq.current
+      setSearching(true)
+      try {
+        const found = await window.api.listTasks({
+          search: text.trim() || undefined,
+          status: 'all',
+          excludeStatus,
+          limit: SEARCH_LIMIT + exclude.length
+        })
+        if (seq === searchSeq.current) setOptions(found)
+      } catch (error) {
+        message.error(errorText(error, 'Não foi possível buscar tarefas'))
+      } finally {
+        if (seq === searchSeq.current) setSearching(false)
+      }
+    }, SEARCH_DEBOUNCE_MS)
+  }
+
+  return (
+    <Select
+      showSearch={{ filterOption: false, onSearch: search }}
+      aria-label={label}
+      placeholder={placeholder}
+      value={null}
+      disabled={disabled}
+      loading={searching}
+      notFoundContent={searching ? <Spin size="small" /> : 'Nenhuma tarefa'}
+      onOpenChange={(open) => open && search('')}
+      onChange={(id: number) => onPick(id)}
+      options={options
+        .filter((t) => !exclude.includes(t.id))
+        .slice(0, SEARCH_LIMIT)
+        .map((t) => ({
+          value: t.id,
+          title: t.name,
+          label: (
+            <Flex justify="space-between" gap={8} style={{ minWidth: 0 }}>
+              <Typography.Text ellipsis style={{ minWidth: 0 }}>
+                {t.name}
+              </Typography.Text>
+              <StatusChip status={t.status} />
+            </Flex>
+          )
+        }))}
+    />
+  )
+}
+
+function ParentTask({
+  task,
+  parent,
+  refreshTask
+}: TaskRelationsPanelProps & { parent: Exclude<ParentTaskState, null> }): React.JSX.Element {
   const navigate = useNavigate()
   const { token } = theme.useToken()
+  const { message } = App.useApp()
+  const [saving, setSaving] = useState(false)
+
+  const move = async (parentId: number): Promise<void> => {
+    setSaving(true)
+    try {
+      await window.api.updateTask(task.id, { parent_task_id: parentId })
+      await refreshTask()
+      message.success('Tarefa pai trocada')
+    } catch (error) {
+      message.error(errorText(error, 'Não foi possível trocar a tarefa pai'))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <Section icon={CornerLeftUp} title="Tarefa pai">
@@ -79,6 +185,14 @@ function ParentTask({ parent }: { parent: Exclude<ParentTaskState, null> }): Rea
           <StatusChip status={parent.status} />
         </Flex>
       )}
+      <TaskPicker
+        label="Trocar a tarefa pai"
+        placeholder="Trocar a tarefa pai…"
+        exclude={[task.id, ...(task.parent_task_id ? [task.parent_task_id] : [])]}
+        excludeStatus={['finalizada']}
+        disabled={saving}
+        onPick={(id) => void move(id)}
+      />
     </Section>
   )
 }
@@ -246,10 +360,6 @@ function Dependencies({ task, refreshTask }: TaskRelationsPanelProps): React.JSX
   const { message } = App.useApp()
   const { mode } = useThemeSettings()
   const [deps, setDeps] = useState<TaskDependency[] | null>(null)
-  const [options, setOptions] = useState<TaskListItem[]>([])
-  const [searching, setSearching] = useState(false)
-  const searchSeq = useRef(0)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const openIds = task.blocked_by ?? []
 
   const load = useCallback(async (): Promise<void> => {
@@ -265,33 +375,6 @@ function Dependencies({ task, refreshTask }: TaskRelationsPanelProps): React.JSX
     void load()
   }, [load])
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current)
-    },
-    []
-  )
-
-  const search = (text: string): void => {
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(async () => {
-      const seq = ++searchSeq.current
-      setSearching(true)
-      try {
-        const found = await window.api.listTasks({
-          search: text.trim() || undefined,
-          status: 'all',
-          limit: SEARCH_LIMIT + 1 + (deps?.length ?? 0)
-        })
-        if (seq === searchSeq.current) setOptions(found)
-      } catch (error) {
-        message.error(errorText(error, 'Não foi possível buscar tarefas'))
-      } finally {
-        if (seq === searchSeq.current) setSearching(false)
-      }
-    }, SEARCH_DEBOUNCE_MS)
-  }
-
   const change = async (action: () => Promise<void>, fallback: string): Promise<void> => {
     try {
       await action()
@@ -301,11 +384,6 @@ function Dependencies({ task, refreshTask }: TaskRelationsPanelProps): React.JSX
       message.error(errorText(error, fallback))
     }
   }
-
-  const linked = new Set((deps ?? []).map((d) => d.depends_on_task_id))
-  const candidates = options
-    .filter((t) => t.id !== task.id && !linked.has(t.id))
-    .slice(0, SEARCH_LIMIT)
 
   return (
     <Section icon={Lock} title="Depende de">
@@ -348,32 +426,16 @@ function Dependencies({ task, refreshTask }: TaskRelationsPanelProps): React.JSX
           )
         })
       )}
-      <Select
-        showSearch={{ filterOption: false, onSearch: search }}
-        aria-label="Adicionar dependência"
+      <TaskPicker
+        label="Adicionar dependência"
         placeholder="Adicionar dependência…"
-        value={null}
-        loading={searching}
-        notFoundContent={searching ? <Spin size="small" /> : 'Nenhuma tarefa'}
-        onOpenChange={(open) => open && search('')}
-        onChange={(id: number) =>
+        exclude={[task.id, ...(deps ?? []).map((dep) => dep.depends_on_task_id)]}
+        onPick={(id) =>
           void change(
             () => window.api.addDependency(task.id, id),
             'Não foi possível adicionar a dependência'
           )
         }
-        options={candidates.map((t) => ({
-          value: t.id,
-          title: t.name,
-          label: (
-            <Flex justify="space-between" gap={8} style={{ minWidth: 0 }}>
-              <Typography.Text ellipsis style={{ minWidth: 0 }}>
-                {t.name}
-              </Typography.Text>
-              <StatusChip status={t.status} />
-            </Flex>
-          )
-        }))}
       />
     </Section>
   )
@@ -472,7 +534,7 @@ export function TaskRelationsPanel({
   return (
     <Flex vertical gap={20}>
       {task.parent_task_id && parent ? (
-        <ParentTask parent={parent} />
+        <ParentTask task={task} parent={parent} refreshTask={refreshTask} />
       ) : (
         <Subtasks task={task} refreshTask={refreshTask} />
       )}
