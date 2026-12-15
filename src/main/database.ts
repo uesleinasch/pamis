@@ -115,6 +115,7 @@ import {
   deleteTaskTrees,
   descendantTaskIds,
   newSubtaskRefusal,
+  parentChangeRefusal,
   repairTaskTree,
   taskDependencyRefusal
 } from './taskTreeQueries'
@@ -134,6 +135,7 @@ import {
   SUBTASK_ORDER,
   ensureSequenceSchema,
   placeInSequence,
+  sequenceIds,
   setSequence
 } from './sequenceQueries'
 import {
@@ -1025,6 +1027,10 @@ export function createTask(data: CreateTaskInput): Task {
   return getTask(taskId)!
 }
 
+export function taskParentRefusal(id: number, parentId: number | null): string | null {
+  return parentChangeRefusal(tagDb(), id, parentId)
+}
+
 export function createTaskWithSubtasks(
   parent: CreateTaskInput,
   children: CreateTaskInput[]
@@ -1291,6 +1297,13 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
       updates.push('project_id = ?')
       values.push(data.project_id)
     }
+    const previousParent = data.parent_task_id ? getTask(id)?.parent_task_id : undefined
+    if (data.parent_task_id !== undefined) {
+      const refusal = parentChangeRefusal(tagDb(), id, data.parent_task_id)
+      if (refusal) throw new Error(refusal)
+      updates.push('parent_task_id = ?')
+      values.push(data.parent_task_id)
+    }
     if (data.scheduled_date !== undefined) {
       updates.push('scheduled_date = ?')
       values.push(data.scheduled_date)
@@ -1350,6 +1363,14 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
     }
 
     if (data.milestone_id !== undefined) setTaskMilestone(tagDb(), id, data.milestone_id)
+
+    if (data.parent_task_id) {
+      const owner = { kind: 'task', id: data.parent_task_id } as const
+      const order = sequenceIds(tagDb(), owner)
+      if (order.includes(id) && previousParent !== data.parent_task_id) {
+        setSequence(tagDb(), owner, [...order.filter((taskId) => taskId !== id), id])
+      }
+    }
 
     // Processar tags
     if (data.tagIds !== undefined || data.tagNames !== undefined) {

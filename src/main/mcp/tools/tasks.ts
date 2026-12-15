@@ -33,6 +33,7 @@ import {
   removeTaskDependency,
   setTaskGitLink,
   setTaskWorkspace,
+  taskParentRefusal,
   unarchiveTask,
   updateTask,
   workflowDb
@@ -57,6 +58,7 @@ import {
   dependencySummary,
   fieldsChangedSummary,
   subtaskDeletedSummary,
+  subtaskMoves,
   subtasksCreatedSummary
 } from '../operationSummary'
 import { fail, ok } from '../reply'
@@ -595,6 +597,12 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         category: CATEGORY.optional(),
         energy: ENERGY.optional(),
         project: z.union([z.string(), z.number(), z.null()]).optional(),
+        parent_task_id: z
+          .union([z.number().int().positive(), z.null()])
+          .optional()
+          .describe(
+            'Nova task pai: move a subtarefa, que entra no fim da ordem da nova pai; null a torna uma task comum. Recusa pai que é subtarefa, task que tem subtarefas e dependência entre as duas. Projeto e tags não mudam.'
+          ),
         milestone: z
           .union([z.string(), z.number(), z.null()])
           .optional()
@@ -672,6 +680,15 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
           if (!project.ok) return project.response
           patch.project_id = project.id
         }
+      }
+
+      if (args.parent_task_id !== undefined) {
+        if (args.parent_task_id !== null && !getTask(args.parent_task_id)) {
+          return fail('not_found', `Task pai ${args.parent_task_id} não existe.`)
+        }
+        const refusal = taskParentRefusal(args.id, args.parent_task_id)
+        if (refusal) return fail('validation', refusal)
+        patch.parent_task_id = args.parent_task_id
       }
 
       if (args.milestone !== undefined) {
@@ -781,6 +798,9 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
       }
 
       recordOperation(args.id, fieldsChangedSummary(args))
+      for (const move of subtaskMoves(current, args.parent_task_id)) {
+        recordOperation(move.task_id, move.summary)
+      }
       afterTaskWrite(args.id)
       const startedWithoutTimer =
         args.status === 'executando' &&

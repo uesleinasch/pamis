@@ -318,7 +318,7 @@ import { isMcpRunning, setCodeModePermission, startMcpServer, stopMcpServer } fr
 import { mcpStartSettled } from './mcp/startGate'
 import { generateToken } from './mcp/config'
 import { afterTaskWrite, registerWriteEffects } from './mcp/effects'
-import { subtasksCreatedSummary } from './mcp/operationSummary'
+import { subtaskMoves, subtasksCreatedSummary } from './mcp/operationSummary'
 import { createDrawingRenderBridge, waitFor, WINDOW_READY_WAIT_MS } from './drawingRenderBridge'
 import { TASK_HISTORY_MAX_LIMIT } from './taskHistoryQueries'
 import { historyNoteFromDoc } from './historyNote'
@@ -1187,11 +1187,18 @@ function setupIpcHandlers(): void {
       if (data.project_id !== undefined) {
         assertTaskDirConfirmed(id, { project_id: data.project_id }, options?.confirmDir)
       }
+      const previous = data.parent_task_id === undefined ? undefined : getTask(id)
       atomically(() => {
         if (team_id !== undefined) assignTaskToTeam(id, team_id, 'app')
         if (status !== undefined) applyStatusChange(id, status)
         updateTask(id, data)
+        if (previous) {
+          for (const move of subtaskMoves(previous, data.parent_task_id)) {
+            addTaskHistory({ ...move, kind: 'operation' }, 'app')
+          }
+        }
       })
+      if (previous) sendToMain('tasks:refresh')
       autoSyncTask(id)
     }
   )
