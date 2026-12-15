@@ -2028,6 +2028,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [addingSub, setAddingSub] = useState(false);
     const [subName, setSubName] = useState('');
     const [deps, setDeps] = useState(t.deps);
+    const [parent, setParent] = useState(t.parent);
     const [teamId, setTeamId] = useState(t.jira ? 1 : null);
     const [teamSt, setTeamSt] = useState(t.jira ? 'andando' : 'sem');
     const [wfId, setWfId] = useState(t.jira ? null : 5);
@@ -2224,7 +2225,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <${Flex} align="center" gap=${6} wrap="wrap">
         <${Button} size="small" type="text" icon=${html`<${I.ArrowLeftOutlined} />`} onClick=${() => go('tarefas')}>Tarefas<//>
         ${project ? html`<${Text} type="secondary">/<//><a onClick=${() => openProject(project)} style=${{ color: 'var(--ct-text-2)' }}>${P[project].name}</a>` : null}
-        ${t.parent ? html`<${Text} type="secondary">/<//><${Tooltip} title=${'Abrir a tarefa pai: ' + t.parent.name}><a onClick=${() => setSample('local')} className="ct-ellipsis" style=${{ color: 'var(--ct-text-2)', maxWidth: 320 }}><span className="ct-mono">#${t.parent.id}</span> ${t.parent.name}</a><//>` : null}
+        ${parent ? html`<${Text} type="secondary">/<//><${Tooltip} title=${'Abrir a tarefa pai: ' + parent.name}><a onClick=${() => setSample('local')} className="ct-ellipsis" style=${{ color: 'var(--ct-text-2)', maxWidth: 320 }}><span className="ct-mono">#${parent.id}</span> ${parent.name}</a><//>` : null}
         <span style=${{ flex: 1 }}></span>
         <${Text} type="secondary" style=${{ fontSize: 12 }}>Exemplo:<//>
         <div className="ct-hscroll"><${Segmented} size="small" value=${sample} onChange=${setSample} options=${[{ value: 'local', label: 'Task local' }, { value: 'jira', label: 'Task do Jira' }, { value: 'arquivada', label: 'Task arquivada' }, { value: 'subtarefa', label: 'Subtarefa' }]} /></div>
@@ -2349,12 +2350,15 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     <//>`;
 
     const relacoesTab = html`<${Flex} vertical gap=${20}>
-      ${t.parent ? html`<${Section} icon="RollbackOutlined" title="Tarefa pai">
+      ${parent ? html`<${Section} icon="RollbackOutlined" title="Tarefa pai">
         <${Flex} gap=${8} align="center" style=${{ minWidth: 0 }}>
-          <${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>#${t.parent.id}<//>
-          <${Tooltip} title=${'Abrir a tarefa pai: ' + t.parent.name}><a className="ct-ellipsis" style=${{ flex: 1, minWidth: 0, color: 'var(--ct-text)' }} onClick=${() => setSample('local')}>${t.parent.name}</a><//>
-          <${Chip} def=${STATUS[t.parent.status]} mode=${mode} />
+          <${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>#${parent.id}<//>
+          <${Tooltip} title=${'Abrir a tarefa pai: ' + parent.name}><a className="ct-ellipsis" style=${{ flex: 1, minWidth: 0, color: 'var(--ct-text)' }} onClick=${() => setSample('local')}>${parent.name}</a><//>
+          <${Chip} def=${STATUS[parent.status]} mode=${mode} />
         <//>
+        <${Select} showSearch placeholder="Trocar a tarefa pai…" value=${null} optionFilterProp="title" aria-label="Trocar a tarefa pai" notFoundContent="Nenhuma tarefa"
+          onChange=${id => { const x = TASKS.find(z => z.id === id); if (x) { setParent({ id: x.id, name: x.name, status: x.status }); message.success('Tarefa pai trocada'); } }}
+          options=${TASKS.filter(x => x.id !== t.id && x.id !== parent.id && x.status !== 'finalizada').slice(0, 10).map(x => ({ value: x.id, title: x.name, label: html`<${Flex} justify="space-between" gap=${8}><span style=${{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>${x.name}</span><${Chip} def=${STATUS[x.status]} mode=${mode} /><//>` }))} />
       <//>` : html`<${Section} icon="CheckSquareOutlined" title="Subtarefas" extra=${subs.length ? doneSubs + '/' + subs.length : null}>
         ${blocked && subs.length ? html`<${Alert} type="warning" showIcon message="Subtarefas bloqueadas: conclua as dependências da tarefa pai primeiro." />` : null}
         ${subs.length ? html`<${Progress} percent=${Math.round(doneSubs / subs.length * 100)} size="small" />` : null}

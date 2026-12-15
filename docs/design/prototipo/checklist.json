@@ -920,6 +920,16 @@
       "validado": "2026-12-11"
     },
     {
+      "id": "F3.25",
+      "fase": "F3",
+      "titulo": "Subtarefa troca de tarefa pai pela seção Tarefa pai em Relações",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/tasks/TaskRelationsPanel.tsx",
+        "padroes": ["Trocar a tarefa pai…", "Tarefa pai trocada"]
+      }
+    },
+    {
       "id": "F4.1",
       "fase": "F4",
       "titulo": "Plano do dia com carga vs. jornada e semana lateral",
