@@ -52,7 +52,6 @@ interface TaskPickerProps {
   placeholder: string
   exclude: number[]
   excludeStatus?: TaskStatus[]
-  disabled?: boolean
   onPick: (id: number) => void
 }
 
@@ -61,7 +60,6 @@ function TaskPicker({
   placeholder,
   exclude,
   excludeStatus,
-  disabled,
   onPick
 }: TaskPickerProps): React.JSX.Element {
   const { message } = App.useApp()
@@ -104,7 +102,6 @@ function TaskPicker({
       aria-label={label}
       placeholder={placeholder}
       value={null}
-      disabled={disabled}
       loading={searching}
       notFoundContent={searching ? <Spin size="small" /> : 'Nenhuma tarefa'}
       onOpenChange={(open) => open && search('')}
@@ -136,18 +133,14 @@ function ParentTask({
   const navigate = useNavigate()
   const { token } = theme.useToken()
   const { message } = App.useApp()
-  const [saving, setSaving] = useState(false)
 
   const move = async (parentId: number): Promise<void> => {
-    setSaving(true)
     try {
       await window.api.updateTask(task.id, { parent_task_id: parentId })
       await refreshTask()
       message.success('Tarefa pai trocada')
     } catch (error) {
       message.error(errorText(error, 'Não foi possível trocar a tarefa pai'))
-    } finally {
-      setSaving(false)
     }
   }
 
@@ -190,7 +183,6 @@ function ParentTask({
         placeholder="Trocar a tarefa pai…"
         exclude={[task.id, ...(task.parent_task_id ? [task.parent_task_id] : [])]}
         excludeStatus={['finalizada']}
-        disabled={saving}
         onPick={(id) => void move(id)}
       />
     </Section>
