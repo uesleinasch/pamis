@@ -170,7 +170,8 @@ tarefas abertas do projeto, em `tasks.sequence`. Esconde abas de status, busca, 
 agrupamento. Cada linha tem a alça, o número, `#id` e nome, status, "Bloqueada", `feitas/total` das
 subtarefas, **Subir**/**Descer** e **Tirar da sequência**; a da próxima ação ganha borda e fundo
 primários e o rótulo "Próxima ação". A ordem muda arrastando a alça, pelos botões ou pelo teclado na
-alça (espaço pega, setas movem, espaço solta; avisos do leitor de tela em português). O caret abre
+alça (espaço pega, setas movem, espaço solta; avisos do leitor de tela em português). Abaixo de
+`sm` a alça some e ficam os botões. O caret abre
 as subtarefas na ordem delas (`SequenceList`, o mesmo componente da aba Relações). O épico da próxima ação
 já vem aberto. **Fora da sequência** lista as outras tarefas abertas, com **Adicionar** (entra no fim)
 e **Adicionar todas no fim**. Finalizada sai da lista, guarda o lugar e volta a ele ao reabrir.
