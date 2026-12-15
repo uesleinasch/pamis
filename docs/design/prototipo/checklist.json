@@ -1331,7 +1331,8 @@
       "titulo": "Sequência conferida no app nos dois temas: projeto em 400px e em tela larga, épico aberto, nome longo com reticências, painel Relações estreito · #1312",
       "check": {
         "tipo": "manual"
-      }
+      },
+      "validado": "2026-12-15"
     },
     {
       "id": "F5.24",
