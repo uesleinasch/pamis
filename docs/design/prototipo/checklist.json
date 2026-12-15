@@ -1306,6 +1306,34 @@
       }
     },
     {
+      "id": "F5.28",
+      "fase": "F5",
+      "titulo": "Projeto: visão Sequência (numerada, reordenável, épico com os passos, Fora da sequência) e card Próxima ação com Passo, Depois e Seguir a sequência · #1312",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": ["src/renderer/src/components/projects/*.tsx", "src/renderer/src/components/tasks/*.tsx"],
+        "padroes": ["ListOrdered", "Fora da sequência", "Tirar da sequência", "Adicionar todas no fim", "Seguir a sequência"]
+      }
+    },
+    {
+      "id": "F5.29",
+      "fase": "F5",
+      "titulo": "Tarefa, aba Relações: subtarefas numeradas na ordem de execução, com alça e Subir/Descer · #1312",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/tasks/TaskRelationsPanel.tsx",
+        "padroes": ["SortableGroups", "reorderSubtasks"]
+      }
+    },
+    {
+      "id": "F5.30",
+      "fase": "F5",
+      "titulo": "Sequência conferida no app nos dois temas: projeto em 400px e em tela larga, épico aberto, nome longo com reticências, painel Relações estreito · #1312",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
       "id": "F5.24",
       "fase": "F5",
       "titulo": "Metas com destino conferidas (Horizontes, lista e detalhe do projeto)",

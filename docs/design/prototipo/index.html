@@ -98,6 +98,20 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 .ct-col-list { display: flex; flex-direction: column; gap: 8px; max-height: max(320px, calc(100vh - 320px)); overflow-y: auto; scrollbar-width: thin; margin-inline: -4px; padding-inline: 4px; }
 .ct-col.over { border-color: var(--ct-primary); background: var(--ct-primary-soft); }
 .ct-drag { cursor: grab; }
+.ct-seq { display: flex; flex-direction: column; gap: 6px; }
+.ct-seq-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--ct-border); border-radius: 8px; background: var(--ct-surface); }
+.ct-seq-row.next { border-color: var(--ct-primary); background: var(--ct-primary-soft); }
+.ct-seq-row.over { border-color: var(--ct-primary); }
+.ct-seq-row.drag, .ct-seq-sub.drag { opacity: .6; }
+.ct-seq-grip { color: var(--ct-text-3); cursor: grab; display: inline-flex; flex: none; }
+.ct-seq-n { flex: none; min-width: 20px; text-align: right; color: var(--ct-text-2); }
+.ct-seq-main { flex: 1 1 0; min-width: 0; }
+.ct-seq-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; min-width: 0; }
+.ct-seq-steps { display: flex; flex-direction: column; margin: 2px 0 6px 36px; }
+.ct-seq-sub { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px; border-radius: 6px; }
+.ct-seq-sub.over { background: var(--ct-primary-soft); }
+.ct-seq-sub:hover { background: var(--ct-bg); }
+@media (max-width: 640px) { .ct-seq-steps { margin-inline-start: 8px; } .ct-seq-grip { display: none; } }
 .ct-kanban-board { cursor: grab; }
 .ct-kanban-board .ct-col-list > * { cursor: auto; }
 .ct-kanban-board .ct-col-list > .ct-drag { cursor: grab; }
@@ -703,7 +717,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   ];
 
   const SUB = (id, name, status, secs) => ({ id, name, status, category: 'normal', project: null, contexts: [], due: null, secs, energy: null, subtasks: [] });
+  const SEQUENCE = { 13: [711, 731, 698], 4: [740, 702], 7: [], 9: [] };
   const SUBTASKS = {
+    711: [SUB(7111, 'Pesquisa e guia de design', 'finalizada', 2400), SUB(7112, 'Protótipo navegável aprovado', 'finalizada', 3600), SUB(7113, 'Tema e tokens no código', 'executando', 1900), SUB(7114, 'AppShell, navegação e barra de status', 'proximas', 0), SUB(7115, 'Lista de tarefas em tabela, cartões e kanban', 'proximas', 0), SUB(7116, 'Detalhe da tarefa', 'inbox', 0)],
     731: [SUB(7311, 'Reproduzir com três painéis abertos', 'finalizada', 900), SUB(7312, 'Recalcular o fit ao redimensionar', 'executando', 960), SUB(7313, 'Testar em 1366px', 'proximas', 0)],
     699: [SUB(6991, 'Notas da release', 'finalizada', 600), SUB(6992, 'Tag e workflow', 'finalizada', 900), SUB(6993, 'PR para main', 'finalizada', 300), SUB(6994, 'Conferir pacotes', 'finalizada', 900)],
     702: [SUB(7021, 'Levantar capacidade do time', 'proximas', 0), SUB(7022, 'Priorizar backlog com PO', 'inbox', 0)]
@@ -849,7 +865,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
   let LEAVE_GUARD = null;
   function useRoute() {
-    const get = () => { const h0 = (location.hash || '').replace('#', ''); if (h0 === 'ferramentas-permitidas') NAV_INTENT = { route: 'workflow', wf: 1, opts: 'permissoes' }; if (h0 === 'git' || h0 === 'arquivos') NAV_INTENT = { route: 'tarefa', tab: h0 }; if (h0 === 'servidor-mcp') { try { localStorage.setItem('ct:settings', 'mcp'); } catch (e) {} } const h = h0 === 'notificacoes' ? 'feed' : h0 === 'servidor-mcp' ? 'ajustes' : h0 === 'ferramentas-permitidas' ? 'workflow' : h0 === 'git' || h0 === 'arquivos' ? 'tarefa' : h0; return BUILT.concat(['calendario', 'revisao', 'horizontes', 'rotulos', 'cadernos', 'dashboard', 'arquivo', 'ajustes']).includes(h) ? h : 'tarefas'; };
+    const get = () => { const h0 = (location.hash || '').replace('#', ''); if (h0 === 'ferramentas-permitidas') NAV_INTENT = { route: 'workflow', wf: 1, opts: 'permissoes' }; if (h0 === 'git' || h0 === 'arquivos') NAV_INTENT = { route: 'tarefa', tab: h0 }; if (h0 === 'sequencia') NAV_INTENT = { route: 'projeto', view: 'sequencia' }; if (h0 === 'servidor-mcp') { try { localStorage.setItem('ct:settings', 'mcp'); } catch (e) {} } const h = h0 === 'notificacoes' ? 'feed' : h0 === 'servidor-mcp' ? 'ajustes' : h0 === 'ferramentas-permitidas' ? 'workflow' : h0 === 'sequencia' ? 'projeto' : h0 === 'git' || h0 === 'arquivos' ? 'tarefa' : h0; return BUILT.concat(['calendario', 'revisao', 'horizontes', 'rotulos', 'cadernos', 'dashboard', 'arquivo', 'ajustes']).includes(h) ? h : 'tarefas'; };
     const [route, setRoute] = useState(get);
     useEffect(() => { const h = () => setRoute(get()); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
     const go = r => { const to = () => { try { location.hash = r; } catch (e) {} setRoute(r); }; if (LEAVE_GUARD && LEAVE_GUARD(to)) return; to(); };
@@ -1275,7 +1291,99 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const goWith = (go, route, intent) => { NAV_INTENT = { route, ...intent }; go(route); };
   const takeIntent = route => { const i = NAV_INTENT && NAV_INTENT.route === route ? NAV_INTENT : null; if (i) NAV_INTENT = null; return i; };
 
-  function TasksPage({ mode, go, isMobile, screens, projectId, embedded }) {
+  const moveTo = (list, from, to) => { const a = list.slice(); const [x] = a.splice(from, 1); a.splice(to, 0, x); return a; };
+  const canAct = t => !t.blocked && !['finalizada', 'aguardando', 'someday'].includes(t.status);
+  const firstStep = t => { const i = (SUBTASKS[t.id] || []).findIndex(canAct); return i < 0 ? null : { n: i + 1, of: SUBTASKS[t.id].length, task: SUBTASKS[t.id][i] }; };
+
+  function MoveButtons({ name, i, last, onMove }) {
+    return html`<${Space.Compact} style=${{ flex: 'none' }}>
+      <${Tooltip} title="Subir"><${Button} size="small" type="text" aria-label=${'Subir ' + name} disabled=${i === 0} icon=${lu('ChevronUp')} onClick=${() => onMove(i, i - 1)} /><//>
+      <${Tooltip} title="Descer"><${Button} size="small" type="text" aria-label=${'Descer ' + name} disabled=${i === last} icon=${lu('ChevronDown')} onClick=${() => onMove(i, i + 1)} /><//>
+    <//>`;
+  }
+
+  function useRowDrag(onMove) {
+    const [from, setFrom] = useState(null);
+    const [over, setOver] = useState(null);
+    const end = () => { setFrom(null); setOver(null); };
+    return i => ({
+      cls: (from === i ? ' drag' : '') + (over === i && from !== i ? ' over' : ''),
+      props: {
+        draggable: true,
+        onDragStart: e => { e.stopPropagation(); e.dataTransfer.effectAllowed = 'move'; setFrom(i); },
+        onDragOver: e => { if (from === null) return; e.preventDefault(); if (over !== i) setOver(i); },
+        onDrop: e => { if (from === null) return; e.preventDefault(); if (from !== i) onMove(from, i); end(); },
+        onDragEnd: end
+      }
+    });
+  }
+
+  function SequenceSteps({ mode, go, parent, onReorder }) {
+    const subs = parent.subtasks;
+    const move = (a, b) => onReorder(moveTo(subs, a, b));
+    const drag = useRowDrag(move);
+    const nextIdx = subs.findIndex(canAct);
+    return html`<div className="ct-seq-steps" role="list" aria-label=${'Passos de ' + parent.name}>
+      ${subs.map((s, i) => { const d = drag(i); const done = s.status === 'finalizada'; return html`<div key=${s.id} role="listitem" className=${'ct-seq-sub' + d.cls} ...${d.props}>
+        <span className="ct-seq-grip" aria-hidden="true"><${Lu} n="GripVertical" /></span>
+        <span className="ct-mono ct-seq-n">${i + 1}</span>
+        <a className=${'ct-ellipsis ct-taskname' + (done ? ' done' : '')} title=${s.name} style=${{ flex: 1, minWidth: 0, color: 'var(--ct-text)', fontWeight: i === nextIdx ? 600 : 400 }} onClick=${() => go('tarefa')}>${s.name}</a>
+        <${Chip} def=${STATUS[s.status]} mode=${mode} />
+        <${MoveButtons} name=${s.name} i=${i} last=${subs.length - 1} onMove=${move} />
+      </div>`; })}
+    </div>`;
+  }
+
+  function SequenceView({ mode, go, tasks, seq, setSeq, nextId, onSteps }) {
+    const { message } = AntApp.useApp();
+    const [open, setOpen] = useState(() => new Set(nextId ? [nextId] : []));
+    const toggle = id => { const n = new Set(open); n.has(id) ? n.delete(id) : n.add(id); setOpen(n); };
+    const isOpen = t => t.status !== 'finalizada';
+    const list = seq.map(id => tasks.find(t => t.id === id)).filter(t => t && isOpen(t));
+    const out = tasks.filter(t => isOpen(t) && !seq.includes(t.id));
+    const ids = list.map(t => t.id);
+    const move = (a, b) => setSeq(moveTo(ids, a, b));
+    const drag = useRowDrag(move);
+    const meta = t => { const done = t.subtasks.filter(s => s.status === 'finalizada').length; return html`<div className="ct-seq-meta">
+      <${Chip} def=${STATUS[t.status]} mode=${mode} />
+      ${t.blocked ? html`<${Chip} def=${{ ...CATEGORY.prioridade, icon: 'LockOutlined' }} mode=${mode}>Bloqueada<//>` : null}
+      ${t.subtasks.length ? html`<${Space} size=${6}><${Progress} percent=${Math.round(done / t.subtasks.length * 100)} size=${[72, 4]} showInfo=${false} /><${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>${done}/${t.subtasks.length}<//><//>` : null}
+    </div>`; };
+    const name = t => html`<${Flex} gap=${8} align="center" style=${{ minWidth: 0 }}>
+      <${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12, flex: 'none' }}>#${t.id}<//>
+      <a className="ct-ellipsis" title=${t.name} style=${{ minWidth: 0, color: 'var(--ct-text)', fontWeight: 500 }} onClick=${() => go('tarefa')}>${t.name}</a>
+    <//>`;
+    return html`<${Flex} vertical gap=${20}>
+      ${list.length
+        ? html`<div className="ct-seq" role="list" aria-label="Sequência do projeto">${list.map((t, i) => { const d = drag(i); const isNext = t.id === nextId; return html`<div key=${t.id} role="listitem">
+            <div className=${'ct-seq-row' + (isNext ? ' next' : '') + d.cls} ...${d.props}>
+              <span className="ct-seq-grip" aria-hidden="true"><${Lu} n="GripVertical" /></span>
+              <span className="ct-mono ct-seq-n">${i + 1}</span>
+              ${t.subtasks.length
+                ? html`<${Button} size="small" type="text" aria-expanded=${open.has(t.id)} aria-label=${(open.has(t.id) ? 'Fechar' : 'Abrir') + ' os passos de ' + t.name} icon=${lu(open.has(t.id) ? 'ChevronDown' : 'ChevronRight')} onClick=${() => toggle(t.id)} />`
+                : html`<span style=${{ width: 24, flex: 'none' }}></span>`}
+              <div className="ct-seq-main">
+                ${isNext ? html`<${Flex} gap=${4} align="center" style=${{ color: 'var(--ct-primary)', fontSize: 12, fontWeight: 600, marginBottom: 2 }}><${I.ForwardOutlined} />Próxima ação<//>` : null}
+                ${name(t)}
+                ${meta(t)}
+              </div>
+              <${MoveButtons} name=${t.name} i=${i} last=${list.length - 1} onMove=${move} />
+              <${Tooltip} title="Tirar da sequência"><${Button} size="small" type="text" aria-label=${'Tirar ' + t.name + ' da sequência'} icon=${lu('X')} onClick=${() => setSeq(ids.filter(x => x !== t.id))} /><//>
+            </div>
+            ${t.subtasks.length && open.has(t.id) ? html`<${SequenceSteps} mode=${mode} go=${go} parent=${t} onReorder=${subs => onSteps(t.id, subs)} />` : null}
+          </div>`; })}</div>`
+        : html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhuma tarefa na sequência. Adicione as tarefas abaixo na ordem em que devem ser feitas." />`}
+      ${out.length ? html`<${Section} icon="UnorderedListOutlined" title="Fora da sequência" extra=${out.length}>
+        <div className="ct-seq">${out.map(t => html`<div key=${t.id} className="ct-seq-row">
+          <div className="ct-seq-main">${name(t)}${meta(t)}</div>
+          <${Button} size="small" icon=${lu('Plus')} aria-label=${'Adicionar ' + t.name + ' ao fim da sequência'} onClick=${() => { setSeq(ids.concat(t.id)); message.success('Passo ' + (ids.length + 1) + ' da sequência'); }}>Adicionar<//>
+        </div>`)}</div>
+        ${out.length > 1 ? html`<${Button} size="small" type="dashed" style=${{ alignSelf: 'start' }} icon=${lu('Plus')} onClick=${() => setSeq(ids.concat(out.map(t => t.id)))}>Adicionar todas no fim<//>` : null}
+      <//>` : null}
+    <//>`;
+  }
+
+  function TasksPage({ mode, go, isMobile, screens, projectId, embedded, seq, setSeq, nextId, onSteps, initialView }) {
     const { message, modal } = AntApp.useApp();
     const [intent] = useState(() => projectId ? null : takeIntent('tarefas'));
     const [fSort, setFSort] = useState(intent && intent.sort || 'updated');
@@ -1289,7 +1397,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [status, setStatus] = useState(projectId ? 'all' : intent && intent.status || 'inbox');
     const [newName, setNewName] = useState('');
     const addToProject = () => { if (!newName.trim()) return; setTasks(ts => [{ id: 900 + ts.length, name: newName.trim(), status: 'proximas', category: 'normal', project: projectId, contexts: [], due: null, secs: 0, energy: null, subtasks: [] }].concat(ts)); setNewName(''); message.success('Tarefa criada em ' + P[projectId].name); };
-    const [view, setView] = useState('tabela');
+    const [view, setView] = useState(initialView || 'tabela');
     const [groupBy, setGroupBy] = useState('none');
     const [q, setQ] = useState('');
     const [sel, setSel] = useState([]);
@@ -1560,7 +1668,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       rowSelection=${{ selectedRowKeys: sel, onChange: setSel, columnWidth: 40, checkStrictly: true, renderCell: (checked, r, i, node) => r.isGroup ? null : node }}
       scroll=${{ x: 'max-content' }} />`;
 
-    const body = rows.length === 0
+    const inSequence = effectiveView === 'sequencia';
+    const body = inSequence
+      ? html`<${SequenceView} mode=${mode} go=${go} tasks=${tasks} seq=${seq} setSeq=${setSeq} nextId=${nextId}
+          onSteps=${(id, subs) => { setTasks(ts => ts.map(t => t.id === id ? { ...t, subtasks: subs } : t)); onSteps(id, subs); }} />`
+      : rows.length === 0
       ? html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description=${status === 'inbox' ? 'Inbox zerado. Tudo processado.' : 'Nenhuma tarefa aqui.'} />`
       : effectiveView === 'kanban'
         ? projectId
@@ -1592,11 +1704,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
     const bulk = selIds.length ? menuFor(findTask(selIds[0])) : null;
     return html`<div className=${embedded ? '' : isMobile ? 'ct-page-narrow' : 'ct-page'}>
-      ${isMobile
+      ${inSequence ? null : isMobile
         ? html`<${Select} value=${status} onChange=${setStatus} options=${tabItems.map(t => ({ value: t.key, label: t.label }))} style=${{ width: '100%', marginBottom: 12 }} aria-label="Status" />`
         : html`<${Tabs} activeKey=${status} onChange=${setStatus} items=${tabItems} style=${{ marginBottom: 4 }} />`}
       <${Flex} gap=${8} wrap="wrap" align="center" style=${{ marginBottom: 12 }}>
-        <${Input} allowClear placeholder="Buscar em nome e descrição" prefix=${html`<${I.SearchOutlined} />`} value=${q} onChange=${e => setQ(e.target.value)} style=${{ flex: '1 1 220px', maxWidth: 360 }} />
+        ${inSequence ? null : html`<${Input} allowClear placeholder="Buscar em nome e descrição" prefix=${html`<${I.SearchOutlined} />`} value=${q} onChange=${e => setQ(e.target.value)} style=${{ flex: '1 1 220px', maxWidth: 360 }} />
         <${Popover} trigger="click" placement="bottomLeft" title="Filtros" content=${html`<${Flex} vertical gap=${10} style=${{ width: 260 }}>
             <${Select} placeholder="Categoria" allowClear options=${Object.entries(CATEGORY).map(([k, v]) => ({ value: k, label: v.label }))} />
             <${Select} placeholder="Contexto" allowClear options=${CONTEXTS.map(c => ({ value: c.name, label: c.emoji + ' ' + c.name }))} />
@@ -1611,14 +1723,15 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             <${Button} type="link" style=${{ padding: 0, alignSelf: 'start' }} onClick=${() => { setFSort('updated'); setFStale(null); setFOverdue(false); setFTeam(null); }}>Limpar filtros<//>
           <//>`}>
           <${Button} icon=${html`<${I.FilterOutlined} />`}>Filtros${fCount ? html` <${Badge} count=${fCount} size="small" />` : null}<//>
-        <//>
+        <//>`}
         <div style=${{ flex: 1 }}></div>
         <${Segmented} value=${effectiveView} onChange=${setView} options=${[
           ...(isMobile ? [] : [{ value: 'tabela', icon: html`<${I.TableOutlined} />`, label: screens.lg ? 'Tabela' : null, title: 'Tabela' }]),
           { value: 'cards', icon: html`<${I.AppstoreOutlined} />`, label: screens.lg ? 'Cards' : null, title: 'Cards' },
-          ...(status === 'executando' || projectId ? [{ value: 'kanban', icon: html`<${I.ProjectOutlined} />`, label: screens.lg ? 'Kanban' : null, title: 'Kanban' }] : [])
+          ...(status === 'executando' || projectId ? [{ value: 'kanban', icon: html`<${I.ProjectOutlined} />`, label: screens.lg ? 'Kanban' : null, title: 'Kanban' }] : []),
+          ...(projectId ? [{ value: 'sequencia', icon: lu('ListOrdered'), label: screens.lg ? 'Sequência' : null, title: 'Sequência' }] : [])
         ]} />
-        ${effectiveView !== 'kanban' ? html`<${Select} value=${groupBy} onChange=${setGroupBy} style=${{ width: 180 }} aria-label="Agrupar" options=${[{ value: 'none', label: 'Sem agrupamento' }].concat(projectId ? [{ value: 'milestone', label: 'Agrupar por marco' }] : [{ value: 'project', label: 'Agrupar por projeto' }], [{ value: 'context', label: 'Agrupar por contexto' }])} />` : null}
+        ${effectiveView !== 'kanban' && !inSequence ? html`<${Select} value=${groupBy} onChange=${setGroupBy} style=${{ width: 180 }} aria-label="Agrupar" options=${[{ value: 'none', label: 'Sem agrupamento' }].concat(projectId ? [{ value: 'milestone', label: 'Agrupar por marco' }] : [{ value: 'project', label: 'Agrupar por projeto' }], [{ value: 'context', label: 'Agrupar por contexto' }])} />` : null}
       <//>
       ${projectId ? html`<${Input} value=${newName} onChange=${e => setNewName(e.target.value)} onPressEnter=${addToProject} placeholder=${'Adicionar tarefa a ' + P[projectId].name + '…'} aria-label="Adicionar tarefa ao projeto" className="ct-project-add"
           prefix=${html`<${I.PlusOutlined} style=${{ color: 'var(--ct-text-3)' }} />`} suffix=${html`<${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>Enter<//>`} style=${{ marginBottom: 12 }} />` : null}
@@ -1910,6 +2023,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     };
     const [jiraStatus, setJiraStatus] = useState(t.jira ? t.jira.status : null);
     const [subs, setSubs] = useState(t.subtasks);
+    const moveSub = (a, b) => setSubs(moveTo(subs, a, b));
+    const subDrag = useRowDrag(moveSub);
     const [addingSub, setAddingSub] = useState(false);
     const [subName, setSubName] = useState('');
     const [deps, setDeps] = useState(t.deps);
@@ -2243,10 +2358,13 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <//>` : html`<${Section} icon="CheckSquareOutlined" title="Subtarefas" extra=${subs.length ? doneSubs + '/' + subs.length : null}>
         ${blocked && subs.length ? html`<${Alert} type="warning" showIcon message="Subtarefas bloqueadas: conclua as dependências da tarefa pai primeiro." />` : null}
         ${subs.length ? html`<${Progress} percent=${Math.round(doneSubs / subs.length * 100)} size="small" />` : null}
-        ${subs.map(s => html`<${Flex} key=${s.id} gap=${8} align="center">
+        ${subs.map((s, i) => html`<div key=${s.id} className=${'ct-seq-sub' + subDrag(i).cls} style=${{ paddingInline: 0 }} ...${subDrag(i).props}>
+          <span className="ct-seq-grip" aria-hidden="true"><${Lu} n="GripVertical" /></span>
+          <span className="ct-mono ct-seq-n">${i + 1}</span>
           <${Checkbox} checked=${s.done} disabled=${blocked} onChange=${e => setSubs(subs.map(x => x.id === s.id ? { ...x, done: e.target.checked } : x))} aria-label=${'Concluir ' + s.name} />
-          <a className=${'ct-taskname' + (s.done ? ' done' : '')} style=${{ color: 'var(--ct-text)' }} onClick=${() => s.id === 803 ? setSample('subtarefa') : go('tarefa')}>${s.name}</a>
-        <//>`)}
+          <a className=${'ct-ellipsis ct-taskname' + (s.done ? ' done' : '')} title=${s.name} style=${{ flex: 1, minWidth: 0, color: 'var(--ct-text)' }} onClick=${() => s.id === 803 ? setSample('subtarefa') : go('tarefa')}>${s.name}</a>
+          <${MoveButtons} name=${s.name} i=${i} last=${subs.length - 1} onMove=${moveSub} />
+        </div>`)}
         ${addingSub
           ? html`<${Space.Compact} style=${{ width: '100%' }}>
               <${Input} autoFocus placeholder="Nome da subtarefa" value=${subName} onChange=${e => setSubName(e.target.value)} onPressEnter=${addSub} onKeyDown=${e => { if (e.key === 'Escape') setAddingSub(false); }} aria-label="Nome da subtarefa" />
@@ -3631,11 +3749,19 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const { message, modal } = AntApp.useApp();
     const [p, setP] = useState(base);
     const st = projectStats(p, TASKS);
-    const [nextId, setNextId] = useState(st.next ? st.next.id : null);
+    const [intent] = useState(() => takeIntent('projeto'));
+    const [seq, setSeqState] = useState(SEQUENCE[p.id] || []);
+    const setSeq = ids => { SEQUENCE[p.id] = ids; setSeqState(ids); };
+    const [pinned, setPinned] = useState(null);
+    const [, bumpSteps] = useState(0);
+    const upcoming = seq.map(id => st.tasks.find(t => t.id === id)).filter(t => t && canAct(t));
+    const nextId = pinned || (upcoming[0] || st.next || {}).id || null;
+    const after = upcoming.filter(t => t.id !== nextId).slice(0, 2);
     const [narrowTab, setNarrowTab] = useState('tarefas');
     const set = patch => setP(x => ({ ...x, ...patch }));
     const pct = st.total ? Math.round(st.done / st.total * 100) : 0;
     const next = st.tasks.find(t => t.id === nextId) || null;
+    const step = next ? firstStep(next) : null;
     const noNextAction = p.status === 'active' && st.open > 0 && !next;
     const daysLeft = p.due ? daysBetween(TODAY, p.due) : null;
     const PALETTE_COLORS = ['#E5484D', '#A84803', '#A15C00', '#0B7A50', '#0F6E7A', '#2A62D6', '#5B47EB', '#7647B0', '#B8327A', '#5D6B82'];
@@ -3722,17 +3848,29 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${next
         ? html`<${Flex} vertical gap=${8}>
             <a onClick=${() => go('tarefa')} style=${{ color: 'var(--ct-text)', fontWeight: 500 }}>${next.name}</a>
+            ${step ? html`<${Flex} gap=${8} align="baseline" style=${{ minWidth: 0 }}>
+              <${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12, flex: 'none' }}>Passo ${step.n}/${step.of}<//>
+              <a className="ct-ellipsis" title=${step.task.name} style=${{ minWidth: 0, color: 'var(--ct-text)' }} onClick=${() => go('tarefa')}>${step.task.name}</a>
+            <//>` : null}
             <${Flex} gap=${6} align="center" wrap="wrap">
               <${Chip} def=${STATUS[next.status]} mode=${mode} />
               ${next.contexts.map(c => html`<${Tag} key=${c} bordered=${false} style=${{ margin: 0 }}>${c}<//>`)}
               <span style=${{ flex: 1 }}></span>
-              <${Button} size="small" type="primary" disabled=${next.blocked} icon=${html`<${I.CaretRightOutlined} />`} onClick=${() => message.success('Timer iniciado: ' + next.name)}>Iniciar<//>
+              <${Button} size="small" type="primary" disabled=${next.blocked} icon=${html`<${I.CaretRightOutlined} />`} onClick=${() => message.success('Timer iniciado: ' + (step ? step.task.name : next.name))}>Iniciar<//>
             <//>
+            ${pinned && upcoming.length ? html`<${Flex} gap=${6} align="center" wrap="wrap"><${Text} type="secondary" style=${{ fontSize: 12 }}>Escolhida fora da sequência.<//><${Button} size="small" type="link" style=${{ padding: 0 }} onClick=${() => setPinned(null)}>Seguir a sequência<//><//>` : null}
+            ${after.length ? html`<div>
+              <${Text} type="secondary" style=${{ fontSize: 12 }}>Depois<//>
+              ${after.map(t => html`<${Flex} key=${t.id} gap=${8} align="baseline" style=${{ minWidth: 0 }}>
+                <span className="ct-mono ct-seq-n" style=${{ fontSize: 12 }}>${seq.indexOf(t.id) + 1}</span>
+                <a className="ct-ellipsis" title=${t.name} style=${{ minWidth: 0, color: 'var(--ct-text-2)' }} onClick=${() => go('tarefa')}>${t.name}</a>
+              <//>`)}
+            </div>` : null}
           <//>`
         : html`<${Text} type="secondary">Nenhuma tarefa marcada como próxima ação.<//>`}
       <${Select} className="ct-next-select" placeholder="Escolher outra tarefa como próxima…" value=${null} style=${{ width: '100%', marginTop: 10 }} aria-label="Definir próxima ação"
         options=${st.tasks.filter(t => t.status !== 'finalizada' && t.id !== nextId).map(t => ({ value: t.id, label: t.name }))}
-        onChange=${id => { setNextId(id); message.success('Marcada como próxima ação'); }} />
+        onChange=${id => { setPinned(id); message.success('Marcada como próxima ação'); }} />
     <//>`;
     const progressCard = html`<${Card} size="small" title=${html`<${Space} size=${6}><${I.BarChartOutlined} />Progresso<//>`}>
       <${Flex} vertical gap=${12}>
@@ -3749,7 +3887,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <//>
     <//>`;
 
-    const tasksArea = html`<${TasksPage} key=${'p' + p.id} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} projectId=${p.id} embedded=${true} />`;
+    const tasksArea = html`<${TasksPage} key=${'p' + p.id} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} projectId=${p.id} embedded=${true}
+      initialView=${intent && intent.view} seq=${seq} setSeq=${setSeq} nextId=${nextId} onSteps=${(id, subs) => { SUBTASKS[id] = subs; bumpSteps(x => x + 1); }} />`;
 
     if (isMobile) return html`<div className="ct-page-narrow">${head}
       <${Tabs} activeKey=${narrowTab} onChange=${setNarrowTab} items=${[
