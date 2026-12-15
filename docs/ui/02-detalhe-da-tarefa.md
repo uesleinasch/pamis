@@ -341,8 +341,11 @@ hierarquia de três níveis. O `SectionHeader` mostra `feitas/total`.
 - `Alert` "Subtarefas bloqueadas: conclua as dependências da tarefa pai primeiro." quando a pai está
   bloqueada;
 - `Progress` pequeno com a porcentagem;
-- cada subtarefa: `Checkbox` (desabilitado para as abertas se a pai está bloqueada) + nome que
-  **navega para a subtarefa** (riscado quando finalizada);
+- cada subtarefa (`SequenceList`), na ordem de execução: alça para arrastar, número, `Checkbox`
+  (desabilitado para as abertas se a pai está bloqueada), nome que **navega para a subtarefa**
+  (riscado quando finalizada) e **Subir**/**Descer**. A ordem fica em `tasks.sequence`
+  (`subtask:reorder`) e é a mesma da visão Sequência do projeto; sem ordem gravada, vale a de
+  criação, e a subtarefa nova entra no fim. A finalizada mantém o número;
 - botão tracejado **Nova subtarefa**, que vira campo inline (Enter confirma, Esc ou Cancelar
   descartam o texto) com Adicionar (desabilitado com o nome vazio) / Cancelar.
 

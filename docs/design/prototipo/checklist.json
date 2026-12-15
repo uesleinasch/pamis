@@ -1322,7 +1322,7 @@
       "check": {
         "tipo": "contem-todos",
         "arquivos": "src/renderer/src/components/tasks/TaskRelationsPanel.tsx",
-        "padroes": ["SortableGroups", "reorderSubtasks"]
+        "padroes": ["SequenceList", "reorderSubtasks"]
       }
     },
     {

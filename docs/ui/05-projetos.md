@@ -103,7 +103,8 @@ propósito este projeto serve?") e Cor (as dez cores de `USER_COLORS`, como rád
 `project:list` usa `listProjectsQuery` (`src/main/projectQueries.ts`, testado): uma consulta com a
 área, a meta (`goal_id`, `goal_name`; `projects.goal_id` é `ON DELETE SET NULL`), `task_count`, `completed_task_count`, `open_task_count` (sem as arquivadas), `total_seconds`
 (soma do tempo das tarefas) e a próxima ação (`next_action` e `next_action_id`: a escolhida em
-`projects.next_task_id` se ainda estiver aberta, no projeto e fora do arquivo; senão, a tarefa em
+`projects.next_task_id` se ainda estiver aberta, no projeto e fora do arquivo; senão, a primeira da
+sequência que dá para fazer, pulando bloqueada, Aguardando e Someday; senão, a tarefa em
 Próximas mais recente fora do arquivo) — no lugar das três consultas por projeto de antes.
 `project:get` usa a mesma consulta.
 
@@ -164,13 +165,28 @@ contexto, **Marco ▸**. Visão e agrupamento
 do projeto têm chaves próprias em `localStorage` (`ticktask:projectTaskView`,
 `ticktask:projectTaskGroup`).
 
+**Sequência** (`ListOrdered`, quarta opção da visão, `ProjectSequence.tsx`): a ordem de execução das
+tarefas abertas do projeto, em `tasks.sequence`. Esconde abas de status, busca, filtros e
+agrupamento. Cada linha tem a alça, o número, `#id` e nome, status, "Bloqueada", `feitas/total` das
+subtarefas, **Subir**/**Descer** e **Tirar da sequência**; a da próxima ação ganha borda e fundo
+primários e o rótulo "Próxima ação". A ordem muda arrastando a alça, pelos botões ou pelo teclado na
+alça (espaço pega, setas movem, espaço solta; avisos do leitor de tela em português). O caret abre
+as subtarefas na ordem delas (`SequenceList`, o mesmo componente da aba Relações). O épico da próxima ação
+já vem aberto. **Fora da sequência** lista as outras tarefas abertas, com **Adicionar** (entra no fim)
+e **Adicionar todas no fim**. Finalizada sai da lista, guarda o lugar e volta a ele ao reabrir.
+Trocar de projeto tira da sequência. Grava por `project:setSequence`, com a ordem inteira; a tela já
+mostra a ordem nova e volta atrás se a gravação falhar.
+
 ## Resumo
 
 - **Próxima ação:** nome (abre a tarefa), status, contextos e **Iniciar** (timer; desabilitado se
   bloqueada), ou "Nenhuma tarefa marcada como próxima ação."; embaixo, o `Select` "Escolher outra
   tarefa como próxima…" com as tarefas abertas. A escolha grava `projects.next_task_id`; vale
-  enquanto a tarefa está aberta, no projeto e fora do arquivo, senão volta a regra antiga (a tarefa
-  em Próximas mais recente).
+  enquanto a tarefa está aberta, no projeto e fora do arquivo, senão vale a sequência e, sem ela, a
+  tarefa em Próximas mais recente. Em épico, mostra "Passo n/total" com a primeira subtarefa que dá
+  para fazer, e **Iniciar** liga o timer dela. "Depois" lista as duas seguintes da sequência. Escolhida
+  à mão com outra na vez: "Escolhida fora da sequência." e **Seguir a sequência** (limpa
+  `next_task_id`).
 - **Marcos** (`ProjectMilestones.tsx`, logo abaixo da Próxima ação; entre `md` e `lg`, numa linha
   inteira abaixo dos três cards): `Timeline` dos marcos (`milestone:list`, ordem início →
   desenvolvimento por data → fim) com nome (abre o `Modal`), `Tag` do tipo, data com "faltam Nd"
