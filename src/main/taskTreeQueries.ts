@@ -38,6 +38,29 @@ export function newSubtaskRefusal(db: SqliteLike, parentId: number): string | nu
   return grandparent ? NESTED_SUBTASK_MESSAGE : null
 }
 
+export function parentChangeRefusal(
+  db: SqliteLike,
+  taskId: number,
+  parentId: number | null
+): string | null {
+  if (parentId === null || parentId === parentOf(db, taskId)) return null
+  if (parentId === taskId) return 'Uma tarefa não pode ser subtarefa dela mesma.'
+  const refusal = newSubtaskRefusal(db, parentId)
+  if (refusal) return refusal
+  if (descendantTaskIds(db, [taskId]).length > 0) {
+    return `A tarefa #${taskId} tem subtarefas e não pode virar subtarefa: não existe subtarefa de subtarefa.`
+  }
+  const dependency = db
+    .prepare(
+      `SELECT 1 FROM task_dependencies
+       WHERE (task_id = ? AND depends_on_task_id = ?) OR (task_id = ? AND depends_on_task_id = ?)`
+    )
+    .get(taskId, parentId, parentId, taskId)
+  return dependency
+    ? `Há uma dependência entre a tarefa #${taskId} e a #${parentId}: remova a dependência antes de trocar o pai.`
+    : null
+}
+
 export function taskDependencyRefusal(
   db: SqliteLike,
   taskId: number,

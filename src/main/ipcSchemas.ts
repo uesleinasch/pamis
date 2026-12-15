@@ -69,6 +69,7 @@ const updateTask = loose({
   name: name.optional(),
   status: status.optional(),
   project_id: opt(id),
+  parent_task_id: id.nullable().optional(),
   day_order: opt(z.number().finite()),
   milestone_id: opt(id)
 })

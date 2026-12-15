@@ -364,6 +364,7 @@ export interface UpdateTaskInput {
   tagIds?: number[]
   tagNames?: string[]
   project_id?: number | null
+  parent_task_id?: number | null
   contextIds?: number[]
   // FASE 2 fields
   scheduled_date?: string | null

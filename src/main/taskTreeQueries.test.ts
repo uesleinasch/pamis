@@ -6,6 +6,7 @@ import {
   deleteTaskTrees,
   descendantTaskIds,
   newSubtaskRefusal,
+  parentChangeRefusal,
   repairTaskTree,
   taskDependencyRefusal
 } from './taskTreeQueries'
@@ -57,6 +58,28 @@ describe('newSubtaskRefusal', () => {
     expect(newSubtaskRefusal(db, 10)).toBeNull()
     expect(newSubtaskRefusal(db, 11)).toBe(NESTED_SUBTASK_MESSAGE)
     expect(newSubtaskRefusal(db, 99)).toMatch(/não existe/)
+  })
+})
+
+describe('parentChangeRefusal', () => {
+  it('aceita outra pai de primeiro nível, a mesma pai e soltar', () => {
+    expect(parentChangeRefusal(db, 21, 10)).toBeNull()
+    expect(parentChangeRefusal(db, 12, 11)).toBeNull()
+    expect(parentChangeRefusal(db, 11, null)).toBeNull()
+  })
+
+  it('recusa pai inexistente, ela mesma e o terceiro nível pelos dois lados', () => {
+    expect(parentChangeRefusal(db, 14, 99)).toMatch(/não existe/)
+    expect(parentChangeRefusal(db, 20, 20)).toMatch(/dela mesma/)
+    expect(parentChangeRefusal(db, 14, 21)).toBe(NESTED_SUBTASK_MESSAGE)
+    expect(parentChangeRefusal(db, 20, 10)).toMatch(/tem subtarefas/)
+  })
+
+  it('recusa dependência com a nova pai nos dois sentidos', () => {
+    expect(parentChangeRefusal(db, 14, 20)).toMatch(/dependência/)
+    db.prepare('DELETE FROM task_dependencies').run()
+    db.prepare('INSERT INTO task_dependencies VALUES (14, 20)').run()
+    expect(parentChangeRefusal(db, 14, 20)).toMatch(/dependência/)
   })
 })
 

@@ -404,6 +404,53 @@ describe('Tarefas, status e tempo', () => {
     expect(query("SELECT id FROM tasks WHERE name = 'Comprar tinta'")).toEqual([])
   })
 
+  it('E2E-TAR-26 update_task troca o pai da subtarefa, solta e recusa sem gravar', async () => {
+    const epic = async (name: string, subtasks: string[]): Promise<[number, number[]]> => {
+      const created = await mcp('create_task', {
+        name,
+        subtasks: subtasks.map((sub) => ({ name: sub }))
+      })
+      return [created.created, (created.subtasks as Json[]).map((s) => s.id as number)]
+    }
+    const subtaskIds = async (id: number): Promise<number[]> =>
+      ((await mcp('get_task', { id })).subtasks as Json[]).map((s) => s.id as number)
+    const summaries = (id: number): string[] =>
+      query('SELECT summary FROM task_history WHERE task_id = ? ORDER BY id', [id]).map(
+        (row) => row.summary as string
+      )
+    const [kitchen, [tile, sink]] = await epic('Reformar a cozinha', [
+      'Trocar o piso',
+      'Trocar a pia'
+    ])
+    const [bathroom, [shower]] = await epic('Reformar o banheiro', ['Trocar o chuveiro'])
+    await mcp('task_sequence', { action: 'set', parent_task_id: kitchen, task_ids: [sink, tile] })
+
+    await mcp('update_task', { id: sink, parent_task_id: bathroom })
+    expect(await subtaskIds(kitchen)).toEqual([tile])
+    expect(await subtaskIds(bathroom)).toEqual([shower, sink])
+    expect(taskRow(sink).sequence).toBe(2)
+    expect(summaries(sink)).toContain('Alterado: tarefa pai')
+    expect(summaries(kitchen)).toContain(`Subtarefa retirada: #${sink} Trocar a pia`)
+    expect(summaries(bathroom)).toContain(`Subtarefa recebida: #${sink} Trocar a pia`)
+
+    for (const [args, code] of [
+      [{ id: sink, parent_task_id: tile }, 'validation'],
+      [{ id: sink, parent_task_id: sink }, 'validation'],
+      [{ id: kitchen, parent_task_id: bathroom }, 'validation'],
+      [{ id: sink, parent_task_id: 999999 }, 'not_found']
+    ] as const) {
+      const refused = await call('update_task', { ...args, name: 'Não pode gravar' })
+      expect(refused.body.code).toBe(code)
+    }
+    expect(query("SELECT id FROM tasks WHERE name = 'Não pode gravar'")).toEqual([])
+    expect(taskRow(sink).parent_task_id).toBe(bathroom)
+
+    await mcp('update_task', { id: sink, parent_task_id: null })
+    expect(taskRow(sink).parent_task_id).toBeNull()
+    expect(await subtaskIds(bathroom)).toEqual([shower])
+    expect(taskRow(sink).sequence).toBeNull()
+  })
+
   describe('E2E-TAR-15 update_task recusado é atômico (time + status + nome)', () => {
     let teamReady: Promise<void> | null = null
     const ensureTeam = (): Promise<void> =>
