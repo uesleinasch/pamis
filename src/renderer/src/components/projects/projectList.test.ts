@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Area, Project } from '@shared/types'
+import type { Area, Project, Task } from '@shared/types'
 import {
   deleteWarning,
   dueHint,
@@ -9,6 +9,7 @@ import {
   lacksNextAction,
   noNextActionNotice,
   progressPercent,
+  splitSequence,
   stalledNotice,
   statusCounts,
   visibleProjects,
@@ -25,6 +26,22 @@ const project = (patch: Partial<Project>): Project => ({
   task_count: 0,
   completed_task_count: 0,
   ...patch
+})
+
+describe('splitSequence', () => {
+  it('separa as abertas com e sem ordem e deixa a finalizada fora das duas', () => {
+    const task = (id: number, sequence: number | null, status = 'proximas'): Task =>
+      ({ id, sequence, status }) as Task
+    const { sequence, outside } = splitSequence([
+      task(3, 1, 'finalizada'),
+      task(1, 2),
+      task(2, 3, 'aguardando'),
+      task(4, null),
+      task(5, null, 'finalizada')
+    ])
+    expect(sequence.map((t) => t.id)).toEqual([1, 2])
+    expect(outside.map((t) => t.id)).toEqual([4])
+  })
 })
 
 const projects = [

@@ -78,7 +78,7 @@ import {
   type TaskListFilters,
   type ProjectMilestone
 } from '@shared/types'
-import { Copy, LayoutGrid, Plus, Search, Columns3, Table2, X } from 'lucide-react'
+import { Columns3, Copy, LayoutGrid, ListOrdered, Plus, Search, Table2, X } from 'lucide-react'
 
 const STATUS_TABS: FilterStatus[] = ['all', ...TASK_STATUSES]
 const SEARCH_DEBOUNCE_MS = 250
@@ -102,6 +102,7 @@ const GROUP_BY_OPTIONS: { value: GroupBy; label: string }[] = [
 interface TaskListViewProps {
   project?: { id: number; name: string }
   milestones?: ProjectMilestone[]
+  sequence?: React.ReactNode
   onChanged?: () => void
 }
 
@@ -124,6 +125,7 @@ const NO_MILESTONES: ProjectMilestone[] = []
 export function TaskListView({
   project,
   milestones = NO_MILESTONES,
+  sequence,
   onChanged
 }: TaskListViewProps): React.JSX.Element {
   const navigate = useNavigate()
@@ -186,6 +188,7 @@ export function TaskListView({
   const narrow = screens.md === false
   const view = effectiveListView(listView, statusFilter, narrow, inProject)
   const kanbanActive = view === 'kanban'
+  const sequenceActive = view === 'sequence'
   const groupingEnabled =
     !kanbanActive && listGroup !== 'none' && !(inProject && listGroup === 'project')
   const showGroups = kanbanActive || groupingEnabled
@@ -460,6 +463,83 @@ export function TaskListView({
     })
   }, [])
 
+  const viewSwitch = (
+    <Segmented<ListView>
+      value={view}
+      onChange={setListView}
+      aria-label="Visão"
+      options={[
+        ...(narrow
+          ? []
+          : [
+              {
+                value: 'table' as const,
+                icon: <Table2 size={16} strokeWidth={1.75} />,
+                label: screens.lg ? 'Tabela' : undefined,
+                title: 'Tabela'
+              }
+            ]),
+        {
+          value: 'cards',
+          icon: <LayoutGrid size={16} strokeWidth={1.75} />,
+          label: screens.lg ? 'Cards' : undefined,
+          title: 'Cards'
+        },
+        ...(statusFilter === 'executando' || inProject
+          ? [
+              {
+                value: 'kanban' as const,
+                icon: <Columns3 size={16} strokeWidth={1.75} />,
+                label: screens.lg ? 'Kanban' : undefined,
+                title: 'Kanban'
+              }
+            ]
+          : []),
+        ...(sequence
+          ? [
+              {
+                value: 'sequence' as const,
+                icon: <ListOrdered size={16} strokeWidth={1.75} />,
+                label: screens.lg ? 'Sequência' : undefined,
+                title: 'Sequência'
+              }
+            ]
+          : [])
+      ]}
+    />
+  )
+  const addInput = project && (
+    <AntInput
+      value={newName}
+      onChange={(e) => setNewName(e.target.value)}
+      onPressEnter={() => void addToProject()}
+      placeholder={`Adicionar tarefa a ${project.name}…`}
+      aria-label="Adicionar tarefa ao projeto"
+      prefix={<Plus size={14} strokeWidth={1.75} aria-hidden />}
+      suffix={
+        <Typography.Text
+          type="secondary"
+          style={{ fontSize: 12, fontFamily: 'var(--ant-font-family-code)' }}
+        >
+          Enter
+        </Typography.Text>
+      }
+      style={{ marginTop: 12 }}
+    />
+  )
+
+  if (sequenceActive) {
+    return (
+      <>
+        <Flex justify="flex-end">{viewSwitch}</Flex>
+        {addInput}
+        <div style={{ paddingTop: 12 }}>
+          <RegionBoundary region="sequência do projeto">{sequence}</RegionBoundary>
+        </div>
+      </>
+    )
+  }
+
   return (
     <>
       {screens.md === false ? (
@@ -505,39 +585,7 @@ export function TaskListView({
           hideProject={inProject}
         />
         <div style={{ flex: 1 }} />
-        <Segmented<ListView>
-          value={view}
-          onChange={setListView}
-          aria-label="Visão"
-          options={[
-            ...(narrow
-              ? []
-              : [
-                  {
-                    value: 'table' as const,
-                    icon: <Table2 size={16} strokeWidth={1.75} />,
-                    label: screens.lg ? 'Tabela' : undefined,
-                    title: 'Tabela'
-                  }
-                ]),
-            {
-              value: 'cards',
-              icon: <LayoutGrid size={16} strokeWidth={1.75} />,
-              label: screens.lg ? 'Cards' : undefined,
-              title: 'Cards'
-            },
-            ...(statusFilter === 'executando' || inProject
-              ? [
-                  {
-                    value: 'kanban' as const,
-                    icon: <Columns3 size={16} strokeWidth={1.75} />,
-                    label: screens.lg ? 'Kanban' : undefined,
-                    title: 'Kanban'
-                  }
-                ]
-              : [])
-          ]}
-        />
+        {viewSwitch}
         {!(inProject && kanbanActive) && (
           <Select<ListGroup>
             value={
@@ -568,25 +616,7 @@ export function TaskListView({
           />
         )}
       </Flex>
-      {project && (
-        <AntInput
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          onPressEnter={() => void addToProject()}
-          placeholder={`Adicionar tarefa a ${project.name}…`}
-          aria-label="Adicionar tarefa ao projeto"
-          prefix={<Plus size={14} strokeWidth={1.75} aria-hidden />}
-          suffix={
-            <Typography.Text
-              type="secondary"
-              style={{ fontSize: 12, fontFamily: 'var(--ant-font-family-code)' }}
-            >
-              Enter
-            </Typography.Text>
-          }
-          style={{ marginTop: 12 }}
-        />
-      )}
+      {addInput}
 
       {teamFilter != null && (
         <Flex align="center" gap={8} wrap="wrap" style={{ marginTop: 12, minWidth: 0 }}>

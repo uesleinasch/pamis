@@ -171,3 +171,87 @@ test('[UI-602] Kanban do projeto: espaço, seta e espaço mudam o status; a bloq
   )
   expect(pamis.sql('SELECT status FROM tasks WHERE id = ?', bloqueada)[0].status).toBe('proximas')
 })
+
+test('Sequência: adicionar, subir, arrastar pelo teclado e tirar gravam a ordem; a próxima ação acompanha', async () => {
+  const { page } = pamis
+  const id = await project(pamis, 'Horta no quintal')
+  const epico = await createTask(pamis, 'Montar os canteiros', {
+    project: id,
+    subtasks: [{ name: 'Comprar tábuas' }, { name: 'Medir o terreno' }]
+  })
+  const plantar = await createTask(pamis, 'Plantar as mudas', { project: id })
+  const regar = await createTask(pamis, 'Instalar a irrigação', { project: id })
+  const order = (): number[] =>
+    pamis
+      .sql(
+        'SELECT id FROM tasks WHERE project_id = ? AND parent_task_id IS NULL AND sequence IS NOT NULL ORDER BY sequence',
+        id
+      )
+      .map((row) => row.id as number)
+  const button = (name: string): ReturnType<typeof page.getByRole> =>
+    page.getByRole('button', { name, exact: true })
+  const announced = (text: string): Promise<void> =>
+    expect(page.getByRole('status').filter({ hasText: text })).toBeAttached()
+
+  await pamis.goto(`/project/${id}`, 'Projeto')
+  await page.getByRole('radiogroup', { name: 'Visão' }).getByText('Sequência').click()
+  await expect(page.getByText('Nenhuma tarefa na sequência.')).toBeVisible()
+  await button('Adicionar Plantar as mudas ao fim da sequência').click()
+  await expect.poll(order).toEqual([plantar])
+  await expect(button('Tirar Plantar as mudas da sequência')).toBeVisible()
+  await button('Adicionar Montar os canteiros ao fim da sequência').click()
+  await expect.poll(order).toEqual([plantar, epico])
+  await expect(button('Tirar Montar os canteiros da sequência')).toBeVisible()
+  await button('Adicionar Instalar a irrigação ao fim da sequência').click()
+  await expect.poll(order).toEqual([plantar, epico, regar])
+  await expect(button('Tirar Instalar a irrigação da sequência')).toBeVisible()
+
+  await button('Subir Montar os canteiros').click()
+  await expect.poll(order).toEqual([epico, plantar, regar])
+  const card = page.locator('.ant-card').filter({ hasText: 'Escolher outra tarefa como próxima' })
+  await expect(card).toContainText('Montar os canteiros')
+  await expect(card).toContainText('Passo 1/2')
+  await expect(card).toContainText('Comprar tábuas')
+
+  await button('Abrir os passos de Montar os canteiros').click()
+  await button('Subir Medir o terreno').click()
+  await expect(card).toContainText('Medir o terreno')
+
+  await button('Arrastar Instalar a irrigação para reordenar').focus()
+  await page.keyboard.press('Space')
+  await announced('Sobre a posição 3 de 3.')
+  await page.keyboard.press('ArrowUp')
+  await announced('Sobre a posição 2 de 3.')
+  await page.keyboard.press('Space')
+  await expect.poll(order).toEqual([epico, regar, plantar])
+
+  await button('Tirar Instalar a irrigação da sequência').click()
+  await expect.poll(order).toEqual([epico, plantar])
+  await pamis.mcp('update_task', { id: epico, status: 'finalizada' })
+  await expect(card).toContainText('Plantar as mudas')
+})
+
+test('Relações: subtarefas numeradas mudam de ordem e a nova entra no fim', async () => {
+  const { page } = pamis
+  const epico = await createTask(pamis, 'Organizar a festa', {
+    subtasks: [{ name: 'Enviar convites' }, { name: 'Fechar a lista' }]
+  })
+  const names = (): string[] =>
+    pamis
+      .sql(
+        'SELECT name FROM tasks WHERE parent_task_id = ? ORDER BY sequence IS NULL, sequence, id',
+        epico
+      )
+      .map((row) => row.name as string)
+  await pamis.goto(`/task/${epico}`, 'Tarefa')
+  await page.getByText('Relações').first().click()
+  await page.getByRole('button', { name: 'Subir Fechar a lista' }).click()
+  await expect.poll(names).toEqual(['Fechar a lista', 'Enviar convites'])
+  await page.getByRole('button', { name: 'Nova subtarefa' }).click()
+  await page.getByRole('textbox', { name: 'Nome da subtarefa' }).fill('Comprar o bolo')
+  await page.getByRole('textbox', { name: 'Nome da subtarefa' }).press('Enter')
+  const rows = page
+    .getByRole('list', { name: 'Subtarefas na ordem de execução' })
+    .getByRole('listitem')
+  await expect(rows).toHaveText([/^1Fechar a lista/, /^2Enviar convites/, /^3Comprar o bolo/])
+})
