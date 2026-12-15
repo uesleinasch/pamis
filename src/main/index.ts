@@ -194,7 +194,8 @@ import {
   createProjectMilestone,
   updateProjectMilestone,
   setProjectMilestoneDone,
-  deleteProjectMilestone
+  deleteProjectMilestone,
+  setTaskSequence
 } from './database'
 import { mergeTimeBlock, timeBlockError } from './calendarQueries'
 import {
@@ -1468,6 +1469,11 @@ function setupIpcHandlers(): void {
   handle('project:delete', (_, id: number) => deleteProjectWithEffects(id))
   handle('project:getTasks', (_, projectId: number) => getProjectTasks(projectId))
 
+  handle('project:setSequence', (_, projectId: number, taskIds: number[]) => {
+    setTaskSequence({ kind: 'project', id: projectId }, taskIds)
+    sendToMain('tasks:refresh')
+  })
+
   const afterMilestoneChange = <T>(result: T): T => {
     mainWindow?.webContents.send('tasks:refresh')
     return result
@@ -1586,6 +1592,10 @@ function setupIpcHandlers(): void {
 
   // ===================== FASE 2: Subtarefas =====================
   handle('subtask:list', (_, parentId: number) => getSubtasks(parentId))
+  handle('subtask:reorder', (_, parentId: number, taskIds: number[]) => {
+    setTaskSequence({ kind: 'task', id: parentId }, taskIds)
+    sendToMain('tasks:refresh')
+  })
   handle('subtask:create', async (_, data: { name: string; parent_task_id: number }) => {
     const task = createTask({ name: data.name, parent_task_id: data.parent_task_id })
     addTaskHistory(

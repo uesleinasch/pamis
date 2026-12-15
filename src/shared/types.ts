@@ -275,6 +275,7 @@ export interface Task {
   parent_task_id?: number // subtask relationship
   recurrence_source_id?: number // id of the task that spawned this recurrence instance
   day_order?: number // ordering within TodayPage
+  sequence?: number | null
   subtask_count?: number // computed
   completed_subtask_count?: number // computed
   is_blocked?: boolean // computed from dependencies
@@ -546,6 +547,7 @@ export type TaskSort =
   | 'name'
   | 'total_time'
   | 'status_changed'
+  | 'sequence'
 
 export interface TaskListFilters {
   archived?: boolean
