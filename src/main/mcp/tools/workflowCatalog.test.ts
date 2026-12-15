@@ -228,17 +228,27 @@ describe('write_workflow', () => {
   it('permissão total pede confirmação antes de gravar', async () => {
     vi.mocked(service.createWorkflow).mockReturnValue(workflow())
     const write = tools().get('write_workflow')!
-    const input = { name: 'Livre', permission_mode: 'total' as const, working_dir: '/' }
+    const input = { name: 'Livre', permission_mode: 'total' as const, working_dir: '/srv/app' }
     const first = await write(input)
     expect(body(first).code).toBe('needs_confirmation')
     expect(service.createWorkflow).not.toHaveBeenCalled()
     const token = body(first).confirm_token
-    expect(body(await write({ ...input, working_dir: '/etc', confirm_token: token })).code).toBe(
-      'invalid_token'
-    )
+    expect(
+      body(await write({ ...input, working_dir: '/srv/outra', confirm_token: token })).code
+    ).toBe('invalid_token')
     const again = body(await write(input)).confirm_token
     expect((await write({ ...input, confirm_token: again })).isError).toBeUndefined()
     expect(service.createWorkflow).toHaveBeenCalledWith(input)
+  })
+
+  it('recusa pasta protegida antes de pedir confirmação', async () => {
+    const write = tools().get('write_workflow')!
+    const first = body(
+      await write({ name: 'Livre', permission_mode: 'total', working_dir: '/etc' })
+    )
+    expect(first.code).toBe('validation')
+    expect(first.message).toMatch(/Pasta protegida/)
+    expect(service.createWorkflow).not.toHaveBeenCalled()
   })
 
   it('mudar a pasta ou herdar a permissão total do time pede confirmação', async () => {
@@ -360,12 +370,25 @@ describe('manage_teams', () => {
     }
     expect(body(await manage(create)).code).toBe('needs_confirmation')
     expect(service.createTeam).not.toHaveBeenCalled()
-    const update = { entity: 'team', action: 'update', id: 2, fields: { working_dir: '/' } }
+    const update = { entity: 'team', action: 'update', id: 2, fields: { working_dir: '/srv/app' } }
     const first = body(await manage(update))
     expect(first.code).toBe('needs_confirmation')
     expect(service.updateTeam).not.toHaveBeenCalled()
     await manage({ ...update, confirm_token: first.confirm_token })
-    expect(service.updateTeam).toHaveBeenCalledWith(2, { working_dir: '/' })
+    expect(service.updateTeam).toHaveBeenCalledWith(2, { working_dir: '/srv/app' })
+  })
+
+  it('recusa pasta protegida no time', async () => {
+    const manage = tools().get('manage_teams')!
+    for (const action of ['create', 'update']) {
+      const result = body(
+        await manage({ entity: 'team', action, id: 2, fields: { name: 'X', working_dir: '/' } })
+      )
+      expect(result.code).toBe('validation')
+      expect(result.message).toMatch(/Pasta protegida/)
+    }
+    expect(service.createTeam).not.toHaveBeenCalled()
+    expect(service.updateTeam).not.toHaveBeenCalled()
   })
 
   it('cria membro com agente do Claude Code', async () => {

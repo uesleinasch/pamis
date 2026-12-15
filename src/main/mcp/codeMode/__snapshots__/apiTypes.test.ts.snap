@@ -1,0 +1,67 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`tools reais > mantém o índice estável 1`] = `
+"## Tarefas
+search_tasks — Buscar tasks (leitura)
+get_task — Detalhe de uma task (leitura)
+create_task — Criar task (escrita)
+update_task — Atualizar uma task (escrita)
+bulk_update_tasks — Alterar várias tasks (escrita)
+delete_tasks — Deletar tasks (escrita)
+organize_overview — Retrato GTD (leitura)
+task_dependencies — Dependências entre tasks (escrita)
+task_history — Histórico e memória de uma task (leitura com action read; escrita no resto)
+work_session — Sessão de trabalho numa task (leitura com action status; escrita no resto)
+search — Busca geral (leitura)
+
+## Estrutura
+list_structure — Estrutura do sistema (leitura)
+manage_structure — Gerenciar estrutura (escrita)
+project_milestones — Marcos de um projeto (leitura com action list; escrita no resto)
+task_sequence — Ordem de execução (leitura com action get; escrita no resto)
+
+## Tempo
+timer — Controlar o timer (leitura com action status; escrita no resto)
+time_report — Relatório de tempo (leitura)
+time_entries — Corrigir sessões de tempo (escrita)
+
+## Notas e desenho
+read_notes — Ler as notas de uma task (leitura)
+write_notes — Escrever nas notas de uma task (escrita)
+read_drawing — Ver o desenho de uma task (leitura)
+drawing_guide — Guia de desenho (leitura)
+write_drawing — Desenhar numa task ou página (escrita)
+
+## Cadernos
+list_notebooks — Listar cadernos (leitura)
+search_pages — Buscar páginas de caderno (leitura)
+read_page — Ler uma página de caderno (leitura)
+create_page — Criar página de caderno (escrita)
+write_page — Escrever numa página de caderno (escrita)
+delete_page — Excluir página de caderno (escrita)
+manage_notebooks — Organizar cadernos (escrita)
+
+## Planejamento
+agenda — Agenda (leitura)
+plan_day — Planejar o dia (escrita)
+weekly_review — Revisão semanal (leitura com action status, list, past_week; escrita no resto)
+briefing — Briefing de início de sessão (leitura)
+
+## Integrações
+integrations — Integrações (leitura com action jira_transitions; escrita no resto)
+
+## App e Feed
+server_info — Informações do servidor (leitura)
+notify — Notificar o usuário (escrita)
+open_in_app — Abrir no app (escrita)
+feed — Feed (leitura com action list, counts, get, wait; escrita no resto)
+
+## Workflows e times
+run_workflow — Rodar um workflow (escrita)
+workflow_runs — Execuções de workflows (leitura com action list, get; escrita no resto)
+list_workflows — Times, agentes e workflows (leitura)
+workflow_guide — Guia de workflow (leitura)
+manage_agents — Agentes e skills (leitura com action get; escrita no resto)
+manage_teams — Times e organograma (escrita)
+write_workflow — Gravar workflow (escrita)"
+`;

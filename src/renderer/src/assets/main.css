@@ -2258,6 +2258,10 @@ button.ct-teamchip:focus-visible {
   border-color: var(--ant-color-error);
 }
 
+.ct-wf-canvas .react-flow__handle.ct-wf-closed:not(.connectingto) {
+  opacity: 0;
+}
+
 .ct-wf-node > .react-flow__handle-left,
 .ct-wf-node > .react-flow__handle-right {
   top: 24px;

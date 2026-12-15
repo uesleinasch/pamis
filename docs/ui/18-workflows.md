@@ -40,7 +40,8 @@ ao vivo quando há alguma em andamento.
   só cards) e "Novo workflow", que cria um workflow vazio e abre `/workflows/:id`.
 - Selo **Entrada do time** (`ArrowDownToLine`) ao lado do nome, na tabela e no card, quando o
   workflow está ligado na entrada de um time; a dica diz a posição, o time e o modo.
-- Card: Gatilho, Time (`TeamLabel`) e Última execução, com 7 dias e Rodar no rodapé.
+- Card: nome (`Typography.Link`, reticências e dica; `Tab` chega nele e `Enter` abre), `⋯`, Gatilho,
+  Time (`TeamLabel`) e Última execução, com 7 dias e Rodar no rodapé.
 - Tabela: Workflow (nome e descrição com reticências e dica), Gatilho (a partir de `lg`), Time
   (`TeamLabel`, a partir de `xl`), Última
   execução (chip de estado, `#id` e hora; o chip abre `/workflows/runs/:id`), 7 dias (execuções e
@@ -78,6 +79,8 @@ do projeto").
 - **Vazio**: sem filtro, só o `Alert` acima; com filtro, "Nenhum agente com esses filtros." /
   "Nenhuma skill com esses filtros." e "Limpar filtros", que limpa busca, origem e time. O contador
   da aba só aparece depois que a lista carrega, e cada tabela fica num `RegionBoundary` próprio.
+  Falha ao ler as skills fica na aba Skills ("Não deu para carregar as skills" com Tentar de novo,
+  no lugar da tabela); a aba Agentes segue, com o mesmo aviso no topo.
 - **Agentes**: Agente (nome e descrição com reticências e dica), Origem, Modelo ("herda" quando
   vazio), Skills (até duas e `+N`, a partir de `xl`), Usado em ("N workflows · N cargos · N apoios", com a
   lista na dica, o apoio como "apoio de <cargo> (<time>)", a partir de `md`; vem de `agent:usage`) e `⋯` (Editar ou Ver, Excluir…).
@@ -94,7 +97,8 @@ do projeto").
   (`workflow_id`, `status`, `team_id`, `task_id`), não são aplicados no renderer; só o time do topo
   recorta a lista pelos workflows dele. À direita, "Execuções e transcrições ficam 7 dias".
 - Tabela, da mais nova para a mais antiga: `#id` e Workflow (abrem `/workflows/runs/:id`; o nome
-  corta com reticências e dica), Estado (`RunStateChip`, com ponto ao vivo em Rodando), Origem (a
+  corta com reticências e dica), Estado (`RunStateChip`, com ponto ao vivo em Rodando; também abre a
+  execução, "Abrir execução #id", como na aba Workflows), Origem (a
   partir de `md`: ícone de `RUN_ORIGINS` e o texto de `runOriginText`, com o time, a `#task` e a
   posição no recebimento, "2/3", quando houver), Início e Duração (a partir de `xl`; a duração conta ao vivo enquanto algo roda; na fila,
   "—") e Custo. Mais de 50 linhas paginam.
@@ -122,7 +126,7 @@ Rotas `/catalog/agents/:id` e `/catalog/skills/:id` (`catalogRoute`). As antigas
   execução a partir de nome e descrição). Grava 400 ms depois da última tecla.
 - **Lateral do agente**: Configuração (Modelo com "Herdar do workflow" e as sugestões opus, sonnet e
   haiku; Ferramentas em tags), Skills vinculadas (vincular uma skill do Claude Code cria o registro
-  dela; `X` desvincula), Usado em (workflows), Usado pelos membros (cargo · time) e Apoio de (os membros que chamam
+  dela; `X` desvincula), Usado em (workflows com nó Agente dele ou nó Membro de um cargo que ele ocupa; o apoio não conta), Usado pelos membros (cargo · time) e Apoio de (os membros que chamam
   o agente como apoio, com link para o organograma e o "quando usar" em até duas linhas, ou "Sem
   “quando usar”" em aviso).
 - **Lateral da skill**: Configuração (só a explicação) e Agentes que usam.
@@ -163,7 +167,10 @@ Com uma execução do workflow em andamento, avisa e o
 botão vira "Pôr na fila". Workflow com acesso total, próprio ou do time, exige marcar "Entendo e
 quero rodar com acesso total" a cada vez. `Ctrl+Enter` roda.
 
-A execução criada abre em `/workflows/runs/:id` (abaixo).
+A execução criada abre em `/workflows/runs/:id` (abaixo), sem mensagem. A que entra na fila não
+abre e avisa por `message.info` ("Execução #N na fila: … já tem uma em andamento"): na central
+a tela muda para a aba Execuções, no editor vai para `/workflows?tab=runs` e, pela tarefa, ela fica no
+Histórico da tarefa.
 
 ## Editor (`pages/WorkflowEditorPage.tsx`)
 
@@ -202,7 +209,9 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
 - **Rodar** (botão ou `Ctrl+Enter`) recusa com Claude Code bloqueado ou com a gravação falha.
 - **Paleta** (esquerda): Nós, Membros (só em workflow de time), Agentes (inclusive os descobertos
   no Claude Code: usar um cria o registro dele), Skills e busca. Arrastar
-  para o canvas cria o nó onde soltou; duplo clique ou `Enter` cria no centro. Skill arrastada para
+  para o canvas cria o nó onde soltou; duplo clique ou `Enter` cria no centro
+  ou, se já houver nó ali, à direita do primeiro lugar livre (`freeSpot`), e o canvas se ajusta para
+  mostrar todos. Skill arrastada para
   cima de um nó Agente ou Membro vira etiqueta tracejada (vale só naquele passo); com `Enter`, vai
   para o nó Agente ou Membro selecionado. Enquanto a skill passa por cima de um desses nós, ele fica
   realçado.
@@ -238,7 +247,10 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   Organizar, o resto do painel, o menu e os atalhos continuam valendo. Só
   com o Início, o centro diz "Arraste um nó da paleta para o canvas e ligue o Início a ele".
   Arrastar da alça de saída até outro nó liga; a ligação é conferida por `canConnect`
-  (`shared/workflowGraph.ts`) e, recusada, diz o motivo. Uma ligação que fecha um laço pela Condição
+  (`shared/workflowGraph.ts`) e, recusada, diz o motivo. O Início tem uma alça de entrada invisível
+  (`ct-wf-closed`), que só aparece, em vermelho, quando uma ligação é arrastada até ela: soltar ali
+  diz "Nada liga no Início.". Cada alça tem `data-testid` `handle-<nó>-entrada`, `-saida`, `-sim` ou
+  `-nao`. Uma ligação que fecha um laço pela Condição
   nasce tracejada com "até 3×". Saídas da Condição e da Pergunta de confirmar levam o rótulo Sim/Não.
   **Religar**: a ligação selecionada, ou com o mouse em cima, mostra uma alça na ponta de chegada
   (só essa ponta religa). Ao arrastar, a ligação original fica tracejada a 35%, os nós que recusam
@@ -267,7 +279,9 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   trocar para Texto apaga a saída Não e a Sim vira a saída única, e o caminho inverso põe as saídas
   em Sim: `setQuestionAsk` em `workflowEditor.ts`), Pergunta com as variáveis, Prazo (Sem prazo, 1
   hora, 4 horas, 1 dia; a dica diz o que acontece sem resposta), Saída `{{no.<id>.saida}}` e, no
-  confirmar, as saídas; Fim ok ou falhou) e Apagar nó. A saída da Pergunta entra nas variáveis dos
+  confirmar, as saídas; Fim ok ou falhou), o campo **Ligar a** (nó com ramos: "Sim: ligar a" e "Não:
+  ligar a"), que é o caminho por teclado para criar ou trocar a ligação de cada saída (opções e
+  recusas como no Destino, travado junto com o canvas; `NodeLinks`), e Apagar nó. A saída da Pergunta entra nas variáveis dos
   outros nós. O campo Skills (`SkillsField`) é o mesmo no Agente e no Membro: as do
   agente (no Membro, o agente do cargo) sem borda e só leitura, no Membro também as dos agentes de
   apoio (`BotMessageSquare`, dica "Do agente de apoio <nome>"; `supportSkills` em
@@ -310,7 +324,10 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   no ADR 0003.
 - **Pasta da run**: a da task (ou do projeto dela), depois a do workflow, a do projeto do
   workflow, a do time e por fim a pasta pessoal (`runWorkingDir` em `workflowRunPlan.ts`). O modal
-  Rodar mostra a que vale. A pasta só é fixada quando a execução sai da fila; por isso trocar a
+  Rodar mostra a que vale. Pasta protegida (sistema, pasta pessoal inteira, `~/.ssh`,
+  `~/.gnupg`, `~/.config`) é recusada ao salvar o workflow ou o time (o autosave mostra "Não
+  consegui salvar: Pasta protegida…") e faz a execução falhar antes do Claude Code abrir; sem pasta
+  nenhuma, a pasta pessoal só é recusada com acesso total (`runDirRefusal`). A pasta só é fixada quando a execução sai da fila; por isso trocar a
   pasta ou o projeto de uma task com execução de acesso total na fila pede confirmação antes
   (`taskDirChanges` em `workflowService.ts`, modal no detalhe da tarefa, `confirm_token` no
   `update_task`; ver [02-detalhe-da-tarefa.md](02-detalhe-da-tarefa.md)). O passo recebe em `--max-budget-usd` o menor entre o teto por passo e o
@@ -346,8 +363,13 @@ contadores, por quem a fila espera e o stream-json do Claude Code em linhas (`pa
   (Manual, Agenda, Task, MCP, Time, ou "Sub-execução de #id" para a run que um membro disparou), a
   task, a posição no recebimento ("2 de 3, em cadeia") e "Próxima"; início, duração (corre enquanto
   roda), custo (com o teto do time, em `warning` a partir de 80%), delegações e nível contra os
-  limites do time, sessões. Ações: Cancelar (com confirmação) enquanto está na fila, rodando,
-  pausada ou aguardando; Rodar de novo com a mesma entrada (pede confirmação com acesso total; desligado na
+  limites do time, sessões. Ações: **Auto mode** (`Switch`, só com a execução ativa) aprova sozinho
+  os pedidos de permissão (Permitir) e responde Sim às perguntas Confirmar (nó Pergunta e
+  `ask_user`) da execução e das sub-execuções dela; comando destrutivo e pergunta de texto
+  continuam esperando. Ligar responde na hora os pedidos já abertos. Fica na execução raiz
+  (`workflow_runs.auto_mode`, `workflowRun:setAutoMode`); a resposta passa pelo `answerFeed` de
+  sempre, então o item fica no Feed como respondido, sem notificação do sistema. Cancelar (com
+  confirmação) enquanto está na fila, rodando, pausada ou aguardando; Rodar de novo com a mesma entrada (pede confirmação com acesso total; desligado na
   sub-execução) quando acabou; Abrir workflow.
 - **Aguardando você**: para cada pergunta aberta da execução no Feed (`useFeed` com `run_id` e
   `state: 'aguardando'`), um aviso `warning` com `MessageCircleQuestion`: "Aguardando sua resposta
@@ -363,6 +385,10 @@ contadores, por quem a fila espera e o stream-json do Claude Code em linhas (`pa
   ferramenta e a entrada (o comando, a URL, o arquivo ou o JSON), "Sempre permitir <regra> neste
   workflow" e Permitir/Negar. "Sempre permitir" grava em `workflows.allowed_tools`, com a execução e o
   item do Feed como origem; a regra aparece em Opções → Permissões → Ferramentas permitidas. Ver `docs/mcp-server.md`, "Pedido de permissão de ferramenta".
+  Comando git ou rm destrutivo (`git push --force`, `git reset --hard`, `rm -rf`…) pede o mesmo
+  item em qualquer passo, inclusive com permissão total, e cada vez de novo: o corpo diz qual
+  comando é e o item vem sem "Sempre permitir" (nada é gravado no workflow). Ver
+  `docs/mcp-server.md`, "Comando destrutivo (git e rm)".
 - **Avisos**: pausada no limite do laço com Voltas a mais (1 a 10) + Continuar, Seguir pela outra
   saída da Condição e Encerrar (`workflowRun:resumeLoop`); "Problema no nó X" com Ver nó (e Copiar
   comando quando é login); na fila, por quem espera (a vez do time ou do workflow, ou uma vaga no
@@ -458,4 +484,8 @@ resposta").
 - A paleta (`Ctrl+K`) tem "Ir para Workflows" (como toda tela da sidebar) e o grupo "Execuções":
   todas as ativas primeiro, completadas até 5 com as mais recentes, "Execução #id · workflow" com o
   estado na dica, abrindo a execução.
-- A aba fica num `RegionBoundary` próprio: um erro ao listar não derruba a central.
+- A aba fica num `RegionBoundary` próprio: um erro ao listar não derruba a central. A central lê
+  workflows e execuções em separado (`useWorkflows`); se só as execuções falham, a aba Execuções
+  mostra "Não deu para carregar as execuções" com Tentar de novo (`LoadErrorAlert`) e a aba
+  Workflows segue, com o mesmo aviso no topo, "—" em Última execução e 7 dias, e sem o contador da
+  aba Execuções.

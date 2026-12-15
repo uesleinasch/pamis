@@ -164,8 +164,18 @@ sempre no topo, fora da barra de tarefas, sem sombra. **Fecha ao perder o foco**
 | --- | --- |
 | Capturado | o corpo vira `CircleCheck` em `colorSuccess`, "Capturado no Inbox" e o texto em cinza (`role="status"`); a janela fecha sozinha em **1,2 s** |
 | Erro | o texto fica no campo (`status="error"`) e o rodapé troca as teclas por "Não foi possível capturar. Tente de novo." em `danger` (`role="alert"`), sem mudar a altura. Digitar volta ao normal |
+| Rascunho | a janela abriu com um rascunho: o texto volta no campo com o cursor no fim, e o rodapé troca as teclas por `PencilLine` + "Rascunho guardado" (`role="status"` só no texto) e o link **Descartar**, sem mudar a altura. Some quando o campo fica vazio ou depois de Descartar |
 
 O `quickCapture:capture` não fecha mais a janela: quem fecha é o renderer, depois da confirmação.
+
+### Rascunho
+
+O texto do campo é gravado a cada mudança no `localStorage` (chave `pamis:quickCaptureDraft`,
+`lib/quickCaptureDraft.ts`), a mesma origem das três janelas. Por isso fechar sem capturar (perder o
+foco, `Esc`, o app fechar) não perde nada: a janela é recriada a cada abertura e lê o rascunho ao
+montar. Campo vazio ou só com espaços apaga a chave; Capturar (depois de gravar) e Descartar também.
+Ao fechar a janela, o main chama `session.defaultSession.flushStorageData()`, para o rascunho já
+estar no disco se o app cair depois.
 
 ## O que a captura cria
 

@@ -121,8 +121,14 @@ Dentro do `Content`, a página usa `PageContainer` (`components/shell/`): 24px d
 cima ou de baixo, para telas com cabeçalho fixo e conteúdo rolável, como a lista de tarefas.
 
 O shell é `components/shell/AppShell.tsx` (antd `Layout`), com as rotas aninhadas no `HashRouter`
-(`App.tsx`); `/float` e `/quick-capture` ficam fora dele. Sidebar, header e conteúdo têm cada um o
-seu `RegionBoundary`: se um quebra, os outros continuam.
+(`App.tsx`); `/float` e `/quick-capture` ficam fora dele. Sidebar, header, conteúdo e terminal têm
+cada um o seu `RegionBoundary`: se um quebra, os outros continuam. Rota desconhecida (link antigo
+do Feed ou do `open_in_app`) mostra `NotFoundPage`: `Result` 404 "Esta tela não existe" com
+**Ir para Tarefas**, no mesmo padrão do "Time não encontrado".
+
+O `HashRouter` troca de rota numa transição (`startTransition`): até ela entrar, a tela anterior
+segue na tela e clicável. O `Content` (`<main>`) leva `data-route` com a rota já desenhada
+(`pathname + search`); os testes de UI (`goto` em `ui-tests/app.ts`) esperam por ele.
 
 Abaixo do breakpoint `lg` (992px) a sidebar fica sempre recolhida em 64px e o item "Recolher menu"
 some; abaixo de `md` (768px) ela sai e abre num `Drawer` pelo botão de menu do header, que fecha ao
@@ -277,7 +283,9 @@ Todas as três carregam **o mesmo bundle do renderer** e se diferenciam pelo has
 Regras de exibição do float, decididas no processo principal (não pelo renderer):
 
 - **Minimizar** ou **fechar** a janela principal → mostra o float **se houver timer rodando**.
-- **Restaurar** ou **focar** a janela principal → esconde o float.
+- Timer que começa com a janela principal escondida ou minimizada (ex.: `work_session start` do
+  MCP com o app na bandeja) → mostra o float.
+- **Mostrar**, **restaurar** ou **focar** a janela principal → esconde o float.
 - Fechar a janela principal não encerra o app: ele fica na bandeja.
 
 O app também registra um **ícone de bandeja** (Abrir Pamis · Captura rápida · Sair) e um **atalho
@@ -378,7 +386,7 @@ busca o que precisa através de hooks que chamam `window.api.*` (IPC para o proc
 | `useLabels()` | Contextos e tags com uso e abertas |
 | `useCalendarRange(de, até)` | Blocos, tarefas e sessões do intervalo do Calendário |
 | `useWeeklyReview()` | Revisão corrente, histórico, indicadores de saúde |
-| `useTimer()` / `timerStore` | Cronômetros ativos |
+| `timerStore` | Cronômetros ativos |
 | `useNotification()` | Notificações do SO |
 | `usePersistedState(chave, inicial)` | Preferência de visualização em `localStorage` |
 | `useLoadMoreSentinel(hasMore, loadMore)` | Chama `loadMore` quando a sentinela chega perto da tela (`IntersectionObserver`) |

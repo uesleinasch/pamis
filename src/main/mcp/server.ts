@@ -12,6 +12,7 @@ import { registerFeedTools } from './tools/feed'
 import { registerHistoryTools } from './tools/history'
 import { registerIntegrationTools } from './tools/integrations'
 import { registerMilestoneTools } from './tools/milestones'
+import { registerSequenceTools } from './tools/sequence'
 import { registerNotebookTools } from './tools/notebooks'
 import { registerNotesTools } from './tools/notes'
 import { registerPermissionTools } from './tools/permission'
@@ -36,7 +37,7 @@ export function createMcpServer(
     { instructions: MCP_INSTRUCTIONS }
   )
   const ctx = { confirmStore, bulkThreshold, caller, client }
-  if (caller.kind === 'step') guardStepTools(server)
+  if (caller.kind === 'step') guardStepTools(server, !!caller.iterative)
 
   server.registerTool(
     'server_info',
@@ -50,6 +51,7 @@ export function createMcpServer(
   registerTaskTools(server, ctx)
   registerStructureTools(server, ctx)
   registerMilestoneTools(server, ctx)
+  registerSequenceTools(server)
   registerTimerTools(server, ctx)
   registerNotesTools(server, ctx)
   registerHistoryTools(server)

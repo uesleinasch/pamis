@@ -359,6 +359,39 @@ describe('membros', () => {
     expect(() => deleteMember(db, dev.id)).toThrow(/Entrega/)
   })
 
+  it('recusa tirar membro do time com execução ativa, sozinho ou pelo organograma', () => {
+    const team = createTeam(db, { name: 'T' })
+    const ceo = createMember(db, { team_id: team.id, role: 'CEO' })
+    const dev = createMember(db, { team_id: team.id, role: 'Dev', reports_to_member_id: ceo.id })
+    const run = createRun(db, {
+      workflow_id: createWorkflow(db, { name: 'W' }).id,
+      origin: 'time',
+      team_id: team.id
+    })
+    updateRun(db, run.id, { status: 'rodando' })
+    updateRun(db, run.id, { status: 'aguardando' })
+
+    expect(() => deleteMember(db, dev.id)).toThrow(/Dev não sai do time .* execução/)
+    const onlyCeo: TeamOrgMemberInput = {
+      id: ceo.id,
+      role: 'CEO',
+      responsibility: '',
+      agent_id: null,
+      reports_to_member_id: null,
+      can_delegate: false,
+      iterative: false,
+      pos_x: 0,
+      pos_y: 0,
+      workflow_ids: [],
+      support_agents: []
+    }
+    expect(() => saveOrg(db, team.id, [onlyCeo])).toThrow(/Dev não sai/)
+
+    updateRun(db, run.id, { status: 'cancelada' })
+    deleteMember(db, dev.id)
+    expect(listMembers(db, team.id).map((m) => m.role)).toEqual(['CEO'])
+  })
+
   it('o agente usado por membro não pode ser apagado', () => {
     const team = createTeam(db, { name: 'Produto' })
     const agent = createAgent(db, { name: 'Dev' })

@@ -296,11 +296,11 @@ só porque roda de CDN; os nomes lucide de cada lugar estão nas tabelas acima e
 | Detalhe da task       | Finalizar `Check` · terminal `SquareTerminal` · campos do Jira `SlidersHorizontal` · painel `PanelRightOpen`/`PanelRightClose` · mais `Ellipsis` · zerar tempo `RotateCcw` · desarquivar `ArchiveRestore` · modo foco `Expand`/`Shrink` · Notas `FileText` · Desenho `PenTool` · Histórico `History` · Arquivos `FolderTree` · Git `GitBranch` · bloqueada `Lock` · pílulas: aguardando `Hourglass`, projeto vazio `Folder`, contextos vazios `MapPin`, prazo `Flag`, programado `CalendarClock`, recorrência `Repeat`, tags `Tags`, link `Link` (abrir no navegador `ExternalLink`), + Propriedade `Plus` · editar sessão `Pencil`, excluir sessão `Trash2` · seções do inspetor: sessões `History`, ajustes `PencilLine`, Jira `Plug`, Google Calendar `Calendar`, Ambiente `SquareTerminal`, Subtarefas `ListChecks`, Tarefa pai `CornerLeftUp`, Depende de `Lock`, Issues filhas `ListTree` |
 | Abas do inspetor      | Tempo `Timer` · Detalhes `FileText` · Relações `Network`                                                                                                                                                                                       |
 | `HealthCard`          | em dia `CircleCheck` · Inbox `Inbox` · sem próxima ação `CircleArrowRight` · projetos parados `CirclePause` · aguardando `Hourglass` · próximas paradas `Clock` · prazos vencidos `CalendarX` · revisão `ClipboardCheck` · someday `Lightbulb` |
-| Janelas auxiliares    | Captura `Inbox` · Fechar `X` · Capturado `CircleCheck` · Pausar `Pause` · Abrir Pamis `Maximize2` |
-| Configurações         | Geral `Settings` · Aparência `Palette` · Fluxo de trabalho `Workflow` · Feed `Bell` · Terminal `SquareTerminal` · Arquivos `FolderTree` · Backup `DatabaseBackup` · Notion `BookOpen` · Google `Cloud` (conectar `LogIn`, permitida `Check`, desconectar `LogOut`, ressincronizar `RefreshCw`, salvar credenciais `Save`) · Jira `Plug` · Servidor MCP `Cable` · Ditado (Handy) `Mic` (instalar e atualizar `Download`, procurar atualização `RefreshCw`, abrir o Handy `ExternalLink`) · Sobre `Info` |
+| Janelas auxiliares    | Captura `Inbox` · Fechar `X` · Capturado `CircleCheck` · Rascunho `PencilLine` · Pausar `Pause` · Abrir Pamis `Maximize2` |
+| Configurações         | Geral `Settings` · Aparência `Palette` · Fluxo de trabalho `Workflow` · Feed `Bell` · Terminal `SquareTerminal` · Arquivos `FolderTree` · Backup `DatabaseBackup` · Notion `BookOpen` · Google `Cloud` (conectar `LogIn`, permitida `Check`, desconectar `LogOut`, ressincronizar `RefreshCw`, salvar credenciais `Save`) · Jira `Plug` · Servidor MCP `Cable` (Pedir aprovação `ShieldCheck`, Automático `Zap`, aviso das travas `Lock`) · Ditado (Handy) `Mic` (instalar e atualizar `Download`, procurar atualização `RefreshCw`, abrir o Handy `ExternalLink`) · Sobre `Info` |
 | Passos da revisão     | `collect` `Download` · `inbox` `Inbox` · `mind` `Brain` · `next` `CircleArrowRight` · `past` `History` · `upcoming` `CalendarDays` · `waiting` `Hourglass` · `projects` `FolderKanban` · `someday` `Lightbulb` · `creative` `Rocket`           |
 | Menu da tarefa e ações em massa | Abrir `FileText` · timer `Play`/`Pause` · hoje `CalendarDays` · marcar como `CircleCheck` · categoria `Flag` · projeto `Folder` · marco `Milestone` (só na lista do projeto) · contextos `MapPin` · copiar `Copy` · Jira `Plug` · abrir no Jira `ExternalLink` · campos do Jira `SlidersHorizontal` · arquivar `Archive` · excluir `Trash2` |
-| Projetos              | abas pelo status (`LayoutGrid` em Todos, `FolderOpen` ativo, `Lightbulb` someday, `CircleCheck` concluído, `Archive` arquivado) · busca `Search` · Cards `LayoutGrid` · Tabela `Table2` · novo `Plus` · mais `Ellipsis` · resultado desejado `Target` · próxima ação `CircleArrowRight` · sem próxima ação `TriangleAlert` · área `TrendingUp` · meta `Trophy` · prazo `CalendarDays` · marcos `Milestone` (Início `Rocket`, Desenvolvimento `Milestone`, Fim `FlagTriangleRight`, concluir `Check`, concluído `CircleCheck`, reabrir `Undo2`) · abrir `FolderOpen` · marcar como `CircleCheck` · excluir `Trash2` · terminal `SquareTerminal` |
+| Projetos              | abas pelo status (`LayoutGrid` em Todos, `FolderOpen` ativo, `Lightbulb` someday, `CircleCheck` concluído, `Archive` arquivado) · busca `Search` · Cards `LayoutGrid` · Tabela `Table2` · novo `Plus` · mais `Ellipsis` · resultado desejado `Target` · próxima ação `CircleArrowRight` · sem próxima ação `TriangleAlert` · área `TrendingUp` · meta `Trophy` · prazo `CalendarDays` · sequência `ListOrdered` (arrastar `GripVertical`, subir `ChevronUp`, descer `ChevronDown`, tirar `X`, adicionar `Plus`, abrir os passos `ChevronRight`/`ChevronDown`) · marcos `Milestone` (Início `Rocket`, Desenvolvimento `Milestone`, Fim `FlagTriangleRight`, concluir `Check`, concluído `CircleCheck`, reabrir `Undo2`) · abrir `FolderOpen` · marcar como `CircleCheck` · excluir `Trash2` · terminal `SquareTerminal` |
 | Horizontes            | chips `H0`…`H5` (texto, sem ícone) · Adicionar `Plus` · timer `Play`/`Pause` · mais `Ellipsis` · filtrar `Filter` · ver projetos `Folder` · editar `Pencil` · mover `ArrowLeftRight` · concluir `Check`/`CircleCheck` · concluídas `CircleCheck` · reabrir `Undo2` · excluir `Trash2` · projetos da meta `Folder` |
 | Contextos e tags      | abas `MapPin`/`Tags` · busca `Search` · Cards `LayoutGrid` · Tabela `Table2` · novo `Plus` · mais `Ellipsis` · Ver tarefas `ListTodo` · editar `Pencil` · mesclar `Merge` · excluir `Trash2` |
 | Arquivo               | busca `Search` · abrir `FileText` · desarquivar `ArchiveRestore` · excluir de vez `Trash2` · limpar o arquivo `Eraser` · mais `Ellipsis` · grupo por mês `CalendarDays` · grupo sem projeto `Folder` |
@@ -412,10 +412,15 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
   continua funcionando. Seus dados estão salvos no banco local.", botões "Tentar de novo" e "Copiar
   detalhes". Erros assíncronos (IPC) chegam ao boundary por `useErrorBoundary().showBoundary`
   (`react-error-boundary`); `createRoot` registra `onCaughtError`/`onUncaughtError`; o main trata
-  `render-process-gone` e `unresponsive`. Detalhes em
+  `render-process-gone` e `unresponsive`. Quando a recarga desiste (quatro quedas em um minuto),
+  o main publica um aviso de erro no Feed e, nas janelas principal e do timer, abre o diálogo
+  nativo "… parou e não foi recarregada." com Recarregar e Agora não. O painel do terminal tem o
+  seu boundary. Rota desconhecida mostra o `Result` 404 "Esta tela não existe" com "Ir para
+  Tarefas", no padrão do "Time não encontrado". Detalhes em
   [resiliência](pesquisa/05-resiliencia-e-responsividade.md).
 - **Falha de carga dentro da tela:** quando só um bloco não carrega (o time da tarefa, a entrada
-  do time no envio, a execução, o workflow no editor, o arquivo do Claude Code no agente e na skill), ele mostra `LoadErrorAlert` (`Alert` de
+  do time no envio, a execução, o workflow no editor, o arquivo do Claude Code no agente e na skill, as execuções da central, as
+  skills do catálogo), ele mostra `LoadErrorAlert` (`Alert` de
   aviso com `TriangleAlert`, "Não deu para carregar …", a mensagem do erro e "Tentar de novo"), sem
   derrubar a rota; "Tentar de novo" volta ao `Spin` enquanto tenta. Recarga por evento que falha
   mantém o dado na tela e avisa por `message` (um aviso por vez, sem empilhar): "Não deu para
@@ -462,7 +467,7 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
   | Git (só task)         | Última aba (`GitBranch`, mockup #1050, protótipo `#git`), sem ações de nota e sem modo foco; o rótulo leva o número de arquivos alterados em mono `colorTextSecondary`. Segue o Source Control do VS Code, com os termos git em inglês e as frases em português. Mestre-detalhe: à esquerda (280px) a barra com `GitBranch`, a branch em mono com reticências, `ArrowUp`/`ArrowDown` com os commits a enviar e a receber (tooltip "2 commits para enviar, 0 para receber") e os botões pequenos de sincronizar, nenhum primário (o primário é o Commit). A barra se ajusta à própria largura (container query, não à janela): estreita (menos de 480px, o caso da coluna de 280px), a branch e os contadores ficam na primeira linha, alinhados ao centro, e os botões na segunda, em colunas de largura igual que ocupam a linha inteira (um botão só, como Publish Branch, ocupa tudo); larga, tudo numa linha, a branch cresce e os botões ficam à direita no tamanho natural. Rótulo de botão que não cabe trunca com reticências. Os botões: **Fetch** (`RefreshCw`, que gira enquanto busca; relê as alterações da pasta e busca no remoto, sem botão Atualizar à parte; tooltip "Último fetch há 3 min", ou "Nenhum fetch ainda"; feito, `message` "Fetch feito: 3 commits para receber." ou "Fetch feito: nada de novo no remoto."), **Pull** (`ArrowDown`; tooltip "Receber 3 commits", ou "Buscar e receber o que houver no remoto" com ↓0; sempre ligado com remoto; busca antes e só avança a branch, sem merge nem rebase; `loading` enquanto recebe, depois `message` "Pull feito: 3 commits recebidos." ou "Nada para receber: a branch já está em dia.") e **Push** (`ArrowUp`; tooltip "Enviar 2 commits"; `loading` enquanto envia, depois `message` "Push feito: 2 commits enviados."; desligado com tooltip "Nada para enviar" sem commit a enviar). As alterações da pasta são relidas sozinhas ao abrir a aba, ao focar a janela e depois de cada operação; ao abrir a aba, se o último fetch tem mais de 5 minutos, o app faz um fetch sem aviso (o ícone não gira e a falha fica quieta). Enquanto uma operação roda, os outros botões da barra ficam desligados. A barra fica parada; abaixo dela, o aviso, a caixa de commit e os grupos rolam juntos, para o aviso comprido nunca passar da altura do painel. Branch ainda não publicada (o repositório tem remoto, a branch não) troca o Push por **Publish Branch** (`Upload`; feito, `message` "Branch publicada.") e esconde o Pull e o ↑/↓; o Fetch fica. Abaixo, a caixa de commit: `TextArea` de 1 a 4 linhas "Mensagem do commit (Ctrl+Enter confirma)" e **Commit** primário na largura toda (`Check`), desligado com tooltip ("Nada em Staged Changes para o commit." ou "Escreva a mensagem do commit."); feito, `message` "Commit a1b2c3d criado." (hash em mono) e o ↑ sobe. Commit recusado pela verificação do repositório: `Alert` `error` fechável "O commit foi recusado." abaixo da caixa, com o que fazer em uma frase (a mensagem e as alterações ficam), **Abrir terminal** e o `Collapse` "Detalhes" com a saída do git. Outro erro do git no commit: o mesmo `Alert`, "O commit falhou." e "O git devolveu um erro. Veja os Detalhes; a mensagem e as alterações continuam aqui.". Commit com o repositório ocupado por outro processo do git: só a `message` de erro "O commit não foi feito. Outro processo do git está usando este repositório. Espere terminar e tente de novo.". Depois os grupos **Staged Changes** (com **Unstage All**, `Minus`; some vazio) e **Changes** (com **Stage All**, `Plus`), cada um com o total em mono. Linha do arquivo (28px): nome e pasta (a pasta encolhe primeiro e corta com reticências; o nome corta por último), **Stage**/**Unstage** (`Plus`/`Minus`, só no hover ou foco, sempre visível em tela de toque), `+N` em `success` e `−N` em `error` em mono e a letra **M**, **A**, **D**, **U** ou **R** em mono com tooltip "Modified", "Added", "Deleted", "Untracked" ou "Renamed" (no renomeado, "Renamed de <caminho antigo>"); arquivo não rastreado vira **A** ao entrar em Staged Changes e volta a **U** ao sair; arquivo apagado tem o nome riscado; arquivo com parte preparada aparece nos dois grupos, e cada linha abre o diff do seu grupo; a linha aberta usa `primarySoft`. Arquivo em conflito (fica em Changes): `TriangleAlert` de 14px em `warning` antes da letra, com tooltip "Em conflito: resolva pelo terminal"; a letra diz "Modified, em conflito" e o Stage "Stage (marca o conflito como resolvido)"; depois do Stage o arquivo sai do conflito. Com mais de 2000 arquivos alterados, um `Alert` `warning` não fechável no topo da área que rola: "A lista mostra só os primeiros 2000 arquivos alterados. Veja o resto pelo terminal.". Stage ou Unstage que falha: `message` de erro "Não deu para mudar Staged Changes." e nada muda na lista. À direita, o diff do arquivo escolhido: barra com nome e pasta, a letra e **Stage**/**Unstage**; corpo unificado em Geist Mono 12px, com as duas colunas de número (`colorTextSecondary`), a coluna do sinal e o cabeçalho `@@` em `colorBgLayout`; linha adicionada com fundo `success` a 10% sobre `surface` e `+` em `success`, removida com fundo `error` a 10% e `−` em `error` (exceção do §14); rola na horizontal dentro do painel, sem quebrar linha. Arquivo em conflito: a barra do diff ganha uma linha própria, abaixo, com `TriangleAlert` em `warning` e "Em conflito. O diff mostra o arquivo com as duas versões marcadas.", e o Stage com o mesmo tooltip da lista. Arquivo sem quebra de linha no fim (na versão nova ou na antiga): logo depois da linha sem quebra, uma linha sem número nem sinal, em `colorTextSecondary`, "Sem quebra de linha no fim do arquivo". Diff grande demais: o corpo mostra o começo e um rodapé fixo, fora da rolagem, com borda em cima e 12px em `colorTextSecondary`, "Diff cortado: o arquivo é grande demais para mostrar inteiro."; arquivo novo grande demais vem sem nenhuma linha, e no lugar do corpo fica o `Empty` "Arquivo grande demais: não dá para mostrar o diff aqui." (o protótipo não mostra). Sem arquivo escolhido: "Escolha um arquivo para ver o diff." ("Sem diff para mostrar." sem alterações). Arquivo binário: "Arquivo binário: não dá para mostrar o diff aqui." Sem alterações: "Nenhuma alteração." e o Commit desligado. Push, pull ou fetch que não deu certo: um só `Alert` `error` fechável entre a barra e a caixa de commit (sem `message` repetindo; uma falha nova troca o aviso, Pull ou Push feito o fecha e Fetch feito fecha o do fetch), com o título, o que fazer em uma frase, **Abrir terminal** (`SquareTerminal`) e o `Collapse` "Detalhes" com a saída do git em mono. Branch divergida (commits a enviar e a receber ao mesmo tempo): "O push foi recusado." no push e "O pull não foi feito." no pull (o app nem tenta), os dois com "Esta branch e o remoto seguiram caminhos diferentes: 3 commits para receber e 1 para enviar. Junte os dois pelo terminal e tente de novo." e sem botão Pull; depois do push recusado o app faz um fetch, e o ↓ mostra o que chegou. Alterações locais que o pull mudaria: "O pull não foi feito.", "Estes arquivos têm alterações aqui e também mudaram no remoto. Faça o commit delas ou resolva pelo terminal e tente de novo." e até 3 caminhos (nome e pasta, com reticências) mais "e mais N". Sem conexão: "O pull falhou.", "O fetch falhou." ou "O push falhou." com "Não deu para falar com o remoto. Confira a conexão e tente de novo." e só os Detalhes. Login: "O push precisa de login. Faça o primeiro push pelo terminal." e "O pull precisa de login. Faça o primeiro acesso pelo terminal." (o mesmo no fetch): o app roda o git sem pergunta interativa. Push recusado pelo remoto por outro motivo (branch protegida, regra do servidor): "O push foi recusado." e "O remoto não aceitou o push. Veja os Detalhes e resolva pelo terminal.", com **Abrir terminal**. Repositório ocupado por outro processo do git: "O pull não foi feito." (o mesmo com fetch, push e publish) e "Outro processo do git está usando este repositório. Espere terminar e tente de novo.", só com os Detalhes. Outro erro do git: "O fetch falhou." (pull, push, publish) e "O git devolveu um erro. Veja os Detalhes.", com **Abrir terminal**. Publish Branch sem remoto para onde publicar: "O publish não foi feito." e, com mais de um remoto e nenhum chamado origin, "Há mais de um remoto e nenhum se chama origin. Publique a branch pelo terminal." (com **Abrir terminal**); sem nenhum remoto, "Este repositório não tem remoto." (o protótipo não mostra: lá o Push fica desligado antes). Pull que falha não muda nada na pasta. Sem branch (HEAD solto): a barra mostra o hash curto em mono e "HEAD solto" em `colorTextSecondary`; ↑/↓ viram "–" em `colorTextTertiary` e Pull e Push ficam desligados, todos com o tooltip "Sem branch (HEAD solto): use o terminal.". Repositório sem nenhum remoto: o mesmo, com "Este repositório não tem remoto."; o Fetch continua ligado, com tooltip "Reler a pasta", só relê a pasta e avisa com a `message` "Pasta relida. Este repositório não tem remoto.". Fetch sem upstream com mais de um remoto e nenhum origin não busca nada: só relê a pasta e avisa com a `message` "Pasta relida. Há mais de um remoto e nenhum se chama origin: faça o fetch pelo terminal.". Git ausente no computador: `Empty` "O git não foi encontrado neste computador." no lugar da aba, sem botão. Pasta de trabalho apagada ou movida: `Empty` "A pasta de trabalho não existe mais.", o caminho em mono e **Escolher pasta** (`FolderOpen`). Erro ao ler o git da pasta: `Empty` "Não deu para ler o git desta pasta." com **Tentar de novo** (`RotateCcw`). Pasta que não é repositório: `Empty` com "Esta pasta não é um repositório git.", o caminho em mono e **Abrir terminal** (a tela não cria repositório). Tarefa sem pasta: o mesmo `Empty` da aba Arquivos. Fora do escopo: descartar alteração, pull com merge ou rebase, git init e estado git na árvore de Arquivos. |
   | Inspetor · Tempo      | Barra do limite (`success` → `warning` 80% → `error` 100%), Total e Sessões, lista de sessões (em andamento no topo; encerradas com editar início/fim e excluir), Ajustes de tempo (adicionar, ajustar total, limite, remover limite)                                                                                                                                |
   | Inspetor · Detalhes   | Jira (issue, status com transição, pai, Campos do Jira) · Google Calendar (switch, ressincronizar) · Ambiente (diretório herdado/alterar/voltar a herdar, comando, abrir terminal)                                                                                                                                                                                   |
-  | Inspetor · Relações   | Subtarefas (aviso de pai bloqueado, progresso, checkbox + nome que navega, nova inline); numa subtarefa, no lugar dela, **Tarefa pai** (`CornerLeftUp`: `#id`, nome que navega com reticências e o mesmo tooltip do cabeçalho, chip de status) · Depende de (verde/laranja, remover, adicionar com busca) · Issues filhas no Jira. A aba mostra cadeado se bloqueada e `feitas/total`                                                                                                                                       |
+  | Inspetor · Relações   | Subtarefas (aviso de pai bloqueado, progresso; cada linha é um passo numerado na ordem de execução: alça `GripVertical`, número em mono, checkbox, nome que navega com reticências, Subir/Descer; a nova entra no fim, inline); numa subtarefa, no lugar dela, **Tarefa pai** (`CornerLeftUp`: `#id`, nome que navega com reticências e o mesmo tooltip do cabeçalho, chip de status; abaixo, o `Select` com busca "Trocar a tarefa pai…", igual ao de Depende de: lista as tarefas abertas que não são subtarefa, com o chip de status, e escolher move na hora, com a `message` "Tarefa pai trocada"; a subtarefa entra no fim da ordem da nova pai e a recusa vira `message` de erro com o motivo) · Depende de (verde/laranja, remover, adicionar com busca) · Issues filhas no Jira. A aba mostra cadeado se bloqueada e `feitas/total`                                                                                                                                       |
 
   **Arquivos e Git abaixo de 720px de largura do painel:** o mestre-detalhe vira lista → detalhe.
   A lista ocupa a largura toda; abrir um arquivo troca a lista pelo arquivo, com o botão de texto
@@ -667,8 +672,24 @@ notas:
   vista sem rolar a página até o fim. O quadro também anda para o lado com `Shift` + rolagem e
   arrastando o fundo (fora dos cards; cursor de mão), e com as setas quando está em foco — em
   tela pequena ninguém depende da barra lá embaixo. A dica do projeto cita os dois atalhos.
+- **Sequência** (`ListOrdered`, quarta opção do seletor de visão, só no projeto; `#sequencia` no
+  protótipo): a ordem em que as tarefas abertas do projeto devem ser feitas. Sem abas de status,
+  busca, filtros nem agrupamento: filtrar esconderia passos. Cada tarefa é uma linha com alça,
+  número em mono, `#id` e nome (reticências), chip de status, "Bloqueada" com cadeado, barra
+  "feitas/total" das subtarefas, **Subir**/**Descer** e **Tirar da sequência**. A ordem muda
+  arrastando, pelos botões ou pelo teclado na alça. O épico abre e mostra as subtarefas numeradas
+  na ordem delas, com os mesmos controles (a mesma ordem da aba Relações). A próxima ação tem borda
+  e fundo primários e o rótulo "Próxima ação" com ícone. Abaixo, **Fora da sequência** lista as
+  outras tarefas abertas, com **Adicionar** (entra no fim) e **Adicionar todas no fim**. Entrar na
+  sequência é opcional: tarefa nova nasce fora. Tarefa finalizada sai da lista e as outras sobem;
+  reaberta, volta ao lugar. Subtarefa sempre tem número e o mantém depois de finalizada.
+- **De onde sai a próxima ação:** a escolhida à mão, enquanto estiver aberta; senão, a primeira da
+  sequência que dá para fazer (pula bloqueada, Aguardando e Someday); senão, a de Próximas mexida por
+  último. Assim, terminar uma tarefa já traz a seguinte.
 - **Coluna lateral (`xl+`):** Próxima ação (nome, status, contextos, Iniciar, trocar por outra
-  tarefa), Resultado desejado (editável) e Progresso (barra, abertas, bloqueadas, tempo total,
+  tarefa; em épico, "Passo n/total" com a primeira subtarefa que dá para fazer, e é ela que o Iniciar
+  liga; "Depois" com as duas seguintes da sequência; escolhida à mão com sequência pronta mostra
+  "Escolhida fora da sequência." e **Seguir a sequência**), Resultado desejado (editável) e Progresso (barra, abertas, bloqueadas, tempo total,
   prazo). Entre `md` e `lg` os três cards ficam em linha acima das tarefas, e Marcos numa linha
   inteira abaixo deles; abaixo de `md`, abas Tarefas e Resumo.
 - **Marcos** (`Milestone`; card logo abaixo da Próxima ação, com "feitos/total" em mono no título e
@@ -774,7 +795,24 @@ Mesmo esqueleto das outras telas, com navegação própria porque são muitas se
   acontece e o que não acontece.
 - **Servidor MCP:** o card Servidor traz o `Switch` e a linha "Nome do servidor" com a `Tag` mono
   `pamis`; o comando de registro usa `pamis` e registra a ponte stdio local (não leva o token: a
-  ponte lê porta e token a cada chamada, então regenerar o token não derruba o registro). Quando o
+  ponte lê porta e token a cada chamada, então regenerar o token não derruba o registro). Entre as
+  duas, a linha **Modo código** (`Switch`, desligado por padrão) com a ajuda "O assistente junta
+  várias operações da Pamis num passo só. Vale na próxima sessão do cliente."
+  Mudar mostra `message` "Modo código ligado/desligado. Vale na próxima sessão do cliente."; não
+  há botão de reconectar nem texto sobre a rota. Ligado, logo abaixo vem a linha **Mudanças feitas
+  pelo assistente** (ajuda "O que o assistente pode fazer sem perguntar. Vale na próxima sessão do
+  cliente."), com duas opções no padrão de cartão de escolha das Permissões do workflow
+  (`radiogroup`, uma por linha): **Pedir aprovação (padrão)** (ícone `ShieldCheck`, "O assistente
+  consulta à vontade e pede a sua aprovação antes de criar, mudar ou apagar algo.") e
+  **Automático** (ícone `Zap`, "O assistente consulta e muda o que precisar, sem pedir a cada
+  vez."). Embaixo, em texto secundário com o ícone `Lock`: "Nos dois modos, a Pamis não aceita
+  pasta do sistema como pasta de trabalho, e os workflows pedem a sua permissão antes de apagar
+  pastas ou mexer no histórico do git." Trocar mostra `message` "Pedir aprovação para mudanças.
+  Vale na próxima sessão do cliente." ou "Automático. Vale na próxima sessão do cliente.". Grava
+  `codeModePermission` (`perguntar` | `automatico`). A tela não fala em `execute`, ferramentas nem
+  permissões salvas: diz só o efeito. Com o Modo código desligado, a linha some (a escolha só vale
+  nele; o padrão já é o seguro, e ligar o modo mostra a linha na hora). Esta linha substitui o
+  `Alert` "Permissões salvas por ferramenta não valem neste modo" do primeiro desenho. Quando o
   app encontra o registro antigo (`crafytask` ou `ticktask`) no Claude Code, a seção abre com um `Alert` `info` "O Claude Code ainda usa o nome
   antigo", que explica que migrar regrava o registro como `pamis` com a mesma porta e o mesmo token,
   pede para trocar o nome nos outros clientes MCP e traz o primário "Migrar para pamis". Migrado,
@@ -1005,8 +1043,8 @@ as ações para resolver ali mesmo (E5).
     Horizontes.
 - **Fechar a revisão:** resumo (Inbox no começo → agora, coletados, processados, projetos com
   próxima ação nova, cobranças, tarefas tiradas das listas), duração e os passos sem marcar.
-  Dá para concluir com passos pulados: a confirmação diz que eles ficam registrados como pulados
-  ("uma revisão parcial vale mais que nenhuma"). O histórico guarda passos feitos e pulados.
+  Dá para concluir com passos sem marcar: só passo pendente pede confirmação, que diz que ele fica
+  registrado como pulado ("uma revisão parcial vale mais que nenhuma"). O histórico guarda passos feitos e pulados.
 - **Retomar:** a revisão em andamento fica no banco. Sair da tela ("Abrir a tela" ou a sidebar) e
   voltar cai de novo no passo em que estava. Pausada, ou ao abrir o app de novo, a entrada mostra um
   `Alert` "Revisão em andamento · N de 10 · próximo: …" com "Retomar" (primário) e "Descartar"
@@ -1103,6 +1141,11 @@ janela não tem sobra em volta do cartão para desenhá-la; a borda separa do qu
   Inbox" e o texto em cinza (`role="status"`), e fecha sozinha em 1,2 s. Erro mantém o texto no
   campo e troca as teclas do rodapé por "Não foi possível capturar. Tente de novo." em `error`
   (`role="alert"`), sem mudar a altura. Perder o foco ou `Esc` fecha. Cria só o nome, no Inbox.
+  **Rascunho** (mockup #1268, aprovado): fechar sem capturar (perder o foco, `Esc` ou o
+  app fechar) guarda o texto; ao reabrir, ele volta no campo com o cursor no fim, e o rodapé troca
+  as teclas por `PencilLine` + "Rascunho guardado" (`role="status"` só no texto) e o link
+  "Descartar" (alvo de 24px), sem mudar a altura. Capturar ou Descartar apagam o rascunho; campo vazio não guarda nada. O texto não some
+  porque a janela perdeu o foco: a captura é rápida, não descartável.
 - **Timer flutuante** (300px, canto superior direito, aparece ao minimizar ou fechar a janela
   principal com timer rodando): uma linha de 44px por timer, até 5 (depois rola), com o ponto ao
   vivo (`LiveDot`), o nome (um botão sem moldura, focável, que abre a tarefa na janela principal),
@@ -1146,7 +1189,8 @@ no app ou pedindo a um cliente MCP): Confirmar ou negar com Confirmar (primário
 vermelho); Texto com `TextArea` (2 a 6 linhas, até 2.000 caracteres), "Ctrl+Enter envia" e
 Responder (`Send`, desligado vazio); Permissão de ferramenta com a ferramenta e a entrada num bloco
 mono com quebra em qualquer ponto, o `Checkbox` "Sempre permitir <regra> neste workflow" e Permitir
-(primário, `ShieldCheck`) e Negar. Respondida, vira a linha `CircleCheck` "Você respondeu
+(primário, `ShieldCheck`) e Negar; pedido sem regra (comando git ou rm destrutivo, que pede a cada
+vez) vem sem o `Checkbox`, e a dica diz isso. Respondida, vira a linha `CircleCheck` "Você respondeu
 <resposta> às 16:25"; expirada, `Hourglass` com o motivo. Responder marca como lido e avisa por
 `message` que a execução segue.
 
@@ -1230,7 +1274,8 @@ Concluída e Só marcada.
   Skills" (`Bot`, leva o time escolhido). Workflows em Cards ou Tabela (padrão Tabela, preferência
   persistida): nome, time, gatilho, última execução, execuções em 7 dias, "Rodar" e `⋯` (Abrir,
   Rodar…, Duplicar, Excluir…); o selo "Entrada do time" marca os workflows que rodam ao receber
-  tarefa. O estado do Claude Code fica
+  tarefa. Na aba Execuções, `#id`, Workflow e o chip de Estado abrem a execução (o chip com
+  "Abrir execução #N", como na coluna Última execução). O estado do Claude Code fica
   num popover (binário, versão, login, MCP) e vira `Alert` só quando impede ou vai impedir: não
   encontrado (comando de instalação para copiar, Como instalar, Procurar o binário…, Procurar de
   novo; a tela não explica onde o app procura), login acabando (Copiar comando) e MCP desligado
@@ -1257,7 +1302,9 @@ Concluída e Só marcada.
   e quero rodar com acesso total") antes de liberar o primário. Se o time do workflow não carrega,
   um `Alert` de erro "Não foi possível carregar o time deste workflow" ("Sem ele não dá para saber
   a permissão herdada. Feche e abra de novo.") fica acima do aviso de acesso total e o primário não
-  libera.
+  libera. Rodar abre a página da execução sem mensagem (a navegação é a confirmação); só a que entra
+  na fila avisa por `message.info` ("Execução #N na fila: … já tem uma em andamento") e leva à aba
+  Execuções.
 - **Canvas** (editor, execução e organograma são o mesmo componente, em modo editar ou ler e na
   horizontal ou vertical): fundo `bg` com pontos de 1px a cada 16px em `borderStrong` a 50%, borda
   `border` e raio 12; controles de zoom, ajustar, Organizar (`AlignHorizontalDistributeCenter`, ou
@@ -1307,6 +1354,11 @@ Concluída e Só marcada.
   Travar ou só leitura escondem a alça e travam o campo Destino junto com o canvas, com a dica
   "Edição travada: destrave o canvas para mudar o destino."; o organograma não religa por aqui (trocar o chefe é ligar
   outro).
+  Ligar pelo teclado: o painel do nó (menos o Fim) tem o campo **Ligar a**, um por saída ("Sim:
+  ligar a" e "Não: ligar a" no nó com ramos), com as mesmas opções e recusas do Destino e a dica
+  "Ou arraste da alça de saída até outro nó."; travado junto com o canvas, a dica vira "Edição
+  travada: destrave o canvas para ligar.". O Início tem uma alça de entrada invisível, que só
+  aparece em vermelho quando uma ligação chega até ela; soltar ali diz "Nada liga no Início.".
   Arrastar um nó que faz parte da seleção (Ctrl+A ou o resultado de Duplicar e Colar) leva a
   seleção inteira. Ctrl+C copia a seleção (os nós, menos o Início, e as ligações entre eles; "Nó
   copiado" ou "N nós copiados") e Ctrl+V cola 48px abaixo e à direita, selecionando o que colou;
@@ -1344,6 +1396,12 @@ Concluída e Só marcada.
   ainda não foram salvas. Se sair agora, elas se perdem e fica a versão nova." e lembra de escolher
   Manter as minhas no aviso; Ficar fecha o modal e Descartar sai. Vale nas quatro telas do aviso
   (mockup P05 #1125).
+  As notas da tarefa e da página de caderno usam o mesmo `Alert`, acima do editor, com o texto
+  "Esta nota (Esta página) mudou fora daqui e você tem mudanças não salvas." e o botão de texto
+  **Recarregar** no lugar de "Carregar a versão nova" (decisão do usuário, épico #1244); sem
+  edição pendente, o editor recarrega sozinho. Sair com o aviso aberto abre o mesmo
+  "Sair sem salvar?", com "Esta nota (Esta página) mudou fora daqui…". O desenho usa o mesmo
+  aviso, acima do Excalidraw, com "Este desenho (O desenho desta página) mudou fora daqui…".
   Workflow apagado mostra no centro o `Empty` "Este workflow não existe mais." com o botão
   Workflows; execução apagada, "Esta execução não existe mais. Execuções terminadas ficam 7 dias."
   com Execuções; time apagado, o `Result` 404 "Time não encontrado" com Ir para Times. Com vários nós selecionados (Ctrl+A), as propriedades mostram "N nós
@@ -1391,7 +1449,10 @@ Concluída e Só marcada.
   passos (lista com estado, duração e custo; delegações em árvore sob o nó Membro, com "Delegado
   por" e a recusa com o motivo) e o passo aberto: log ao vivo em mono, prompt com as variáveis
   trocadas, saída, sessão (com "Abrir no terminal" e Copiar comando). Cabeçalho com estado, início,
-  duração, custo, sessões, Cancelar e Rodar de novo; com acesso total (do workflow ou herdado do
+  duração, custo, sessões, Auto mode (Switch pequeno com rótulo, só com a execução ativa: aprova
+  os pedidos de permissão e responde Sim às confirmações da execução e das sub-execuções; comando
+  destrutivo e pergunta de texto continuam esperando; a regra vai na dica, aberta também pelo
+  foco), Cancelar e Rodar de novo; com acesso total (do workflow ou herdado do
   time), Rodar de novo confirma antes com "Rodar de novo com acesso total?" (Voltar e Rodar com
   acesso total, mockup Q02 #1142). Pausada no limite do laço oferece Voltas a
   mais, Seguir pela outra saída e Encerrar. **Aguardando você** (mockup #1162): um nó Pergunta, um

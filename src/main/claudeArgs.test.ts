@@ -5,6 +5,7 @@ import {
   MAX_ARG_BYTES,
   agentHandle,
   buildClaudeArgs,
+  commandGuardCommand,
   closedAgentList,
   deniedAgents,
   memberIdentity,
@@ -252,7 +253,32 @@ describe('buildClaudeArgs', () => {
     expect(args).toContain('--dangerously-skip-permissions')
     expect(args).not.toContain('--allowedTools')
     expect(args).not.toContain('--permission-mode')
-    expect(args).not.toContain('--permission-prompt-tool')
+    expect(flag(args, '--permission-prompt-tool')).toBe('mcp__pamis__ask_permission')
+  })
+
+  it('o hook de comando destrutivo vai em todo modo de permissão', () => {
+    const command = commandGuardCommand(
+      '/opt/TickTask App/ticktask',
+      "/home/u/.config/it's/command-guard.js"
+    )
+    expect(command).toBe(
+      "ELECTRON_RUN_AS_NODE=1 '/opt/TickTask App/ticktask' '/home/u/.config/it'\\''s/command-guard.js'"
+    )
+    for (const permission_mode of ['restrita', 'total'] as const) {
+      const args = buildClaudeArgs({
+        ...base,
+        workflow: { default_model: null, permission_mode },
+        commandGuard: command
+      })
+      expect(JSON.parse(flag(args, '--settings')!)).toEqual({
+        hooks: {
+          PreToolUse: [
+            { matcher: 'Bash', hooks: [{ type: 'command', command, onFailure: 'block' }] }
+          ]
+        }
+      })
+    }
+    expect(buildClaudeArgs(base)).not.toContain('--settings')
   })
 
   it('teto de gasto é o menor entre o do passo e o que sobra da run', () => {

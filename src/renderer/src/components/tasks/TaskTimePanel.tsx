@@ -130,9 +130,13 @@ export function TaskTimePanel({
       message.error('Use HH:MM:SS.')
       return
     }
-    await onSetTotal(seconds)
-    setTotalValue('')
-    message.success(`Total definido em ${formatTime(seconds)}`)
+    try {
+      await onSetTotal(seconds)
+      setTotalValue('')
+      message.success(`Total definido em ${formatTime(seconds)}`)
+    } catch (error) {
+      message.error(errorMessage(error))
+    }
   }
 
   const saveLimit = async (): Promise<void> => {

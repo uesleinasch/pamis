@@ -9,6 +9,7 @@ const ids = {
   iterativo: 0,
   executor: 0,
   permissao: 0,
+  destrutivo: 0,
   prazoConfirmar: 0,
   prazoTexto: 0,
   topo: 0,
@@ -75,6 +76,19 @@ beforeAll(async () => {
         { id: 'fim', type: 'fim', position: at(840) }
       ],
       edges: [edge('inicio', 'a'), edge('a', 'b'), edge('b', 'fim')]
+    },
+    { permission_mode: 'restrito' }
+  )
+
+  ids.destrutivo = await write(
+    'E2E destrutivo',
+    {
+      nodes: [
+        { id: 'inicio', type: 'inicio', position: at(0) },
+        { id: 'a', type: 'instrucao', position: at(280), prompt: 'COMANDO_DESTRUTIVO' },
+        { id: 'fim', type: 'fim', position: at(560) }
+      ],
+      edges: [edge('inicio', 'a'), edge('a', 'fim')]
     },
     { permission_mode: 'restrito' }
   )
@@ -234,12 +248,37 @@ describe('ask_permission (passo restrito)', () => {
     const { workflow } = await mcp('list_workflows', { workflow_id: ids.permissao })
     expect(workflow.allowed_tools).toContainEqual(
       expect.objectContaining({
-        rule: 'Bash(npm test:*)',
+        rule: 'Bash(npm test)',
         origin: expect.objectContaining({ run_id: runId, feed_item_id: item.id })
       })
     )
-    expect(argsOf(runId, 0)).not.toContain('Bash(npm test:*)')
-    expect(argsOf(runId, 1)).toContain('Bash(npm test:*)')
+    expect(argsOf(runId, 0)).not.toContain('Bash(npm test)')
+    expect(argsOf(runId, 1)).toContain('Bash(npm test)')
+  })
+})
+
+describe('comando destrutivo', () => {
+  it('pede ao usuário com o hook no passo e "sempre" não grava regra', async () => {
+    const runId = await run(ids.destrutivo)
+    const item = await question(runId)
+    expect(item).toMatchObject({
+      kind: 'permissao',
+      permission_tool: 'Bash',
+      permission_rule: null
+    })
+    await answer(item.id, 'sempre')
+    const done = await waitRun(runId, 'ok')
+    expect(outputAfter('PERMISSAO ', stepOf(done, 'a').output).behavior).toBe('allow')
+
+    const { workflow } = await mcp('list_workflows', { workflow_id: ids.destrutivo })
+    expect(workflow.allowed_tools).toEqual([])
+    const args = calls().find((c) => c.run === runId)!.args
+    const settings = JSON.parse(args[args.indexOf('--settings') + 1])
+    expect(settings.hooks.PreToolUse[0].hooks[0]).toMatchObject({
+      type: 'command',
+      onFailure: 'block',
+      command: expect.stringMatching(/ELECTRON_RUN_AS_NODE=1 .*commandGuardHook/)
+    })
   })
 })
 

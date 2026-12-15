@@ -45,6 +45,7 @@ import { effectiveRunSettings, type WorkflowIssue } from '@shared/workflowGraph'
 import { Section } from '@renderer/components/shell/SectionHeader'
 import { nodeTitle } from './workflowEditor'
 import { WfAllowedTools } from './WfAllowedTools'
+import { F } from './WfProps'
 import type { TeamEntryRef } from '@renderer/components/teams/teamMeta'
 import {
   DEFAULT_SCHEDULE,
@@ -124,20 +125,6 @@ export function OptCard({
     </div>
   )
 }
-
-const F = ({
-  label,
-  extra,
-  children
-}: {
-  label: string
-  extra?: ReactNode
-  children: ReactNode
-}): React.JSX.Element => (
-  <Form.Item label={label} extra={extra} style={{ marginBottom: 14 }}>
-    {children}
-  </Form.Item>
-)
 
 const SCHEDULE_KINDS: { value: WorkflowSchedule['type']; label: string }[] = [
   { value: 'diario', label: 'Diário' },
@@ -336,6 +323,7 @@ export function WfOptions({
               >
                 <Space.Compact style={{ width: '100%' }}>
                   <Input
+                    aria-label="Pasta de trabalho"
                     className="ct-wf-mono"
                     value={wf.working_dir ?? ''}
                     placeholder={inheritedDir}

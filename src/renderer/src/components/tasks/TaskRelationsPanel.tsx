@@ -19,12 +19,20 @@ import {
   theme
 } from 'antd'
 import { CornerLeftUp, ExternalLink, ListChecks, ListTree, Lock, Plus, X } from 'lucide-react'
-import type { JiraChildrenResult, Task, TaskDependency, TaskListItem } from '@shared/types'
+import type {
+  JiraChildrenResult,
+  Task,
+  TaskDependency,
+  TaskListItem,
+  TaskStatus
+} from '@shared/types'
 import { StatusChip } from '@renderer/components/chips/StatusChip'
+import { SequenceList } from '@renderer/components/tasks/SequenceList'
 import { Section } from '@renderer/components/shell/SectionHeader'
 import { CATEGORY_COLORS, STATUS_COLORS } from '@renderer/theme/semantic'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import type { ParentTaskState } from '@renderer/hooks/useParentTask'
+import { errorMessage } from '@renderer/components/settings/settingsStatus'
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 const SEARCH_LIMIT = 10
@@ -36,12 +44,105 @@ interface TaskRelationsPanelProps {
 }
 
 function errorText(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback
+  return error instanceof Error ? errorMessage(error) : fallback
 }
 
-function ParentTask({ parent }: { parent: Exclude<ParentTaskState, null> }): React.JSX.Element {
+interface TaskPickerProps {
+  label: string
+  placeholder: string
+  exclude: number[]
+  excludeStatus?: TaskStatus[]
+  onPick: (id: number) => void
+}
+
+function TaskPicker({
+  label,
+  placeholder,
+  exclude,
+  excludeStatus,
+  onPick
+}: TaskPickerProps): React.JSX.Element {
+  const { message } = App.useApp()
+  const [options, setOptions] = useState<TaskListItem[]>([])
+  const [searching, setSearching] = useState(false)
+  const searchSeq = useRef(0)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+    },
+    []
+  )
+
+  const search = (text: string): void => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(async () => {
+      const seq = ++searchSeq.current
+      setSearching(true)
+      try {
+        const found = await window.api.listTasks({
+          search: text.trim() || undefined,
+          status: 'all',
+          excludeStatus,
+          limit: SEARCH_LIMIT + exclude.length
+        })
+        if (seq === searchSeq.current) setOptions(found)
+      } catch (error) {
+        message.error(errorText(error, 'Não foi possível buscar tarefas'))
+      } finally {
+        if (seq === searchSeq.current) setSearching(false)
+      }
+    }, SEARCH_DEBOUNCE_MS)
+  }
+
+  return (
+    <Select
+      showSearch={{ filterOption: false, onSearch: search }}
+      aria-label={label}
+      placeholder={placeholder}
+      value={null}
+      loading={searching}
+      notFoundContent={searching ? <Spin size="small" /> : 'Nenhuma tarefa'}
+      onOpenChange={(open) => open && search('')}
+      onChange={(id: number) => onPick(id)}
+      options={options
+        .filter((t) => !exclude.includes(t.id))
+        .slice(0, SEARCH_LIMIT)
+        .map((t) => ({
+          value: t.id,
+          title: t.name,
+          label: (
+            <Flex justify="space-between" gap={8} style={{ minWidth: 0 }}>
+              <Typography.Text ellipsis style={{ minWidth: 0 }}>
+                {t.name}
+              </Typography.Text>
+              <StatusChip status={t.status} />
+            </Flex>
+          )
+        }))}
+    />
+  )
+}
+
+function ParentTask({
+  task,
+  parent,
+  refreshTask
+}: TaskRelationsPanelProps & { parent: Exclude<ParentTaskState, null> }): React.JSX.Element {
   const navigate = useNavigate()
   const { token } = theme.useToken()
+  const { message } = App.useApp()
+
+  const move = async (parentId: number): Promise<void> => {
+    try {
+      await window.api.updateTask(task.id, { parent_task_id: parentId })
+      await refreshTask()
+      message.success('Tarefa pai trocada')
+    } catch (error) {
+      message.error(errorText(error, 'Não foi possível trocar a tarefa pai'))
+    }
+  }
 
   return (
     <Section icon={CornerLeftUp} title="Tarefa pai">
@@ -77,6 +178,13 @@ function ParentTask({ parent }: { parent: Exclude<ParentTaskState, null> }): Rea
           <StatusChip status={parent.status} />
         </Flex>
       )}
+      <TaskPicker
+        label="Trocar a tarefa pai"
+        placeholder="Trocar a tarefa pai…"
+        exclude={[task.id, ...(task.parent_task_id ? [task.parent_task_id] : [])]}
+        excludeStatus={['finalizada']}
+        onPick={(id) => void move(id)}
+      />
     </Section>
   )
 }
@@ -102,6 +210,7 @@ function Subtasks({ task, refreshTask }: TaskRelationsPanelProps): React.JSX.Ele
 
   useEffect(() => {
     void load()
+    return window.api.onTasksRefresh(() => void load())
   }, [load, task.subtask_count, task.completed_subtask_count])
 
   const toggle = async (subtask: Task, done: boolean): Promise<void> => {
@@ -157,36 +266,48 @@ function Subtasks({ task, refreshTask }: TaskRelationsPanelProps): React.JSX.Ele
           {list.length > 0 && (
             <Progress percent={Math.round((done / list.length) * 100)} size="small" />
           )}
-          {list.map((subtask) => {
-            const isDone = subtask.status === 'finalizada'
-            return (
-              <Flex key={subtask.id} gap={8} align="center">
-                <Checkbox
-                  checked={isDone}
-                  disabled={blocked && !isDone}
-                  aria-label={`Concluir ${subtask.name}`}
-                  onChange={(event) => void toggle(subtask, event.target.checked)}
-                />
-                <Typography.Link
-                  href={`#/task/${subtask.id}`}
-                  onClick={(event) => {
-                    event.preventDefault()
-                    navigate(`/task/${subtask.id}`)
-                  }}
-                  ellipsis
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    fontWeight: 500,
-                    color: isDone ? token.colorTextTertiary : token.colorText,
-                    textDecoration: isDone ? 'line-through' : undefined
-                  }}
-                >
-                  {subtask.name}
-                </Typography.Link>
-              </Flex>
-            )
-          })}
+          {list.length > 0 && (
+            <SequenceList
+              items={list}
+              label="Subtarefas na ordem de execução"
+              gap={4}
+              onReorder={(ids) => window.api.reorderSubtasks(task.id, ids)}
+            >
+              {(subtask, { lead, moves }) => {
+                const isDone = subtask.status === 'finalizada'
+                return (
+                  <Flex gap={8} align="center" style={{ minWidth: 0 }}>
+                    {lead}
+                    <Checkbox
+                      checked={isDone}
+                      disabled={blocked && !isDone}
+                      aria-label={`Concluir ${subtask.name}`}
+                      onChange={(event) => void toggle(subtask, event.target.checked)}
+                    />
+                    <Typography.Link
+                      href={`#/task/${subtask.id}`}
+                      onClick={(event) => {
+                        event.preventDefault()
+                        navigate(`/task/${subtask.id}`)
+                      }}
+                      ellipsis
+                      title={subtask.name}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        fontWeight: 500,
+                        color: isDone ? token.colorTextTertiary : token.colorText,
+                        textDecoration: isDone ? 'line-through' : undefined
+                      }}
+                    >
+                      {subtask.name}
+                    </Typography.Link>
+                    {moves}
+                  </Flex>
+                )
+              }}
+            </SequenceList>
+          )}
           {adding ? (
             <Space.Compact style={{ width: '100%' }}>
               <Input
@@ -231,10 +352,6 @@ function Dependencies({ task, refreshTask }: TaskRelationsPanelProps): React.JSX
   const { message } = App.useApp()
   const { mode } = useThemeSettings()
   const [deps, setDeps] = useState<TaskDependency[] | null>(null)
-  const [options, setOptions] = useState<TaskListItem[]>([])
-  const [searching, setSearching] = useState(false)
-  const searchSeq = useRef(0)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const openIds = task.blocked_by ?? []
 
   const load = useCallback(async (): Promise<void> => {
@@ -250,33 +367,6 @@ function Dependencies({ task, refreshTask }: TaskRelationsPanelProps): React.JSX
     void load()
   }, [load])
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current)
-    },
-    []
-  )
-
-  const search = (text: string): void => {
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(async () => {
-      const seq = ++searchSeq.current
-      setSearching(true)
-      try {
-        const found = await window.api.listTasks({
-          search: text.trim() || undefined,
-          status: 'all',
-          limit: SEARCH_LIMIT + 1 + (deps?.length ?? 0)
-        })
-        if (seq === searchSeq.current) setOptions(found)
-      } catch (error) {
-        message.error(errorText(error, 'Não foi possível buscar tarefas'))
-      } finally {
-        if (seq === searchSeq.current) setSearching(false)
-      }
-    }, SEARCH_DEBOUNCE_MS)
-  }
-
   const change = async (action: () => Promise<void>, fallback: string): Promise<void> => {
     try {
       await action()
@@ -286,11 +376,6 @@ function Dependencies({ task, refreshTask }: TaskRelationsPanelProps): React.JSX
       message.error(errorText(error, fallback))
     }
   }
-
-  const linked = new Set((deps ?? []).map((d) => d.depends_on_task_id))
-  const candidates = options
-    .filter((t) => t.id !== task.id && !linked.has(t.id))
-    .slice(0, SEARCH_LIMIT)
 
   return (
     <Section icon={Lock} title="Depende de">
@@ -333,32 +418,16 @@ function Dependencies({ task, refreshTask }: TaskRelationsPanelProps): React.JSX
           )
         })
       )}
-      <Select
-        showSearch={{ filterOption: false, onSearch: search }}
-        aria-label="Adicionar dependência"
+      <TaskPicker
+        label="Adicionar dependência"
         placeholder="Adicionar dependência…"
-        value={null}
-        loading={searching}
-        notFoundContent={searching ? <Spin size="small" /> : 'Nenhuma tarefa'}
-        onOpenChange={(open) => open && search('')}
-        onChange={(id: number) =>
+        exclude={[task.id, ...(deps ?? []).map((dep) => dep.depends_on_task_id)]}
+        onPick={(id) =>
           void change(
             () => window.api.addDependency(task.id, id),
             'Não foi possível adicionar a dependência'
           )
         }
-        options={candidates.map((t) => ({
-          value: t.id,
-          title: t.name,
-          label: (
-            <Flex justify="space-between" gap={8} style={{ minWidth: 0 }}>
-              <Typography.Text ellipsis style={{ minWidth: 0 }}>
-                {t.name}
-              </Typography.Text>
-              <StatusChip status={t.status} />
-            </Flex>
-          )
-        }))}
       />
     </Section>
   )
@@ -457,7 +526,7 @@ export function TaskRelationsPanel({
   return (
     <Flex vertical gap={20}>
       {task.parent_task_id && parent ? (
-        <ParentTask parent={parent} />
+        <ParentTask task={task} parent={parent} refreshTask={refreshTask} />
       ) : (
         <Subtasks task={task} refreshTask={refreshTask} />
       )}

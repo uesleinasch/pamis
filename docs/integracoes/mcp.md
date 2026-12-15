@@ -10,7 +10,8 @@ O servidor escuta só em `127.0.0.1` (não é acessível pela rede) e exige um t
 ## Ligar
 
 1. Em **Configurações → Servidor MCP**, ligue o interruptor. O estado muda para
-   **Rodando em 127.0.0.1:&lt;porta&gt;** (porta padrão `39237`).
+   **Rodando em 127.0.0.1:&lt;porta&gt;** (porta padrão `39237`). Se a porta estiver ocupada na abertura do app, a Pamis tenta de novo por
+   alguns segundos e, se não conseguir, avisa no Feed qual porta está em uso.
 2. Copie o **Comando para registrar no Claude Code** com o botão ao lado.
 3. Rode o comando no terminal. Ele tem esta forma:
 
@@ -61,10 +62,61 @@ claude mcp add pamis --scope user --transport http http://127.0.0.1:<porta>/mcp 
 
 Nesse modo o app **precisa** estar aberto quando a sessão do cliente começa.
 
+## Modo código
+
+No modo código o assistente recebe só duas ferramentas: `api_search`, que mostra a assinatura das
+demais, e `execute`, que roda um script JavaScript chamando as ferramentas da Pamis como
+`pamis.<nome>`. Um pedido que no modo normal seria uma sequência de chamadas (ler a tarefa, abrir a
+sessão, gravar o checkpoint) vira um script só, e só o resultado volta ao assistente.
+
+Vale a pena quando o contexto da sessão pesa: a lista de ferramentas some do contexto, e trabalhos
+com muitos passos gastam menos. Para uso leve, o modo normal basta.
+
+### Ligar
+
+1. Em **Configurações → Servidor MCP**, ligue **Modo código**.
+2. Abra uma sessão nova do Claude Code. Não precisa reiniciar a Pamis nem registrar de novo.
+
+Para voltar, desligue o Switch e abra outra sessão. A sessão que já está aberta continua no modo em
+que começou: a troca vale na próxima sessão do cliente.
+
+### Permissões
+
+O modo código tem dois modos de permissão, em `codeModePermission` no mesmo `mcp-config.json`:
+
+- **`perguntar`** (padrão): `execute` só lê (buscar, abrir tarefa, ler notas, ver o Feed…) e uma
+  terceira ferramenta, `execute_write`, faz tudo, inclusive criar, alterar e apagar. Libere
+  `mcp__pamis__execute` uma vez no Claude Code e deixe `mcp__pamis__execute_write` pedindo
+  aprovação: toda gravação na Pamis passa por você. Se um script de `execute` tentar gravar, ele
+  para com um erro pedindo `execute_write`.
+- **`automatico`**: só existe `execute`, que lê e grava sem pedir aprovação a cada chamada.
+
+Escolha em **Configurações → Servidor MCP**, na linha **Mudanças feitas pelo assistente** (aparece
+com o Modo código ligado): **Pedir aprovação** é `perguntar`, **Automático** é `automatico`. Vale
+na próxima sessão do cliente. A ferramenta `api_search` mostra se cada função é de leitura ou de
+escrita.
+
+!!! warning "Permissões do Claude Code"
+    No modo código, permissões salvas como `mcp__pamis__get_task` deixam de casar. As confirmações
+    da Pamis continuam nos dois modos: excluir e as outras operações com prévia sempre param o
+    script, e a confirmação é outra execução. No `automatico`, porém, quem repete a chamada com o
+    token é o assistente, sem passar por você: apagar não pede permissão. As travas de pasta do
+    sistema e de comandos git destrutivos valem nos dois modos.
+
+Os workflows da Pamis não usam o modo código: os passos continuam com as ferramentas de sempre.
+
+### HTTP direto
+
+Quem registra por HTTP escolhe o modo pela URL, sem olhar o `codeMode`:
+
+```bash
+claude mcp add pamis --scope user --transport http http://127.0.0.1:<porta>/mcp/code --header "Authorization: Bearer <token>"
+```
+
 ## O que o assistente pode fazer
 
-São 24 ferramentas. Além de `server_info` (confirma que o app está respondendo), elas se agrupam
-em: tarefas (`search_tasks`, `get_task`, `create_task`, `update_task`,
+São 45 ferramentas. Além de `server_info` (confirma que o app está respondendo), as principais se
+agrupam em: tarefas (`search_tasks`, `get_task`, `create_task`, `update_task`,
 `bulk_update_tasks`, `delete_tasks`), organização (`organize_overview`, `list_structure`,
 `manage_structure`), tempo (`timer`, `time_report`), notas e desenho (`read_notes`, `write_notes`,
 `read_drawing`), planejamento (`agenda`, `plan_day`, `weekly_review`) e cadernos
@@ -87,6 +139,8 @@ repetir a chamada com o token (válido por 5 minutos, uso único, só para aquel
   sobrevivem à conversão. Prefira `mode=append`.
 - Excluir uma tarefa pai apaga as subtarefas, sem volta depois de confirmado.
 - `read_drawing` serve o PNG gerado no último salvamento feito no app.
+- Modo código: um script roda por até 120 s (até 600 s com `timeout_seconds`), com até 50 chamadas
+  de ferramenta, sem rede, arquivos nem timers.
 
 Detalhes técnicos (ponte, transporte, guard de confirmação) em
 [Servidor MCP](../mcp-server.md).

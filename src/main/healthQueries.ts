@@ -3,6 +3,7 @@ import { HEALTH_LIMITS, calendarDaysSince } from '@shared/healthLimits'
 import { localDateString } from '@shared/dueState'
 import type { SqliteLike, SqliteParam } from './tagQueries'
 import { PROJECT_ACTIVITY_JULIAN } from './projectQueries'
+import { NEXT_IN_SEQUENCE } from './sequenceQueries'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const INBOX_RATE_DAYS = 7
@@ -113,7 +114,8 @@ export function healthIndicatorsQuery(db: SqliteLike, now: Date): ReviewHealthIn
          AND NOT EXISTS (
            SELECT 1 FROM tasks n WHERE n.project_id = p.id AND n.status = 'proximas'
              AND COALESCE(n.is_archived, 0) = 0
-         )`
+         )
+         AND NOT EXISTS (${NEXT_IN_SEQUENCE})`
     ),
     stalledProjects: count(
       db,

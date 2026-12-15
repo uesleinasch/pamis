@@ -1,4 +1,4 @@
-import type { Workflow, WorkflowSchedule } from '@shared/types'
+import type { PublishFeedInput, Workflow, WorkflowRun, WorkflowSchedule } from '@shared/types'
 
 type Scheduled = Pick<Workflow, 'id' | 'schedule' | 'schedule_enabled' | 'last_scheduled_at'>
 
@@ -62,4 +62,20 @@ export function scheduleRestarts(
   const schedule = patch.schedule === undefined ? before.schedule : patch.schedule
   if (!enabled || !schedule) return false
   return !before.schedule_enabled || JSON.stringify(schedule) !== JSON.stringify(before.schedule)
+}
+
+/** O aviso fica no banco (dedupe_key): reabrir o app não repete o da mesma execução. */
+export function scheduleSkipNotice(
+  workflow: Pick<Workflow, 'id' | 'name'>,
+  body: string,
+  blocking?: Pick<WorkflowRun, 'id'>
+): PublishFeedInput {
+  return {
+    origin: 'workflow',
+    tone: 'aviso',
+    title: `Workflow "${workflow.name}" não rodou na agenda`,
+    body,
+    workflow_id: workflow.id,
+    dedupe_key: blocking ? `agenda:pulada:${workflow.id}:${blocking.id}` : undefined
+  }
 }

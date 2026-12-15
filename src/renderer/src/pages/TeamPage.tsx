@@ -253,7 +253,7 @@ function TeamView({ initial, onGone }: { initial: Team; onGone: () => void }): R
   }
 
   const remove = (): void =>
-    deleteTeam(team, summary?.task_count ?? 0, () => {
+    deleteTeam(team, () => {
       dirty.current = false
       void navigate('/teams')
     })

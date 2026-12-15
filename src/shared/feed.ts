@@ -27,6 +27,14 @@ export const FEED_CHOICES: Partial<Record<FeedKind, readonly string[]>> = {
 
 export const isFeedQuestion = (kind: FeedKind): boolean => kind !== 'informativo'
 
+/** Resposta que o auto mode da execução dá sozinho; null espera o usuário. */
+export function autoModeAnswer(item: Pick<FeedItem, 'kind' | 'permission_rule'>): string | null {
+  if (item.kind === 'confirmar') return 'sim'
+  // Permissão sem regra é o comando destrutivo (askPermission): pede toda vez, também no auto mode.
+  if (item.kind === 'permissao' && item.permission_rule) return 'permitir'
+  return null
+}
+
 export const isFeedDeletable = (item: Pick<FeedItem, 'ask_state' | 'run_id'>): boolean =>
   !(item.ask_state === 'aguardando' && item.run_id !== null)
 

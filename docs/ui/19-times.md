@@ -8,7 +8,8 @@ Os dados vêm de `useTeams` (`team:list`, relido em `workflows:refresh` e nos ev
 
 - Frase curta do que é um time, Cards/Tabela (`ticktask:teams-view`, padrão Cards; abaixo de `md`
   só cards) e **Novo time**.
-- **Card**: ponto de cor, nome (link, reticências e dica), estado da fila (`TeamQueueChip`), `⋯`;
+- **Card**: ponto de cor, nome (`Typography.Link`, reticências e dica; `Tab` chega nele e `Enter`
+  abre), estado da fila (`TeamQueueChip`), `⋯`;
   Líder (`Crown`, cargo · agente, ou "Sem organograma"; com mais de um líder, "+N" e os outros
   na dica), Membros, Tarefas (link para a aba Tarefas,
   ou "Nenhuma"), Entrada (a cadeia de workflows ligados, com a lista numerada na dica), Fila (`#id`
@@ -169,8 +170,9 @@ Paleta à esquerda e painel à direita a partir de `xl`; abaixo, "Adicionar memb
   100). Nos de fábrica (3, 10, US$ 5) o cartão diz "Valores de fábrica"; fora deles aparece **Voltar
   aos de fábrica**.
 - **Excluir**: recusa com "Não dá para excluir o time …" quando há tarefas com o time ou workflows
-  dele (`teamDeleteBlockers`); o main também recusa time usado em nó Membro ou com execução ativa, e
-  o motivo aparece no mesmo aviso.
+  dele (`teamDeleteBlockers`, contados na hora do clique, não pelo resumo já carregado na tela); o
+  main também recusa time usado em nó Membro ou com execução ativa, e o motivo aparece no mesmo
+  aviso.
 
 ## Paleta e sidebar
 

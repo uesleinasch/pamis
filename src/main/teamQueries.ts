@@ -425,6 +425,21 @@ export function memberUsage(db: SqliteLike, memberId: number): WorkflowUsage[] {
     .all(memberId) as WorkflowUsage[]
 }
 
+/** A execução ativa usa o organograma de quando começou: tirar alguém dele a quebraria. */
+function refuseWithActiveRun(db: SqliteLike, teamId: number, who: string): void {
+  const runs = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM workflow_runs
+       WHERE team_id = ? AND status IN (${placeholders(ACTIVE_RUN_STATUSES)})`
+    )
+    .get(teamId, ...ACTIVE_RUN_STATUSES) as { n: number }
+  if (runs.n > 0) {
+    throw new Error(
+      `${who} não sai do time enquanto ele tem execução na fila, rodando ou parada: espere terminar ou cancele.`
+    )
+  }
+}
+
 /** Os subordinados diretos passam ao chefe do membro. */
 export function deleteMember(db: SqliteLike, id: number): void {
   const member = getMember(db, id)
@@ -433,6 +448,7 @@ export function deleteMember(db: SqliteLike, id: number): void {
   if (usage.length > 0) {
     throw new Error(`O membro está em uso nos workflows: ${usageNames(usage)}.`)
   }
+  refuseWithActiveRun(db, member.team_id, member.role)
   const error = checkMemberRemoval(orgOf(db, member.team_id), id)
   if (error) throw new Error(error)
   db.transaction(() => {
@@ -457,6 +473,7 @@ export function saveOrg(db: SqliteLike, teamId: number, input: TeamOrgMemberInpu
     const usage = memberUsage(db, m.id)
     if (usage.length > 0)
       throw new Error(`${m.role} está em uso nos workflows: ${usageNames(usage)}.`)
+    refuseWithActiveRun(db, teamId, m.role)
   }
   const roles = input.map((m) => ({
     ...m,

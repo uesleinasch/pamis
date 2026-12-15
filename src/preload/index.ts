@@ -73,6 +73,7 @@ import type {
   ContextWithUsage,
   UpdateTagInput,
   McpMigrationResult,
+  CodeModePermission,
   McpStatus,
   HandyStatus,
   HandyUpdateInfo,
@@ -260,6 +261,8 @@ const api = {
   getWorkflowRunLog: (runId: number, stepId: number): Promise<string | null> =>
     ipcRenderer.invoke('workflowRun:log', runId, stepId),
   cancelWorkflowRun: (id: number): Promise<void> => ipcRenderer.invoke('workflowRun:cancel', id),
+  setWorkflowRunAutoMode: (id: number, on: boolean): Promise<void> =>
+    ipcRenderer.invoke('workflowRun:setAutoMode', id, on),
   resumeWorkflowRunLoop: (id: number, action: ResumeAction): Promise<void> =>
     ipcRenderer.invoke('workflowRun:resumeLoop', id, action),
   getClaudeStatus: (): Promise<ClaudeStatus> => ipcRenderer.invoke('claude:status'),
@@ -341,8 +344,6 @@ const api = {
   // Timer
   startTask: (id: number): Promise<void> => ipcRenderer.invoke('task:start', id),
   stopTask: (id: number): Promise<void> => ipcRenderer.invoke('task:stop', id),
-  updateTimer: (id: number, seconds: number): Promise<void> =>
-    ipcRenderer.invoke('task:updateTimer', id, seconds),
   resetTask: (id: number): Promise<void> => ipcRenderer.invoke('task:reset', id),
   addManualTime: (id: number, seconds: number): Promise<void> =>
     ipcRenderer.invoke('task:addManualTime', id, seconds),
@@ -554,6 +555,10 @@ const api = {
 
   // ===================== FASE 2: Subtarefas =====================
   listSubtasks: (parentId: number): Promise<Task[]> => ipcRenderer.invoke('subtask:list', parentId),
+  reorderSubtasks: (parentId: number, taskIds: number[]): Promise<void> =>
+    ipcRenderer.invoke('subtask:reorder', parentId, taskIds),
+  setProjectSequence: (projectId: number, taskIds: number[]): Promise<void> =>
+    ipcRenderer.invoke('project:setSequence', projectId, taskIds),
   createSubtask: (data: { name: string; parent_task_id: number }): Promise<Task> =>
     ipcRenderer.invoke('subtask:create', data),
 
@@ -710,24 +715,20 @@ const api = {
     ipcRenderer.invoke('goal:update', id, data),
   deleteGoal: (id: number): Promise<void> => ipcRenderer.invoke('goal:delete', id),
 
-  // Sync notification events
-  onSyncStart: (callback: (event: unknown, taskName?: string) => void): void => {
-    ipcRenderer.on('notion:syncStart', callback)
-  },
-  offSyncStart: (callback: (event: unknown, taskName?: string) => void): void => {
-    ipcRenderer.removeListener('notion:syncStart', callback)
-  },
-  onSyncSuccess: (callback: (event: unknown, taskName?: string) => void): void => {
-    ipcRenderer.on('notion:syncSuccess', callback)
-  },
-  offSyncSuccess: (callback: (event: unknown, taskName?: string) => void): void => {
-    ipcRenderer.removeListener('notion:syncSuccess', callback)
-  },
-  onSyncError: (callback: (event: unknown, error?: string) => void): void => {
-    ipcRenderer.on('notion:syncError', callback)
-  },
-  offSyncError: (callback: (event: unknown, error?: string) => void): void => {
-    ipcRenderer.removeListener('notion:syncError', callback)
+  onNotionSync: (
+    callback: (status: 'syncing' | 'success' | 'error', detail?: string) => void
+  ): (() => void) => {
+    const start = (_: unknown, detail?: string): void => callback('syncing', detail)
+    const success = (_: unknown, detail?: string): void => callback('success', detail)
+    const error = (_: unknown, detail?: string): void => callback('error', detail)
+    ipcRenderer.on('notion:syncStart', start)
+    ipcRenderer.on('notion:syncSuccess', success)
+    ipcRenderer.on('notion:syncError', error)
+    return () => {
+      ipcRenderer.removeListener('notion:syncStart', start)
+      ipcRenderer.removeListener('notion:syncSuccess', success)
+      ipcRenderer.removeListener('notion:syncError', error)
+    }
   },
 
   // ===================== INICIALIZAÇÃO =====================
@@ -776,6 +777,13 @@ const api = {
     ipcRenderer.on('app:rendererRecovered', listener)
     return () => ipcRenderer.removeListener('app:rendererRecovered', listener)
   },
+  onFlushBeforeQuit: (flush: () => Promise<void>): (() => void) => {
+    const listener = (): void => {
+      void flush().finally(() => ipcRenderer.send('app:flushedBeforeQuit'))
+    }
+    ipcRenderer.on('app:flushBeforeQuit', listener)
+    return () => ipcRenderer.removeListener('app:flushBeforeQuit', listener)
+  },
   onNavigate: (callback: (path: string) => void): (() => void) => {
     const listener = (_: Electron.IpcRendererEvent, path: string): void => callback(path)
     ipcRenderer.on('app:navigate', listener)
@@ -795,6 +803,10 @@ const api = {
   mcpGetStatus: (): Promise<McpStatus> => ipcRenderer.invoke('mcp:getStatus'),
   mcpSetEnabled: (enabled: boolean): Promise<McpStatus> =>
     ipcRenderer.invoke('mcp:setEnabled', enabled),
+  mcpSetCodeMode: (codeMode: boolean): Promise<McpStatus> =>
+    ipcRenderer.invoke('mcp:setCodeMode', codeMode),
+  mcpSetCodeModePermission: (permission: CodeModePermission): Promise<McpStatus> =>
+    ipcRenderer.invoke('mcp:setCodeModePermission', permission),
   mcpRegenerateToken: (): Promise<McpStatus> => ipcRenderer.invoke('mcp:regenerateToken'),
   mcpLegacyRegistration: (): Promise<string[]> => ipcRenderer.invoke('mcp:legacyRegistration'),
   mcpMigrateRegistration: (): Promise<McpMigrationResult> =>

@@ -75,6 +75,9 @@ export function registerWorkflowIpc(): void {
     ws.readStepLog(runId, stepId)
   )
   ipcMain.handle('workflowRun:cancel', (_, id: unknown) => ws.cancelWorkflowRun(id))
+  ipcMain.handle('workflowRun:setAutoMode', (_, id: unknown, on: unknown) =>
+    ws.setRunAutoMode(id, on)
+  )
   ipcMain.handle('workflowRun:resumeLoop', (_, id: unknown, action: unknown) =>
     ws.resumeWorkflowRun(id, action)
   )

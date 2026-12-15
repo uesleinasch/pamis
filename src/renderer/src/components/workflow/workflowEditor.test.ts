@@ -19,7 +19,8 @@ import {
   splitExtras,
   stepSessions,
   setQuestionAsk,
-  deadlineText
+  deadlineText,
+  freeSpot
 } from './workflowEditor'
 
 const at = { x: 0, y: 0 }
@@ -319,5 +320,26 @@ describe('deadlineText', () => {
     expect(deadlineText(1440)).toBe('Expira em 1 dia')
     expect(deadlineText(2880)).toBe('Expira em 2 dias')
     expect(deadlineText(90)).toBe('Expira em 90 min')
+  })
+})
+
+describe('freeSpot', () => {
+  const size = { width: 232, height: 120 }
+  const box = (x: number, y: number): { x: number; y: number; width: number; height: number } => ({
+    x,
+    y,
+    ...size
+  })
+
+  it('fica no ponto pedido quando está livre', () => {
+    expect(freeSpot({ x: 0, y: 0 }, size, [box(400, 0)])).toEqual({ x: 0, y: 0 })
+  })
+
+  it('anda para a direita até sair de cima dos nós', () => {
+    expect(freeSpot({ x: 0, y: 0 }, size, [box(0, 0), box(280, 40)])).toEqual({ x: 560, y: 0 })
+  })
+
+  it('ignora nó em outra altura', () => {
+    expect(freeSpot({ x: 0, y: 0 }, size, [box(0, 200)])).toEqual({ x: 0, y: 0 })
   })
 })

@@ -76,7 +76,8 @@ de `src/main/mcp/`.
   `jiraFields.ts`, `jira.ts`). Handlers que alteram tarefas chamam `autoSyncTask(id)`, que dispara
   Notion e Google.
 - **MCP** — `src/main/mcp/`: HTTP em loopback com token Bearer, ferramentas finas sobre
-  `database.ts`, guard de confirmação em duas fases. Veja [Servidor MCP](../mcp-server.md).
+  `database.ts`, guard de confirmação em duas fases. Veja [Servidor MCP](../mcp-server.md). O modo
+  código (rota `/mcp/code`, `mcp/codeMode/`) está na [ADR 0005](../adr/0005-code-mode-mcp.md).
 - **Backup** — `backup.ts` + `backupPlan.ts`; formato compartilhado com
   `scripts/ticktask-backup.sh`.
 

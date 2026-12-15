@@ -33,7 +33,7 @@ import type {
 import { newMemberPosition, teamLeader } from '@shared/teamTree'
 import { effectiveRunSettings } from '@shared/workflowGraph'
 import { discoverInstalledClaude, isDiscoveredFile } from './claudeDiscovery'
-import { addTaskHistory, getTask, workflowDb } from './database'
+import { addTaskHistory, afterCommit, getTask, workflowDb } from './database'
 import { isMcpRunning, mcpAddress } from './mcp/transport'
 import {
   cancelRun,
@@ -43,11 +43,11 @@ import {
   resolveClaudeBinary,
   resumeLoop,
   runsDir,
-  stopRuns,
+  setAutoMode,
   sweepQuestionDeadlines,
   workflowGraphError
 } from './workflowRunner'
-import { scheduleRestarts, scheduleTick } from './workflowSchedule'
+import { scheduleRestarts, scheduleSkipNotice, scheduleTick } from './workflowSchedule'
 import { readStepLogTail } from './stepLog'
 import {
   fullAccessDirChanges,
@@ -63,6 +63,7 @@ import * as wq from './workflowQueries'
 import * as tq from './teamQueries'
 import * as it from './teamIntake'
 import {
+  AUTO_MODE,
   CREATE_AGENT,
   CREATE_MEMBER,
   CREATE_SKILL,
@@ -81,6 +82,7 @@ import {
   UPDATE_TEAM,
   UPDATE_WORKFLOW
 } from './workflowSchemas'
+import { assertWorkingDir } from './protectedPaths'
 
 const CLI_TIMEOUT_MS = 15_000
 const run = promisify(execFile)
@@ -212,6 +214,7 @@ export function projectDirChanges(projectId: number, write: () => void): string[
 }
 
 export function taskDirChanges(taskId: number, patch: TaskDirPatch): TaskDirChange[] {
+  assertWorkingDir(patch.working_dir)
   const db = workflowDb()
   const queued = db
     .prepare(
@@ -276,14 +279,18 @@ export const getTeam = (id: unknown): Team =>
   required(tq.getTeam(workflowDb(), parseInput(ID, id)), 'Time')
 
 export function createTeam(input: unknown): Team {
-  const team = tq.createTeam(workflowDb(), parseInput(CREATE_TEAM, input))
+  const data = parseInput(CREATE_TEAM, input)
+  assertWorkingDir(data.working_dir)
+  const team = tq.createTeam(workflowDb(), data)
   refreshWorkflows()
   return team
 }
 
 export function updateTeam(id: unknown, input: unknown): Team {
   const team = getTeam(id)
-  tq.updateTeam(workflowDb(), team.id, parseInput(UPDATE_TEAM, input))
+  const patch = parseInput(UPDATE_TEAM, input)
+  assertWorkingDir(patch.working_dir, team.working_dir)
+  tq.updateTeam(workflowDb(), team.id, patch)
   refreshWorkflows()
   return getTeam(team.id)
 }
@@ -357,6 +364,7 @@ export function workflowEditorContext(): WorkflowEditorContext {
 
 export function createWorkflow(input: unknown): Workflow {
   const data = parseInput(CREATE_WORKFLOW, input)
+  assertWorkingDir(data.working_dir)
   const workflow = wq.createWorkflow(workflowDb(), data)
   if (scheduleRestarts({ schedule: null, schedule_enabled: false }, data))
     wq.updateWorkflow(workflowDb(), workflow.id, { last_scheduled_at: new Date().toISOString() })
@@ -367,6 +375,7 @@ export function createWorkflow(input: unknown): Workflow {
 export function updateWorkflow(id: unknown, input: unknown): Workflow {
   const workflow = getWorkflow(id)
   const patch = parseInput(UPDATE_WORKFLOW, input)
+  assertWorkingDir(patch.working_dir, workflow.working_dir)
   wq.updateWorkflow(
     workflowDb(),
     workflow.id,
@@ -440,18 +449,6 @@ export function runWorkflow(
 const SCHEDULE_CHECK_MS = 60_000
 let scheduleTimer: NodeJS.Timeout | null = null
 
-const pauseNotified = new Set<string>()
-
-function skippedOnSchedule(workflow: Workflow, body: string): void {
-  tellFeed({
-    origin: 'workflow',
-    tone: 'aviso',
-    title: `Workflow "${workflow.name}" não rodou na agenda`,
-    body,
-    workflow_id: workflow.id
-  })
-}
-
 function checkSchedules(): void {
   const db = workflowDb()
   const now = new Date()
@@ -463,18 +460,20 @@ function checkSchedules(): void {
   for (const id of tick.skipped) {
     const workflow = workflows.find((w) => w.id === id) as Workflow
     const paused = pausedInLane({ workflow_id: id, team_id: workflow.team_id }, active)
-    if (!paused || pauseNotified.has(`${id}:${paused.id}`)) continue
-    pauseNotified.add(`${id}:${paused.id}`)
-    skippedOnSchedule(
-      workflow,
-      `Vez pulada: a execução #${paused.id} está ${paused.status === 'aguardando' ? 'aguardando sua resposta' : 'pausada esperando você'}. As próximas vezes também são puladas até ela seguir.`
+    if (!paused) continue
+    tellFeed(
+      scheduleSkipNotice(
+        workflow,
+        `Vez pulada: a execução #${paused.id} está ${paused.status === 'aguardando' ? 'aguardando sua resposta' : 'pausada esperando você'}. As próximas vezes também são puladas até ela seguir.`,
+        paused
+      )
     )
   }
   for (const id of tick.run) {
     const workflow = workflows.find((w) => w.id === id) as Workflow
     const error = workflowGraphError(workflow.graph, workflow.team_id)
     if (error) {
-      skippedOnSchedule(workflow, `Vez pulada: ${error}`)
+      tellFeed(scheduleSkipNotice(workflow, `Vez pulada: ${error}`))
       continue
     }
     enqueueRun({ workflow_id: id, origin: 'agenda' })
@@ -518,8 +517,13 @@ export function getRunDetail(id: unknown): WorkflowRunDetail {
       found.parent_step_id !== null
         ? (wq.getRunStep(db, found.parent_step_id)?.run_id ?? null)
         : null,
-    sub_runs: wq.listRuns(db, { parent_run_id: found.id })
+    sub_runs: wq.listRuns(db, { parent_run_id: found.id }),
+    auto_mode: wq.runAutoMode(db, found.id)
   }
+}
+
+export function setRunAutoMode(id: unknown, on: unknown): void {
+  setAutoMode(parseInput(ID, id), parseInput(AUTO_MODE, on))
 }
 
 /** O stream-json do passo, como o Claude Code escreveu; null se o log não existe (ou foi podado). */
@@ -604,7 +608,7 @@ export function assignTaskToTeam(
       origin
     )
   }
-  afterQueueChange([...cancelled, ...runs.map((r) => r.id)])
+  afterCommit(() => afterQueueChange([...cancelled, ...runs.map((r) => r.id)]))
   return it.taskTeamState(db, task.id)
 }
 
@@ -643,11 +647,14 @@ const TASK_DELETED = 'A tarefa foi apagada.'
 
 /** Recebe as tarefas já com as subtarefas; chamar antes de apagar. */
 export function cancelRunsOfTasks(taskIds: number[]): number {
-  const { cancelled, running } = wq.cancelTaskRuns(workflowDb(), taskIds, TASK_DELETED)
-  if (cancelled.length + running.length === 0) return 0
-  stopRuns(cancelled, running)
-  refreshWorkflows()
-  return cancelled.length + running.length
+  const runs = wq.activeTaskRuns(workflowDb(), taskIds)
+  // A fila sai antes: cancelar uma run que segura a vez poria a seguinte da mesma task para rodar.
+  const queuedFirst = [...runs].sort(
+    (a, b) => Number(b.status === 'fila') - Number(a.status === 'fila')
+  )
+  for (const run of queuedFirst) cancelRun(run.id, TASK_DELETED)
+  if (runs.length > 0) refreshWorkflows()
+  return runs.length
 }
 
 export const countRunsOfTasks = (taskIds: number[]): number =>

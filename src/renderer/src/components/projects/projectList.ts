@@ -1,4 +1,4 @@
-import type { Area, Project, ProjectStatus } from '@shared/types'
+import type { Area, Project, ProjectStatus, Task } from '@shared/types'
 import { HEALTH_LIMITS, parseSqlTime } from '@shared/healthLimits'
 
 export type ProjectTab = ProjectStatus | 'all'
@@ -29,6 +29,14 @@ export function openTasks(project: Project): number {
 
 export function lacksNextAction(project: Project): boolean {
   return project.status === 'active' && openTasks(project) > 0 && !project.next_action
+}
+
+export function splitSequence(tasks: Task[]): { sequence: Task[]; outside: Task[] } {
+  const open = tasks.filter((task) => task.status !== 'finalizada')
+  return {
+    sequence: open.filter((task) => task.sequence != null),
+    outside: open.filter((task) => task.sequence == null)
+  }
 }
 
 export function isStalled(project: Project, now: Date): boolean {

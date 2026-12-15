@@ -72,6 +72,7 @@ import type {
   ContextWithUsage,
   UpdateTagInput,
   McpMigrationResult,
+  CodeModePermission,
   McpStatus,
   HandyStatus,
   HandyUpdateInfo,
@@ -220,6 +221,7 @@ interface API {
   getWorkflowRun: (id: number) => Promise<WorkflowRunDetail>
   getWorkflowRunLog: (runId: number, stepId: number) => Promise<string | null>
   cancelWorkflowRun: (id: number) => Promise<void>
+  setWorkflowRunAutoMode: (id: number, on: boolean) => Promise<void>
   resumeWorkflowRunLoop: (id: number, action: ResumeAction) => Promise<void>
   getClaudeStatus: () => Promise<ClaudeStatus>
   pickClaudeBinary: () => Promise<ClaudeStatus | null>
@@ -272,7 +274,6 @@ interface API {
   bulkSetArchived: (ids: number[], archived: boolean) => Promise<void>
   startTask: (id: number) => Promise<void>
   stopTask: (id: number) => Promise<void>
-  updateTimer: (id: number, seconds: number) => Promise<void>
   resetTask: (id: number) => Promise<void>
   addManualTime: (id: number, seconds: number) => Promise<void>
   setTotalTime: (id: number, seconds: number) => Promise<void>
@@ -390,6 +391,8 @@ interface API {
 
   // FASE 2: Subtarefas
   listSubtasks: (parentId: number) => Promise<Task[]>
+  reorderSubtasks: (parentId: number, taskIds: number[]) => Promise<void>
+  setProjectSequence: (projectId: number, taskIds: number[]) => Promise<void>
   createSubtask: (data: { name: string; parent_task_id: number }) => Promise<Task>
 
   // FASE 2: Dependências
@@ -441,6 +444,9 @@ interface API {
   onJiraSync: (
     callback: (status: 'syncing' | 'success' | 'error', detail?: string) => void
   ) => () => void
+  onNotionSync: (
+    callback: (status: 'syncing' | 'success' | 'error', detail?: string) => void
+  ) => () => void
   gcalGetStatus: () => Promise<GcalStatus>
   gcalSaveCredentials: (clientId: string, clientSecret: string) => Promise<GcalStatus>
   gcalConnect: (permission?: GooglePermission, mode?: GoogleClientMode) => Promise<GcalStatus>
@@ -481,14 +487,6 @@ interface API {
   updateGoal: (id: number, data: UpdateGoalInput) => Promise<void>
   deleteGoal: (id: number) => Promise<void>
 
-  // Sync notification events
-  onSyncStart?: (callback: (event: unknown, taskName?: string) => void) => void
-  offSyncStart?: (callback: (event: unknown, taskName?: string) => void) => void
-  onSyncSuccess?: (callback: (event: unknown, taskName?: string) => void) => void
-  offSyncSuccess?: (callback: (event: unknown, taskName?: string) => void) => void
-  onSyncError?: (callback: (event: unknown, error?: string) => void) => void
-  offSyncError?: (callback: (event: unknown, error?: string) => void) => void
-
   // Inicialização
   appGetVersion: () => Promise<string>
   appGetAutostart: () => Promise<boolean>
@@ -508,6 +506,7 @@ interface API {
   ) => () => void
   sendDrawingRenderResult: (requestId: string, result: DrawingRenderResult) => Promise<void>
   onRendererRecovered: (callback: () => void) => () => void
+  onFlushBeforeQuit: (flush: () => Promise<void>) => () => void
   onNavigate: (callback: (path: string) => void) => () => void
 
   // Backup
@@ -521,6 +520,8 @@ interface API {
   // MCP Server
   mcpGetStatus: () => Promise<McpStatus>
   mcpSetEnabled: (enabled: boolean) => Promise<McpStatus>
+  mcpSetCodeMode: (codeMode: boolean) => Promise<McpStatus>
+  mcpSetCodeModePermission: (permission: CodeModePermission) => Promise<McpStatus>
   mcpRegenerateToken: () => Promise<McpStatus>
   mcpLegacyRegistration: () => Promise<string[]>
   mcpMigrateRegistration: () => Promise<McpMigrationResult>

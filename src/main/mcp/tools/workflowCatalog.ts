@@ -24,6 +24,7 @@ import { fail, ok } from '../reply'
 import type { ToolContext } from '../toolContext'
 import { WORKFLOW_GUIDE } from '../workflowGuide'
 import { confirmRisky, failFrom, service } from './workflows'
+import { protectedDirError } from '../../protectedPaths'
 
 type Service = Awaited<ReturnType<typeof service>>
 
@@ -132,6 +133,14 @@ interface RunSettings {
   permission_mode?: string | null
   working_dir?: string | null
   run_dir?: string
+}
+
+function protectedDirRefusal(
+  next: unknown,
+  current: string | null | undefined
+): ReturnType<typeof fail> | null {
+  const reason = typeof next === 'string' && next !== current ? protectedDirError(next) : null
+  return reason ? fail('validation', reason) : null
 }
 
 function riskyChanges(current: RunSettings | null, next: RunSettings): string[] {
@@ -357,6 +366,8 @@ export function registerWorkflowCatalogTools(server: McpServer, ctx: ToolContext
               return fail('validation', 'action=update exige id.')
             }
             const current = action === 'update' ? svc.getTeam(targetId) : null
+            const dirError = protectedDirRefusal(input.working_dir, current?.working_dir)
+            if (dirError) return dirError
             const refusal = confirmRisky(
               ctx,
               riskyChanges(current, input as RunSettings),
@@ -499,6 +510,8 @@ export function registerWorkflowCatalogTools(server: McpServer, ctx: ToolContext
         }
         const teamMode = (team: number | null): string | null =>
           team == null ? null : (svc.getTeam(team).permission_mode ?? null)
+        const dirError = protectedDirRefusal(input.working_dir, current?.working_dir)
+        if (dirError) return dirError
         const ownMode =
           input.permission_mode !== undefined
             ? input.permission_mode

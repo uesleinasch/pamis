@@ -14,7 +14,8 @@
     "W": "Workflows e Times",
     "R": "Marca Pamis",
     "N": "Feed",
-    "G": "Git e arquivos da tarefa"
+    "G": "Git e arquivos da tarefa",
+    "C": "Modo código do MCP"
   },
   "itens": [
     {
@@ -919,6 +920,16 @@
       "validado": "2026-12-11"
     },
     {
+      "id": "F3.25",
+      "fase": "F3",
+      "titulo": "Subtarefa troca de tarefa pai pela seção Tarefa pai em Relações",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/tasks/TaskRelationsPanel.tsx",
+        "padroes": ["Trocar a tarefa pai…", "Tarefa pai trocada"]
+      }
+    },
+    {
       "id": "F4.1",
       "fase": "F4",
       "titulo": "Plano do dia com carga vs. jornada e semana lateral",
@@ -1303,6 +1314,35 @@
         ],
         "padroes": ["Marcar como concluída", "Mostrar concluídas", "Reabrir", "goalDoneDate"]
       }
+    },
+    {
+      "id": "F5.28",
+      "fase": "F5",
+      "titulo": "Projeto: visão Sequência (numerada, reordenável, épico com os passos, Fora da sequência) e card Próxima ação com Passo, Depois e Seguir a sequência · #1312",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": ["src/renderer/src/components/projects/*.tsx", "src/renderer/src/components/tasks/*.tsx"],
+        "padroes": ["ListOrdered", "Fora da sequência", "Tirar da sequência", "Adicionar todas no fim", "Seguir a sequência"]
+      }
+    },
+    {
+      "id": "F5.29",
+      "fase": "F5",
+      "titulo": "Tarefa, aba Relações: subtarefas numeradas na ordem de execução, com alça e Subir/Descer · #1312",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/tasks/TaskRelationsPanel.tsx",
+        "padroes": ["SequenceList", "reorderSubtasks"]
+      }
+    },
+    {
+      "id": "F5.30",
+      "fase": "F5",
+      "titulo": "Sequência conferida no app nos dois temas: projeto em 400px e em tela larga, épico aberto, nome longo com reticências, painel Relações estreito · #1312",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-15"
     },
     {
       "id": "F5.24",
@@ -1751,6 +1791,24 @@
         "tipo": "ausente",
         "arquivos": "src/renderer/src/pages/{FloatTimerPage,QuickCapturePage}.tsx",
         "padrao": "\\b(bg|text|border|ring|fill|stroke)-(white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)\\b"
+      }
+    },
+    {
+      "id": "F8.6",
+      "fase": "F8",
+      "titulo": "Captura rápida guarda rascunho: perder o foco, Esc ou o app fechar guardam o texto; ao reabrir volta no campo com \"Rascunho guardado · Descartar\" no lugar das teclas; Capturar ou Descartar apagam · #1268",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/pages/QuickCapturePage.tsx",
+        "padroes": ["Rascunho guardado", "Descartar", "PencilLine"]
+      }
+    },
+    {
+      "id": "F8.7",
+      "fase": "F8",
+      "titulo": "Rascunho da captura rápida conferido no app, claro e escuro: texto volta ao reabrir, altura não muda, Descartar limpa · #1268",
+      "check": {
+        "tipo": "manual"
       }
     },
     {
@@ -2903,6 +2961,65 @@
       "validado": "2026-12-11"
     },
     {
+      "id": "W.86",
+      "fase": "W",
+      "titulo": "Painel do nó tem o campo Ligar a (Sim/Não no nó com ramos), o caminho por teclado para ligar nós · #1262",
+      "check": {
+        "tipo": "contem",
+        "arquivos": "src/renderer/src/components/workflow/WfProps.tsx",
+        "padrao": "ligar a"
+      }
+    },
+    {
+      "id": "W.87",
+      "fase": "W",
+      "titulo": "Campo Ligar a conferido no app, claro e escuro: opções recusadas desligadas com o motivo, travado junto com o canvas; alça do Início só aparece em vermelho ao arrastar até ela · #1262",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "W.88",
+      "fase": "W",
+      "titulo": "Aba Execuções: o chip de Estado abre a execução (\"Abrir execução #N\"), como a coluna Última execução · #1268",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/workflow/RunsTab.tsx",
+        "padroes": ["Abrir execução #", "<RunStateChip"]
+      },
+      "guarda": true
+    },
+    {
+      "id": "W.89",
+      "fase": "W",
+      "titulo": "Rodar que abre a página da execução não mostra mensagem; só a execução que entra na fila avisa · #1268",
+      "check": {
+        "tipo": "ausente",
+        "arquivos": "src/renderer/src/pages/{WorkflowsPage,WorkflowEditorPage}.tsx",
+        "padrao": "disparada"
+      },
+      "guarda": true
+    },
+    {
+      "id": "W.90",
+      "fase": "W",
+      "titulo": "Execução ativa tem o Switch Auto mode no cabeçalho, com rótulo e a regra na dica aberta também pelo foco (aprova permissões e Confirmar; destrutivo e texto esperam) · #1278",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/pages/WorkflowRunPage.tsx",
+        "padroes": ["setWorkflowRunAutoMode", "Auto mode", "trigger=\\{\\['hover',\\s*'focus'\\]\\}", "aria-describedby"]
+      }
+    },
+    {
+      "id": "W.91",
+      "fase": "W",
+      "titulo": "Switch Auto mode conferido no app, claro e escuro, de 400 px a monitor largo: alinhado com Cancelar, quebra junto sem vazar · #1278",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-13"
+    },
+    {
       "id": "N.1",
       "fase": "N",
       "titulo": "Header: sino do Feed (Bell) com Badge de não lidos, na cor de Aguardando quando há pergunta, abrindo o painel do Feed · mockup #1162",
@@ -3269,6 +3386,44 @@
         "tipo": "manual"
       },
       "validado": "2026-12-10"
+    },
+    {
+      "id": "C.1",
+      "fase": "C",
+      "titulo": "Configurações → Servidor MCP: Switch \"Modo código\" com a ajuda, mensagem de que vale na próxima sessão, palavras da busca · S4 #1225",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": ["src/renderer/src/components/settings/*.tsx", "src/renderer/src/pages/SettingsPage.tsx"],
+        "padroes": ["Modo\\s+código", "mcpSetCodeMode", "O\\s+assistente\\s+junta\\s+várias\\s+operações\\s+da\\s+Pamis\\s+num\\s+passo\\s+só", "Vale\\s+na\\s+próxima\\s+sessão\\s+do\\s+cliente", "modo\\s+código\\s+execute"]
+      }
+    },
+    {
+      "id": "C.2",
+      "fase": "C",
+      "titulo": "Switch do Modo código conferido no app nos dois temas e com a seção estreita (a ajuda quebra linha, nada vaza do card) · S4 #1225",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-12"
+    },
+    {
+      "id": "C.3",
+      "fase": "C",
+      "titulo": "Configurações → Servidor MCP: com o Modo código ligado, linha \"Mudanças feitas pelo assistente\" com Pedir aprovação (padrão) e Automático, aviso das travas e palavras da busca, no lugar do Alert das permissões por ferramenta · D #1233",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": ["src/renderer/src/components/settings/*.tsx", "src/renderer/src/pages/SettingsPage.tsx"],
+        "padroes": ["Mudanças\\s+feitas\\s+pelo\\s+assistente", "mcpSetCodeModePermission", "Pedir\\s+aprovação", "Automático", "O\\s+assistente\\s+consulta\\s+à\\s+vontade", "não\\s+aceita\\s+pasta\\s+do\\s+sistema", "permissão\\s+aprovação\\s+automático"]
+      }
+    },
+    {
+      "id": "C.4",
+      "fase": "C",
+      "titulo": "Seletor do modo de permissão conferido no app nos dois temas e com a seção estreita (opções e aviso das travas quebram linha, nada vaza do card) · D #1233",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-12"
     }
   ]
 }

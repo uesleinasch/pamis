@@ -275,6 +275,7 @@ export interface Task {
   parent_task_id?: number // subtask relationship
   recurrence_source_id?: number // id of the task that spawned this recurrence instance
   day_order?: number // ordering within TodayPage
+  sequence?: number | null
   subtask_count?: number // computed
   completed_subtask_count?: number // computed
   is_blocked?: boolean // computed from dependencies
@@ -363,6 +364,7 @@ export interface UpdateTaskInput {
   tagIds?: number[]
   tagNames?: string[]
   project_id?: number | null
+  parent_task_id?: number | null
   contextIds?: number[]
   // FASE 2 fields
   scheduled_date?: string | null
@@ -514,6 +516,8 @@ export interface BackupSnapshot {
   createdAt: string
   sizeBytes: number
   counts: BackupCounts
+  /** false: snapshot sem MANIFEST.txt, os arquivos não puderam ser conferidos. */
+  verified?: boolean
 }
 
 export interface BackupStatus {
@@ -544,6 +548,7 @@ export type TaskSort =
   | 'name'
   | 'total_time'
   | 'status_changed'
+  | 'sequence'
 
 export interface TaskListFilters {
   archived?: boolean
@@ -822,7 +827,11 @@ export interface McpStatus {
   port: number
   token: string
   command: string
+  codeMode: boolean
+  codeModePermission: CodeModePermission
 }
+
+export type CodeModePermission = 'perguntar' | 'automatico'
 
 export type McpMigrationResult = { ok: true } | { ok: false; error: string }
 
@@ -1233,6 +1242,7 @@ export interface WorkflowRunFilters {
   task_id?: number
   intake_id?: number
   parent_run_id?: number
+  ids?: number[]
   status?: WorkflowRunStatus[]
   limit?: number
   offset?: number
@@ -1319,6 +1329,7 @@ export interface WorkflowRunDetail extends WorkflowRun {
   steps: WorkflowRunStepNode[]
   parent_run_id: number | null
   sub_runs: WorkflowRunSummary[]
+  auto_mode: boolean
 }
 
 export type ClaudeItemSource = 'usuario' | 'projeto' | 'plugin'
@@ -1578,6 +1589,7 @@ export interface FeedListFilters {
   state?: FeedState
   unread?: boolean
   run_id?: number
+  run_ids?: number[]
   search?: string
   from?: string
   to?: string

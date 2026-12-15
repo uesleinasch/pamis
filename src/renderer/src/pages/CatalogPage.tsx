@@ -27,8 +27,9 @@ import {
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PageContainer } from '@renderer/components/shell/PageContainer'
 import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
+import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
 import { useAgents } from '@renderer/hooks/useAgents'
-import { useSkills } from '@renderer/hooks/useSkills'
+import { useSkillsLoad } from '@renderer/hooks/useSkills'
 import { useTeams } from '@renderer/hooks/useTeams'
 import { useClaudeDiscovery } from '@renderer/hooks/useWorkflows'
 import { TeamLabel } from '@renderer/components/teams/TeamLabel'
@@ -78,7 +79,8 @@ export function CatalogPage(): React.JSX.Element {
   const [search, setSearch] = useState('')
   const [source, setSource] = useState<SourceFilter>('all')
   const { agents, usage } = useAgents()
-  const skills = useSkills()
+  const skillsLoad = useSkillsLoad()
+  const skills = skillsLoad.data ?? null
   const discovery = useClaudeDiscovery()
   const catalogDelete = useCatalogDelete()
 
@@ -218,6 +220,51 @@ export function CatalogPage(): React.JSX.Element {
 
   const loaded = agentsTab ? !!agents : !!skills
 
+  const skillsAlert = !!skillsLoad.error && (
+    <LoadErrorAlert
+      title="Não deu para carregar as skills"
+      error={skillsLoad.error}
+      onRetry={skillsLoad.reload}
+      style={{ marginBottom: 12 }}
+    />
+  )
+
+  const content = (
+    <>
+      {agentsTab && skillsAlert}
+      {!agentsTab && skillsAlert ? (
+        skillsAlert
+      ) : loaded ? (
+        <>
+          {toolbar}
+          {!hasLocal && (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 12 }}
+              title={agentsTab ? 'Nenhum agente da Pamis ainda' : 'Nenhuma skill da Pamis ainda'}
+              description={
+                agentsTab
+                  ? 'Os agentes do Claude Code aparecem aqui sozinhos, só para leitura. Crie um agente para dar instruções, modelo e ferramentas próprias.'
+                  : 'Skills instaladas no Claude Code aparecem aqui, só para leitura. Uma skill diz ao agente quando e como fazer algo.'
+              }
+              action={
+                <Button size="small" type="primary" onClick={() => openNew(tab)}>
+                  {newLabel}
+                </Button>
+              }
+            />
+          )}
+          <RegionBoundary region={agentsTab ? 'Agentes' : 'Skills'}>{table}</RegionBoundary>
+        </>
+      ) : (
+        <Flex justify="center" style={{ padding: 48 }}>
+          <Spin />
+        </Flex>
+      )}
+    </>
+  )
+
   return (
     <div className="h-full overflow-y-auto">
       <PageContainer>
@@ -247,38 +294,14 @@ export function CatalogPage(): React.JSX.Element {
           <Tabs
             activeKey={tab}
             onChange={(key) => setTab(key as CatalogKind)}
-            items={tabItems}
-            style={{ marginBottom: 4 }}
+            items={tabItems.map((item) => ({
+              ...item,
+              children: item.key === tab ? content : null
+            }))}
+            tabBarStyle={{ marginBottom: token.margin + token.marginXXS }}
           />
         )}
-        {loaded ? (
-          <>
-            {toolbar}
-            {!hasLocal && (
-              <Alert
-                type="info"
-                showIcon
-                style={{ marginBottom: 12 }}
-                title={agentsTab ? 'Nenhum agente da Pamis ainda' : 'Nenhuma skill da Pamis ainda'}
-                description={
-                  agentsTab
-                    ? 'Os agentes do Claude Code aparecem aqui sozinhos, só para leitura. Crie um agente para dar instruções, modelo e ferramentas próprias.'
-                    : 'Skills instaladas no Claude Code aparecem aqui, só para leitura. Uma skill diz ao agente quando e como fazer algo.'
-                }
-                action={
-                  <Button size="small" type="primary" onClick={() => openNew(tab)}>
-                    {newLabel}
-                  </Button>
-                }
-              />
-            )}
-            <RegionBoundary region={agentsTab ? 'Agentes' : 'Skills'}>{table}</RegionBoundary>
-          </>
-        ) : (
-          <Flex justify="center" style={{ padding: 48 }}>
-            <Spin />
-          </Flex>
-        )}
+        {narrow && content}
       </PageContainer>
     </div>
   )

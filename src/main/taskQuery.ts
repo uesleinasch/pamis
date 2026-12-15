@@ -6,6 +6,7 @@ const ORDER_BY: Record<TaskSort, string> = {
   archived: 't.archived_at IS NULL, t.archived_at DESC, t.id DESC',
   name: 't.name COLLATE NOCASE ASC, t.id ASC',
   total_time: 't.total_seconds DESC, t.id DESC',
+  sequence: 't.sequence IS NULL, t.sequence ASC, t.updated_at DESC, t.id DESC',
   status_changed: 'julianday(COALESCE(t.status_changed_at, t.updated_at)) ASC, t.id ASC'
 }
 

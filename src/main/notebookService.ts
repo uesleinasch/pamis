@@ -2,6 +2,7 @@ import type { BrowserWindow } from 'electron'
 import { notebookDb } from './database'
 import { getNotionPageId, listPageSubtree, type NotebookNodeKind } from './notebookQueries'
 import { deleteDrawingPreview } from './drawingAssets'
+import { purgeDeletedNoteAssets } from './notesAssets'
 import { createDebouncedSerialQueue } from './debouncedSerialQueue'
 import { syncErrorFeedInput } from './feedQueries'
 import { publishFeed } from './mcp/effects'
@@ -61,8 +62,17 @@ export function autoSyncNotebook(...targets: NotebookSyncTarget[]): void {
   for (const target of targets) queue.schedule(keyOf(target), runSync(target))
 }
 
+export function flushNotebookSync(): void {
+  queue.flush()
+}
+
 export function syncNotebookNow(target: NotebookSyncTarget): Promise<void> {
   return queue.now(keyOf(target), runSync(target))
+}
+
+export function afterPageContentChange(pageId: number): void {
+  refreshNotebooks()
+  autoSyncNotebook({ kind: 'page', id: pageId })
 }
 
 /** Mudança de estrutura (criar, renomear): a tela recarrega e o item vai para o Notion. */
@@ -79,8 +89,8 @@ export function afterPageMoved(pageId: number): void {
 }
 
 /**
- * Apaga um nó (e tudo abaixo), os PNGs dos desenhos atingidos e arquiva o nó no Notion — arquivar o
- * de cima arquiva os de baixo.
+ * Apaga um nó (e tudo abaixo), os PNGs dos desenhos e as imagens das notas atingidos e arquiva o nó
+ * no Notion — arquivar o de cima arquiva os de baixo.
  */
 export async function removeNotebookNode(
   kind: NotebookNodeKind,
@@ -94,5 +104,6 @@ export async function removeNotebookNode(
     queue.now(`archive:${notionId}`, () => archiveNotionPage(notionId)).catch(() => undefined)
   }
   await Promise.all(pageIds.map((pageId) => deleteDrawingPreview({ kind: 'page', id: pageId })))
+  await purgeDeletedNoteAssets()
   return pageIds
 }

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildManifest,
+  RESTORE_REPLACED_ITEMS,
   isAutoBackupDue,
+  manifestProblem,
   parseManifestCounts,
+  parseManifestHashes,
+  planPreRestorePrune,
   parseSnapshotName,
   planAutoPrune,
   preRestoreName,
@@ -111,5 +115,77 @@ describe('backup automático', () => {
       keep: ['2026-11-20_090000', '2026-11-19_090000'],
       prune: ['2026-11-18_090000']
     })
+  })
+})
+
+const HASH = 'a'.repeat(64)
+
+describe('parseManifestHashes', () => {
+  it('lê o que buildManifest e o sha256sum do script gravam', () => {
+    const manifest = buildManifest({
+      createdAt: new Date('2026-11-09T22:21:05Z'),
+      host: 'h',
+      origin: '/o',
+      counts: { tasks: 1, projects: 0, timeEntries: 0 },
+      hashes: [
+        { file: 'ticktask.db', sha256: HASH },
+        { file: 'notes-assets/1/a b.png', sha256: 'b'.repeat(64) }
+      ]
+    })
+    expect(parseManifestHashes(manifest)).toEqual([
+      { file: 'notes-assets/1/a b.png', sha256: 'b'.repeat(64) },
+      { file: 'ticktask.db', sha256: HASH }
+    ])
+    expect(parseManifestHashes(`sha256:\n${HASH} *./drawings/1.png\n`)).toEqual([
+      { file: 'drawings/1.png', sha256: HASH }
+    ])
+  })
+
+  it('recusa manifest sem a seção, com linha estranha ou caminho fora do snapshot', () => {
+    expect(parseManifestHashes('tasks: 1\n')).toBeNull()
+    expect(parseManifestHashes('sha256:\nxyz  ./ticktask.db\n')).toBeNull()
+    expect(parseManifestHashes(`sha256:\n${HASH}  ./../ticktask.db\n`)).toBeNull()
+    expect(parseManifestHashes(`sha256:\n${HASH}  /etc/passwd\n`)).toBeNull()
+  })
+})
+
+describe('manifestProblem', () => {
+  it('diz o que falta e o que mudou, cortando listas longas', () => {
+    expect(manifestProblem([], [])).toBeNull()
+    expect(manifestProblem(['drawings/1.png'], [])).toMatch(
+      /faltam 1 arquivo\(s\): drawings\/1\.png/
+    )
+    const changed = ['a', 'b', 'c', 'd', 'e']
+    expect(manifestProblem([], changed)).toMatch(
+      /5 arquivo\(s\) diferente\(s\) do MANIFEST\.txt: a, b, c e mais 2/
+    )
+  })
+})
+
+describe('planPreRestorePrune', () => {
+  it('guarda as 3 pre-restore mais recentes e ignora o resto da pasta', () => {
+    const names = [
+      'pre-restore-2026-11-01_090000',
+      'pre-restore-2026-11-03_090000',
+      'pre-restore-2026-11-02_090000',
+      'pre-restore-2026-11-04_090000',
+      'pre-restore-2026-11-05_090000',
+      'pre-restore-lixo',
+      'ticktask.db',
+      'drawings'
+    ]
+    expect(planPreRestorePrune(names)).toEqual([
+      'pre-restore-2026-11-02_090000',
+      'pre-restore-2026-11-01_090000'
+    ])
+    expect(planPreRestorePrune(names.slice(0, 3))).toEqual([])
+  })
+})
+
+describe('RESTORE_REPLACED_ITEMS', () => {
+  it('tira o -wal e o -shm antes de trocar o banco', () => {
+    const db = RESTORE_REPLACED_ITEMS.indexOf('ticktask.db')
+    expect(RESTORE_REPLACED_ITEMS.indexOf('ticktask.db-wal')).toBeLessThan(db)
+    expect(RESTORE_REPLACED_ITEMS.indexOf('ticktask.db-shm')).toBeLessThan(db)
   })
 })

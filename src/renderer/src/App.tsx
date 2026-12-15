@@ -23,6 +23,7 @@ import { AgentPage } from './pages/AgentPage'
 import { SkillPage } from './pages/SkillPage'
 import { CatalogPage } from './pages/CatalogPage'
 import { FeedPage } from './pages/FeedPage'
+import { NotFoundPage } from './pages/NotFoundPage'
 import { AppShell } from './components/shell/AppShell'
 
 function CatalogRedirect({ kind }: { kind: 'agents' | 'skills' }): React.JSX.Element {
@@ -63,6 +64,7 @@ function App(): React.JSX.Element {
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/catalog/agents/:id" element={<AgentPage />} />
           <Route path="/catalog/skills/:id" element={<SkillPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </HashRouter>

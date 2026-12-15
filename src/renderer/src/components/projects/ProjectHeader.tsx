@@ -32,6 +32,7 @@ import { NO_AREA, daysUntil, deleteWarning, dueTone } from './projectList'
 import { NO_GOAL, goalSelectOptions } from './projectGoals'
 import { inlineEditStyle } from '@renderer/lib/inlineEdit'
 import { ColorSwatches } from '@renderer/components/color/ColorSwatches'
+import { errorMessage } from '@renderer/components/settings/settingsStatus'
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 const STATUSES = Object.keys(PROJECT_STATUS_LABELS) as ProjectStatus[]
@@ -73,8 +74,12 @@ export function ProjectHeader({
   const archived = project.status === 'archived'
 
   const pickDirectory = async (): Promise<void> => {
-    const dir = await window.api.terminalPickProjectDirectory(project.id)
-    if (dir) onReload()
+    try {
+      const dir = await window.api.terminalPickProjectDirectory(project.id)
+      if (dir) onReload()
+    } catch (error) {
+      message.error(errorMessage(error))
+    }
   }
 
   const more = {
