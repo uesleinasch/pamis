@@ -61,6 +61,11 @@ export function dependencySummary(action: 'add' | 'remove', dependsOnId: number)
     : `Deixou de depender de #${dependsOnId}`
 }
 
+export function sequenceChangedSummary(action: 'set' | 'place' | 'remove'): string {
+  if (action === 'set') return 'Ordem das subtarefas alterada'
+  return action === 'place' ? 'Posição na sequência alterada' : 'Tirada da sequência'
+}
+
 export function manualTimeSummary(minutes: number): string {
   return `Tempo manual: +${plural(minutes, 'minuto', 'minutos')}`
 }

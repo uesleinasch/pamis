@@ -18,6 +18,7 @@ search — Busca geral (leitura)
 list_structure — Estrutura do sistema (leitura)
 manage_structure — Gerenciar estrutura (escrita)
 project_milestones — Marcos de um projeto (leitura com action list; escrita no resto)
+task_sequence — Ordem de execução (leitura com action get; escrita no resto)
 
 ## Tempo
 timer — Controlar o timer (leitura com action status; escrita no resto)

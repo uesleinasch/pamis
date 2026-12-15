@@ -19,6 +19,7 @@ export const TOOL_ACCESS: Record<string, ToolAccess> = {
   list_structure: 'read',
   manage_structure: 'write',
   project_milestones: { readActions: ['list'] },
+  task_sequence: { readActions: ['get'] },
   timer: { readActions: ['status'] },
   time_report: 'read',
   time_entries: 'write',

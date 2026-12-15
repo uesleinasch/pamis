@@ -18,6 +18,8 @@ Começar, pausar e concluir trabalho é sempre por work_session, não por update
 
 Task com subtarefas: abra a sessão na subtarefa em andamento, uma por vez. Conclua cada subtarefa no momento em que ela fecha, não em lote no fim. A task pai fica em executando enquanto houver subtarefa andando e não fecha sozinha: quando a última subtarefa termina, conclua a pai com work_session finish se o trabalho dela acabou, ou pause a pai se ainda virão novas subtarefas. Finalizar a pai finaliza junto as subtarefas abertas.
 
+Ordem de execução: as subtarefas vêm na ordem em que devem ser feitas (step), e o projeto pode ter uma sequência de tasks. Siga essa ordem. Para ver ou mudar, use task_sequence (get, set, place, remove). Ao criar subtarefas em lote, mande na ordem certa.
+
 Ao abrir um pull request da task, grave o link com update_task (pr_url).
 
 Use notify ao terminar um trabalho longo, nunca para progresso. Para pedir uma decisão do usuário, publique uma pergunta com feed (action=publish, kind=confirmar ou texto) e espere com feed action=wait. Use open_in_app para levar o usuário à task, projeto ou página em que você mexeu.
