@@ -555,6 +555,10 @@ const api = {
 
   // ===================== FASE 2: Subtarefas =====================
   listSubtasks: (parentId: number): Promise<Task[]> => ipcRenderer.invoke('subtask:list', parentId),
+  reorderSubtasks: (parentId: number, taskIds: number[]): Promise<void> =>
+    ipcRenderer.invoke('subtask:reorder', parentId, taskIds),
+  setProjectSequence: (projectId: number, taskIds: number[]): Promise<void> =>
+    ipcRenderer.invoke('project:setSequence', projectId, taskIds),
   createSubtask: (data: { name: string; parent_task_id: number }): Promise<Task> =>
     ipcRenderer.invoke('subtask:create', data),
 

@@ -21,6 +21,7 @@ import {
 import { CornerLeftUp, ExternalLink, ListChecks, ListTree, Lock, Plus, X } from 'lucide-react'
 import type { JiraChildrenResult, Task, TaskDependency, TaskListItem } from '@shared/types'
 import { StatusChip } from '@renderer/components/chips/StatusChip'
+import { SequenceList } from '@renderer/components/tasks/SequenceList'
 import { Section } from '@renderer/components/shell/SectionHeader'
 import { CATEGORY_COLORS, STATUS_COLORS } from '@renderer/theme/semantic'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
@@ -103,6 +104,7 @@ function Subtasks({ task, refreshTask }: TaskRelationsPanelProps): React.JSX.Ele
 
   useEffect(() => {
     void load()
+    return window.api.onTasksRefresh(() => void load())
   }, [load, task.subtask_count, task.completed_subtask_count])
 
   const toggle = async (subtask: Task, done: boolean): Promise<void> => {
@@ -158,36 +160,48 @@ function Subtasks({ task, refreshTask }: TaskRelationsPanelProps): React.JSX.Ele
           {list.length > 0 && (
             <Progress percent={Math.round((done / list.length) * 100)} size="small" />
           )}
-          {list.map((subtask) => {
-            const isDone = subtask.status === 'finalizada'
-            return (
-              <Flex key={subtask.id} gap={8} align="center">
-                <Checkbox
-                  checked={isDone}
-                  disabled={blocked && !isDone}
-                  aria-label={`Concluir ${subtask.name}`}
-                  onChange={(event) => void toggle(subtask, event.target.checked)}
-                />
-                <Typography.Link
-                  href={`#/task/${subtask.id}`}
-                  onClick={(event) => {
-                    event.preventDefault()
-                    navigate(`/task/${subtask.id}`)
-                  }}
-                  ellipsis
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    fontWeight: 500,
-                    color: isDone ? token.colorTextTertiary : token.colorText,
-                    textDecoration: isDone ? 'line-through' : undefined
-                  }}
-                >
-                  {subtask.name}
-                </Typography.Link>
-              </Flex>
-            )
-          })}
+          {list.length > 0 && (
+            <SequenceList
+              items={list}
+              label="Subtarefas na ordem de execução"
+              gap={4}
+              onReorder={(ids) => window.api.reorderSubtasks(task.id, ids)}
+            >
+              {(subtask, { lead, moves }) => {
+                const isDone = subtask.status === 'finalizada'
+                return (
+                  <Flex gap={8} align="center" style={{ minWidth: 0 }}>
+                    {lead}
+                    <Checkbox
+                      checked={isDone}
+                      disabled={blocked && !isDone}
+                      aria-label={`Concluir ${subtask.name}`}
+                      onChange={(event) => void toggle(subtask, event.target.checked)}
+                    />
+                    <Typography.Link
+                      href={`#/task/${subtask.id}`}
+                      onClick={(event) => {
+                        event.preventDefault()
+                        navigate(`/task/${subtask.id}`)
+                      }}
+                      ellipsis
+                      title={subtask.name}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        fontWeight: 500,
+                        color: isDone ? token.colorTextTertiary : token.colorText,
+                        textDecoration: isDone ? 'line-through' : undefined
+                      }}
+                    >
+                      {subtask.name}
+                    </Typography.Link>
+                    {moves}
+                  </Flex>
+                )
+              }}
+            </SequenceList>
+          )}
           {adding ? (
             <Space.Compact style={{ width: '100%' }}>
               <Input

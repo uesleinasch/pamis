@@ -3,6 +3,7 @@ import { app } from 'electron'
 import path from 'path'
 import { mergeTaskTimes, normalizeTaskTimes, type TaskTimeFields } from '@shared/taskTime'
 import { normalizeWaitingFor } from '@shared/waitingFor'
+import type { SequenceOwner } from '@shared/sequence'
 import type {
   AddTaskHistoryInput,
   PublishFeedInput,
@@ -129,6 +130,12 @@ import {
   setTaskMilestone,
   updateMilestone
 } from './milestoneQueries'
+import {
+  SUBTASK_ORDER,
+  ensureSequenceSchema,
+  placeInSequence,
+  setSequence
+} from './sequenceQueries'
 import {
   bumpReviewCounter,
   completeReview,
@@ -459,6 +466,7 @@ export function initDatabase(): string[] {
   ensureReviewSchema(tagDb())
   ensurePrefsSchema(tagDb())
   ensureMilestoneSchema(tagDb())
+  ensureSequenceSchema(tagDb())
   ensureWorkflowSchema(tagDb())
   ensureTeamSchema(tagDb())
   ensureFeedSchema(tagDb())
@@ -652,6 +660,14 @@ export function updateProjectMilestone(id: number, patch: UpdateMilestoneInput):
 
 export function setProjectMilestoneDone(id: number, done: boolean): ProjectMilestone {
   return setMilestoneDone(tagDb(), id, done)
+}
+
+export function setTaskSequence(owner: SequenceOwner, ids: number[]): void {
+  setSequence(tagDb(), owner, ids)
+}
+
+export function placeTaskInSequence(taskId: number, position: number | null): SequenceOwner {
+  return placeInSequence(tagDb(), taskId, position)
 }
 
 export function deleteProjectMilestone(id: number): number[] {
@@ -1026,7 +1042,7 @@ const TASK_LIST_COLUMNS = `
   t.id, t.name, SUBSTR(t.description, 1, 240) AS description, t.total_seconds,
   t.time_limit_seconds, t.status, t.category, t.is_running, t.is_archived,
   t.project_id, t.created_at, t.updated_at, t.scheduled_date, t.due_date,
-  t.recurrence_rule, t.parent_task_id, t.recurrence_source_id, t.day_order,
+  t.recurrence_rule, t.parent_task_id, t.recurrence_source_id, t.day_order, t.sequence,
   t.energy_level, t.scheduled_time, t.scheduled_end_time, t.due_time,
   t.external_url, t.jira_key, t.jira_status, t.jira_space, t.jira_issue_type, t.jira_issue_kind,
   t.jira_parent_key, t.jira_parent_summary, t.waiting_for, t.archived_at, t.status_changed_at,
@@ -2023,7 +2039,7 @@ export function getSubtasks(parentId: number): Task[] {
     FROM tasks t
     LEFT JOIN projects p ON t.project_id = p.id
     WHERE t.parent_task_id = ? AND t.is_archived = 0
-    ORDER BY t.created_at ASC
+    ORDER BY ${SUBTASK_ORDER}
   `
     )
     .all(parentId) as (Task & { project_name?: string })[]

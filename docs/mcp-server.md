@@ -124,6 +124,7 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `list_structure` | Projetos, contextos, tags (com uso), áreas e metas num só payload. |
 | `manage_structure` | Cria/atualiza/remove projeto, contexto, tag, área ou meta; projeto aceita `fields.goal_id` (id ou nome da meta; `null` remove); remover e mesclar tag exigem `confirm_token`. Meta aceita `fields.done` no `update` (`true` conclui e grava `done_at`, `false` reabre); `list_structure` traz `done_at`. |
 | `project_milestones` | Marcos do projeto: `list` (em ordem: início, desenvolvimento por data, fim; com tasks feitas/total), `create` (`project`, `name`, `kind` `inicio`/`desenvolvimento`/`fim`, no máximo um início e um fim; `due_date`, `description`), `update`, `complete`/`reopen` (concluir é manual) e `delete` (exige `confirm_token`; as tasks ficam no projeto, sem marco). |
+| `task_sequence` | Ordem de execução das tasks de um projeto (`project`) ou das subtarefas de uma task (`parent_task_id`). `get` devolve a sequência numerada e o que fazer agora (`next_action` com o passo do épico, ou `next_step`) e, no projeto, `outside` (até 50 tasks abertas fora dela); `set` grava a ordem inteira (`task_ids`: no projeto, a aberta omitida sai; nas subtarefas, a omitida mantém o lugar); `place` põe `task_id` em `position` (sem ela, no fim); `remove` tira da sequência do projeto (subtarefa não sai). `get_task` e `work_session start` numeram as subtarefas (`step`), `search_tasks` aceita `sort=sequence` e `work_session finish` devolve `next_in_project`. |
 | `task_dependencies` | `add` faz uma task depender de outra (fica bloqueada até a outra ser finalizada) e recusa ciclo e dependência entre pai e subtarefa; `remove` desfaz. |
 | `time_entries` | Corrige o tempo registrado: `update` muda início e fim de uma sessão encerrada, `delete` apaga uma sessão, `reset` zera o tempo da task. `delete` e `reset` exigem `confirm_token`. O worklog do Jira acompanha. |
 | `timer` | Inicia, para, consulta status ou lança tempo manual numa task. Iniciar em task bloqueada devolve `app_state`. |
@@ -234,6 +235,7 @@ O que a tela faz e por onde o MCP faz o mesmo.
 | Timer, tempo manual, corrigir e zerar sessões | `timer`, `time_entries` |
 | Relatórios e estatísticas do dashboard | `time_report` |
 | Dependências entre tasks | `task_dependencies` |
+| Ordem de execução do projeto e das subtarefas | `task_sequence` |
 | Recorrência, limite de tempo, aguardando, link externo | `create_task`, `update_task` |
 | Branch, pull request e sessão do Claude ligados à task | `update_task` (`git_branch`, `pr_url`), `work_session` e `task_history` (`session_id`, `git_branch`); ainda sem campo na tela |
 | Terminal da task (pasta e comando) | `update_task` (`working_dir`, `start_command`; comando git/rm destrutivo é recusado e fica para a tela); abrir o terminal é só na tela |
@@ -574,7 +576,7 @@ Configurações → Servidor MCP, linha **Mudanças feitas pelo assistente** (Pe
 A classificação de cada tool fica em `codeMode/toolAccess.ts` (`TOOL_ACCESS`), e o índice do
 `api_search` e as declarações mostram `leitura`, `escrita` ou `leitura com action …; escrita no
 resto`. Tools mistas separadas por `action`: `task_history` (`read`), `work_session` e `timer`
-(`status`), `project_milestones` (`list`), `weekly_review` (`status`, `list`, `past_week`),
+(`status`), `project_milestones` (`list`), `task_sequence` (`get`), `weekly_review` (`status`, `list`, `past_week`),
 `integrations` (`jira_transitions`), `feed` (`list`, `counts`, `get`, `wait`), `workflow_runs`
 (`list`, `get`) e `manage_agents` (`get`); a chamada sem `action` de leitura é escrita.
 `manage_teams` é toda escrita (`get` com `entity=entry` grava a lista de entrada), assim como

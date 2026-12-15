@@ -200,7 +200,7 @@ describe('tools reais', () => {
 
   it('tem um método em pamis para cada tool do tools/list clássico do usuário', () => {
     expect(Object.keys(bridge.api).sort()).toEqual([...classic].sort())
-    expect(classic).toHaveLength(45)
+    expect(classic).toHaveLength(46)
     for (const onlyStep of ['my_team', 'delegate_to_member', 'ask_user', 'ask_permission']) {
       expect(classic).not.toContain(onlyStep)
     }

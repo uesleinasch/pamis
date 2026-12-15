@@ -26,6 +26,7 @@ import { GIT_BRANCH, SESSION_ID } from '../gitLinkSchema'
 import { fail, ok } from '../reply'
 import { compactTask } from '../taskView'
 import { notesToMarkdown } from './notes'
+import { nextInSequence } from './sequence'
 import { taskReadingFor } from './tasks'
 import { chooseDirectoryStart, matchByDirectory } from '../workDirMatch'
 
@@ -216,7 +217,10 @@ export function registerWorkSessionTools(server: McpServer): void {
             includeSubtasks: true,
             limit: RESUME_ENTRIES
           }),
-          subtasks: getSubtasks(task_id).map(brief),
+          subtasks: getSubtasks(task_id).map((subtask, index) => ({
+            step: index + 1,
+            ...brief(subtask)
+          })),
           notes_markdown: current.notes ? notesToMarkdown(current.notes) : null,
           ...taskReadingFor(current),
           other_timers: listRunningTasks()
@@ -238,11 +242,13 @@ export function registerWorkSessionTools(server: McpServer): void {
         const nextSubtasks = parent
           ? getSubtasks(parent.id).filter((subtask) => subtask.status !== 'finalizada')
           : []
+        const nextTask = !parent && task.project_id ? nextInSequence(task.project_id) : null
         const parentLeftOpen = parent && parent.status !== 'finalizada' && nextSubtasks.length === 0
         return ok({
           task: brief(getTask(task_id)!),
           parent: parent ? brief(parent) : null,
           next_subtasks: nextSubtasks.map(brief),
+          ...(nextTask && { next_in_project: nextTask }),
           ...(parentLeftOpen && { hint: PARENT_LEFT_OPEN_HINT })
         })
       }

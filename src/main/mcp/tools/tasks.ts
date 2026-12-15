@@ -271,7 +271,10 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         dueBefore: z.string().optional(),
         dueAfter: z.string().optional(),
         archived: z.boolean().optional(),
-        sort: z.enum(['updated', 'due_date']).optional(),
+        sort: z
+          .enum(['updated', 'due_date', 'sequence'])
+          .optional()
+          .describe('sequence: ordem de execução do projeto; fora dela, no fim.'),
         limit: z.number().int().min(1).max(200).optional(),
         offset: z.number().int().min(0).optional(),
         detail: DETAIL.optional()
@@ -341,7 +344,10 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         team: taskTeamState(workflowDb(), id),
         workflow: workflow ? { id: workflow.id, name: workflow.name } : null,
         notes_markdown: notesMarkdown,
-        subtasks: getSubtasks(id).map(compactTask),
+        subtasks: getSubtasks(id).map((subtask, index) => ({
+          step: index + 1,
+          ...compactTask(subtask)
+        })),
         depends_on: getTaskDependencies(id),
         blocked_task_ids: getTaskDependents(id),
         time_entries: getTimeEntries(id),

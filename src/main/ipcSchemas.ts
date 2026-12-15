@@ -183,6 +183,7 @@ export const IPC_ARGS: Record<string, z.ZodTuple> = {
   'project:delete': z.tuple([id]),
   'project:getTasks': z.tuple([id]),
 
+  'project:setSequence': z.tuple([id, ids]),
   'milestone:list': z.tuple([id]),
   'milestone:create': z.tuple([
     loose({ ...milestoneFields, project_id: id, name, kind: milestoneKind })
@@ -242,6 +243,7 @@ export const IPC_ARGS: Record<string, z.ZodTuple> = {
   'notion:createDatabase': none,
 
   'subtask:list': z.tuple([id]),
+  'subtask:reorder': z.tuple([id, ids]),
   'subtask:create': z.tuple([loose({ name, parent_task_id: id })]),
   'dependency:get': z.tuple([id]),
   'dependency:add': z.tuple([id, id]),

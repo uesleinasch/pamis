@@ -391,6 +391,8 @@ interface API {
 
   // FASE 2: Subtarefas
   listSubtasks: (parentId: number) => Promise<Task[]>
+  reorderSubtasks: (parentId: number, taskIds: number[]) => Promise<void>
+  setProjectSequence: (projectId: number, taskIds: number[]) => Promise<void>
   createSubtask: (data: { name: string; parent_task_id: number }) => Promise<Task>
 
   // FASE 2: Dependências

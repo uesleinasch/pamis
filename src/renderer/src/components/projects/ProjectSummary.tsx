@@ -1,4 +1,4 @@
-import { forwardRef } from 'react'
+import { forwardRef, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   App,
@@ -17,6 +17,7 @@ import {
   type RefSelectProps
 } from 'antd'
 import { ChartColumn, Play, Target } from 'lucide-react'
+import { isActionable, nextStep } from '@shared/sequence'
 import type { Project, Task, UpdateProjectInput } from '@shared/types'
 import { StatusChip } from '@renderer/components/chips/StatusChip'
 import { STATUS_ICONS } from '@renderer/components/chips/statusMeta'
@@ -25,7 +26,7 @@ import { formatShortDuration } from '@renderer/components/tasks/taskTableFormat'
 import { useTimerStore } from '@renderer/stores/timerStore'
 import { CATEGORY_COLORS, STATUS_COLORS } from '@renderer/theme/semantic'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
-import { daysUntil, openTasks, progressPercent } from './projectList'
+import { daysUntil, openTasks, progressPercent, splitSequence } from './projectList'
 import { inlineEditStyle } from '@renderer/lib/inlineEdit'
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
@@ -51,6 +52,26 @@ interface NextActionCardProps {
   onSave: (patch: UpdateProjectInput, success?: string) => Promise<void>
 }
 
+function useNextStep(task: Task | undefined): ReturnType<typeof nextStep<Task>> | undefined {
+  const [loaded, setLoaded] = useState<{ task: Task; steps: Task[] } | null>(null)
+  useEffect(() => {
+    if (!task?.subtask_count) return
+    let current = true
+    window.api
+      .listSubtasks(task.id)
+      .catch((error: unknown) => {
+        console.error('Falha ao carregar os passos da próxima ação:', error)
+        return [] as Task[]
+      })
+      .then((steps) => current && setLoaded({ task, steps }))
+    return () => {
+      current = false
+    }
+  }, [task])
+  if (!task?.subtask_count) return null
+  return loaded?.task.id === task.id ? nextStep(loaded.steps) : undefined
+}
+
 export const NextActionCard = forwardRef<RefSelectProps, NextActionCardProps>(
   function NextActionCard({ project, tasks, onSave }, ref) {
     const navigate = useNavigate()
@@ -60,6 +81,33 @@ export const NextActionCard = forwardRef<RefSelectProps, NextActionCardProps>(
     const startTimer = useTimerStore((s) => s.startTimer)
     const next = tasks.find((t) => t.id === project.next_action_id)
     const name = next?.name ?? project.next_action
+    const step = useNextStep(next)
+    const { sequence } = splitSequence(tasks)
+    const upcoming = sequence.filter(isActionable)
+    const after = upcoming.filter((t) => t.id !== next?.id).slice(0, 2)
+    const offSequence =
+      !!next && project.next_task_id === next.id && !!upcoming[0] && upcoming[0].id !== next.id
+    const mono = {
+      flex: 'none',
+      fontSize: 12,
+      fontFamily: token.fontFamilyCode,
+      fontVariantNumeric: 'tabular-nums'
+    } as const
+    const link = (task: Task, color: string): React.JSX.Element => (
+      <Typography.Link
+        href={`#/task/${task.id}`}
+        onClick={(e) => {
+          e.preventDefault()
+          void navigate(`/task/${task.id}`)
+        }}
+        ellipsis
+        title={task.name}
+        style={{ flex: 1, minWidth: 0, color }}
+      >
+        {task.name}
+      </Typography.Link>
+    )
+    const timed = step?.task ?? next
     const Icon = STATUS_ICONS.proximas
     const choices = tasks.filter(
       (t) => t.status !== 'finalizada' && t.id !== project.next_action_id
@@ -85,7 +133,15 @@ export const NextActionCard = forwardRef<RefSelectProps, NextActionCardProps>(
             >
               {name}
             </Typography.Link>
-            {next && (
+            {step && (
+              <Flex gap={8} align="baseline" style={{ minWidth: 0 }}>
+                <Typography.Text type="secondary" style={mono}>
+                  Passo {step.step}/{step.total}
+                </Typography.Text>
+                {link(step.task, token.colorText)}
+              </Flex>
+            )}
+            {next && timed && (
               <Flex gap={6} align="center" wrap="wrap">
                 <StatusChip status={next.status} />
                 {(next.contexts ?? []).map((c) => (
@@ -97,17 +153,50 @@ export const NextActionCard = forwardRef<RefSelectProps, NextActionCardProps>(
                 <Button
                   size="small"
                   type="primary"
-                  disabled={next.is_blocked}
+                  disabled={next.is_blocked || step === undefined}
                   icon={<Play {...ICON} />}
                   onClick={() =>
-                    startTimer(next.id)
-                      .then(() => message.success(`Timer iniciado: ${next.name}`))
+                    startTimer(timed.id)
+                      .then(() => message.success(`Timer iniciado: ${timed.name}`))
                       .catch((error) => message.error(errorMessage(error)))
                   }
                 >
                   Iniciar
                 </Button>
               </Flex>
+            )}
+            {offSequence && (
+              <Flex gap={6} align="center" wrap="wrap">
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  Escolhida fora da sequência.
+                </Typography.Text>
+                <Button
+                  size="small"
+                  type="link"
+                  style={{ padding: 0 }}
+                  onClick={() => void onSave({ next_task_id: null })}
+                >
+                  Seguir a sequência
+                </Button>
+              </Flex>
+            )}
+            {after.length > 0 && (
+              <div>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  Depois
+                </Typography.Text>
+                {after.map((task) => (
+                  <Flex key={task.id} gap={8} align="baseline" style={{ minWidth: 0 }}>
+                    <Typography.Text
+                      type="secondary"
+                      style={{ ...mono, minWidth: 20, textAlign: 'right' }}
+                    >
+                      {sequence.indexOf(task) + 1}
+                    </Typography.Text>
+                    {link(task, token.colorTextSecondary)}
+                  </Flex>
+                ))}
+              </div>
             )}
           </Flex>
         ) : (

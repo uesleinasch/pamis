@@ -126,7 +126,9 @@ Telas em [19-times.md](19-times.md).
 
 | Componente | Para que serve | Onde é usado |
 | --- | --- | --- |
-| `SortableGroups` (`components/`) | grupos reordenáveis por arraste | cards agrupados e Kanban |
+| `SortableGroups` (`components/`) | itens reordenáveis por arraste e teclado | cards agrupados, Kanban e `SequenceList` |
+| `tasks/SequenceList` | lista numerada com alça e Subir/Descer, que mostra a ordem nova antes de gravar | Sequência do projeto, subtarefas na aba Relações |
+| `projects/ProjectSequence` | visão Sequência do projeto | detalhe do projeto |
 | `color/ColorSwatches` | seletor de cor de `USER_COLORS` (`radiogroup`, cor anunciada pelo nome; a cor atual fora da paleta vira mais uma opção) | rótulo, projeto (criar e cabeçalho), caderno e seção |
 | `health/HealthCard`, `HealthGrid` | indicador de saúde clicável que abre a lista filtrada | dashboard (Agora) e entrada da revisão |
 | `dashboard/ChartCard`, `HBarList` | cartão de gráfico com "Ver como tabela" e vazio; barras horizontais em HTML com `CHART_COLORS` | dashboard |

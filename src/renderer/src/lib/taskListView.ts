@@ -1,7 +1,7 @@
 import type { TaskStatus } from '@shared/types'
 import type { GroupBy } from './taskGrouping'
 
-export type ListView = 'table' | 'cards' | 'kanban'
+export type ListView = 'table' | 'cards' | 'kanban' | 'sequence'
 export type ListGroup = 'none' | GroupBy
 
 export const LIST_VIEW_KEY = 'ticktask:taskListView'

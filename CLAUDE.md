@@ -256,6 +256,14 @@ header, and the extra height can be scrolled by a programmatic `scrollIntoView` 
   covered. `ensureMilestoneSchema` runs last in `initDatabase()` and recreates it after a rebuild.
   IPC `milestone:*`; the task side goes through `task:update` (`milestone_id`); MCP tool
   `project_milestones` plus `milestone` on `create_task`/`update_task`.
+- Execution order: `tasks.sequence` (`sequenceQueries.ts`, pure and tested; local, never synced),
+  scoped to the siblings: top-level tasks of a project (opt-in, `NULL` = outside the sequence) or the
+  subtasks of a task (`NULL` = after the numbered ones, by creation; `getSubtasks` orders by it).
+  `setSequence` is the only writer and renumbers 1..n; a finished task keeps its place. The trigger
+  `tasks_sequence_follows_owner` clears it when the task changes project or parent. The project's next
+  action is the chosen `next_task_id`, then the first actionable of the sequence
+  (`NEXT_IN_SEQUENCE`, shared with the health indicator; rule in `shared/sequence.ts`), then the latest
+  `proximas`. IPC `project:setSequence`/`subtask:reorder`; MCP tool `task_sequence`.
 - `task_history` holds the written entries of a task's history (`checkpoint`, `operation`, `note`;
   origin `app` or `mcp`), with the task status at that moment. `listTaskHistory`
   (`taskHistoryQueries.ts`, pure, tested) merges them with `task_status_events`, so status moves are

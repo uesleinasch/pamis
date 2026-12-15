@@ -27,7 +27,7 @@ export const API_GROUPS: Record<string, string[]> = {
     'work_session',
     'search'
   ],
-  Estrutura: ['list_structure', 'manage_structure', 'project_milestones'],
+  Estrutura: ['list_structure', 'manage_structure', 'project_milestones', 'task_sequence'],
   Tempo: ['timer', 'time_report', 'time_entries'],
   'Notas e desenho': [
     'read_notes',
