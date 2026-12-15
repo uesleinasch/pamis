@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { setupPamis, type Json, type Pamis } from './app'
+import { choose, setupPamis, type Json, type Pamis } from './app'
 import { createTask } from './mcp-extra'
 
 const pamis = setupPamis()
@@ -254,4 +254,41 @@ test('Relações: subtarefas numeradas mudam de ordem e a nova entra no fim', as
     .getByRole('list', { name: 'Subtarefas na ordem de execução' })
     .getByRole('listitem')
   await expect(rows).toHaveText([/^1Fechar a lista/, /^2Enviar convites/, /^3Comprar o bolo/])
+})
+
+test('Relações: a subtarefa troca de tarefa pai, e a recusa do main aparece na tela', async () => {
+  const { page } = pamis
+  const antiga = await createTask(pamis, 'Reformar a cozinha de casa')
+  const pia = await createTask(pamis, 'Trocar a pia', { parent_task_id: antiga })
+  const nova = await createTask(pamis, 'Reformar o banheiro', {
+    subtasks: [{ name: 'Trocar o chuveiro' }]
+  })
+  const compra = await createTask(pamis, 'Comprar o material da obra')
+  const feita = await createTask(pamis, 'Reformar a varanda')
+  await pamis.mcp('update_task', { id: feita, status: 'finalizada' })
+  await pamis.mcp('task_dependencies', { action: 'add', task_id: pia, depends_on_id: compra })
+  const parentId = (): number =>
+    pamis.sql('SELECT parent_task_id FROM tasks WHERE id = ?', pia)[0].parent_task_id
+
+  await pamis.goto(`/task/${pia}`, 'Tarefa')
+  await page.getByText('Relações').first().click()
+  const picker = page.getByRole('combobox', { name: 'Trocar a tarefa pai' })
+
+  await picker.click()
+  await picker.fill('Reformar')
+  const options = page.getByRole('listbox').locator('..')
+  await expect(options.getByTitle('Reformar o banheiro', { exact: true })).toBeVisible()
+  await expect(options.getByTitle('Reformar a varanda', { exact: true })).toHaveCount(0)
+  await expect(options.getByTitle('Reformar a cozinha de casa', { exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await choose(page, picker, 'Comprar o material da obra')
+  await expect(page.getByText(/Há uma dependência entre a tarefa/)).toBeVisible()
+  expect(parentId()).toBe(antiga)
+
+  await choose(page, picker, 'Reformar o banheiro')
+  await expect(page.getByText('Tarefa pai trocada')).toBeVisible()
+  expect(parentId()).toBe(nova)
+  await expect(page.locator(`a[href="#/task/${nova}"]`).first()).toBeVisible()
+  await expect(page.locator(`a[href="#/task/${antiga}"]`)).toHaveCount(0)
 })
