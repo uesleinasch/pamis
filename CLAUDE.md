@@ -741,6 +741,8 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   depois de outros hooks o reescreverem (o `rtk` do usuário escapa dela); o `ask` de um hook vence o
   `allow` dos outros e o bypass. `askPermission` publica o item sem `permission_rule`, então o Feed
   esconde "Sempre permitir" e nada vai para `allowed_tools` nem para `resumeGrants`: pede toda vez.
+  O mesmo guarda vai em `PreSkillShellCommand` (Claude Code 2.1.332+): o comando embutido no corpo de
+  uma skill roda ao carregá-la sem passar pelo `PreToolUse`, e ali o `ask` bloqueia sem perguntar.
   A regra do "Sempre permitir" de Bash é o comando exato (`permissionRule`: `Bash(<comando>)`,
   nunca prefixo; `*` do comando fica na regra como o curinga do Claude Code).
 - **Poda de 7 dias.** `prune()` roda ao iniciar o runner e a cada 24 h: apaga execuções encerradas

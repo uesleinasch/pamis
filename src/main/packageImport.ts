@@ -54,8 +54,8 @@ export const importFailure = (reason: keyof typeof IMPORT_ERRORS): PackageFailur
 })
 
 const GRAPH_NOTICE = 'O desenho tem erro: o workflow só roda depois de corrigir no editor.'
-// O Claude Code roda o comando ao carregar a skill, e o hook PreToolUse (o nosso guarda de comando
-// destrutivo) não dispara nele: https://code.claude.com/docs/en/skills#inject-dynamic-context
+// O Claude Code roda o comando ao carregar a skill; o guarda de comando destrutivo (claudeArgs.ts)
+// bloqueia só o destrutivo: https://code.claude.com/docs/en/skills#inject-dynamic-context
 const COMMAND_NOTICE =
   'Tem comando no texto que roda sozinho quando um agente usa a skill. Leia o texto antes de usar.'
 const INJECTED_COMMAND = /(^|\s)!`|```!/

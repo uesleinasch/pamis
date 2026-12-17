@@ -270,12 +270,9 @@ describe('buildClaudeArgs', () => {
         workflow: { default_model: null, permission_mode },
         commandGuard: command
       })
+      const guard = [{ matcher: 'Bash', hooks: [{ type: 'command', command, onFailure: 'block' }] }]
       expect(JSON.parse(flag(args, '--settings')!)).toEqual({
-        hooks: {
-          PreToolUse: [
-            { matcher: 'Bash', hooks: [{ type: 'command', command, onFailure: 'block' }] }
-          ]
-        }
+        hooks: { PreToolUse: guard, PreSkillShellCommand: guard }
       })
     }
     expect(buildClaudeArgs(base)).not.toContain('--settings')
