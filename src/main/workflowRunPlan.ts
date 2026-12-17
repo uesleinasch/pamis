@@ -227,7 +227,7 @@ export function loginShellPath(stdout: string): string {
 
 export const isClaudeVersionOutput = (stdout: string): boolean => /\(Claude Code\)/.test(stdout)
 
-function slug(text: string): string {
+export function slug(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
