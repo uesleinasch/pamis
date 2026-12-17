@@ -8715,7 +8715,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     }
   };
   const PKG_EXPORT_ERR = {
-    not_found: k => ({ title: PKG_KIND[k].gone, message: 'Ele pode ter sido excluído em outra janela. Feche e confira a lista.' }),
+    not_found: k => ({ title: PKG_KIND[k].gone, message: (k === 'skill' ? 'Ela pode ter sido excluída' : 'Ele pode ter sido excluído') + ' em outra janela. Feche e confira a lista.' }),
     claude_missing: () => ({ title: 'Falta um arquivo do Claude Code', message: 'O agente code-reviewer não está mais no Claude Code, então o texto dele não pode ir no pacote. Instale de novo ou troque o agente, e tente outra vez.', retry: true }),
     io: () => ({ title: 'Não deu para salvar o arquivo', message: 'Sem permissão para gravar em /media/backup/pacotes. Escolha outra pasta.', keep: true })
   };
