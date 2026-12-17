@@ -37,7 +37,8 @@ ao vivo quando há alguma em andamento.
 ## Aba Workflows
 
 - Busca por nome e descrição, Cards/Tabela (`ticktask:workflows-view`, padrão Tabela; abaixo de `md`
-  só cards) e "Novo workflow", que cria um workflow vazio e abre `/workflows/:id`.
+  só cards), **Importar** (ver "Exportar e importar pacotes") e "Novo workflow", que cria um workflow
+  vazio e abre `/workflows/:id`.
 - Selo **Entrada do time** (`ArrowDownToLine`) ao lado do nome, na tabela e no card, quando o
   workflow está ligado na entrada de um time; a dica diz a posição, o time e o modo.
 - Card: nome (`Typography.Link`, reticências e dica; `Tab` chega nele e `Enter` abre), `⋯`, Gatilho,
@@ -49,9 +50,10 @@ ao vivo quando há alguma em andamento.
 - Gatilho: "Tarefa recebida" (`ArrowDownToLine`, quando está na entrada de um time), agenda (`CalendarClock`, "· pausada" quando desligada), "Pela task" (`ListTodo`, com o
   interruptor "Pela task" ligado nas opções, `workflows.by_task`) ou "Manual". Mais de um gatilho mostra `+N` e todos na dica.
 - `⋯` (e clique direito no card): Abrir, Rodar…, Duplicar (a cópia nasce com a agenda desligada),
-  Pausar/Retomar agenda (só com agenda), Excluir… (confirma; o histórico de execuções sai junto e as
+  Pausar/Retomar agenda (só com agenda), Exportar…, Excluir… (confirma; o histórico de execuções sai junto e as
   tasks que usam o workflow ficam sem workflow).
-- Vazio: convite para montar um workflow ou pedir pelo MCP; com filtro, "Limpar filtros".
+- Vazio: convite para montar um workflow ou pedir pelo MCP, com Importar e Novo workflow; com filtro,
+  "Limpar filtros".
 
 ## Agentes e Skills (`/catalog`, `pages/CatalogPage.tsx`)
 
@@ -73,8 +75,9 @@ do projeto").
   (`ProjectOrigin`, com reticências e dica), também no cabeçalho do item, cujo aviso de só leitura
   diz que o Claude Code só os acha quando o passo roda na pasta do projeto.
 - **Barra**: busca (nome e descrição), origem (Todos, Pamis, Claude Code), "Procurar no Claude
-  Code" (relê a descoberta e diz quantos achou; só ícone abaixo de `lg`) e "Novo agente" / "Nova
-  skill" (só ícone abaixo de `sm`). Busca e origem valem para as duas abas. Sem nenhum item da
+  Code" (relê a descoberta e diz quantos achou; só ícone abaixo de `lg`), **Importar** (só ícone
+  abaixo de `lg`) e "Novo agente" / "Nova skill" (só ícone abaixo de `sm`); os três botões quebram de
+  linha juntos. Busca e origem valem para as duas abas. Sem nenhum item da
   Pamis, um `Alert` explica e oferece criar.
 - **Vazio**: sem filtro, só o `Alert` acima; com filtro, "Nenhum agente com esses filtros." /
   "Nenhuma skill com esses filtros." e "Limpar filtros", que limpa busca, origem e time. O contador
@@ -83,8 +86,9 @@ do projeto").
   no lugar da tabela); a aba Agentes segue, com o mesmo aviso no topo.
 - **Agentes**: Agente (nome e descrição com reticências e dica), Origem, Modelo ("herda" quando
   vazio), Skills (até duas e `+N`, a partir de `xl`), Usado em ("N workflows · N cargos · N apoios", com a
-  lista na dica, o apoio como "apoio de <cargo> (<time>)", a partir de `md`; vem de `agent:usage`) e `⋯` (Editar ou Ver, Excluir…).
-- **Skills**: Skill, Origem, Agentes que usam (a partir de `md`) e `⋯`.
+  lista na dica, o apoio como "apoio de <cargo> (<time>)", a partir de `md`; vem de `agent:usage`) e `⋯` (Editar ou Ver, Exportar…,
+  Excluir…; os do Claude Code não têm Excluir…).
+- **Skills**: Skill, Origem, Agentes que usam (a partir de `md`) e o mesmo `⋯`.
 - **Excluir** (`catalogDelete.tsx`): agente usado em workflow, cargo ou como apoio de um membro, ou skill vinculada a algum
   agente, é recusado num aviso "Não dá para excluir…" com a lista de onde é usado. O main também
   recusa (agente em workflow ou cargo, skill em passo de workflow) e a mensagem dele vira o mesmo
@@ -115,8 +119,8 @@ Rotas `/catalog/agents/:id` e `/catalog/skills/:id` (`catalogRoute`). As antigas
 
 - **Cabeçalho**: voltar para a página Agentes e Skills na aba certa (`catalogTabRoute`), ícone, origem, nome (skill em fonte mono, placeholder
   `nome-da-skill`) e descrição ("Quando usar") editáveis no lugar, gravados ao sair do campo; à
-  direita, "Salvo / Salvando… / Não salvo" e `⋯` (agente: Duplicar e Excluir…; skill: Excluir…). No
-  modo novo, "Criar agente" / "Criar skill" grava tudo de uma vez e volta para a aba. Excluir
+  direita, "Salvo / Salvando… / Não salvo" e `⋯` (agente: Duplicar, Exportar… e Excluir…; skill:
+  Exportar… e Excluir…; do Claude Code: só Exportar…). No modo novo, "Criar agente" / "Criar skill" grava tudo de uma vez e volta para a aba. Excluir
   também volta para a aba.
 - **Instruções / Corpo**: o editor de notas (`TaskNotesEditor`) sem dono de assets (`owner={null}`):
   sem colar nem soltar imagem e sem o item Imagem no menu `/`. O texto é Markdown no banco
@@ -172,6 +176,106 @@ abre e avisa por `message.info` ("Execução #N na fila: … já tem uma em anda
 a tela muda para a aba Execuções, no editor vai para `/workflows?tab=runs` e, pela tarefa, ela fica no
 Histórico da tarefa.
 
+## Exportar e importar pacotes (`components/packages/`)
+
+Um time, workflow, agente ou skill vira um arquivo `.pamis.json` com tudo o que usa, e entra em outra
+Pamis depois de uma prévia. Formato e regras no [ADR 0006](../adr/0006-pacotes.md); desenho no guia §8
+"Exportar e importar pacotes". Esta seção vale também para a tela de [Times](19-times.md). O estado dos
+dois modais fica em `usePackages` (um por página), os textos e as regras puras em `packageView.ts`
+(testado) e as peças comuns em `PackageParts.tsx`.
+
+**Exportar…** (`Download`, `exportMenuItem`) fica no `⋯`, antes do divisor do Excluir:
+
+- Na lista (Workflows, Times, Agentes, Skills), abre a prévia direto.
+- No cabeçalho do time, do editor de workflow, do agente e da skill, grava antes a edição pendente.
+  Se ela não gravou, o modal não abre e a `message` diz "Não exportei: há mudança sem salvar nesta
+  tela. Confira e tente de novo.".
+- Desligado, com o motivo na dica: "Ponha em uso num time ou workflow antes de exportar." (item do
+  Claude Code sem registro na Pamis) e "Resolva antes o aviso de mudança fora desta tela." (com esse
+  aviso aberto).
+
+**Importar** (`Upload`, `ImportPackageButton`) fica à esquerda do botão primário em Workflows, Times e
+nas duas abas de Agentes e Skills. Vira só ícone, com a dica "Importar pacote", abaixo de `sm`
+(em Agentes e Skills, abaixo de `lg`). No vazio de Workflows e de Times, aparece de novo ao lado de
+Novo workflow e de Novo time. Todos abrem o mesmo modal e aceitam qualquer tipo de pacote.
+
+### Modal Exportar (`ExportPackageModal`)
+
+Título "Exportar time", "Exportar workflow", "Exportar agente" ou "Exportar skill"; 600 px.
+
+| Estado | O que mostra | Botões |
+| --- | --- | --- |
+| Carregando | "Juntando o que vai no arquivo…" e `Skeleton` | Cancelar; Salvar arquivo… desligado |
+| Prévia | o conteúdo abaixo | Cancelar, **Salvar arquivo…** |
+| Salvando | a prévia | Salvando… em `loading`; Cancelar, X, Esc e clique fora desligados |
+| Falha ao salvar | a prévia, com "Não deu para salvar o arquivo" no topo | Cancelar, Salvar arquivo… |
+| Item excluído | "Este time não existe mais" (ou workflow, agente, "Esta skill…") | Fechar |
+| Arquivo do Claude Code sumiu | "Falta um arquivo do Claude Code", com o nome do item | Fechar, Tentar de novo |
+| Outra falha | "Não deu para juntar os itens do arquivo" ou "Algo deu errado com o pacote" | Fechar, Tentar de novo |
+
+A prévia tem, nesta ordem:
+
+1. O item: ícone, nome inteiro, tipo e descrição em até duas linhas, e a contagem ("Vão junto 2
+   workflows, 8 agentes e 16 skills." ou "Vai só esta skill.").
+2. O aviso "Revise o texto antes de publicar", sempre presente.
+3. Os avisos do pacote, com as mensagens iguais juntas e os nomes embaixo: copiado do Claude Code,
+   outros arquivos da skill que não vão, texto de plugin de terceiros, disparo retirado e passo sem
+   ligação.
+4. "O que vai junto", por tipo e com contagem. Item com aviso leva `TriangleAlert`, com a mensagem na
+   dica. Em time e workflow, uma linha diz o que não vai.
+
+Salvar abre o diálogo do sistema com o nome sugerido (`squad-full-stack.pamis.json`). Cancelar o
+diálogo volta à prévia. Salvo, o modal fecha e a `message` diz "Arquivo salvo em <caminho>" por 6 s.
+
+### Modal Importar (`ImportPackageModal`)
+
+Título "Importar pacote"; 640 px. O modal abre na hora, e o diálogo do sistema por cima dele.
+
+| Estado | O que mostra | Botões |
+| --- | --- | --- |
+| Escolhendo o arquivo | "Escolha o arquivo do pacote. A prévia aparece aqui." e `Skeleton` | Cancelar; Importar desligado |
+| Prévia | o conteúdo abaixo | Cancelar, **Importar** |
+| Importando | a prévia | Importando… em `loading`; caixa, escolhas, Cancelar, X e Esc desligados |
+| Falha ao gravar | a prévia e as escolhas, com "A importação falhou" no topo | Cancelar, Importar |
+| Arquivo recusado | "Este arquivo não pode ser importado", "Este pacote é de uma Pamis mais nova", "O arquivo passa de 10 MB" ou "Não deu para ler o arquivo" | Fechar, Escolher arquivo… |
+| Prévia que não vale mais | "A prévia venceu" ou "Um item que você escolheu usar não existe mais" | Fechar, Escolher arquivo… |
+
+Cancelar o diálogo do sistema fecha o modal. Fechar o modal antes da resposta descarta a prévia que
+chegar. Clique fora nunca fecha.
+
+A prévia tem, nesta ordem:
+
+1. O item, com a contagem ("Traz junto 2 workflows, 8 agentes e 16 skills." ou "O pacote traz só esta
+   skill.").
+2. **Permissões**, só se o pacote pede: "Este pacote pede acesso total e ferramentas liberadas" (ou
+   só um dos dois), quem roda sem limite e as regras de cada item em mono. Com quatro itens ou mais,
+   as regras ficam recolhidas em "Ver as ferramentas de 6 agentes". A caixa **Manter estas
+   permissões** vem desmarcada; marcada, o botão vira **Importar com permissões**.
+3. **Nomes que você já tem**, só se há agente ou skill repetido: "Agente · igual ao seu" ou
+   "diferente do seu", e a escolha **Usar o que já existe** / **Criar outro**. Igual começa em usar;
+   diferente, em criar. Item em "usar" sai do bloco de permissões. Sem nenhum pedido sobrando, o bloco
+   some e a caixa volta desmarcada.
+4. Avisos: a agenda que entra desligada é o primeiro; depois o desenho com erro e a skill com comando
+   que roda sozinho.
+5. O resto, por tipo: "O que entra como novo" (com repetidos) ou "O que entra junto".
+
+Ao terminar, abre o item importado, e a `message` conta o que entrou por 6 s: "Time Squad Full-stack
+importado, com 2 workflows, 8 agentes e 15 skills. 1 item seu foi reaproveitado.". Se o item do pacote
+foi reaproveitado, abre o seu e diz "Você já tinha a skill <nome>. Nada mudou." ou "… O resto entrou:
+2 skills.".
+
+### Teclado e largura
+
+- Com a prévia pronta, o foco vai para o nome do item, nunca para o botão. `Tab` segue a ordem da tela
+  e acaba no rodapé. O miolo recebe foco e rola pelas setas ("O que vai no arquivo" e "Prévia do
+  pacote" para o leitor de tela).
+- `Esc` fecha, menos ao salvar e ao importar. Cada escolha é um grupo próprio ("O que fazer com
+  <nome>"): as setas trocam a opção só dele.
+- Só o miolo rola. Título e rodapé ficam parados, com uma linha acima do rodapé enquanto há mais
+  abaixo. Com erro, o miolo volta ao topo.
+- Até 600 px, a descrição desce para baixo do nome, as regras para baixo do item e a escolha para a
+  linha de baixo.
+
 ## Editor (`pages/WorkflowEditorPage.tsx`)
 
 Protótipo `#workflow`. O canvas é `components/workflow/WfCanvas.tsx`, sobre `@xyflow/react`, dentro
@@ -182,7 +286,8 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   classe `ct-autow`), time (ou Global),
   "Acesso total" (`ShieldAlert`) quando liberado, pílula da execução em andamento (abre
   `/workflows/runs/:id`), indicador Salvo / Salvando… / Não salvo, Desfazer e Refazer (a partir de
-  768 px), Problemas, Opções, Salvar e Rodar.
+  768 px), Problemas, Opções, Salvar (texto só a partir de `xxl`), Rodar e `⋯` (Exportar…). Rodar e
+  `⋯` quebram de linha juntos.
 - **Desfazer**: pilha de até 50 cópias do grafo (`editHistory.ts`, puro, e `useEditHistory.ts`),
   só do canvas: nome e Opções ficam fora. Arrastar um nó e digitar nas propriedades do mesmo nó
   viram um passo só enquanto não houver pausa de 1 s. A pilha é da tela: sair e voltar começa vazia.
