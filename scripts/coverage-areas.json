@@ -132,6 +132,8 @@
       "paths": [
         "src/renderer/src/components/workflow/",
         "src/renderer/src/components/teams/",
+        "src/renderer/src/components/packages/",
+        "src/renderer/src/hooks/usePackages.tsx",
         "src/renderer/src/components/feed/",
         "src/renderer/src/pages/Workflow",
         "src/renderer/src/pages/Team",
