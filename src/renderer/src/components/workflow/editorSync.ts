@@ -44,6 +44,11 @@ export function sameData(a: unknown, b: unknown): boolean {
   )
 }
 
+export const changedFields = <T extends object>(base: T, next: T): Partial<T> =>
+  Object.fromEntries(
+    Object.entries(next).filter(([key, value]) => !sameData(value, base[key as keyof T]))
+  ) as Partial<T>
+
 const withoutStamps = (item: object): object => ({
   ...item,
   created_at: undefined,

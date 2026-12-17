@@ -14,8 +14,11 @@ import {
 import { useNavigate } from 'react-router-dom'
 import type { TeamSummary } from '@shared/types'
 import { PageContainer } from '@renderer/components/shell/PageContainer'
+import { usePackages } from '@renderer/hooks/usePackages'
 import { usePersistedState } from '@renderer/hooks/usePersistedState'
 import { useTeams } from '@renderer/hooks/useTeams'
+import { ImportPackageButton, PackageModals } from '@renderer/components/packages/PackageModals'
+import { exportMenuItem } from '@renderer/components/packages/exportMenuItem'
 import { NewTeamModal } from '@renderer/components/teams/NewTeamModal'
 import { TeamCards, TeamTable } from '@renderer/components/teams/TeamList'
 import { useTeamDelete } from '@renderer/components/teams/useTeamDelete'
@@ -31,6 +34,7 @@ export function TeamsPage(): React.JSX.Element {
   const navigate = useNavigate()
   const teams = useTeams()
   const deleteTeam = useTeamDelete()
+  const packages = usePackages()
   const [storedView, setView] = usePersistedState<TeamsView>('ticktask:teams-view', 'cards')
   const view: TeamsView = narrow ? 'cards' : storedView
   const [creating, setCreating] = useState(false)
@@ -45,6 +49,7 @@ export function TeamsPage(): React.JSX.Element {
       { key: 'entrada', icon: <ArrowDownToLine {...ICON} />, label: 'Entrada' },
       { key: 'fila', icon: <ListOrdered {...ICON} />, label: 'Fila' },
       { key: 'wfs', icon: <Waypoints {...ICON} />, label: 'Ver workflows do time' },
+      exportMenuItem(() => void packages.startExport({ kind: 'team', id: team.id })),
       { type: 'divider' },
       { key: 'del', icon: <Trash2 {...ICON} />, label: 'Excluir…', danger: true }
     ],
@@ -52,7 +57,7 @@ export function TeamsPage(): React.JSX.Element {
       domEvent.stopPropagation()
       if (key === 'del') deleteTeam(team)
       else if (key === 'wfs') void navigate(`/workflows?team=${team.id}`)
-      else open(team.id, key === 'org' ? undefined : (key as TeamTab))
+      else if (key !== 'export') open(team.id, key === 'org' ? undefined : (key as TeamTab))
     }
   })
 
@@ -86,9 +91,12 @@ export function TeamsPage(): React.JSX.Element {
             </span>
           }
         >
-          <Button type="primary" icon={<Plus {...ICON} />} onClick={() => setCreating(true)}>
-            Novo time
-          </Button>
+          <Flex gap={8} justify="center" wrap="wrap">
+            <ImportPackageButton packages={packages} />
+            <Button type="primary" icon={<Plus {...ICON} />} onClick={() => setCreating(true)}>
+              Novo time
+            </Button>
+          </Flex>
         </Empty>
       </Card>
     )
@@ -124,6 +132,7 @@ export function TeamsPage(): React.JSX.Element {
               ]}
             />
           )}
+          <ImportPackageButton packages={packages} compact={!screens.sm} />
           <Button
             type="primary"
             icon={<Plus {...ICON} />}
@@ -135,6 +144,7 @@ export function TeamsPage(): React.JSX.Element {
         </Flex>
         {body}
       </PageContainer>
+      <PackageModals packages={packages} />
       <NewTeamModal
         open={creating}
         onCancel={() => setCreating(false)}

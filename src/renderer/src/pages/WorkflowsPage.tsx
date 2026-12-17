@@ -38,8 +38,11 @@ import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
 import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
 import { LiveDot } from '@renderer/components/chips/LiveDot'
 import { usePersistedState } from '@renderer/hooks/usePersistedState'
+import { usePackages } from '@renderer/hooks/usePackages'
 import { useProjects } from '@renderer/hooks/useProjects'
 import { useTeams } from '@renderer/hooks/useTeams'
+import { ImportPackageButton, PackageModals } from '@renderer/components/packages/PackageModals'
+import { exportMenuItem } from '@renderer/components/packages/exportMenuItem'
 import { TeamLabel } from '@renderer/components/teams/TeamLabel'
 import { useClaudeStatus, useWorkflows } from '@renderer/hooks/useWorkflows'
 import { CountTag } from '@renderer/components/workflow/CountTag'
@@ -95,6 +98,7 @@ export function WorkflowsPage(): React.JSX.Element {
   const { workflows, runs, runsError, reloadRuns } = useWorkflows()
   const { projects } = useProjects()
   const claude = useClaudeStatus()
+  const packages = usePackages()
   const [storedView, setView] = usePersistedState<WorkflowsView>('ticktask:workflows-view', 'table')
   const view: WorkflowsView = narrow ? 'cards' : storedView
   const teams = useTeams(true) ?? []
@@ -160,6 +164,7 @@ export function WorkflowsPage(): React.JSX.Element {
             }
           ]
         : []),
+      exportMenuItem(() => void packages.startExport({ kind: 'workflow', id: w.id })),
       { type: 'divider' as const },
       { key: 'del', icon: <Trash2 {...ICON} />, label: 'Excluir…', danger: true }
     ],
@@ -300,9 +305,12 @@ export function WorkflowsPage(): React.JSX.Element {
             {projectId === null ? 'Limpar busca' : 'Limpar filtros'}
           </Button>
         ) : (
-          <Button type="primary" icon={<Plus {...ICON} />} onClick={() => void createWorkflow()}>
-            Novo workflow
-          </Button>
+          <Flex gap={8} justify="center" wrap="wrap">
+            <ImportPackageButton packages={packages} />
+            <Button type="primary" icon={<Plus {...ICON} />} onClick={() => void createWorkflow()}>
+              Novo workflow
+            </Button>
+          </Flex>
         )}
       </Empty>
     )
@@ -345,6 +353,7 @@ export function WorkflowsPage(): React.JSX.Element {
               ]}
             />
           )}
+          <ImportPackageButton packages={packages} compact={!screens.sm} />
           <Button
             type="primary"
             icon={<Plus {...ICON} />}
@@ -444,6 +453,7 @@ export function WorkflowsPage(): React.JSX.Element {
         )}
         {narrow && content}
       </PageContainer>
+      <PackageModals packages={packages} />
       <RunWorkflowModal
         workflow={runTarget}
         active={runTarget ? (stats.get(runTarget.id) ?? NO_RUNS).active : null}

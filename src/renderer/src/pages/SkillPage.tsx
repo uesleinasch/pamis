@@ -8,6 +8,7 @@ import { PageContainer } from '@renderer/components/shell/PageContainer'
 import { Field, Section } from '@renderer/components/shell/SectionHeader'
 import { useAgents } from '@renderer/hooks/useAgents'
 import { useSkills } from '@renderer/hooks/useSkills'
+import { usePackages } from '@renderer/hooks/usePackages'
 import { useCatalogItem } from '@renderer/hooks/useCatalogItem'
 import { useCatalogSync } from '@renderer/components/workflow/useCatalogSync'
 import { useLeaveGuard } from '@renderer/components/workflow/useLeaveGuard'
@@ -20,6 +21,12 @@ import {
   catalogTabRoute,
   skillUsers
 } from '@renderer/components/workflow/catalog'
+import { PackageModals } from '@renderer/components/packages/PackageModals'
+import {
+  CHANGED_ELSEWHERE,
+  NOT_REGISTERED,
+  exportMenuItem
+} from '@renderer/components/packages/exportMenuItem'
 import { useCatalogDelete } from '@renderer/components/workflow/catalogDelete'
 import {
   CatalogHeader,
@@ -153,6 +160,7 @@ function SkillEditor({
   const navigate = useNavigate()
   const save = useSaveState()
   const catalogDelete = useCatalogDelete()
+  const packages = usePackages()
   const readOnly = skill.source === 'claude'
   const [name, setName] = useState(skill.name)
   const [description, setDescription] = useState(skill.description)
@@ -206,6 +214,20 @@ function SkillEditor({
 
   const users = skill.id === null ? [] : skillUsers(skill.id, agents)
 
+  const exportThis = (): void => {
+    if (skill.id === null) return
+    const target = { kind: 'skill', id: skill.id } as const
+    if (readOnly) void packages.startExport(target)
+    else
+      void packages.saveThenExport(target, () =>
+        sync.settle(async () => editorRef.current?.flushSave())
+      )
+  }
+  const exportItem = exportMenuItem(
+    exportThis,
+    skill.id === null ? NOT_REGISTERED : sync.conflict ? CHANGED_ELSEWHERE : null
+  )
+
   const actions = isNew ? (
     <Button
       type="primary"
@@ -216,22 +238,29 @@ function SkillEditor({
     >
       Criar skill
     </Button>
-  ) : readOnly ? null : (
+  ) : (
     <>
-      <SaveIndicator state={save.state} />
+      {!readOnly && <SaveIndicator state={save.state} />}
       <Dropdown
         trigger={['click']}
         placement="bottomRight"
         menu={{
-          items: [{ key: 'del', icon: <Trash2 {...ICON} />, label: 'Excluir…', danger: true }],
-          onClick: () => {
-            if (stored)
+          items: readOnly
+            ? [exportItem]
+            : [
+                exportItem,
+                { type: 'divider' },
+                { key: 'del', icon: <Trash2 {...ICON} />, label: 'Excluir…', danger: true }
+              ],
+          onClick: ({ key }) => {
+            if (key === 'del' && stored)
               catalogDelete.deleteSkill(stored, agents, () => navigate(catalogTabRoute('skills')))
           }
         }}
       >
         <Button aria-label="Mais ações" icon={<Ellipsis size={16} strokeWidth={1.75} />} />
       </Dropdown>
+      <PackageModals packages={packages} />
     </>
   )
 
