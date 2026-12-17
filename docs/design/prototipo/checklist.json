@@ -3385,7 +3385,7 @@
       "check": {
         "tipo": "contem-todos",
         "arquivos": "src/renderer/src/components/files/**/*.{tsx,ts}",
-        "padroes": ["role=\"separator\"", "Largura da lista de arquivos", "setPointerCapture", "onDoubleClick", "ArrowLeft", "pamis:filesTreeWidth", "DEFAULT_TREE_WIDTH = 280", "MIN_TREE_WIDTH = 200", "MAX_TREE_WIDTH = 600", "MIN_FILE_WIDTH = 360"]
+        "padroes": ["role=\"separator\"", "Largura da lista de arquivos", "setPointerCapture", "onDoubleClick", "ArrowLeft", "TREE_STEP = 16", "pamis:filesTreeWidth", "DEFAULT_TREE_WIDTH = 280", "MIN_TREE_WIDTH = 200", "MAX_TREE_WIDTH = 600", "MIN_FILE_WIDTH = 360"]
       }
     },
     {
