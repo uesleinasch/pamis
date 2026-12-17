@@ -227,8 +227,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 .ct-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; height: clamp(440px, calc(100vh - 260px), 680px); }
 .ct-panebar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; min-height: 44px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--ct-border); }
 .ct-gitpane { flex: 1; min-height: 0; min-width: 0; display: flex; }
-.ct-gitpane-list { width: 280px; flex: none; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--ct-border); }
+.ct-gitpane-list { width: var(--ct-files-tree-width, 280px); flex: none; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--ct-border); }
 .ct-gitpane.stack .ct-gitpane-list { width: auto; flex: 1; min-width: 0; border-right: 0; }
+.ct-gitpane-list:has(+ .ct-files-divider) { border-right: 0; }
+.ct-files-divider { position: relative; z-index: 1; flex: none; width: 4px; cursor: col-resize; touch-action: none; user-select: none; background: var(--ct-border); transition: background .15s; }
+.ct-files-divider:hover, .ct-files-divider:active { background: var(--ct-primary); }
+.ct-files-divider:focus-visible { outline: 2px solid var(--ct-primary); outline-offset: 0; }
 .ct-gitpane-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .ct-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .ct-pane-empty { flex: 1; min-width: 0; display: grid; place-items: center; padding: 24px 16px; text-align: center; }
@@ -2511,6 +2515,31 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     return [ref, width];
   }
 
+  const FILES_TREE_WIDTH = 280;
+  const readTreeWidth = () => { try { return Number(localStorage.getItem('ct:filesTreeWidth')) || FILES_TREE_WIDTH; } catch (e) { return FILES_TREE_WIDTH; } };
+  function FilesSplit({ paneWidth, tree, viewer }) {
+    const [chosen, setChosenRaw] = useState(readTreeWidth);
+    const [dragged, setDragged] = useState(null);
+    const grab = React.useRef(null);
+    const setChosen = w => { setChosenRaw(w); try { localStorage.setItem('ct:filesTreeWidth', w); } catch (e) {} };
+    const max = Math.max(200, Math.min(600, Math.floor(paneWidth - 360 - 4)));
+    const clamp = w => Math.min(max, Math.max(200, Math.round(w)));
+    const width = clamp(dragged === null ? chosen : dragged);
+    const widthAt = x => grab.current ? clamp(grab.current.width + x - grab.current.x) : width;
+    return html`<div className="ct-gitpane" style=${{ '--ct-files-tree-width': width + 'px' }}>
+      ${tree}
+      <div className="ct-files-divider" role="separator" tabIndex=${0} aria-orientation="vertical" aria-label="Largura da lista de arquivos"
+        aria-valuenow=${width} aria-valuemin=${200} aria-valuemax=${max} title="Arraste para mudar a largura. Clique duas vezes para voltar ao padrão."
+        onPointerDown=${e => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); grab.current = { x: e.clientX, width }; }}
+        onPointerMove=${e => { if (grab.current) setDragged(widthAt(e.clientX)); }}
+        onPointerUp=${e => { const next = widthAt(e.clientX); if (grab.current && next !== grab.current.width) setChosen(next); }}
+        onLostPointerCapture=${() => { grab.current = null; setDragged(null); }}
+        onDoubleClick=${() => setChosen(FILES_TREE_WIDTH)}
+        onKeyDown=${e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); const next = clamp(width + (e.key === 'ArrowLeft' ? -16 : 16)); if (next !== width) setChosen(next); }}></div>
+      <div className="ct-gitpane-main">${viewer}</div>
+    </div>`;
+  }
+
   const GIT_LETTER = { M: 'Modified', A: 'Added', D: 'Deleted', U: 'Untracked', R: 'Renamed' };
   const GIT_SAMPLES = [
     { label: 'Alterações', options: [
@@ -3242,7 +3271,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ? html`<div className="ct-pane-empty"><${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description="Não deu para ler a pasta de trabalho.">
             <${Button} icon=${lu('RotateCcw')} onClick=${() => setSample('explorador')}>Tentar de novo<//>
           <//></div>`
-        : stack ? (sel ? viewer : tree) : html`${tree}<div className="ct-gitpane-main">${viewer}</div>`;
+        : stack ? (sel ? viewer : tree) : html`<${FilesSplit} paneWidth=${width} tree=${tree} viewer=${viewer} />`;
     const samples = hasMmd ? FILE_SAMPLES : FILE_SAMPLES.map(g => ({ ...g, options: g.options.filter(o => !FILE_DRAFT[o.value]) }));
     return html`<div ref=${ref} className="ct-pane">
       ${dir ? html`<${PaneSample} select value=${sample} onChange=${setSample} options=${samples} />` : null}
