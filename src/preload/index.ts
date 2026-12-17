@@ -15,6 +15,12 @@ import type {
   FilesWriteResult
 } from '@shared/filesTypes'
 import type {
+  ExportedPackage,
+  ExportPreview,
+  PackageResult,
+  PackageTarget
+} from '@shared/packageTypes'
+import type {
   FeedCounts,
   FeedItem,
   FeedListFilters,
@@ -270,6 +276,10 @@ const api = {
   discoverClaude: (): Promise<ClaudeDiscovery> => ipcRenderer.invoke('claude:discover'),
   readClaudeItem: (path: string): Promise<string> => ipcRenderer.invoke('claude:readItem', path),
   showClaudeItem: (path: string): Promise<void> => ipcRenderer.invoke('claude:showItem', path),
+  previewPackage: (target: PackageTarget): Promise<PackageResult<ExportPreview>> =>
+    ipcRenderer.invoke('package:preview', target),
+  exportPackage: (target: PackageTarget): Promise<PackageResult<ExportedPackage | null>> =>
+    ipcRenderer.invoke('package:export', target),
   onWorkflowsRefresh: (callback: () => void): (() => void) => {
     const handler = (): void => callback()
     ipcRenderer.on('workflows:refresh', handler)

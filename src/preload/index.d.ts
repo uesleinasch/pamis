@@ -14,6 +14,12 @@ import type {
   FilesWriteResult
 } from '@shared/filesTypes'
 import type {
+  ExportedPackage,
+  ExportPreview,
+  PackageResult,
+  PackageTarget
+} from '@shared/packageTypes'
+import type {
   FeedCounts,
   FeedItem,
   FeedListFilters,
@@ -228,6 +234,8 @@ interface API {
   discoverClaude: () => Promise<ClaudeDiscovery>
   readClaudeItem: (path: string) => Promise<string>
   showClaudeItem: (path: string) => Promise<void>
+  previewPackage: (target: PackageTarget) => Promise<PackageResult<ExportPreview>>
+  exportPackage: (target: PackageTarget) => Promise<PackageResult<ExportedPackage | null>>
   onWorkflowsRefresh: (callback: () => void) => () => void
   onWorkflowRunEvent: (callback: (event: WorkflowRunEvent) => void) => () => void
 
