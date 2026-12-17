@@ -157,10 +157,17 @@ primeira abertura e depois fica montada (`display: none`), para não perder o ra
 diagrama ao trocar de aba. Código em `components/files/`; regras puras em `filesView.ts` (testado),
 textos nos `.tsx`.
 
-- **Mestre-detalhe:** à esquerda (280px) a barra com a pasta de trabalho efetiva em mono e os
-  botões Novo arquivo, Nova pasta e Atualizar; abaixo, o `Tree` do antd (`FileTree`, `blockNode`,
+- **Mestre-detalhe:** à esquerda (280px por padrão) a barra com a pasta de trabalho efetiva em mono
+  e os botões Novo arquivo, Nova pasta e Atualizar; abaixo, o `Tree` do antd (`FileTree`, `blockNode`,
   `showLine`, mesma árvore de Cadernos). À direita o arquivo aberto (`FileViewer`). Abaixo de 720px
   de largura do painel (`usePaneWidth`) vira lista → arquivo, com "Arquivos" (`ArrowLeft`).
+- **Divisória:** entre a árvore e o arquivo (`FilesSplit`, limites em `treeWidth`). Arrastar muda a
+  largura da árvore, duplo clique volta a 280px e, com foco, as setas esquerda e direita mudam 16px.
+  A árvore vai de 200 a 600px e o arquivo fica com pelo menos 360px; num painel de 720px, a árvore
+  para em 356px (a divisória ocupa 4px). A largura é uma só para todas as tarefas, na chave
+  `pamis:filesTreeWidth`, gravada ao soltar, na seta e no duplo clique. Painel que encolhe ajusta só
+  a exibição: ao alargar, volta a largura escolhida. É `role="separator"` com o nome "Largura da
+  lista de arquivos". No modo lista → arquivo não há divisória, e a lista da aba Git não tem uma.
 - **Leitura por pasta:** `useTaskFiles` lê só a raiz ao abrir a aba; cada pasta lê o conteúdo
   quando é aberta (`loadData` do `Tree`, `files:list`). Pastas antes dos arquivos, ordem
   alfabética; só `.git` fica oculto. Pasta com mais de 2000 itens termina na linha "Mostrando os

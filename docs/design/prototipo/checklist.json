@@ -3379,6 +3379,16 @@
       }
     },
     {
+      "id": "G.20",
+      "fase": "G",
+      "titulo": "Aba Arquivos: divisória entre a árvore e o arquivo aberto, que muda a largura da árvore arrastando ou pelas setas, entre 200px e 600px e sem deixar o arquivo com menos de 360px, volta a 280px no duplo clique e guarda a largura (a aba Git segue em 280px) · task #1281",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/files/**/*.{tsx,ts}",
+        "padroes": ["role=\"separator\"", "Largura da lista de arquivos", "setPointerCapture", "onDoubleClick", "ArrowLeft", "TREE_STEP = 16", "pamis:filesTreeWidth", "DEFAULT_TREE_WIDTH = 280", "MIN_TREE_WIDTH = 200", "MAX_TREE_WIDTH = 600", "MIN_FILE_WIDTH = 360"]
+      }
+    },
+    {
       "id": "G.12",
       "fase": "G",
       "titulo": "Abas Git e Arquivos e Configurações → Arquivos conferidas no app nos dois temas, com caminho longo e painel estreito (barra do Git com Fetch, Pull e Push a 280px, também com HEAD solto e sem remoto), os avisos de pull e fetch, o arquivo em conflito na lista e no diff abaixo de 720px e o rodapé do diff cortado · mockup #1050",
