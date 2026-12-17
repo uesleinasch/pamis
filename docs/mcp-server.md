@@ -642,6 +642,8 @@ quando uma fatia passa do limite mais a folga (`cpuGraceMs`).
   chamada nesse caso paga o tempo de inicialização do app (~1–3 s).
 - O app agora vive na bandeja: fechar a janela não encerra o processo, então o servidor continua
   de pé. Encerrar de verdade é pelo item "Sair" no ícone da bandeja.
+- Exportar e importar pacotes de time, workflow, agente e skill só existe na tela: não há tool para
+  isso ([ADR 0006](adr/0006-pacotes.md)).
 - `search_tasks` não retorna subtarefas — use `get_task` para o detalhe de uma task específica.
 - `git_branch`, `pr_url` e a sessão do cliente são o que o agente informa: o app não roda `git` nem
   confere se a branch ou o PR existem. São colunas locais: não vão ao Notion nem ao Jira.
