@@ -140,7 +140,9 @@ test('a largura vale ao trocar de aba, em outra tarefa e depois de reabrir o app
   await expect.poll(() => widthOf(list())).toBe(380)
 })
 
-test('duplo clique volta a 280px', async () => {
+test('um clique não muda a largura e o duplo clique volta a 280px', async () => {
+  await divider().click()
+  expect(await saved()).toBeNull()
   await drag(150)
   await expect.poll(() => widthOf(list())).toBe(430)
   await divider().dblclick()
