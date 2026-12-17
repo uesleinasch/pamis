@@ -3122,7 +3122,8 @@
       "titulo": "Exportar e importar pacotes conferidos no app, claro e escuro, de 400px a monitor largo: pacote grande rola dentro do modal com o rodapé parado, nome longo e regra longa não vazam, importando trava o modal e o sucesso abre o item · #1380",
       "check": {
         "tipo": "manual"
-      }
+      },
+      "validado": "2026-12-17"
     },
     {
       "id": "N.1",

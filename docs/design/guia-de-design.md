@@ -1601,6 +1601,12 @@ Concluída e Só marcada.
   mantém a prévia e as escolhas, o resto troca o miolo pelo erro com "Escolher arquivo…" ou "Tentar de
   novo". **Sucesso:** abre o item importado, com a `message` "Time Squad Full-stack importado, com 2
   workflows, 8 agentes e 15 skills. 1 item seu foi reaproveitado.".
+  **Do código, fora do mockup:** "Não exportei: há mudança sem salvar nesta tela. Confira e tente de
+  novo." (`message` de aviso, quando a edição pendente não gravou), "Não deu para juntar os itens do
+  arquivo" (título do erro sem motivo próprio ao abrir a prévia de exportação), "Algo deu errado com o
+  pacote" (título de qualquer outro erro) e "O resto entrou: …" (o item do pacote já existia e foi
+  reaproveitado, mas outros entraram). **Diferença do desenho:** ao salvar e ao importar, o X continua
+  visível e fica desligado; no protótipo ele some.
 - **Texto nunca vaza:** nome de workflow, agente, skill, time, membro, cargo e título de nó cortam
   com reticências e mostram o texto inteiro no tooltip, em card, chip, célula, nó e item de paleta
   (onde o `title` do protótipo é a dica de arrastar, o código mostra o nome inteiro). O protótipo
