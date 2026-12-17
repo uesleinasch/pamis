@@ -32,6 +32,7 @@ import type { SqliteLike } from './tagQueries'
 import { listEntryWorkflows, listMembers, listTeams } from './teamQueries'
 import { listAgents, listSkills, listWorkflows } from './workflowQueries'
 import { slug } from './workflowRunPlan'
+import { TOOL_RULE } from './workflowSchemas'
 
 export interface ClaudeSource {
   found: ClaudeDiscovery
@@ -87,7 +88,10 @@ function readClaudeCopy(
   const file = item ? claude.fs.readFile(item.path) : null
   if (!item || file === null) return null
   const meta = parseFrontmatter(file)
-  const tools = kind === 'agent' ? parseToolList(meta.tools ?? '') : []
+  const tools =
+    kind === 'agent'
+      ? parseToolList(meta.tools ?? '').filter((t) => TOOL_RULE.safeParse(t).success)
+      : []
   const notices: string[] = []
   if (kind === 'agent' && (tools.length > 0 || meta.disallowedTools)) {
     notices.push(
@@ -222,14 +226,17 @@ export function buildPackage(
 
   const toTeam = (id: number, ref: PackageRef): PackageTeam => {
     const team = all.team.get(id)!
+    const left = sorted(new Set(orgs.get(id)!.flatMap((m) => m.workflow_ids))).filter(
+      (workflowId) => !refs.workflow.has(workflowId)
+    )
+    if (left.length > 0) {
+      const names = left.map((workflowId) => all.workflow.get(workflowId)!.name).join(', ')
+      notices.push({
+        ref: null,
+        message: `O time ${team.name} não leva os disparos destes workflows, que ficaram fora do pacote: ${names}.`
+      })
+    }
     const members = orgs.get(id)!.map((m): PackageMember => {
-      for (const workflowId of m.workflow_ids) {
-        if (refs.workflow.has(workflowId)) continue
-        notices.push({
-          ref: null,
-          message: `O membro ${m.role} não leva o disparo do workflow ${all.workflow.get(workflowId)?.name}, que ficou fora do pacote.`
-        })
-      }
       return {
         ref: memberRefs.get(m.id)!,
         role: m.role,
@@ -315,12 +322,49 @@ export function buildPackage(
     }
   }
 
+  // Time de quem usa cada item no pacote; null é uso Global.
+  const users = {
+    agent: new Map<number, Set<number | null>>(),
+    skill: new Map<number, Set<number | null>>()
+  }
+  const usedBy = (
+    kind: 'agent' | 'skill',
+    id: number | null | undefined,
+    team: number | null
+  ): void => {
+    if (id == null) return
+    users[kind].set(id, (users[kind].get(id) ?? new Set()).add(team))
+  }
+  const homeTeam = (kind: 'agent' | 'skill', id: number): number | null => {
+    const team = all[kind].get(id)!.team_id
+    const elsewhere = [...(users[kind].get(id) ?? [])].some((t) => t !== team)
+    return team !== null && refs.team.has(team) && !elsewhere ? team : null
+  }
+  for (const [teamId, members] of orgs) {
+    for (const m of members) {
+      usedBy('agent', m.agent_id, teamId)
+      for (const s of m.support_agents) usedBy('agent', s.agent_id, teamId)
+    }
+  }
+  for (const id of refs.workflow.keys()) {
+    const { team_id, graph } = all.workflow.get(id)!
+    const team = team_id !== null && refs.team.has(team_id) ? team_id : null
+    for (const node of graph.nodes) {
+      if (node.type !== 'membro') usedBy('agent', node.agent_id, team)
+      node.skill_ids?.forEach((skillId) => usedBy('skill', skillId, team))
+    }
+  }
+  for (const id of refs.agent.keys()) {
+    const team = homeTeam('agent', id)
+    all.agent.get(id)!.skill_ids.forEach((skillId) => usedBy('skill', skillId, team))
+  }
+
   const toAgent = (id: number, ref: PackageRef): PackageAgent => {
     const a = all.agent.get(id)!
     const copy = copies.agent.get(id)
     return {
       ref,
-      team: refIn(refs.team, a.team_id),
+      team: refIn(refs.team, homeTeam('agent', id)),
       name: a.name,
       description: copy?.description ?? a.description,
       instructions: copy?.text ?? a.instructions,
@@ -335,7 +379,7 @@ export function buildPackage(
     const copy = copies.skill.get(id)
     return {
       ref,
-      team: refIn(refs.team, s.team_id),
+      team: refIn(refs.team, homeTeam('skill', id)),
       name: s.name,
       description: copy?.description ?? s.description,
       body: copy?.text ?? s.body

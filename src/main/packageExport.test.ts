@@ -287,7 +287,7 @@ describe('exportar um workflow', () => {
       {
         ref: null,
         message:
-          'O membro QA não leva o disparo do workflow Auditoria interna, que ficou fora do pacote.'
+          'O time Squad QA não leva os disparos destes workflows, que ficaram fora do pacote: Auditoria interna.'
       }
     ])
   })
@@ -379,7 +379,7 @@ describe('exportar um time', () => {
     expect(content.workflows[0].team).toBe('team-1')
     expect(preview.items.find((i) => i.name === 'Squad QA')?.description).toBe('1 membro')
     expect(messages(preview.notices)).toEqual([
-      'O membro QA não leva o disparo do workflow Auditoria interna, que ficou fora do pacote.'
+      'O time Squad QA não leva os disparos destes workflows, que ficaram fora do pacote: Auditoria interna.'
     ])
   })
 
@@ -408,6 +408,49 @@ describe('exportar um time', () => {
     const { content } = built('team', team)
     expect(content.agents[0].team).toBe('team-1')
     expect(content.skills.map((s) => s.team)).toEqual(['team-1', null])
+  })
+
+  it('agente e skill de um time usados por outro saem Globais, senão a importação recusaria', () => {
+    const { squad, shared } = squads()
+    const skill = createSkill(db, { name: 'do-squad', team_id: squad }).id
+    const agent = createAgent(db, { name: 'do-squad', team_id: squad, skill_ids: [skill] }).id
+    const onlyHere = createSkill(db, { name: 'so-do-squad', team_id: squad }).id
+    const own = createAgent(db, { name: 'proprio', team_id: squad, skill_ids: [onlyHere] }).id
+    createMember(db, { team_id: squad, role: 'Um', agent_id: agent })
+    createMember(db, { team_id: squad, role: 'Dois', agent_id: own })
+    const graph = JSON.parse(
+      (raw.prepare('SELECT graph FROM workflows WHERE id = ?').get(shared) as { graph: string })
+        .graph
+    ) as WorkflowGraph
+    graph.nodes.push({ id: 'x', type: 'agente', position: { x: 9, y: 9 }, agent_id: agent })
+    raw.prepare('UPDATE workflows SET graph = ? WHERE id = ?').run(JSON.stringify(graph), shared)
+
+    const { content } = built('team', squad)
+    const teamOf = (list: { name: string; team: string | null }[], name: string): unknown =>
+      list.find((i) => i.name === name)?.team
+    expect(teamOf(content.agents, 'do-squad')).toBeNull()
+    expect(teamOf(content.skills, 'do-squad')).toBeNull()
+    expect(teamOf(content.agents, 'proprio')).toBe('team-2')
+    expect(teamOf(content.skills, 'so-do-squad')).toBe('team-2')
+  })
+
+  it('os disparos retirados viram um aviso por time, sem repetir workflow', () => {
+    const team = createTeam(db, { name: 'Squad' }).id
+    const [a, b] = ['A', 'B'].map((name) => createWorkflow(db, { name, team_id: team }).id)
+    const first = createMember(db, { team_id: team, role: 'Um', workflow_ids: [a, b] }).id
+    createMember(db, { team_id: team, role: 'Dois', workflow_ids: [b] })
+    const root = createWorkflow(db, {
+      name: 'Raiz',
+      team_id: team,
+      graph: graphOf({ type: 'membro', member_id: first })
+    }).id
+    expect(built('workflow', root).preview.notices).toEqual([
+      {
+        ref: null,
+        message:
+          'O time Squad não leva os disparos destes workflows, que ficaram fora do pacote: A, B.'
+      }
+    ])
   })
 
   it('não leva id do banco, pasta, projeto, origem, datas nem caminho desta máquina', () => {
