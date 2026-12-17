@@ -17,6 +17,9 @@ import type {
 import type {
   ExportedPackage,
   ExportPreview,
+  ImportInput,
+  ImportPreview,
+  ImportResult,
   PackageResult,
   PackageTarget
 } from '@shared/packageTypes'
@@ -280,6 +283,10 @@ const api = {
     ipcRenderer.invoke('package:preview', target),
   exportPackage: (target: PackageTarget): Promise<PackageResult<ExportedPackage | null>> =>
     ipcRenderer.invoke('package:export', target),
+  openPackage: (): Promise<PackageResult<ImportPreview | null>> =>
+    ipcRenderer.invoke('package:open'),
+  importPackage: (input: ImportInput): Promise<PackageResult<ImportResult>> =>
+    ipcRenderer.invoke('package:import', input),
   onWorkflowsRefresh: (callback: () => void): (() => void) => {
     const handler = (): void => callback()
     ipcRenderer.on('workflows:refresh', handler)

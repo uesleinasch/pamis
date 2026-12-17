@@ -38,6 +38,8 @@
         "src/main/claudeDiscovery.ts",
         "src/main/delegationRules.ts",
         "src/main/packageExport.ts",
+        "src/main/packageFile.ts",
+        "src/main/packageImport.ts",
         "src/main/packageIpc.ts",
         "src/main/permissionPrompt.ts",
         "src/main/askUser.ts",

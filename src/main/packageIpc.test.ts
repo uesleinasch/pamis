@@ -1,13 +1,24 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ImportPreview, ImportResult, PackageResult } from '@shared/packageTypes'
 import type { SqliteLike } from './tagQueries'
 
 const h = vi.hoisted(() => ({
   handlers: new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>(),
   showSaveDialog: vi.fn(),
+  showOpenDialog: vi.fn(),
+  refresh: vi.fn(),
   db: null as unknown
 }))
 
@@ -15,9 +26,10 @@ vi.mock('electron', () => ({
   app: { getVersion: () => '9.9.9' },
   ipcMain: { handle: (channel: string, fn: never) => h.handlers.set(channel, fn) },
   BrowserWindow: { fromWebContents: () => null },
-  dialog: { showSaveDialog: h.showSaveDialog }
+  dialog: { showSaveDialog: h.showSaveDialog, showOpenDialog: h.showOpenDialog }
 }))
 vi.mock('./database', () => ({ workflowDb: () => h.db }))
+vi.mock('./workflowService', () => ({ refreshWorkflows: h.refresh }))
 vi.mock('./claudeDiscovery', async (original) => ({
   ...(await original<typeof import('./claudeDiscovery')>()),
   discoverInstalledClaude: () => ({ agents: [], skills: [] })
@@ -25,7 +37,7 @@ vi.mock('./claudeDiscovery', async (original) => ({
 
 const { registerPackageIpc } = await import('./packageIpc')
 const { ensureTeamSchema } = await import('./teamQueries')
-const { createSkill, ensureWorkflowSchema } = await import('./workflowQueries')
+const { createSkill, ensureWorkflowSchema, listSkills } = await import('./workflowQueries')
 
 registerPackageIpc()
 const invoke = (channel: string, ...args: unknown[]): Promise<unknown> =>
@@ -47,6 +59,8 @@ beforeEach(() => {
   ensureTeamSchema(db)
   skill = createSkill(db, { name: 'Revisão de código', body: 'Revise.' }).id
   h.showSaveDialog.mockReset()
+  h.showOpenDialog.mockReset()
+  h.refresh.mockReset()
 })
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
@@ -136,5 +150,87 @@ describe('entrada do renderer', () => {
       await expect((async () => invoke(channel, input))()).rejects.toThrow('Entrada inválida')
     }
     expect(h.showSaveDialog).not.toHaveBeenCalled()
+  })
+})
+
+describe('package:open e package:import', () => {
+  const pack = (name: string): string => {
+    const path = join(dir, `${name}.pamis.json`)
+    const skills = [{ ref: 'skill-1', team: null, name, description: '', body: 'Texto.' }]
+    const header = { format: 'pamis-package', version: 1, app_version: '1', exported_at: '' }
+    const content = { root: 'skill-1', teams: [], workflows: [], agents: [], skills }
+    writeFileSync(path, JSON.stringify({ ...header, ...content }))
+    return path
+  }
+  const open = (path: string | null): Promise<PackageResult<ImportPreview | null>> => {
+    h.showOpenDialog.mockResolvedValue({ canceled: !path, filePaths: path ? [path] : [] })
+    return invoke('package:open') as Promise<PackageResult<ImportPreview | null>>
+  }
+  const tokenOf = async (path: string): Promise<string> => {
+    const result = await open(path)
+    if (!result.ok || !result.data) throw new Error('não abriu')
+    return result.data.token
+  }
+  const importing = async (input: object): Promise<PackageResult<ImportResult>> =>
+    (await invoke('package:import', {
+      choices: {},
+      keep_permissions: false,
+      ...input
+    })) as PackageResult<ImportResult>
+  const names = (): string[] => listSkills(h.db as SqliteLike).map((s) => s.name)
+  const expired = {
+    ok: false,
+    reason: 'expired',
+    message: 'Nada foi gravado. Escolha o arquivo de novo para importar.'
+  }
+
+  it('abre, mostra a prévia sem gravar, importa, avisa as telas uma vez e gasta o token', async () => {
+    const token = await tokenOf(pack('tdd'))
+    expect(names()).toEqual(['Revisão de código'])
+    expect(await importing({ token })).toMatchObject({ ok: true, data: { created: { skill: 1 } } })
+    expect(names()).toEqual(['Revisão de código', 'tdd'])
+    expect(h.refresh).toHaveBeenCalledTimes(1)
+    expect(await importing({ token })).toEqual(expired)
+    expect(h.refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancelar devolve null; arquivo ruim devolve o motivo, e nada é gravado', async () => {
+    expect(await open(null)).toEqual({ ok: true, data: null })
+    const bad = join(dir, 'ruim.json')
+    writeFileSync(bad, '{')
+    expect(await open(bad)).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(names()).toEqual(['Revisão de código'])
+  })
+
+  it('abrir outro pacote vence o token do anterior', async () => {
+    const first = await tokenOf(pack('a'))
+    const second = await tokenOf(pack('b'))
+    expect(await importing({ token: first })).toEqual(expired)
+    expect(await importing({ token: second })).toMatchObject({ ok: true })
+    expect(names()).toEqual(['Revisão de código', 'b'])
+  })
+
+  it('depois de falhar ao gravar, o mesmo token serve para tentar de novo', async () => {
+    const token = await tokenOf(pack('tdd'))
+    const db = h.db as SqliteLike
+    db.prepare(
+      `CREATE TRIGGER quebra BEFORE INSERT ON agent_skills BEGIN SELECT RAISE(ABORT, 'x'); END`
+    ).run()
+    expect(await importing({ token })).toMatchObject({ ok: false, reason: 'io' })
+    expect(h.refresh).not.toHaveBeenCalled()
+    db.prepare('DROP TRIGGER quebra').run()
+    expect(await importing({ token })).toMatchObject({ ok: true })
+  })
+
+  it.each([
+    { token: 1 },
+    { choices: { 'skill-1': 'apagar' } },
+    { choices: { __proto: 'usar' } },
+    { keep_permissions: 'sim' },
+    { path: '/etc/passwd' }
+  ])('entrada %j é recusada', async (extra) => {
+    const token = await tokenOf(pack('tdd'))
+    await expect(importing({ token, ...extra })).rejects.toThrow('Entrada inválida')
+    expect(names()).toEqual(['Revisão de código'])
   })
 })

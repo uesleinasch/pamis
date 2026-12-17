@@ -9,6 +9,7 @@ import type {
 export const PACKAGE_FORMAT = 'pamis-package'
 export const PACKAGE_VERSION = 1
 export const PACKAGE_EXTENSION = '.pamis.json'
+export const PACKAGE_MAX_BYTES = 10 * 1024 * 1024
 export const PACKAGE_KINDS = ['team', 'workflow', 'agent', 'skill'] as const
 
 export type PackageKind = (typeof PACKAGE_KINDS)[number]
