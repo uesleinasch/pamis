@@ -93,6 +93,16 @@ export function ProjectTable({
 
   const base: Column[] = [
     {
+      title: 'ID',
+      key: 'id',
+      width: 72,
+      render: (p) => (
+        <Typography.Text type="secondary" style={{ ...mono, fontSize: 12 }}>
+          #{p.id}
+        </Typography.Text>
+      )
+    },
+    {
       title: 'Projeto',
       key: 'name',
       render: (p) => (

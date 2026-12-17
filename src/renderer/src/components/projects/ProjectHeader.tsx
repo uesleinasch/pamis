@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { App, Button, DatePicker, Dropdown, Flex, Input, Select, Typography, theme } from 'antd'
+import {
+  App,
+  Button,
+  DatePicker,
+  Dropdown,
+  Flex,
+  Input,
+  Select,
+  Tag,
+  Tooltip,
+  Typography,
+  theme
+} from 'antd'
 import dayjs from 'dayjs'
 import {
   Archive,
@@ -30,6 +42,7 @@ import { PROJECT_STATUS_COLORS } from '@renderer/theme/semantic'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { NO_AREA, daysUntil, deleteWarning, dueTone } from './projectList'
 import { NO_GOAL, goalSelectOptions } from './projectGoals'
+import { useCopyProjectId } from './useCopyProjectId'
 import { inlineEditStyle } from '@renderer/lib/inlineEdit'
 import { ColorSwatches } from '@renderer/components/color/ColorSwatches'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
@@ -64,6 +77,7 @@ export function ProjectHeader({
   const { token } = theme.useToken()
   const { mode } = useThemeSettings()
   const { message, modal } = App.useApp()
+  const copyId = useCopyProjectId()
   const [name, setName] = useState(project.name)
   const [description, setDescription] = useState(project.description ?? '')
   useEffect(() => setName(project.name), [project.name])
@@ -84,6 +98,7 @@ export function ProjectHeader({
 
   const more = {
     items: [
+      { key: 'copy-id', icon: <Copy {...ICON} />, label: `Copiar #${project.id}` },
       { key: 'copy', icon: <Copy {...ICON} />, label: 'Copiar nome' },
       {
         key: 'archive',
@@ -94,6 +109,7 @@ export function ProjectHeader({
       { key: 'delete', icon: <Trash2 {...ICON} />, label: 'Excluir projeto…', danger: true }
     ],
     onClick: ({ key }: { key: string }) => {
+      if (key === 'copy-id') void copyId(project.id)
       if (key === 'copy') {
         void navigator.clipboard.writeText(project.name).then(() => message.success('Nome copiado'))
       }
@@ -151,27 +167,52 @@ export function ProjectHeader({
       </Flex>
       <Flex align="flex-start" gap={12} wrap="wrap" style={{ marginTop: 8 }}>
         <div style={{ flex: '1 1 380px', minWidth: 0 }}>
-          <Select<ProjectStatus>
-            size="small"
-            variant="filled"
-            value={project.status}
-            onChange={(status) => void onSave({ status }, 'Status do projeto alterado')}
-            style={{ width: 150 }}
-            popupMatchSelectWidth={false}
-            aria-label="Status do projeto"
-            options={STATUSES.map((status) => {
-              const Icon = PROJECT_STATUS_ICONS[status]
-              return {
-                value: status,
-                label: (
-                  <Flex align="center" gap={6}>
-                    <Icon {...ICON} color={PROJECT_STATUS_COLORS[status][mode].fg} />
-                    {PROJECT_STATUS_LABELS[status]}
-                  </Flex>
-                )
-              }
-            })}
-          />
+          <Flex align="center" gap={8} wrap="wrap">
+            <Select<ProjectStatus>
+              size="small"
+              variant="filled"
+              value={project.status}
+              onChange={(status) => void onSave({ status }, 'Status do projeto alterado')}
+              style={{ width: 150 }}
+              popupMatchSelectWidth={false}
+              aria-label="Status do projeto"
+              options={STATUSES.map((status) => {
+                const Icon = PROJECT_STATUS_ICONS[status]
+                return {
+                  value: status,
+                  label: (
+                    <Flex align="center" gap={6}>
+                      <Icon {...ICON} color={PROJECT_STATUS_COLORS[status][mode].fg} />
+                      {PROJECT_STATUS_LABELS[status]}
+                    </Flex>
+                  )
+                }
+              })}
+            />
+            <Tooltip title="Copiar número">
+              <Tag
+                variant="filled"
+                role="button"
+                tabIndex={0}
+                aria-label={`Copiar #${project.id}`}
+                onClick={() => void copyId(project.id)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    void copyId(project.id)
+                  }
+                }}
+                style={{
+                  margin: 0,
+                  cursor: 'pointer',
+                  fontFamily: token.fontFamilyCode,
+                  fontVariantNumeric: 'tabular-nums'
+                }}
+              >
+                #{project.id}
+              </Tag>
+            </Tooltip>
+          </Flex>
           <Flex align="center" gap={10} style={{ marginTop: 4 }}>
             <span
               aria-hidden

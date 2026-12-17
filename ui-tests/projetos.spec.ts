@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { choose, setupPamis, type Json, type Pamis } from './app'
+import { choose, motionDone, setupPamis, type Json, type Pamis } from './app'
 import { createTask } from './mcp-extra'
 
 const pamis = setupPamis()
@@ -291,4 +291,188 @@ test('Relações: a subtarefa troca de tarefa pai, e a recusa do main aparece na
   expect(parentId()).toBe(nova)
   await expect(page.locator(`a[href="#/task/${nova}"]`).first()).toBeVisible()
   await expect(page.locator(`a[href="#/task/${antiga}"]`)).toHaveCount(0)
+})
+
+const LONG_NAME =
+  'Reorganizar o acervo completo da biblioteca comunitária do bairro antes da mudança de endereço no fim do semestre'
+
+const setClipboard = (text: string): Promise<void> =>
+  pamis.app.evaluate(({ clipboard }, value) => clipboard.writeText(value), text)
+
+async function expectCopied(id: number, act: () => Promise<void>): Promise<void> {
+  await setClipboard('nada')
+  await act()
+  await expect.poll(pamis.clipboard).toBe(String(id))
+  await expect(pamis.page.getByText(`#${id} copiado`, { exact: true }).last()).toBeVisible()
+}
+
+async function withBrokenClipboard(act: () => Promise<void>): Promise<void> {
+  const { page } = pamis
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: () => Promise.reject(new Error('sem acesso'))
+    })
+  )
+  try {
+    await act()
+    await expect(page.getByText('Não foi possível copiar o número')).toBeVisible()
+  } finally {
+    await page.evaluate(() => Reflect.deleteProperty(navigator.clipboard, 'writeText'))
+  }
+}
+
+async function clickMenuItem(name: string): Promise<void> {
+  const item = pamis.page.getByRole('menuitem', { name, exact: true })
+  await expect(item).toBeVisible()
+  await motionDone(pamis.page)
+  await item.click()
+  await expect(item).toBeHidden()
+}
+
+test('card: #id acima do nome, que corta com reticências sem vazar, também em Todos e em 400px', async () => {
+  const { page } = pamis
+  const id = await project(pamis, LONG_NAME)
+  await pamis.goto('/projects', 'Projetos')
+  const card = page.locator('.ant-card').filter({ hasText: LONG_NAME })
+  const number = card.getByText(`#${id}`, { exact: true })
+  const name = card.getByRole('link', { name: LONG_NAME })
+
+  const check = async (): Promise<void> => {
+    await expect(number).toBeVisible()
+    await expect(number).toHaveCSS('font-family', /Geist Mono/)
+    await expect(number).toHaveCSS('font-size', '12px')
+    const [cardBox, numberBox, nameBox] = await Promise.all(
+      [card, number, name].map(async (part) => (await part.boundingBox())!)
+    )
+    expect(nameBox.y).toBeGreaterThanOrEqual(numberBox.y + numberBox.height)
+    expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width)
+    expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+    expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+
+  await check()
+  await tab('Todos').click()
+  await expect(card.getByText('Ativo', { exact: true })).toBeVisible()
+  await check()
+  try {
+    await pamis.setSize(400, 800)
+    await expect(page.getByRole('combobox', { name: 'Status do projeto' })).toBeVisible()
+    await expect(card.getByText('Ativo', { exact: true })).toBeVisible()
+    await check()
+  } finally {
+    await pamis.setSize(1440, 900)
+  }
+})
+
+test('tabela: ID é a primeira coluna em todas as abas, e o grupo por área ocupa a largura toda', async () => {
+  const { page } = pamis
+  const id = await project(pamis, 'Catálogo de sementes')
+  await pamis.goto('/projects', 'Projetos')
+  const view = page.getByRole('radiogroup', { name: 'Visão' })
+  await view.getByText('Tabela').click()
+  const headers = page.getByRole('columnheader')
+  const row = page.getByRole('row').filter({ hasText: 'Catálogo de sementes' })
+
+  for (const label of ['Ativos', 'Someday', 'Todos']) {
+    await tab(label).click()
+    await expect(headers.first()).toHaveText('ID')
+    await expect(headers.nth(1)).toHaveText('Projeto')
+  }
+  const number = row.getByRole('cell').first()
+  await expect(number).toHaveText(`#${id}`)
+  await expect(number.getByText(`#${id}`)).toHaveCSS('font-family', /Geist Mono/)
+  await expect(number.getByText(`#${id}`)).toHaveCSS('font-size', '12px')
+  expect((await headers.first().boundingBox())!.width).toBeCloseTo(72, 0)
+
+  await choose(page, page.getByRole('combobox', { name: 'Agrupar' }), 'Agrupar por área')
+  const group = page.getByRole('row').filter({ hasText: 'Sem área' })
+  await expect(group.getByRole('cell')).toHaveCount(1)
+  const [groupBox, tableBox] = await Promise.all([
+    group.getByRole('cell').boundingBox(),
+    page.getByRole('table').boundingBox()
+  ])
+  expect(groupBox!.width).toBeCloseTo(tableBox!.width, 0)
+  await expect(row.getByRole('cell').first()).toHaveText(`#${id}`)
+
+  await choose(page, page.getByRole('combobox', { name: 'Agrupar' }), 'Sem agrupamento')
+  await row.click({ button: 'right' })
+  await expectCopied(id, () => clickMenuItem(`Copiar #${id}`))
+  await view.getByText('Cards').click()
+})
+
+test('detalhe: a etiqueta copia o número por clique, Enter e Espaço; o menu tem Copiar #id e Copiar nome', async () => {
+  const { page } = pamis
+  const id = await project(pamis, 'Coral da escola')
+  await pamis.goto(`/project/${id}`, 'Projeto')
+  const badge = page.getByRole('button', { name: `Copiar #${id}`, exact: true })
+  await expect(badge).toHaveText(`#${id}`)
+  await badge.hover()
+  await expect(page.getByRole('tooltip', { name: 'Copiar número' })).toBeVisible()
+
+  await expectCopied(id, () => badge.click())
+  await badge.focus()
+  await expectCopied(id, () => page.keyboard.press('Enter'))
+  await expectCopied(id, () => page.keyboard.press('Space'))
+  await withBrokenClipboard(() => badge.click())
+
+  const more = page.getByRole('button', { name: 'Mais ações', exact: true })
+  await more.click()
+  await expectCopied(id, () => clickMenuItem(`Copiar #${id}`))
+  await more.click()
+  await clickMenuItem('Copiar nome')
+  await expect.poll(pamis.clipboard).toBe('Coral da escola')
+})
+
+test('menu do card copia o número sem abrir o projeto e avisa quando a cópia falha', async () => {
+  const { page } = pamis
+  const id = await project(pamis, 'Feira de trocas')
+  await pamis.goto('/projects', 'Projetos')
+  const more = page.getByRole('button', { name: 'Mais ações de Feira de trocas' })
+  await more.click()
+  await expectCopied(id, () => clickMenuItem(`Copiar #${id}`))
+  await page.locator('.ant-card').filter({ hasText: 'Feira de trocas' }).click({ button: 'right' })
+  await expectCopied(id, () => clickMenuItem(`Copiar #${id}`))
+  await more.click()
+  await withBrokenClipboard(() => clickMenuItem(`Copiar #${id}`))
+  await expect(page).toHaveURL(/#\/projects$/)
+})
+
+test('número busca o projeto na lista e vem primeiro no Ctrl+K, mesmo com mais de cinco nomes iguais', async () => {
+  const { page } = pamis
+  const id = await project(pamis, 'Observatório')
+  for (const letter of ['A', 'B', 'C', 'D', 'E', 'F'])
+    await project(pamis, `#${id} turma ${letter}`)
+  pamis.sql("UPDATE projects SET updated_at = '2020-01-01 00:00:00' WHERE id = ?", id)
+  const arquivado = await project(pamis, 'Zeladoria antiga', { status: 'archived' })
+
+  await pamis.goto('/projects', 'Projetos')
+  const search = page.getByRole('textbox', { name: 'Buscar projetos' })
+  const links = page.locator('.ant-card').getByRole('link')
+  for (const term of [`${id}`, `#${id}`]) {
+    await search.fill(term)
+    await expect(links).toHaveCount(7)
+    await expect(page.getByRole('link', { name: 'Observatório' })).toBeVisible()
+  }
+  await search.fill(`#${arquivado}`)
+  await expect(page.getByText('Nenhum projeto com esses filtros.')).toBeVisible()
+  await tab('Arquivados').click()
+  await expect(page.getByRole('link', { name: 'Zeladoria antiga' })).toBeVisible()
+
+  await page.keyboard.press('Control+K')
+  const palette = page.getByPlaceholder('Buscar tarefas, projetos, páginas ou comandos…')
+  const found = page
+    .getByRole('option')
+    .filter({ hasText: /turma|Observatório|Zeladoria/ })
+    .filter({ hasNotText: 'Capturar' })
+  for (const term of [`${id}`, `#${id}`]) {
+    await palette.fill(term)
+    await expect(found).toHaveCount(5)
+    await expect(found.first()).toHaveText(`Observatório#${id}`)
+  }
+  await palette.fill('zeladoria')
+  await expect(found).toHaveText([`Zeladoria antiga#${arquivado} · Arquivado`])
+  await palette.fill(`#${id}`)
+  await found.first().click()
+  await expect(page).toHaveURL(new RegExp(`#/project/${id}$`))
 })

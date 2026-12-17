@@ -27,17 +27,40 @@ export function ProjectCard({
       <div style={{ height: '100%' }}>
         <Card hoverable size="small" onClick={onOpen} style={{ height: '100%' }}>
           <Flex vertical gap={10}>
-            <Flex align="center" gap={8}>
-              <span
-                aria-hidden
-                style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: 999,
-                  flex: 'none',
-                  background: project.color
-                }}
-              />
+            <Flex vertical gap={2}>
+              <Flex align="center" gap={8}>
+                <span
+                  aria-hidden
+                  style={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: 999,
+                    flex: 'none',
+                    background: project.color
+                  }}
+                />
+                <Typography.Text
+                  type="secondary"
+                  style={{
+                    fontFamily: token.fontFamilyCode,
+                    fontVariantNumeric: 'tabular-nums',
+                    fontSize: 12
+                  }}
+                >
+                  #{project.id}
+                </Typography.Text>
+                <span style={{ flex: 1 }} />
+                {showStatus && <ProjectStatusChip status={project.status} />}
+                <Dropdown menu={menu} trigger={['click']} placement="bottomRight">
+                  <Button
+                    size="small"
+                    type="text"
+                    aria-label={`Mais ações de ${project.name}`}
+                    icon={<Ellipsis {...icon} />}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </Dropdown>
+              </Flex>
               <Typography.Link
                 href={`#/project/${project.id}`}
                 ellipsis
@@ -46,20 +69,10 @@ export function ProjectCard({
                   e.stopPropagation()
                   onOpen()
                 }}
-                style={{ flex: 1, minWidth: 0, color: token.colorText, fontWeight: 600 }}
+                style={{ color: token.colorText, fontWeight: 600 }}
               >
                 {project.name}
               </Typography.Link>
-              {showStatus && <ProjectStatusChip status={project.status} />}
-              <Dropdown menu={menu} trigger={['click']} placement="bottomRight">
-                <Button
-                  size="small"
-                  type="text"
-                  aria-label={`Mais ações de ${project.name}`}
-                  icon={<Ellipsis {...icon} />}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </Dropdown>
             </Flex>
             {project.outcome && (
               <Flex gap={6} align="start">
