@@ -309,7 +309,7 @@ só porque roda de CDN; os nomes lucide de cada lugar estão nas tabelas acima e
 | Dashboard             | Agora `Gauge` · tarefas abertas `ListTodo` · No período `CalendarRange` · Exportar PDF `FileDown` · alternar gráfico e tabela `ChartColumn`/`Table2` · Tempo focado `Timer` · concluídas `CircleCheck` · sessões `Zap` · média por sessão `History` · para onde foi o tempo `FolderOpen` (área `TrendingUp`) · tarefas com mais tempo `ListOrdered` · categoria `Flag` · energia `Zap` · quando você foca `Clock` · constância `CalendarDays` · diferença `ArrowUp`/`ArrowDown`/`Minus` |
 | Aparência             | Seguir o sistema `Monitor` · Claro `Sun` · Escuro `Moon` · densidade `Rows4` (ir para compacta) / `Rows3` (ir para confortável) |
 | Nova tarefa           | Inbox `Inbox` · Limite de tempo `Timer` · Propriedade `Plus` · Link externo `Link` · as demais pílulas usam os ícones do detalhe |
-| Workflows e Times     | o mapa completo (lugar, item, ícone) está no protótipo `#wf-icones`. Nós: Início `Rocket` · Agente `Bot` · Membro `UserRound` · Instrução `MessageSquareText` · Condição `Split` (Sim `Check`, Não `X`, por IA `Sparkles`, regra `ListFilter`) · Pergunta `MessageCircleQuestion` (confirmar ou negar `SquareCheck`, texto `TextCursorInput`, prazo `Bell`, aviso do painel `BellRing`) · Fim `FlagTriangleRight` · laço `Repeat`. Execução: Aguardando você `MessageCircleQuestion` · pedido de permissão `ShieldQuestion` · Abrir no Feed `Bell`. Central: Workflows `Waypoints` · Agentes `Bot` · Skills `Puzzle` · Execuções `History` · Claude Code só leitura `Lock`. Times: líder `Crown` · Organograma `Network` · Entrada `ArrowDownToLine` · Fila `ListOrdered` · Configuração `Settings2` · Tarefas `ListTodo` · delega `Forward` · não delega `CircleSlash` · agente de apoio `BotMessageSquare` (recusado `BotOff`) · Modo iterativo `MessageCircleQuestion`. Tarefa: Rodar workflow `Play` · Enviar ao time `SendHorizontal` · selo do time `UsersRound` |
+| Workflows e Times     | o mapa completo (lugar, item, ícone) está no protótipo `#wf-icones`. Nós: Início `Rocket` · Agente `Bot` · Membro `UserRound` · Instrução `MessageSquareText` · Condição `Split` (Sim `Check`, Não `X`, por IA `Sparkles`, regra `ListFilter`) · Pergunta `MessageCircleQuestion` (confirmar ou negar `SquareCheck`, texto `TextCursorInput`, prazo `Bell`, aviso do painel `BellRing`) · Fim `FlagTriangleRight` · laço `Repeat`. Execução: Aguardando você `MessageCircleQuestion` · pedido de permissão `ShieldQuestion` · Abrir no Feed `Bell`. Central: Workflows `Waypoints` · Agentes `Bot` · Skills `Puzzle` · Execuções `History` · Claude Code só leitura `Lock`. Times: líder `Crown` · Organograma `Network` · Entrada `ArrowDownToLine` · Fila `ListOrdered` · Configuração `Settings2` · Tarefas `ListTodo` · delega `Forward` · não delega `CircleSlash` · agente de apoio `BotMessageSquare` (recusado `BotOff`) · Modo iterativo `MessageCircleQuestion`. Tarefa: Rodar workflow `Play` · Enviar ao time `SendHorizontal` · selo do time `UsersRound`. Pacotes: Exportar… e Salvar arquivo… `Download` · Importar `Upload` · Escolher arquivo… `FolderOpen` · pede permissões `ShieldAlert` · nomes repetidos `Copy` · agenda desligada `CalendarClock` · aviso ao exportar `TriangleAlert`, ao importar `Info` |
 | Arquivos e Git da task | Arquivos: novo arquivo `FilePlus` · nova pasta `FolderPlus` · atualizar `RefreshCw` · pasta `Folder`/`FolderOpen` · Markdown `FileText` · Mermaid `Workflow` · texto `FileCode` · binário `File` · mais `Ellipsis` · renomear `Pencil` · mostrar na pasta `FolderOpen` · excluir `Trash2` · salvar `Save` · voltar à lista `ArrowLeft` · diagrama `ArrowRight` entre colunas. Git: branch `GitBranch` · a enviar `ArrowUp` · a receber `ArrowDown` · Fetch `RefreshCw` · Pull `ArrowDown` · Push `ArrowUp` · Publish Branch `Upload` · Commit `Check` · Stage e Stage All `Plus` · Unstage e Unstage All `Minus` · Abrir terminal `SquareTerminal` · Escolher pasta `FolderOpen` · arquivo em conflito `TriangleAlert` (14px, `warning`) · aviso de lista cortada `TriangleAlert` · Tentar de novo `RotateCcw` |
 | Feed                  | sino `Bell` · origens: Workflow `Waypoints`, Time `UsersRound`, Prazo `CalendarClock`, Integrações `RefreshCw`, MCP `Cable`, Sistema `Monitor` · pergunta `MessageCircleQuestion` · permissão `ShieldQuestion` · estados: não lido `Mail`, lido `MailOpen`, respondida `CircleCheck`, expirada `Hourglass` · marcar como lido `MailOpen` / não lido `Mail` · marcar todas `CheckCheck` · apagar `Trash2` · configurar `Settings2` · Abrir o Feed `ArrowRight` · Confirmar `Check` · Negar `X` · Permitir `ShieldCheck` · Responder `Send` · grupo por dia `CalendarDays` · contexto `Link` |
 | Menção `@`            | tarefa: ícone do status (`Inbox`, `Hourglass`, `CircleArrowRight`, `CirclePlay`, `CircleCheck`, `Lightbulb`) na cor dele · página de caderno `FileText` · projeto `Folder` na cor do projeto · contexto: o emoji · Mais N resultados `Ellipsis` |
@@ -1562,6 +1562,45 @@ Concluída e Só marcada.
   fila andando = Executando, execução pausada = Aguardando, tudo concluído = Próximas, para revisar.
 - **StatusBar:** as execuções ativas (`Waypoints`, "N rodando · N pausada · N aguardando você · N na fila") levam à
   aba Execuções; o item Workflows da sidebar conta as pausadas e as que aguardam sua resposta.
+- **Exportar e importar pacotes** (mockup #1380, épico #1378; protótipo: `⋯` → Exportar… e o botão
+  Importar, ou os atalhos `#exportar-pacote` e `#importar-pacote`, com o estado no fim, como
+  `#importar-pacote-repetidos`): um time, workflow, agente ou skill vira um arquivo, com tudo o que
+  usa, e entra em outra Pamis depois de uma prévia.
+  **Onde:** Exportar… (`Download`) fica no `⋯` da lista e do cabeçalho dos quatro tipos, antes do
+  divisor do Excluir; o editor de workflow ganha o `⋯` depois de Rodar (os dois quebram de linha
+  juntos, e o rótulo de Salvar só aparece a partir de `xxl`) e o agente e a skill do Claude Code
+  ganham o `⋯` só com ele. Item do Claude Code ainda sem uso mostra Exportar… desligado, com a dica
+  "Ponha em uso num time ou workflow antes de exportar."; com o aviso "mudou fora desta tela" aberto,
+  também, com "Resolva antes o aviso de mudança fora desta tela.". Importar (`Upload`) é botão padrão
+  à esquerda do primário de Times, Workflows e das duas abas de Agentes e Skills (só ícone, com dica,
+  abaixo de `sm`; no catálogo, abaixo de `lg`), e aparece no vazio de Times e Workflows. Os três
+  abrem o mesmo modal e aceitam qualquer tipo.
+  **Os dois modais:** `Modal` de 600px (exportar) e 640px (importar), a 48px do topo. Título, rodapé e
+  botões ficam parados; só o miolo rola, com uma linha `border` acima do rodapé enquanto há mais
+  abaixo. O miolo abre com o item (ícone, nome inteiro, tipo e descrição) e a contagem do que vem
+  junto, porque a lista pode estar fora da vista. Decisão e risco vêm antes da lista. A lista é por
+  tipo (`SectionHeader` com contagem), uma linha por item com nome e descrição em reticências; abaixo
+  de 600px a descrição desce. Um só bloco colorido por modal, fora o erro. A tela não fala de JSON,
+  referência nem token.
+  **Exportar:** `Alert` de aviso "Revise o texto antes de publicar", sempre presente, e os avisos do
+  pacote agrupados por mensagem, com os nomes embaixo (copiado do Claude Code, texto de plugin de
+  terceiros, disparo retirado); na lista, o item com aviso leva `TriangleAlert` com a mensagem na
+  dica. O primário é "Salvar arquivo…"; salvo, o modal fecha e a `message` diz o caminho.
+  **Importar:** enquanto o arquivo não vem, o modal mostra "Escolha o arquivo do pacote. A prévia
+  aparece aqui." com `Skeleton`; cancelar a escolha fecha. A prévia tem, nesta ordem: permissões,
+  nomes repetidos, avisos (a agenda que entra desligada é o primeiro) e o que entra. **Permissões**
+  só aparecem se o pacote pede: `Alert` `ShieldAlert` com quem pede acesso total e o que isso faz,
+  as ferramentas em mono por item (recolhidas a partir de quatro itens) e **um** `Checkbox`, "Manter
+  estas permissões", desmarcado, com a frase de apoio que muda com ele. Marcado, o primário vira
+  "Importar com permissões". Item trocado para "Usar o que já existe" sai desse bloco. **Nomes que
+  você já tem:** uma linha por agente ou skill repetido, com "igual ao seu" ou "diferente do seu" e o
+  `Segmented` Usar o que já existe / Criar outro (igual começa em usar, diferente em criar); o que
+  está ali não repete na lista de baixo.
+  **Importando:** primário em `loading`, tudo desligado e o modal não fecha. **Erro:** `Alert` de
+  erro com o que houve e o que fazer; o que dá para repetir na hora (falha ao salvar ou ao gravar)
+  mantém a prévia e as escolhas, o resto troca o miolo pelo erro com "Escolher arquivo…" ou "Tentar de
+  novo". **Sucesso:** abre o item importado, com a `message` "Time Squad Full-stack importado, com 2
+  workflows, 8 agentes e 15 skills. 1 item seu foi reaproveitado.".
 - **Texto nunca vaza:** nome de workflow, agente, skill, time, membro, cargo e título de nó cortam
   com reticências e mostram o texto inteiro no tooltip, em card, chip, célula, nó e item de paleta
   (onde o `title` do protótipo é a dica de arrastar, o código mostra o nome inteiro). O protótipo
