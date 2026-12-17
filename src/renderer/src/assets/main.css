@@ -2965,7 +2965,7 @@ button.ct-teamchip:focus-visible {
 }
 
 .ct-gitpane-list {
-  width: 280px;
+  width: var(--ct-files-tree-width, 280px);
   flex: none;
   min-height: 0;
   display: flex;
@@ -2978,6 +2978,31 @@ button.ct-teamchip:focus-visible {
   flex: 1;
   min-width: 0;
   border-right: 0;
+}
+
+.ct-gitpane-list:has(+ .ct-files-divider) {
+  border-right: 0;
+}
+
+.ct-files-divider {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  background: var(--ant-color-border-secondary);
+  transition: background 0.15s;
+}
+
+.ct-files-divider:hover,
+.ct-files-divider:active {
+  background: var(--ant-color-primary);
+}
+
+.ct-files-divider:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 0;
 }
 
 .ct-gitpane-main {
