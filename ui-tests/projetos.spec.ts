@@ -352,6 +352,7 @@ test('card: #id acima do nome, que corta com reticências sem vazar, também em 
   }
 
   await check()
+  await expect(name).toHaveAttribute('title', LONG_NAME)
   await tab('Todos').click()
   await expect(card.getByText('Ativo', { exact: true })).toBeVisible()
   await check()

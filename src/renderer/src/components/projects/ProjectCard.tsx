@@ -64,6 +64,7 @@ export function ProjectCard({
               <Typography.Link
                 href={`#/project/${project.id}`}
                 ellipsis
+                title={project.name}
                 onClick={(e) => {
                   e.preventDefault()
                   e.stopPropagation()

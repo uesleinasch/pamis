@@ -3564,7 +3564,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
               ${status === 'all' ? html`<${ProjectStatusChip} status=${p.status} mode=${mode} />` : null}
               <${Dropdown} menu=${menuFor(p)} trigger=${['click']}><${Button} size="small" type="text" aria-label="Mais ações" icon=${html`<${I.EllipsisOutlined} />`} onClick=${e => e.stopPropagation()} /><//>
             <//>
-            <${Text} strong ellipsis>${p.name}<//>
+            <${Text} strong ellipsis title=${p.name}>${p.name}<//>
           <//>
           <${Flex} gap=${6} align="start"><${I.AimOutlined} style=${{ color: 'var(--ct-text-3)', marginTop: 4 }} /><${Text} type="secondary" style=${{ fontSize: 13 }}>${p.outcome}<//><//>
           ${progress(p, 120)}
