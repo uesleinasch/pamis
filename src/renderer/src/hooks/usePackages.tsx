@@ -96,7 +96,7 @@ export function usePackages(): UsePackages {
     const saved = await save()
     if (mine !== turn.current.export) return
     if (saved) await startExport(target)
-    else message.warning('As suas mudanças ainda não foram salvas. Salve antes de exportar.')
+    else message.warning('Não exportei: há mudança sem salvar nesta tela. Confira e tente de novo.')
   }
 
   const closeExport = (): void => {

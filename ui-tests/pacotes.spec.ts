@@ -260,7 +260,9 @@ test.describe('exportar', () => {
       await headMenu().click()
       await page.getByRole('menuitem', { name: 'Exportar…' }).click()
       await expect(
-        page.getByText('As suas mudanças ainda não foram salvas. Salve antes de exportar.').last()
+        page
+          .getByText('Não exportei: há mudança sem salvar nesta tela. Confira e tente de novo.')
+          .last()
       ).toBeVisible()
       await expect(page.getByRole('dialog')).toHaveCount(0)
 
@@ -270,6 +272,25 @@ test.describe('exportar', () => {
       await dialog.getByRole('button', { name: 'Cancelar' }).click()
       await expect(dialog).toBeHidden()
     }
+  })
+
+  test('UI-PAC-09 time sem nome não grava, então não exporta', async () => {
+    const { page } = pamis
+    await pamis.goto(`/teams/${team}`, 'Time')
+    const name = page.getByRole('textbox', { name: 'Nome do time' })
+    await name.fill('')
+    await headMenu().click()
+    await page.getByRole('menuitem', { name: 'Exportar…' }).click()
+    await expect(
+      page
+        .getByText('Não exportei: há mudança sem salvar nesta tela. Confira e tente de novo.')
+        .last()
+    ).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await name.fill('Squad com nome')
+    expect((await saveAs(await exportFrom(headMenu()), 'com-nome')).teams[0].name).toBe(
+      'Squad com nome'
+    )
   })
 
   test('UI-PAC-04 corpo da skill que não gravou também segura a exportação', async () => {
@@ -283,7 +304,9 @@ test.describe('exportar', () => {
     await headMenu().click()
     await page.getByRole('menuitem', { name: 'Exportar…' }).click()
     await expect(
-      page.getByText('As suas mudanças ainda não foram salvas. Salve antes de exportar.').last()
+      page
+        .getByText('Não exportei: há mudança sem salvar nesta tela. Confira e tente de novo.')
+        .last()
     ).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
