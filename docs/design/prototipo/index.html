@@ -3503,9 +3503,10 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const isStalled = p => p.status === 'active' && dayjs(TODAY).diff(dayjs(p.updated), 'day') > 7;
     const stalledCount = projects.filter(isStalled).length;
     const needle = q.trim().toLowerCase();
+    const searchedId = Number((/^#?(\d+)$/.exec(needle) || [])[1]);
     const rows = projects
       .filter(p => status === 'all' || p.status === status)
-      .filter(p => !needle || [p.name, p.outcome, p.description, p.area].join(' ').toLowerCase().includes(needle))
+      .filter(p => !needle || p.id === searchedId || [p.name, p.outcome, p.description, p.area].join(' ').toLowerCase().includes(needle))
       .filter(p => !onlyNoNext || noNext(p))
       .filter(p => !onlyStalled || isStalled(p))
       .filter(p => !goalFilter || p.goal === goalFilter)
@@ -3523,12 +3524,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         { key: 'area', icon: createElement(I.RiseOutlined), label: 'Área de foco', children: AREAS.map(a => ({ key: 'area:' + a, label: (p.area === a ? '✓ ' : '') + a })).concat([{ key: 'area:', label: (!p.area ? '✓ ' : '') + 'Sem área' }]) },
         { key: 'goal', icon: createElement(I.TrophyOutlined), label: 'Meta', children: goalMenuGroups(p.goal, 'goal:').concat([{ key: 'goal:', label: (!p.goal ? '✓ ' : '') + 'Sem meta' }]) },
         { type: 'divider' },
+        { key: 'copy', icon: createElement(I.CopyOutlined), label: 'Copiar #' + p.id },
         { key: 'delete', icon: createElement(I.DeleteOutlined), label: 'Excluir…', danger: true }
       ],
       onClick: ({ key, domEvent }) => {
         if (domEvent) domEvent.stopPropagation();
         const [kind, val] = key.split(':');
         if (kind === 'open') openProject(p.id);
+        if (kind === 'copy') { try { navigator.clipboard.writeText(String(p.id)).catch(() => {}); } catch (e) {} message.success('#' + p.id + ' copiado'); }
         if (kind === 'status') { update(p.id, { status: val }); message.success(p.name + ': ' + PROJECT_STATUS[val].label); }
         if (kind === 'area') { update(p.id, { area: val || null }); message.success(val ? 'Área: ' + val : 'Sem área'); }
         if (kind === 'goal') { update(p.id, { goal: val ? Number(val) : null }); message.success(val ? 'Meta: ' + goalById(Number(val)).name : 'Sem meta'); }
@@ -3553,11 +3556,15 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const card = p => html`<${Dropdown} key=${p.id} menu=${menuFor(p)} trigger=${['contextMenu']}>
       <div><${Card} hoverable size="small" onClick=${() => openProject(p.id)} style=${{ height: '100%' }}>
         <${Flex} vertical gap=${10}>
-          <${Flex} align="center" gap=${8}>
-            <span className="ct-dot" style=${{ background: p.color, width: 10, height: 10 }}></span>
-            <${Text} strong style=${{ flex: 1, minWidth: 0 }} ellipsis>${p.name}<//>
-            ${status === 'all' ? html`<${ProjectStatusChip} status=${p.status} mode=${mode} />` : null}
-            <${Dropdown} menu=${menuFor(p)} trigger=${['click']}><${Button} size="small" type="text" aria-label="Mais ações" icon=${html`<${I.EllipsisOutlined} />`} onClick=${e => e.stopPropagation()} /><//>
+          <${Flex} vertical gap=${2}>
+            <${Flex} align="center" gap=${8}>
+              <span className="ct-dot" style=${{ background: p.color, width: 10, height: 10 }}></span>
+              <${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>#${p.id}<//>
+              <span style=${{ flex: 1 }}></span>
+              ${status === 'all' ? html`<${ProjectStatusChip} status=${p.status} mode=${mode} />` : null}
+              <${Dropdown} menu=${menuFor(p)} trigger=${['click']}><${Button} size="small" type="text" aria-label="Mais ações" icon=${html`<${I.EllipsisOutlined} />`} onClick=${e => e.stopPropagation()} /><//>
+            <//>
+            <${Text} strong ellipsis title=${p.name}>${p.name}<//>
           <//>
           <${Flex} gap=${6} align="start"><${I.AimOutlined} style=${{ color: 'var(--ct-text-3)', marginTop: 4 }} /><${Text} type="secondary" style=${{ fontSize: 13 }}>${p.outcome}<//><//>
           ${progress(p, 120)}
@@ -3572,6 +3579,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     <//>`;
 
     const cols = [
+      { title: 'ID', key: 'id', width: 72, render: (_, p) => html`<${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>#${p.id}<//>` },
       { title: 'Projeto', key: 'name', render: (_, p) => html`<${Flex} align="center" gap=${8} style=${{ minWidth: 0 }}>
           <span className="ct-dot" style=${{ background: p.color }}></span>
           <a onClick=${() => openProject(p.id)} style=${{ color: 'var(--ct-text)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>${p.name}</a>
@@ -3772,12 +3780,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
     const moreMenu = {
       items: [
+        { key: 'copy-id', icon: createElement(I.CopyOutlined), label: 'Copiar #' + p.id },
         { key: 'copy', icon: createElement(I.CopyOutlined), label: 'Copiar nome' },
         { key: 'archive', icon: createElement(I.ContainerOutlined), label: p.status === 'archived' ? 'Reativar' : 'Arquivar' },
         { type: 'divider' },
         { key: 'delete', icon: createElement(I.DeleteOutlined), label: 'Excluir projeto…', danger: true }
       ],
       onClick: ({ key }) => {
+        if (key === 'copy-id') { try { navigator.clipboard.writeText(String(p.id)).catch(() => {}); } catch (e) {} message.success('#' + p.id + ' copiado'); }
         if (key === 'copy') { try { navigator.clipboard.writeText(p.name).catch(() => {}); } catch (e) {} message.success('Nome copiado'); }
         if (key === 'archive') { set({ status: p.status === 'archived' ? 'active' : 'archived' }); message.success(p.status === 'archived' ? 'Projeto reativado' : 'Projeto arquivado'); }
         if (key === 'delete') modal.confirm({ title: 'Excluir o projeto ' + p.name + '?', content: `As ${st.total} tarefas dele não são apagadas: ficam sem projeto.`, okText: 'Excluir', okButtonProps: { danger: true }, cancelText: 'Cancelar', onOk: () => go('projetos') });
@@ -3827,6 +3837,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${Flex} align="center" gap=${8} wrap="wrap">
             <${Select} size="small" variant="filled" value=${p.status} onChange=${v => { set({ status: v }); message.success('Status do projeto alterado'); }} style=${{ width: 150 }} aria-label="Status do projeto" popupMatchSelectWidth=${false}
               options=${Object.entries(PROJECT_STATUS).map(([k, v]) => ({ value: k, label: html`<${Space} size=${6}>${createElement(I[v.icon], { style: { color: v[mode][0] } })}${v.label}<//>` }))} />
+            <${Tooltip} title="Copiar número"><${Tag} bordered=${false} className="ct-mono" style=${{ cursor: 'pointer', margin: 0 }} onClick=${() => moreMenu.onClick({ key: 'copy-id' })}>#${p.id}<//><//>
           <//>
           <${Flex} align="center" gap=${10} style=${{ marginTop: 4 }}>
             <span className="ct-dot" style=${{ background: p.color, width: 14, height: 14 }}></span>

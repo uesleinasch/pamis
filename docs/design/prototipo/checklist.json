@@ -1345,6 +1345,28 @@
       "validado": "2026-12-15"
     },
     {
+      "id": "F5.31",
+      "fase": "F5",
+      "titulo": "Projeto mostra o número como a tarefa: #id no card, coluna ID, Tag que copia no detalhe, Copiar #id nos menus, busca e Ctrl+K por número · #1371",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/projects/{ProjectCard,ProjectTable,ProjectHeader,useProjectMenu}.tsx",
+          "src/renderer/src/components/projects/projectList.ts",
+          "src/renderer/src/components/shell/CommandPalette.tsx"
+        ],
+        "padroes": [
+          "#\\{project\\.id\\}\\s*</Typography\\.Text>",
+          "title: 'ID'",
+          "Copiar número",
+          "key: 'copy', icon: <Copy \\{\\.\\.\\.ICON\\} />, label: `Copiar #\\$\\{project\\.id\\}`",
+          "key: 'copy-id'",
+          "p\\.id === id",
+          "project\\.id === id"
+        ]
+      }
+    },
+    {
       "id": "F5.24",
       "fase": "F5",
       "titulo": "Metas com destino conferidas (Horizontes, lista e detalhe do projeto)",
