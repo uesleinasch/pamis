@@ -439,11 +439,7 @@ export type JiraField = JiraFieldView & {
   required: boolean
 }
 
-export type JiraFieldInput =
-  | string
-  | number
-  | string[]
-  | null
+export type JiraFieldInput = string | number | string[] | null
 
 export interface JiraIssueFields {
   key: string
