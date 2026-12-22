@@ -153,8 +153,8 @@ Prompt commands: `RODAR_WORKFLOW <id> <input>` (`run_workflow`), `PERGUNTAR conf
 token), `DORMIR` (sleeps 60 s); otherwise it echoes `ECO: <prompt>`. Everything is driven through
 the MCP (`write_workflow`, `manage_*`, `run_workflow`, `workflow_runs`, `feed answer`). The harness
 closes the app with `SIGTERM` (graceful `before-quit`) or `SIGKILL`, and edits the stopped app's
-database with `sql()`, which runs the repo's `better-sqlite3` under `ELECTRON_RUN_AS_NODE` (it is
-built for Electron's ABI): that is how the deadline case expires `expires_at` without waiting. The CI
+database with `sql()`, which runs the repo's `better-sqlite3` under `ELECTRON_RUN_AS_NODE`:
+that is how the deadline case expires `expires_at` without waiting. The CI
 runs it under `xvfb-run` (job `e2e` in `ci.yml`).
 `e2e/sandbox-electron.test.ts` is the exception that skips the harness: it runs the vitest suite of
 `src/main/mcp/codeMode/` (the QuickJS wasm sandbox of the future code mode) under the repo's

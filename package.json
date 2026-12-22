@@ -63,7 +63,7 @@
     "@xterm/xterm": "^6.0.0",
     "@xyflow/react": "^13.0.3",
     "antd": "^6.7.1",
-    "better-sqlite3": "^12.5.0",
+    "better-sqlite3": "^13.2.0",
     "dayjs": "^1.11.23",
     "electron-updater": "^6.3.9",
     "lucide-react": "^0.555.0",
