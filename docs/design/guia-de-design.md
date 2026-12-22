@@ -528,10 +528,10 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
   | ------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
   | Nunca enviado | `CloudUpload`                  | "Enviar ao Google Drive, na pasta Pamis"; clique envia                                                                                                  |
   | Enviando      | `loading`                      | "Enviando ao Google Drive…", também enquanto a permissão é pedida no navegador; o `loading` impede um segundo envio                                              |
-  | Vinculado     | `CloudCheck`                   | "No Google Drive em <caminho>. Atualiza a cada salvamento." (task); clique abre o menu Abrir no Google Drive · Enviar agora · Parar de atualizar (só task) |
+  | Vinculado     | `CloudCheck`                   | "No Google Drive em <caminho>. Atualiza a cada salvamento." (na página, só a primeira frase); clique abre o menu Abrir no Google Drive · Enviar agora · Parar de atualizar (só task) |
   | Falha         | `CloudAlert` em `colorWarning` | "Não foi possível enviar ao Google Drive: <motivo>. Clique para tentar de novo."                                                                            |
 
-  Task vinculada reenvia a cada salvamento das notas ou do desenho, como o arquivo local; página e
+  Task vinculada reenvia a cada mudança da task, das notas ou do desenho, como o arquivo local; página e
   caderno enviam quando clicados e atualizam os mesmos arquivos. Parar de atualizar não apaga o que
   já está no Drive. Sucesso vira `message` com "Abrir no Drive"; caderno mostra "Enviando o
   caderno ao Google Drive…" e depois "N páginas enviadas para Pamis/Cadernos/<caderno>".

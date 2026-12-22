@@ -88,6 +88,7 @@ export function DriveButton({ target, what, beforeSend }: DriveButtonProps): Rea
       })
     } catch (error) {
       message.error(errorMessage(error))
+      setStatus(await window.api.driveStatus({ kind, id }).catch(() => null))
     }
   }
 

@@ -43,7 +43,7 @@ const APP_SCOPE = 'app'
 const AUTO_PUSH_DELAY_MS = 3000
 const NOT_ALLOWED_MESSAGE =
   'O Google Drive não foi permitido. Marque a permissão no Google para usar.'
-const NOT_ALLOWED_AUTO_MESSAGE = 'O Google Drive não está permitido. Clique para permitir e enviar.'
+const NOT_ALLOWED_AUTO_MESSAGE = 'O Google Drive não está permitido.'
 
 const MIME_BY_EXT: Record<string, string> = {
   '.md': 'text/markdown',

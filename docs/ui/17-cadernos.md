@@ -153,7 +153,7 @@ Limitações:
   ("Enviando o caderno ao Google Drive…" e depois "N páginas enviadas para …" com "Abrir no
   Drive"). Os dois usam a mesma árvore do export do caderno, em `Pamis/Cadernos/<caderno>/`,
   com o `assets/` comum, e atualizam os mesmos arquivos. Só o caderno inteiro manda para a lixeira
-  do Drive o que saiu do caderno. Página não fica vinculada: envia quando clicada.
+  do Drive o que saiu do caderno. Página não atualiza sozinha: envia quando clicada.
 
 ## MCP
 

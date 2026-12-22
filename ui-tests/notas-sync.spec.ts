@@ -87,3 +87,22 @@ test('[APP-01] página de caderno aberta mostra o que o agente gravou', async ()
   })
   await expect(pamis.page.getByText('O dono sai de escopo e o valor é liberado.')).toBeVisible()
 })
+
+test('envio ao Google Drive que falha antes de sair deixa tentar de novo', async () => {
+  const id = await createTask(pamis, 'Montar proposta')
+  await pamis.goto(`/task/${id}`, 'Tarefa')
+  await pamis.failIpc('gcal:getStatus', 'sem resposta do Google')
+  try {
+    const button = pamis.page.getByRole('button', { name: 'Enviar ao Google Drive' })
+    await button.click()
+    await expect(pamis.page.getByText('sem resposta do Google')).toHaveCount(1)
+    await button.hover()
+    await expect(
+      pamis.page.getByRole('tooltip', { name: 'Enviar ao Google Drive, na pasta Pamis' })
+    ).toBeVisible()
+    await button.click()
+    await expect(pamis.page.getByText('sem resposta do Google')).toHaveCount(2)
+  } finally {
+    await pamis.restoreIpc('gcal:getStatus')
+  }
+})
