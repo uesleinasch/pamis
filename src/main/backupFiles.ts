@@ -124,10 +124,12 @@ export async function swapInSnapshot(
         await fs.promises.rename(path.join(safety, item), path.join(dataDir, item))
       }
       await fs.promises.rmdir(safety).catch(() => undefined)
-    } catch {
-      throw new Error(`${reason}\n\nOs dados anteriores ficaram em ${safety}.`)
+    } catch (undoError) {
+      throw new Error(`${reason}\n\nOs dados anteriores ficaram em ${safety}.`, {
+        cause: undoError
+      })
     }
-    throw new Error(`${reason}\n\nOs dados anteriores foram mantidos.`)
+    throw new Error(`${reason}\n\nOs dados anteriores foram mantidos.`, { cause: error })
   }
 
   try {

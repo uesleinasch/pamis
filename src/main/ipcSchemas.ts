@@ -9,7 +9,7 @@ const day = z.string().max(40)
 const flag = z.boolean()
 const seconds = z.number().finite().nonnegative()
 const none = z.tuple([])
-const opt = <T extends z.ZodType>(schema: T) => schema.nullish()
+const opt = <T extends z.ZodType>(schema: T): z.ZodOptional<z.ZodNullable<T>> => schema.nullish()
 const loose = z.looseObject
 const any = z.unknown().optional()
 

@@ -374,7 +374,9 @@ export function e2eApp(options: E2eOptions = {}): {
           ms
         )
       } catch (error) {
-        throw new Error(`${(error as Error).message} Última: ${JSON.stringify(last)}`)
+        throw new Error(`${(error as Error).message} Última: ${JSON.stringify(last)}`, {
+          cause: error
+        })
       }
     },
     question: (runId) =>
