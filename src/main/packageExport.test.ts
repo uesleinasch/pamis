@@ -306,6 +306,27 @@ describe('exportar um workflow', () => {
     })
   })
 
+  it('ferramenta liberada em workflow ou agente vira aviso; só a de "Sempre permitir", não', () => {
+    const agent = createAgent(db, { name: 'Dev', allowed_tools: ['Bash(ls /home/ana)'] }).id
+    const plain = createAgent(db, { name: 'QA' }).id
+    const origin = { run_id: 7, feed_item_id: 9, at: '2026-12-01' }
+    const workflow = (allowed_tools: { rule: string; origin?: typeof origin }[]): number =>
+      createWorkflow(db, {
+        name: 'Demanda',
+        allowed_tools,
+        graph: graphOf({ agent_id: agent }, { agent_id: plain })
+      }).id
+    const message =
+      'Leva ferramentas liberadas. Confira se alguma tem comando ou caminho do seu computador.'
+    expect(built('workflow', workflow([{ rule: 'Read' }])).preview.notices).toEqual([
+      { ref: 'workflow-1', message },
+      { ref: 'agent-1', message }
+    ])
+    expect(built('workflow', workflow([{ rule: 'Read', origin }])).preview.notices).toEqual([
+      { ref: 'agent-1', message }
+    ])
+  })
+
   it('nó que aponta para item apagado sai sem a referência, com um aviso por workflow', () => {
     const team = createTeam(db, { name: 'Squad' }).id
     const skill = createSkill(db, { name: 'viva' }).id
@@ -380,7 +401,8 @@ describe('exportar um time', () => {
     expect(content.workflows[0].team).toBe('team-1')
     expect(preview.items.find((i) => i.name === 'Squad QA')?.description).toBe('1 membro')
     expect(messages(preview.notices)).toEqual([
-      'O time Squad QA não leva os disparos destes workflows, que ficaram fora do pacote: Auditoria interna.'
+      'O time Squad QA não leva os disparos destes workflows, que ficaram fora do pacote: Auditoria interna.',
+      'Leva ferramentas liberadas. Confira se alguma tem comando ou caminho do seu computador.'
     ])
   })
 
@@ -503,6 +525,11 @@ describe('agente e skill do Claude Code', () => {
         ref: 'agent-1',
         message:
           'Copiado do Claude Code. Quem importar recebe um agente da Pamis, sem o limite de ferramentas do original.'
+      },
+      {
+        ref: 'agent-1',
+        message:
+          'Leva ferramentas liberadas. Confira se alguma tem comando ou caminho do seu computador.'
       }
     ])
     expect([...keysOf(content)]).not.toContain('source')

@@ -57,10 +57,13 @@ interface ClaudeCopy {
   notices: string[]
 }
 
+const TOOLS_NOTICE =
+  'Leva ferramentas liberadas. Confira se alguma tem comando ou caminho do seu computador.'
 const LOST_LINK =
   'Um passo usa agente, membro ou skill que não existe mais. Ele vai sem essa ligação.'
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+export const plural = (n: number, one: string, many: string): string =>
+  `${n} ${n === 1 ? one : many}`
 
 const byId = <T extends { id: number }>(items: T[]): Map<number, T> =>
   new Map(items.map((i) => [i.id, i]))
@@ -401,6 +404,9 @@ export function buildPackage(
     workflows: mapRefs(refs.workflow, toWorkflow),
     agents: mapRefs(refs.agent, toAgent),
     skills: mapRefs(refs.skill, toSkill)
+  }
+  for (const { ref, allowed_tools } of [...content.workflows, ...content.agents]) {
+    if (allowed_tools.length > 0) notices.push({ ref, message: TOOLS_NOTICE })
   }
   const items = packageItems(content)
   const root = items.find((i) => i.ref === content.root)!
