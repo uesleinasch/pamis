@@ -9,10 +9,10 @@ fi
 
 # Upgrades also run this script; only drop the AppArmor profile when the package really goes away.
 if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
-    if [ -f '/etc/apparmor.d/${executable}' ]; then
+    if [ -f '/etc/apparmor.d/pamis' ]; then
         if hash apparmor_parser 2>/dev/null; then
-            apparmor_parser --remove '/etc/apparmor.d/${executable}' 2>/dev/null || true
+            apparmor_parser --remove '/etc/apparmor.d/pamis' 2>/dev/null || true
         fi
-        rm -f '/etc/apparmor.d/${executable}'
+        rm -f '/etc/apparmor.d/pamis'
     fi
 fi

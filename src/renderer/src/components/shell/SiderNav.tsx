@@ -1,7 +1,9 @@
 import { Badge, Flex, Menu, theme, type MenuProps } from 'antd'
 import {
   Archive,
+  Bell,
   BarChart3,
+  Bot,
   Calendar,
   CalendarDays,
   ClipboardCheck,
@@ -14,13 +16,14 @@ import {
   Settings,
   SquareTerminal,
   Tags,
+  UsersRound,
+  Waypoints,
   type LucideIcon
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTerminalStore } from '@renderer/stores/terminalStore'
 import { TERMINAL_SHORTCUT_LABEL } from '@renderer/components/terminal/terminalKeys'
-import { PALETTE } from '@renderer/theme/tokens'
-import { useThemeSettings } from '@renderer/theme/themeSettings'
+import { PamisLogo } from './PamisLogo'
 import { NAV_FOOTER, NAV_GROUPS, navKeyFor, type NavKey, type NavRoute } from './navigation'
 import { useNavCounts, type NavCounts } from './useNavCounts'
 
@@ -34,6 +37,10 @@ const ICONS: Record<NavKey, LucideIcon> = {
   labels: Tags,
   notebooks: NotebookTabs,
   dashboard: BarChart3,
+  teams: UsersRound,
+  workflows: Waypoints,
+  catalog: Bot,
+  feed: Bell,
   archived: Archive,
   settings: Settings
 }
@@ -50,6 +57,16 @@ interface Indicator {
   dot?: boolean
   hint: string
   neutral?: boolean
+  warning?: boolean
+}
+
+function workflowsHint(paused: number, waiting: number): string {
+  const p = paused === 1 ? '1 execução pausada' : `${paused} execuções pausadas`
+  const w = `${waiting} aguardando sua resposta`
+  if (!waiting) return `${p} esperando você`
+  if (!paused)
+    return `${waiting === 1 ? '1 execução' : `${waiting} execuções`} aguardando sua resposta`
+  return `${p} e ${w}`
 }
 
 function indicatorFor(key: NavKey, counts: NavCounts): Indicator | null {
@@ -60,6 +77,18 @@ function indicatorFor(key: NavKey, counts: NavCounts): Indicator | null {
   if (key === 'projects' && counts.activeProjects > 0)
     return { count: counts.activeProjects, hint: `${counts.activeProjects} projetos ativos` }
   if (key === 'review' && counts.reviewOverdue) return { dot: true, hint: 'Revisão atrasada' }
+  if (key === 'teams' && counts.teamQueue) return counts.teamQueue
+  if (key === 'workflows' && counts.pausedRuns + counts.waitingRuns > 0)
+    return {
+      count: counts.pausedRuns + counts.waitingRuns,
+      hint: workflowsHint(counts.pausedRuns, counts.waitingRuns)
+    }
+  if (key === 'feed' && counts.feedPending > 0)
+    return {
+      count: counts.feedPending,
+      hint: `${counts.feedPending} ${counts.feedPending === 1 ? 'precisa' : 'precisam'} de você`,
+      warning: true
+    }
   return null
 }
 
@@ -81,7 +110,13 @@ function NavLabel({
         <Badge
           count={indicator.count}
           size="small"
-          color={indicator.neutral ? token.colorTextTertiary : token.colorPrimary}
+          color={
+            indicator.neutral
+              ? token.colorTextTertiary
+              : indicator.warning
+                ? token.colorWarning
+                : token.colorPrimary
+          }
           aria-label={indicator.hint}
         />
       )}
@@ -89,9 +124,15 @@ function NavLabel({
   )
 }
 
-function routeItem(item: NavRoute, counts: NavCounts): NonNullable<MenuProps['items']>[number] {
+function routeItem(
+  item: NavRoute,
+  counts: NavCounts,
+  selected: NavKey | null
+): NonNullable<MenuProps['items']>[number] {
   const indicator = indicatorFor(item.key, counts)
+  const current = item.key === selected ? { 'aria-current': 'page' } : {}
   return {
+    ...current,
     key: item.key,
     icon: icon(ICONS[item.key]),
     title: indicator ? `${item.label} · ${indicator.hint}` : item.label,
@@ -113,7 +154,6 @@ export function SiderNav({
   const location = useLocation()
   const navigate = useNavigate()
   const { token } = theme.useToken()
-  const { mode } = useThemeSettings()
   const counts = useNavCounts(location.pathname)
   const terminalCount = useTerminalStore((s) => s.sessions.length)
   const toggleTerminals = useTerminalStore((s) => s.toggle)
@@ -138,7 +178,7 @@ export function SiderNav({
     type: 'group',
     key: group.label,
     label: collapsed ? null : group.label,
-    children: group.items.map((item) => routeItem(item, counts))
+    children: group.items.map((item) => routeItem(item, counts, selected))
   }))
 
   const terminalsHint =
@@ -146,22 +186,27 @@ export function SiderNav({
       ? `${terminalCount} ${terminalCount === 1 ? 'terminal aberto' : 'terminais abertos'} · ${TERMINAL_SHORTCUT_LABEL}`
       : 'Nenhum terminal aberto: abra pela tarefa'
 
+  const terminalsItem: NonNullable<MenuProps['items']>[number] = {
+    key: TERMINALS_KEY,
+    icon: icon(SquareTerminal),
+    disabled: terminalCount === 0,
+    title: `Terminais · ${terminalsHint}`,
+    label: (
+      <NavLabel
+        label="Terminais"
+        indicator={
+          terminalCount > 0 ? { count: terminalCount, hint: terminalsHint, neutral: true } : null
+        }
+      />
+    )
+  }
+
   const footerItems: MenuProps['items'] = [
-    {
-      key: TERMINALS_KEY,
-      icon: icon(SquareTerminal),
-      disabled: terminalCount === 0,
-      title: `Terminais · ${terminalsHint}`,
-      label: (
-        <NavLabel
-          label="Terminais"
-          indicator={
-            terminalCount > 0 ? { count: terminalCount, hint: terminalsHint, neutral: true } : null
-          }
-        />
-      )
-    },
-    ...NAV_FOOTER.map((item) => routeItem(item, counts)),
+    ...NAV_FOOTER.flatMap((item) =>
+      item.key === 'archived'
+        ? [terminalsItem, routeItem(item, counts, selected)]
+        : [routeItem(item, counts, selected)]
+    ),
     ...(onToggleCollapsed
       ? [
           {
@@ -187,12 +232,7 @@ export function SiderNav({
           borderBottom: `1px solid ${token.colorBorderSecondary}`
         }}
       >
-        <span
-          className="font-brand select-none"
-          style={{ fontSize: 22, lineHeight: 1, color: PALETTE[mode].brand }}
-        >
-          {collapsed ? 'C' : 'CrafyTask'}
-        </span>
+        <PamisLogo mini={collapsed} />
       </Flex>
       <nav aria-label="Navegação principal" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <Menu

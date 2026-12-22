@@ -48,6 +48,9 @@ const AUTO_IMPORT_OPTIONS = [
 
 const DEFAULT_PROJECT_ROW = '__default__'
 
+const IMPORT_SCOPE =
+  'Issues atribuídas a você nos boards marcados (abertas, ou concluídas e atualizadas nos últimos 30 dias) e as das consultas JQL.'
+
 interface BoardGroup {
   key: string | null
   name: string
@@ -80,6 +83,7 @@ export function JiraSection({
   const [site, setSite] = useState(status.site)
   const [email, setEmail] = useState(status.email)
   const [apiToken, setApiToken] = useState('')
+  const [jql, setJql] = useState(status.jqlQueries.join('\n'))
   const [busy, setBusy] = useState<'save' | 'boards' | 'import' | 'disconnect' | null>(null)
   const [projects, setProjects] = useState<Project[]>([])
   const mono = { fontFamily: token.fontFamilyCode }
@@ -98,6 +102,14 @@ export function JiraSection({
     } catch (error) {
       message.error(errorMessage(error))
     }
+  }
+
+  function saveJql(): void {
+    const queries = jql
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+    if (queries.join('\n') !== status.jqlQueries.join('\n')) void save({ jqlQueries: queries })
   }
 
   async function handleSave(): Promise<void> {
@@ -130,13 +142,19 @@ export function JiraSection({
 
   async function handleImport(): Promise<void> {
     setBusy('import')
-    const result = await window.api.jiraImportNow().catch(() => null)
-    setBusy(null)
-    if (result) {
-      message.success(
-        `Jira: ${result.created} novas, ${result.updated} atualizadas, ${result.unchanged} sem mudança.`
-      )
+    try {
+      const result = await window.api.jiraImportNow()
+      if (result) {
+        message.success(
+          `Jira: ${result.created} novas, ${result.updated} atualizadas, ${result.unchanged} sem mudança.`
+        )
+      } else {
+        message.info('Já há uma importação do Jira em andamento.')
+      }
+    } catch (error) {
+      message.error(errorMessage(error))
     }
+    setBusy(null)
     try {
       onStatusChange(await window.api.jiraGetStatus())
     } catch (error) {
@@ -260,7 +278,7 @@ export function JiraSection({
           >
             <Popconfirm
               title="Desconectar o Jira?"
-              description="O site, o e-mail, o token e os boards marcados saem do CrafyTask, e a importação e o worklog param. As tasks já importadas e as issues no Jira continuam como estão."
+              description="O site, o e-mail, o token e os boards marcados saem da Pamis, e a importação e o worklog param. As tasks já importadas e as issues no Jira continuam como estão."
               okText="Desconectar"
               okButtonProps={{ danger: true }}
               cancelText="Cancelar"
@@ -282,7 +300,7 @@ export function JiraSection({
       {status.connected && (
         <>
           <SettingsCard
-            title="Boards"
+            title="Boards e consultas"
             extra={
               <Button
                 size="small"
@@ -300,7 +318,7 @@ export function JiraSection({
               title="Boards que alimentam o app"
               description={
                 status.boards.length === 0
-                  ? 'Carregue os boards do seu Jira e marque os que devem alimentar o CrafyTask.'
+                  ? 'Carregue os boards do seu Jira e marque os que devem alimentar a Pamis.'
                   : undefined
               }
               vertical
@@ -328,18 +346,36 @@ export function JiraSection({
               )}
             </SettingRow>
             <SettingRow
+              title="Consultas JQL"
+              description="Uma por linha. Serve para projetos sem board, como os do Jira Work Management. Traz exatamente o que a consulta devolver."
+              vertical
+            >
+              <Input.TextArea
+                aria-label="Consultas JQL, uma por linha"
+                value={jql}
+                onChange={(e) => setJql(e.target.value)}
+                onBlur={saveJql}
+                autoSize={{ minRows: 2, maxRows: 6 }}
+                placeholder="project = EDD AND assignee = currentUser() AND statusCategory != Done"
+                style={mono}
+              />
+            </SettingRow>
+            <SettingRow
               title="Importar agora"
               description={
                 status.lastImportAt
-                  ? `Issues atribuídas a você nos boards marcados (abertas, ou concluídas e atualizadas nos últimos 30 dias). Última tentativa em ${new Date(status.lastImportAt).toLocaleString('pt-BR')}.`
-                  : 'Issues atribuídas a você nos boards marcados (abertas, ou concluídas e atualizadas nos últimos 30 dias). Ainda não importado.'
+                  ? `${IMPORT_SCOPE} Última tentativa em ${new Date(status.lastImportAt).toLocaleString('pt-BR')}.`
+                  : `${IMPORT_SCOPE} Ainda não importado.`
               }
             >
               <Button
                 type="primary"
                 icon={<Download {...ICON} />}
                 loading={busy === 'import'}
-                disabled={otherBusy('import') || status.boardIds.length === 0}
+                disabled={
+                  otherBusy('import') ||
+                  (status.boardIds.length === 0 && status.jqlQueries.length === 0)
+                }
                 onClick={handleImport}
               >
                 Importar
@@ -403,8 +439,7 @@ export function JiraSection({
                           void changeSpaceProject(row.key, value ?? null)
                         }
                         options={projectOptions}
-                        optionFilterProp="title"
-                        showSearch
+                        showSearch={{ optionFilterProp: 'title' }}
                         style={{ width: 200 }}
                       />
                     )

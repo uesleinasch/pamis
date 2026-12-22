@@ -6,6 +6,7 @@ export interface NewTaskDraft {
   description: string
   category: TaskCategory
   projectId: number | null
+  teamId: number | null
   contextIds: number[]
   dueDate: string | null
   dueTime: string | null
@@ -24,6 +25,7 @@ export const EMPTY_DRAFT: NewTaskDraft = {
   description: '',
   category: 'normal',
   projectId: null,
+  teamId: null,
   contextIds: [],
   dueDate: null,
   dueTime: null,
@@ -70,6 +72,7 @@ export function draftToCreateInput(draft: NewTaskDraft): CreateTaskInput | null 
     description: description || undefined,
     category: draft.category,
     project_id: draft.projectId ?? undefined,
+    team_id: draft.teamId ?? undefined,
     contextIds: draft.contextIds.length ? draft.contextIds : undefined,
     due_date: draft.dueDate ?? undefined,
     due_time: draft.dueDate ? draft.dueTime : null,
@@ -89,6 +92,7 @@ export function draftForAnother(draft: NewTaskDraft): NewTaskDraft {
     ...EMPTY_DRAFT,
     category: draft.category,
     projectId: draft.projectId,
+    teamId: draft.teamId,
     contextIds: draft.contextIds
   }
 }

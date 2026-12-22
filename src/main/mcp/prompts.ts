@@ -6,9 +6,9 @@ export function retomarPrompt(taskId?: string): string {
     ? `task_id=${taskId}`
     : 'directory = a pasta em que você está trabalhando (sem task_id)'
   return [
-    'Retome o trabalho no CrafyTask.',
+    'Retome o trabalho na Pamis.',
     `1. Chame work_session com action=start e ${target}. Se vier ambiguous, mostre as candidatas e pergunte qual é.`,
-    '2. Leia last_checkpoint, history e subtasks da resposta.',
+    '2. Leia last_checkpoint, history, notes_markdown e open_subtasks da resposta e chame cada item de must_read (desenhos, tasks e páginas citadas).',
     '3. Resuma em até 5 linhas: onde parou, o que falta e o próximo passo.',
     '4. Pergunte se pode seguir antes de mexer em qualquer coisa.'
   ].join('\n')
@@ -16,7 +16,7 @@ export function retomarPrompt(taskId?: string): string {
 
 export function planejarDiaPrompt(date?: string): string {
   return [
-    `Planeje ${date ? `o dia ${date}` : 'o dia de hoje'} no CrafyTask.`,
+    `Planeje ${date ? `o dia ${date}` : 'o dia de hoje'} na Pamis.`,
     `1. Chame briefing${date ? ` com date=${date}` : ''}.`,
     '2. Monte a proposta: ordem das tasks do dia, quais atrasadas puxar e blocos de tempo com horário, sem passar por cima dos blocos que já existem.',
     '3. Mostre a proposta em lista curta e espere o ok.',
@@ -26,7 +26,7 @@ export function planejarDiaPrompt(date?: string): string {
 
 export function revisaoPrompt(): string {
   return [
-    'Conduza a revisão semanal no CrafyTask, um passo por vez.',
+    'Conduza a revisão semanal na Pamis, um passo por vez.',
     '1. Chame weekly_review com action=start. Se vier already_open, continue de onde parou: passo já marcado fica como está.',
     '2. Busque os números com weekly_review action=past_week e com organize_overview.',
     '3. Para cada passo pendente: mostre o que encontrou, pergunte o que fazer, aplique o que for pedido e marque com action=step (done ou skipped).',
@@ -36,7 +36,7 @@ export function revisaoPrompt(): string {
 
 export function capturarPrompt(texto: string): string {
   return [
-    'Capture no inbox do CrafyTask, sem perguntar nada.',
+    'Capture no inbox da Pamis, sem perguntar nada.',
     'Chame create_task só com name (e description, se houver): sem status, projeto nem data. Se o texto tiver mais de uma linha, a primeira é o name e o resto vai em description.',
     'Responda só com o id criado.',
     '',
@@ -47,7 +47,7 @@ export function capturarPrompt(texto: string): string {
 
 export function encerrarPrompt(): string {
   return [
-    'Encerre a sessão de trabalho no CrafyTask.',
+    'Encerre a sessão de trabalho na Pamis.',
     '1. Chame work_session com action=status.',
     '2. Para cada task em executando em que você trabalhou nesta conversa: escreva summary, done e remaining a partir do que foi feito e chame work_session com action=finish, se concluiu, ou action=pause (com waiting_for, se depende de alguém).',
     '3. Task em executando que não é desta conversa: não mexa; liste e pergunte.',
@@ -57,13 +57,16 @@ export function encerrarPrompt(): string {
 
 export const PROMPT_NAMES = ['retomar', 'planejar-dia', 'revisao', 'capturar', 'encerrar'] as const
 
-function userMessage(text: string): {
+function message(text: string): {
   messages: { role: 'user'; content: { type: 'text'; text: string } }[]
 } {
   return { messages: [{ role: 'user', content: { type: 'text', text } }] }
 }
 
-export function registerPrompts(server: McpServer): void {
+export function registerPrompts(server: McpServer, suffix?: string): void {
+  const userMessage = (text: string): ReturnType<typeof message> =>
+    message(suffix ? `${text}\n\n${suffix}` : text)
+
   server.registerPrompt(
     'retomar',
     {

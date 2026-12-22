@@ -1,5 +1,11 @@
 import { createContext, useContext } from 'react'
-import type { Density, ThemeMode, ThemePreference } from '@shared/themePreference'
+import {
+  parseThemePreference,
+  resolveThemeMode,
+  type Density,
+  type ThemeMode,
+  type ThemePreference
+} from '@shared/themePreference'
 
 export const THEME_PREFERENCE_KEY = 'ticktask:theme'
 export const DENSITY_KEY = 'ticktask:density'
@@ -34,4 +40,12 @@ export function storeSetting(key: string, value: string): void {
   } catch {
     return
   }
+}
+
+// Para o que monta a própria raiz React fora do ThemeProvider (popups do editor).
+export function readThemeMode(): ThemeMode {
+  return resolveThemeMode(
+    parseThemePreference(readStoredSetting(THEME_PREFERENCE_KEY)),
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  )
 }

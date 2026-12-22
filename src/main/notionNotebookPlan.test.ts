@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  NOTEBOOKS_ROOT_TITLES,
   bodyBlockIdsToDelete,
   planPageTarget,
+  rootNeedsRename,
   sameNotionId,
   titleProperty
 } from './notionNotebookPlan'
@@ -52,5 +54,18 @@ describe('titleProperty', () => {
       title: [{ text: { content: 'Sem título' } }]
     })
     expect(titleProperty('x'.repeat(2100), '').title[0].text.content).toHaveLength(2000)
+  })
+})
+
+describe('raiz dos cadernos', () => {
+  it('a busca aceita o nome novo e o antigo, o novo primeiro', () => {
+    expect(NOTEBOOKS_ROOT_TITLES).toEqual(['Cadernos Pamis', 'Cadernos TickTask'])
+  })
+
+  it('só renomeia a raiz com o nome antigo', () => {
+    expect(rootNeedsRename('Cadernos TickTask')).toBe(true)
+    expect(rootNeedsRename('Cadernos Pamis')).toBe(false)
+    expect(rootNeedsRename('Meus cadernos')).toBe(false)
+    expect(rootNeedsRename(undefined)).toBe(false)
   })
 })

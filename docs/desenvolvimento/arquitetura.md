@@ -50,7 +50,7 @@ a lista `isSubPage` e um botão no `TitleBar`).
 
 Tudo que importa `electron` ou `better-sqlite3` não é testável diretamente. O padrão é extrair a
 lógica para um módulo puro ao lado e testá-lo com Vitest (`environment: node`). Exemplos:
-`taskQuery.ts`, `tagQueries.ts` (recebe um `SqliteLike` injetado), `notesMarkdown.ts`
+`taskQuery.ts`, `tagQueries.ts` (recebe um `SqliteLike` injetado), `shared/notesMarkdown.ts`
 (ProseMirror ↔ Markdown), `notionBlocks.ts`, `gcalPlan.ts`, `jiraPlan.ts`, `jiraAdf.ts`,
 `backupPlan.ts`, `dueNotifications.ts`, `terminalSessions.ts`, `notebookQueries.ts` e a maior parte
 de `src/main/mcp/`.
@@ -76,15 +76,21 @@ de `src/main/mcp/`.
   `jiraFields.ts`, `jira.ts`). Handlers que alteram tarefas chamam `autoSyncTask(id)`, que dispara
   Notion e Google.
 - **MCP** — `src/main/mcp/`: HTTP em loopback com token Bearer, ferramentas finas sobre
-  `database.ts`, guard de confirmação em duas fases. Veja [Servidor MCP](../mcp-server.md).
+  `database.ts`, guard de confirmação em duas fases. Veja [Servidor MCP](../mcp-server.md). O modo
+  código (rota `/mcp/code`, `mcp/codeMode/`) está na [ADR 0005](../adr/0005-code-mode-mcp.md).
 - **Backup** — `backup.ts` + `backupPlan.ts`; formato compartilhado com
   `scripts/ticktask-backup.sh`.
 
 ## Identificadores que não mudam
 
-O rebrand para CrafyTask foi só visual. Estes nomes continuam os do TickTask porque mudá-los
-quebraria dados ou integrações de quem já usa o app: pasta de dados (`ticktask`, `ticktask-dev`),
-`ticktask.db`, `TICKTASK_USER_DATA`, `ticktask-asset://`, o pacote/executável `ticktask`,
-`scripts/ticktask-backup.sh`, a agenda "TickTask" no Google, "GTD APP" e "Cadernos TickTask" no
-Notion, o nome `ticktask` do servidor MCP e o `app: 'TickTask'` do `server_info`. Também ficam as
-chaves de `localStorage` com prefixo `ticktask`.
+O app se chama Pamis; o pacote deb e o servidor MCP também (`pamis`, com `app: 'Pamis'` no
+`server_info`). Estes nomes continuam os da era TickTask porque mudá-los quebraria dados ou
+integrações de quem já usa o app: pasta de dados (`ticktask`, `ticktask-dev`), `ticktask.db`,
+`TICKTASK_USER_DATA`, `ticktask-asset://`, o executável `ticktask` em `/opt/TickTask App`,
+`app.setName('TickTask App')`, o `appId` `com.ticktask.app`, `scripts/ticktask-backup.sh`, os ids
+`tick…` dos eventos do Google e "GTD APP" no Notion. Também ficam as chaves de `localStorage` com
+prefixo `ticktask` e os caminhos `crafytask-capture`/`crafytask-dictation` dos atalhos do GNOME.
+Recurso novo já nasce com o nome Pamis. O teste `src/main/brandGuard.test.ts` falha se "CrafyTask"
+ou "TickTask" aparecer no texto do app fora das exceções dele.
+A agenda do Google e a raiz dos cadernos no Notion foram renomeadas para "Pamis" e "Cadernos Pamis"
+no lugar, mantendo os ids; os nomes antigos só servem para achá-las e renomeá-las.

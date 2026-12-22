@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 import { isThemePreference } from '@shared/themePreference'
 import { requestNewTask } from '@renderer/lib/newTaskRequest'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
+import { FeedBell } from './FeedBell'
 import { HeaderCapture } from './HeaderCapture'
 import { openCommandPalette } from './paletteCommands'
 import { RunningTimersPill } from './RunningTimersPill'
@@ -97,7 +98,7 @@ export function ShellHeader({ onOpenMenu }: ShellHeaderProps): React.JSX.Element
       style={{
         display: 'grid',
         gridTemplateColumns: showCapture
-          ? 'minmax(max-content, 1fr) minmax(200px, 520px) minmax(max-content, 1fr)'
+          ? 'minmax(0, 1fr) minmax(200px, 520px) minmax(max-content, 1fr)'
           : 'minmax(0, 1fr) auto',
         alignItems: 'center',
         gap: 12,
@@ -130,6 +131,7 @@ export function ShellHeader({ onOpenMenu }: ShellHeaderProps): React.JSX.Element
         <RunningTimersPill compact={!screens.md} />
         <SearchButton showLabel={!!screens.xxl} />
         <AppearanceMenu />
+        <FeedBell />
         <Tooltip title={screens.lg ? '' : 'Nova tarefa'}>
           <Button
             type="primary"

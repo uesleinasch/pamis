@@ -62,7 +62,8 @@ describe('migração das preferências antigas', () => {
   })
 
   it('valor inválido cai no padrão', () => {
-    const read = (key: string) => (key === 'ticktask:taskListGroupBy' ? '{quebrado' : 'true')
+    const read = (key: string): string =>
+      key === 'ticktask:taskListGroupBy' ? '{quebrado' : 'true'
     expect(legacyListPrefs(read).group).toBe('project')
   })
 })

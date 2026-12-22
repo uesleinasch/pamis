@@ -280,7 +280,7 @@ export function NotionSection({
         >
           <Popconfirm
             title="Limpar a configuração do Notion?"
-            description="A API key e o vínculo com o banco saem do CrafyTask e a sincronização para. O banco GTD APP e as páginas continuam no Notion."
+            description="A API key e o vínculo com o banco saem da Pamis e a sincronização para. O banco GTD APP e as páginas continuam no Notion."
             okText="Limpar"
             okButtonProps={{ danger: true }}
             cancelText="Cancelar"

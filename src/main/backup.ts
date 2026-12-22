@@ -1,6 +1,5 @@
 import { app, dialog, type BrowserWindow, type OpenDialogOptions } from 'electron'
 import Database from 'better-sqlite3'
-import { createHash } from 'crypto'
 import fs from 'fs'
 import { hostname } from 'os'
 import path from 'path'
@@ -13,17 +12,22 @@ import {
   DB_FILE,
   MANIFEST_FILE,
   PARTIAL_SUFFIX,
-  RESTORE_REPLACED_ITEMS,
-  SNAPSHOT_ITEMS,
   buildManifest,
   isAutoBackupDue,
   parseManifestCounts,
   parseSnapshotName,
   planAutoPrune,
-  preRestoreName,
   snapshotName,
   sortSnapshotNames
 } from './backupPlan'
+import {
+  copyToStaging,
+  discardStaging,
+  listFiles,
+  sha256,
+  swapInSnapshot,
+  verifySnapshot
+} from './backupFiles'
 
 interface BackupConfig {
   folder: string | null
@@ -81,23 +85,6 @@ function readDbCounts(dbPath: string): BackupCounts {
   } finally {
     db.close()
   }
-}
-
-async function listFiles(root: string, relative = ''): Promise<string[]> {
-  const entries = await fs.promises.readdir(path.join(root, relative), { withFileTypes: true })
-  const files: string[] = []
-  for (const entry of entries) {
-    const child = relative ? `${relative}/${entry.name}` : entry.name
-    if (entry.isDirectory()) files.push(...(await listFiles(root, child)))
-    else if (entry.isFile()) files.push(child)
-  }
-  return files
-}
-
-async function sha256(file: string): Promise<string> {
-  return createHash('sha256')
-    .update(await fs.promises.readFile(file))
-    .digest('hex')
 }
 
 async function totalSize(root: string): Promise<number> {
@@ -275,44 +262,22 @@ export async function chooseSnapshotFolder(win: BrowserWindow | null): Promise<s
 
 export async function inspectSnapshot(dir: string): Promise<BackupSnapshot> {
   if (!fs.existsSync(path.join(dir, DB_FILE))) {
-    throw new Error(`A pasta escolhida não é um backup do CrafyTask (não tem ${DB_FILE}).`)
+    throw new Error(`A pasta escolhida não é um backup da Pamis (não tem ${DB_FILE}).`)
   }
-  return describeSnapshot(dir, readDbCounts(path.join(dir, DB_FILE)))
+  const counts = readDbCounts(path.join(dir, DB_FILE))
+  const verified = await verifySnapshot(dir)
+  return { ...(await describeSnapshot(dir, counts)), verified }
 }
 
-// Só pode rodar com o banco fechado. Os dados atuais vão para pre-restore-<carimbo> dentro da
-// pasta de dados; se a cópia falhar no meio, eles voltam para o lugar.
-export async function restoreSnapshot(dir: string): Promise<string> {
-  const safety = path.join(dataDir(), preRestoreName(new Date()))
-  const moved: string[] = []
-
-  for (const item of RESTORE_REPLACED_ITEMS) {
-    const current = path.join(dataDir(), item)
-    if (!fs.existsSync(current)) continue
-    await fs.promises.mkdir(safety, { recursive: true })
-    await fs.promises.rename(current, path.join(safety, item))
-    moved.push(item)
+/** Copia o snapshot para a pasta de dados e confere a cópia, com o app ainda aberto. */
+export async function stageSnapshot(dir: string): Promise<string> {
+  if (!fs.existsSync(path.join(dir, DB_FILE))) {
+    throw new Error(`A pasta escolhida não é um backup da Pamis (não tem ${DB_FILE}).`)
   }
-
-  try {
-    for (const item of SNAPSHOT_ITEMS) {
-      const source = path.join(dir, item)
-      if (fs.existsSync(source)) {
-        await fs.promises.cp(source, path.join(dataDir(), item), {
-          recursive: true,
-          preserveTimestamps: true
-        })
-      }
-    }
-  } catch (error) {
-    for (const item of SNAPSHOT_ITEMS) {
-      await fs.promises.rm(path.join(dataDir(), item), { recursive: true, force: true })
-    }
-    for (const item of moved) {
-      await fs.promises.rename(path.join(safety, item), path.join(dataDir(), item))
-    }
-    throw error
-  }
-
-  return safety
+  return copyToStaging(dir, dataDir(), (staging) => readDbCounts(path.join(staging, DB_FILE)))
 }
+
+export const restoreSnapshot = (staging: string): Promise<string> =>
+  swapInSnapshot(dataDir(), staging)
+
+export const discardRestoreStaging = (): Promise<void> => discardStaging(dataDir())

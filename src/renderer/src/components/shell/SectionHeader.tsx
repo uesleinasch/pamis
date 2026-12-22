@@ -16,7 +16,12 @@ export function SectionHeader({ title, icon: Icon, extra }: SectionHeaderProps):
       <span
         role="heading"
         aria-level={3}
+        title={title}
         style={{
+          minWidth: 0,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
           fontSize: 11,
           fontWeight: 600,
           letterSpacing: '.08em',

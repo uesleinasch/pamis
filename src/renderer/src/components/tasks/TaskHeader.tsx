@@ -41,6 +41,7 @@ import { LiveDot } from '@renderer/components/chips/LiveDot'
 import { TerminalTaskButton } from '@renderer/components/terminal/TerminalTaskButton'
 import { formatTime } from '@renderer/lib/utils'
 import { blockedLabel } from './taskTableFormat'
+import { deleteTaskNotice } from './bulkActionText'
 import { TaskPropertyBar } from './TaskPropertyBar'
 import { inlineEditStyle } from '@renderer/lib/inlineEdit'
 
@@ -80,8 +81,10 @@ interface TaskHeaderProps {
   onDelete: () => Promise<void>
   onOpenJiraFields: () => void
   onWorkingDirChange: () => Promise<void>
-  onUpdate: (data: UpdateTaskInput) => Promise<void>
+  onUpdate: (data: UpdateTaskInput, options?: { confirmDir?: boolean }) => Promise<void>
   onShowRelations: () => void
+  teamChip: React.ReactNode
+  runWorkflow: React.ReactNode
 }
 
 export function TaskHeader({
@@ -108,7 +111,9 @@ export function TaskHeader({
   onOpenJiraFields,
   onWorkingDirChange,
   onUpdate,
-  onShowRelations
+  onShowRelations,
+  teamChip,
+  runWorkflow
 }: TaskHeaderProps): React.JSX.Element {
   const navigate = useNavigate()
   const { token } = theme.useToken()
@@ -201,15 +206,19 @@ export function TaskHeader({
           onOk: onResetTime
         })
       if (key === 'delete')
-        modal.confirm({
-          title: 'Excluir esta tarefa?',
-          content:
-            'Apaga a tarefa, as sessões, as notas e o desenho. No Notion e no Google também, se estiverem ligados.',
-          okText: 'Excluir',
-          okButtonProps: { danger: true },
-          cancelText: 'Cancelar',
-          onOk: onDelete
-        })
+        void window.api
+          .countTaskActiveRuns([task.id])
+          .catch(() => 0)
+          .then((runs) => {
+            modal.confirm({
+              title: 'Excluir esta tarefa?',
+              content: deleteTaskNotice(runs),
+              okText: 'Excluir',
+              okButtonProps: { danger: true },
+              cancelText: 'Cancelar',
+              onOk: onDelete
+            })
+          })
     }
   }
 
@@ -306,9 +315,10 @@ export function TaskHeader({
                 }
               })}
             />
+            {teamChip}
             <Tooltip title="Copiar número">
               <Tag
-                bordered={false}
+                variant="filled"
                 role="button"
                 tabIndex={0}
                 aria-label={`Copiar #${task.id}`}
@@ -330,14 +340,14 @@ export function TaskHeader({
               </Tag>
             </Tooltip>
             {task.jira_key && (
-              <Tag bordered={false} style={{ margin: 0 }}>
+              <Tag variant="filled" style={{ margin: 0 }}>
                 {[task.jira_issue_type, task.jira_key, task.jira_status]
                   .filter(Boolean)
                   .join(' · ')}
               </Tag>
             )}
             {task.is_archived && (
-              <Tag bordered={false} style={{ margin: 0 }}>
+              <Tag variant="filled" style={{ margin: 0 }}>
                 Arquivada
               </Tag>
             )}
@@ -412,6 +422,8 @@ export function TaskHeader({
               />
             </Tooltip>
           </div>
+
+          {runWorkflow}
 
           <Flex align="center" gap={4}>
             <ConfigProvider componentDisabled={readOnly}>

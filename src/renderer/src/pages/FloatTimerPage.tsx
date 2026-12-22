@@ -55,7 +55,7 @@ export function FloatTimerPage(): React.JSX.Element {
               }}
             >
               <LiveDot />
-              <Tooltip title="Abrir a tarefa no CrafyTask">
+              <Tooltip title="Abrir a tarefa na Pamis">
                 <button
                   type="button"
                   className="ct-aux-name"
@@ -92,11 +92,11 @@ export function FloatTimerPage(): React.JSX.Element {
             Pausar todos
           </Button>
         )}
-        <Tooltip title="Abrir CrafyTask">
+        <Tooltip title="Abrir Pamis">
           <Button
             type="text"
             size="small"
-            aria-label="Abrir CrafyTask"
+            aria-label="Abrir Pamis"
             icon={<Maximize2 size={14} strokeWidth={1.75} />}
             onClick={() => void window.api.restoreFromFloat()}
           />

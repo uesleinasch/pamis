@@ -103,6 +103,31 @@ describe('createCalendarApi', () => {
       }
     })
   })
+
+  it('renomeia no lugar a agenda que ainda se chama TickTask', async () => {
+    const { fetch, calls } = fakeFetch((call) =>
+      call.method === 'GET'
+        ? { status: 200, body: { id: 'cal@group', summary: 'TickTask' } }
+        : { status: 200, body: {} }
+    )
+    const api = createCalendarApi({ fetch, getAccessToken: async () => 't', sleep: noSleep })
+
+    await expect(api.renameLegacyCalendar('cal@group')).resolves.toBe(true)
+    expect(calls.map((c) => [c.method, c.path, c.body])).toEqual([
+      ['GET', '/calendars/cal%40group', undefined],
+      ['PATCH', '/calendars/cal%40group', { summary: 'Pamis' }]
+    ])
+  })
+
+  it('não mexe em agenda já renomeada ou com nome escolhido pelo usuário', async () => {
+    for (const summary of ['Pamis', 'Trabalho']) {
+      const { fetch, calls } = fakeFetch(() => ({ status: 200, body: { summary } }))
+      const api = createCalendarApi({ fetch, getAccessToken: async () => 't', sleep: noSleep })
+
+      await expect(api.renameLegacyCalendar('cal')).resolves.toBe(false)
+      expect(calls.map((c) => c.method)).toEqual(['GET'])
+    }
+  })
 })
 
 describe('reconcileTaskEvents', () => {
@@ -213,5 +238,24 @@ describe('reconcileTaskEvents', () => {
     const error = await api.createCalendar('x', 'UTC').catch((e) => e)
     expect(error).toBeInstanceOf(GoogleApiError)
     expect(error.status).toBe(403)
+  })
+})
+
+const hangUntilAborted = (_url: string, init?: RequestInit): Promise<Response> =>
+  new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+  })
+
+describe('[APP-19] tempo limite das chamadas ao Google', () => {
+  it('servidor que aceita e não responde falha em vez de segurar a fila da task', async () => {
+    const fetch = vi.fn(hangUntilAborted)
+    const api = createCalendarApi({
+      fetch,
+      getAccessToken: async () => 't',
+      sleep: async () => {},
+      timeoutMs: 20
+    })
+    await expect(api.createCalendar('Pamis', 'UTC')).rejects.toThrow()
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 })

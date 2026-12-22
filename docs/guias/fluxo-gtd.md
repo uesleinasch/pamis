@@ -1,7 +1,7 @@
-# Fluxo GTD no CrafyTask
+# Fluxo GTD na Pamis
 
 O GTD (*Getting Things Done*, de David Allen) tem cinco etapas: **capturar**, **esclarecer**,
-**organizar**, **revisar** e **executar**. Este guia mostra onde cada uma acontece no CrafyTask.
+**organizar**, **revisar** e **executar**. Este guia mostra onde cada uma acontece na Pamis.
 
 ## Vocabulário rápido
 

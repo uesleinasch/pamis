@@ -1,4 +1,5 @@
 import type { Project, ProjectStatus } from '@shared/types'
+import { NEXT_IN_SEQUENCE } from './sequenceQueries'
 import type { SqliteLike } from './tagQueries'
 
 export const PROJECT_ACTIVITY_JULIAN = `MAX(
@@ -20,8 +21,8 @@ const PROJECT_SELECT = `
     COALESCE(s.completed_task_count, 0) AS completed_task_count,
     COALESCE(s.open_task_count, 0) AS open_task_count,
     COALESCE(s.total_seconds, 0) AS total_seconds,
-    COALESCE(c.id, d.id) AS next_action_id,
-    COALESCE(c.name, d.name) AS next_action,
+    COALESCE(c.id, q.id, d.id) AS next_action_id,
+    COALESCE(c.name, q.name, d.name) AS next_action,
     datetime(${PROJECT_ACTIVITY_JULIAN}) AS last_activity_at
   FROM projects p
   LEFT JOIN areas a ON a.id = p.area_id
@@ -39,6 +40,8 @@ const PROJECT_SELECT = `
   ) s ON s.project_id = p.id
   LEFT JOIN tasks c ON c.id = p.next_task_id AND c.project_id = p.id
     AND c.status <> 'finalizada' AND COALESCE(c.is_archived, 0) = 0
+  LEFT JOIN tasks q ON q.id = (${NEXT_IN_SEQUENCE}
+  )
   LEFT JOIN tasks d ON d.id = (
     SELECT n.id FROM tasks n
     WHERE n.project_id = p.id AND n.status = 'proximas' AND COALESCE(n.is_archived, 0) = 0

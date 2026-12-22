@@ -76,7 +76,11 @@ pelo main, que revalida tudo em `movePage`. Reordenar cadernos e seções usa `m
 A árvore de páginas e o editor ficam cada um num `RegionBoundary` ("páginas", "página"), e dentro
 dele os editores de notas e de desenho têm o seu. O `PageEditor` guarda o último JSON salvo
 (`savedNotes`/`savedDrawing`), para que remontar o editor (trocar de aba ou "Tentar de novo") não
-volte ao conteúdo de quando a página abriu.
+volte ao conteúdo de quando a página abriu. A página é relida a cada `notebooks:refresh` (que o
+`write_page` do MCP emite); notas novas de fora entram no editor pela mesma regra da tarefa
+(recarrega se não há edição pendente, senão o aviso "Esta página mudou fora daqui…", ver
+`02-detalhe-da-tarefa.md`). O desenho da página segue a mesma regra com `write_drawing`, que também
+emite `notebooks:refresh` (aviso "O desenho desta página mudou fora daqui…").
 
 Excluir confirma com `modal.confirm` dizendo quantas seções e páginas vão junto (conta pelo IPC na
 hora), que as tarefas não mudam e que no Notion as páginas vão para o arquivo só com o envio
@@ -100,10 +104,11 @@ automático ligado.
 
 ## Notion
 
-Hierarquia de páginas sob uma raiz **Cadernos TickTask** (📚), criada dentro da página configurada
+Hierarquia de páginas sob uma raiz **Cadernos Pamis** (📚), criada dentro da página configurada
 no Notion (ou na primeira acessível). Abaixo dela: caderno (📓) → seção (📑) → página (📄), com as
 subpáginas aninhadas. O id da raiz fica em `notion-config.json` (`notebooksRootPageId`); se sumir
-de lá, a raiz é procurada pelo título antes de criar outra.
+de lá, a raiz é procurada pelo título (o novo ou o antigo, **Cadernos TickTask**) antes de criar
+outra. Uma raiz com o título antigo é renomeada no lugar.
 
 - **Automático** (com o auto-sync do Notion ligado): criar, renomear, salvar notas/desenho/título e
   mover agendam o sync do item com 3 s de debounce. Excluir arquiva a página no Notion (arquivar o
@@ -117,9 +122,9 @@ de lá, a raiz é procurada pelo título antes de criar outra.
 
 Limitações:
 
-- A API não move página entre pais: mover no CrafyTask arquiva a página no Notion e cria outra no
+- A API não move página entre pais: mover na Pamis arquiva a página no Notion e cria outra no
   lugar novo (com as subpáginas). Links antigos para ela deixam de valer.
-- A ordem das páginas no Notion é a de criação; reordenar no CrafyTask não reflete lá.
+- A ordem das páginas no Notion é a de criação; reordenar na Pamis não reflete lá.
 - Numa página com subpáginas, o corpo fica abaixo dos links das subpáginas.
 - Com o auto-sync desligado, excluir não arquiva nada no Notion.
 
@@ -146,7 +151,7 @@ Limitações:
 - **Google Drive**: na página, o botão Google Drive (`DriveButton`, ao lado do Notion) envia só
   aquela página; no menu `⋯` do caderno, **Enviar ao Google Drive** envia o caderno inteiro
   ("Enviando o caderno ao Google Drive…" e depois "N páginas enviadas para …" com "Abrir no
-  Drive"). Os dois usam a mesma árvore do export do caderno, em `CrafyTask/Cadernos/<caderno>/`,
+  Drive"). Os dois usam a mesma árvore do export do caderno, em `Pamis/Cadernos/<caderno>/`,
   com o `assets/` comum, e atualizam os mesmos arquivos. Só o caderno inteiro manda para a lixeira
   do Drive o que saiu do caderno. Página não fica vinculada: envia quando clicada.
 

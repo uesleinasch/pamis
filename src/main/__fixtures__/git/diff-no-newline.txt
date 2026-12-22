@@ -1,0 +1,9 @@
+diff --git a/nonl.txt b/nonl.txt
+index adb581a..4720403 100644
+--- a/nonl.txt
++++ b/nonl.txt
+@@ -1 +1 @@
+-sem fim
+\ No newline at end of file
++sem fim mudou
+\ No newline at end of file

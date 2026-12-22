@@ -1,6 +1,6 @@
 # Revisão semanal
 
-A revisão semanal é o hábito que mantém o GTD confiável. No CrafyTask ela fica na tela **Revisão**.
+A revisão semanal é o hábito que mantém o GTD confiável. Na Pamis ela fica na tela **Revisão**.
 
 ## Antes de começar: saúde do sistema
 

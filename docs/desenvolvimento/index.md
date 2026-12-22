@@ -1,6 +1,6 @@
 # Desenvolvimento
 
-O CrafyTask é código aberto (MIT) e feito com Electron, React 19, TypeScript e SQLite
+A Pamis é código aberto (MIT) e feito com Electron, React 19, TypeScript e SQLite
 (`better-sqlite3`). Estas páginas são para quem quer rodar o código, entender a estrutura ou
 contribuir.
 

@@ -77,10 +77,9 @@ export function NewBlockModal({
         <Flex vertical gap={12}>
           <Field label="Tarefa">
             <Select
-              showSearch
               autoFocus
               placeholder="Buscar próxima ação"
-              optionFilterProp="label"
+              showSearch={{ optionFilterProp: 'label' }}
               value={value.taskId}
               onChange={(taskId: number) => setValue({ ...value, taskId })}
               options={tasks.map((t) => ({ value: t.id, label: t.name }))}

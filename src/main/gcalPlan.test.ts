@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildDesiredEvents,
+  calendarRename,
   planOps,
   type DesiredEvent,
   type ExistingEvent,
@@ -50,7 +51,7 @@ describe('buildDesiredEvents', () => {
     expect(event).toEqual({
       id: 'tick464b12',
       summary: 'Revisar contrato',
-      description: 'TickTask #464',
+      description: 'Pamis #464',
       start: { dateTime: '2026-10-06T09:00:00', timeZone: TZ },
       end: { dateTime: '2026-10-06T10:30:00', timeZone: TZ }
     })
@@ -104,7 +105,7 @@ describe('buildDesiredEvents', () => {
       [block],
       TZ
     )
-    expect(event.description).toBe('Ver cláusula 4\n\nTickTask #464 · Jurídico')
+    expect(event.description).toBe('Ver cláusula 4\n\nPamis #464 · Jurídico')
   })
 })
 
@@ -186,6 +187,14 @@ describe('planOps', () => {
     expect(planOps(desired, existing)).toEqual([{ kind: 'update', event: desired[0] }])
   })
 
+  it('evento com a descrição antiga "TickTask #id" vira update no próximo sync', () => {
+    const existing = desired.map((e) => ({
+      ...asExisting(e),
+      description: e.description.replace('Pamis #', 'TickTask #')
+    }))
+    expect(planOps(desired, existing)).toEqual(desired.map((event) => ({ kind: 'update', event })))
+  })
+
   it('reativa evento cancelado com o mesmo id', () => {
     const existing = desired.map((e) => asExisting(e))
     existing[1] = { ...existing[1], status: 'cancelled' }
@@ -196,5 +205,14 @@ describe('planOps', () => {
     const leftover = { ...asExisting(desired[0]), id: 'tick464b99' }
     const gone = { ...asExisting(desired[0]), id: 'tick464b98', status: 'cancelled' }
     expect(planOps([], [leftover, gone])).toEqual([{ kind: 'delete', id: 'tick464b99' }])
+  })
+})
+
+describe('calendarRename', () => {
+  it('só renomeia a agenda com o nome antigo', () => {
+    expect(calendarRename('TickTask')).toBe('Pamis')
+    expect(calendarRename('Pamis')).toBeNull()
+    expect(calendarRename('Minha agenda')).toBeNull()
+    expect(calendarRename(undefined)).toBeNull()
   })
 })

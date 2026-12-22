@@ -1,15 +1,18 @@
 # Guia de contribuição
 
-Obrigado por querer contribuir com o CrafyTask.
+Obrigado por querer contribuir com a Pamis.
 
 ## Ambiente
 
 ```bash
-git clone https://github.com/uesleinasch/crafytask.git
-cd crafytask
+git clone https://github.com/uesleinasch/pamis.git
+cd pamis
 npm install   # instala dependências e ativa os hooks de .githooks/
 npm run dev
 ```
+
+O repositório se chamava `crafytask`. Um clone antigo continua funcionando: o GitHub redireciona o
+endereço, e `git remote set-url origin https://github.com/uesleinasch/pamis.git` atualiza o remote.
 
 Antes de abrir o PR: `npm run typecheck && npm run test`. Mexeu na documentação? Rode
 `uvx --with mkdocs-material mkdocs build --strict -d /tmp/site`.

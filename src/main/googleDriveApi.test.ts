@@ -37,12 +37,12 @@ describe('createDriveApi', () => {
   })
 
   it('cria pasta com o mime de pasta e o pai', async () => {
-    const { api, fetch } = setup([respond(200, { id: 'f1', name: 'CrafyTask' })])
-    expect(await api.createFolder('CrafyTask', 'root')).toEqual({ id: 'f1', name: 'CrafyTask' })
+    const { api, fetch } = setup([respond(200, { id: 'f1', name: 'Pamis' })])
+    expect(await api.createFolder('Pamis', 'root')).toEqual({ id: 'f1', name: 'Pamis' })
     const [url, init] = fetch.mock.calls[0]
     expect(url).toContain('/drive/v3/files?')
     expect(JSON.parse(init.body)).toEqual({
-      name: 'CrafyTask',
+      name: 'Pamis',
       mimeType: FOLDER_MIME,
       parents: ['root']
     })
@@ -60,11 +60,10 @@ describe('createDriveApi', () => {
     await api.uploadNew('a.png', 'p1', 'image/png', Buffer.from('x'))
     const [url, init] = fetch.mock.calls[0]
     expect(url).toContain('/upload/drive/v3/files?uploadType=multipart')
-    expect(init.headers['Content-Type']).toMatch(/^multipart\/related; boundary=crafytask-/)
+    expect(init.headers['Content-Type']).toMatch(/^multipart\/related; boundary=pamis-/)
   })
 
   it('erro vira GoogleApiError com a mensagem do Google', async () => {
     const { api } = setup([respond(403, { error: { message: 'Sem permissão' } })])
     await expect(api.createFolder('a', 'root')).rejects.toThrow('Sem permissão')
-  })
-})
+  })})

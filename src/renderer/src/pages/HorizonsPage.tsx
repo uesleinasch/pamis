@@ -133,13 +133,13 @@ export function HorizonsPage(): React.JSX.Element {
     const area = id ? areaById.get(id) : undefined
     if (!area) {
       return (
-        <Tag bordered={false} style={{ margin: 0 }}>
+        <Tag variant="filled" style={{ margin: 0 }}>
           todas as áreas
         </Tag>
       )
     }
     return (
-      <Tag bordered={false} style={{ margin: 0 }}>
+      <Tag variant="filled" style={{ margin: 0 }}>
         <button
           type="button"
           className="ct-linkbutton"

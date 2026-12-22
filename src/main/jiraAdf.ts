@@ -1,3 +1,5 @@
+import { mentionText } from '@shared/mentions'
+
 export interface DocNode {
   type: string
   version?: number
@@ -251,7 +253,7 @@ function pmInline(nodes: DocNode[] | undefined): DocNode[] {
   return (nodes ?? []).flatMap((node): DocNode[] => {
     if (node.type === 'text') return adfText(node.text ?? '', pmMarks(node.marks))
     if (node.type === 'hardBreak') return [{ type: 'hardBreak' }]
-    if (node.type === 'mention') return adfText(`@${String(node.attrs?.label ?? '')}`)
+    if (node.type === 'mention') return adfText(mentionText(String(node.attrs?.label ?? '')))
     return pmInline(node.content)
   })
 }

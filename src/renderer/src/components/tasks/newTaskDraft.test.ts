@@ -46,6 +46,7 @@ describe('draftToCreateInput', () => {
         description: ' ',
         category: 'prioridade',
         projectId: 13,
+        teamId: 5,
         contextIds: [2],
         dueDate: '2026-11-21',
         dueTime: '18:00',
@@ -59,6 +60,7 @@ describe('draftToCreateInput', () => {
       description: undefined,
       category: 'prioridade',
       project_id: 13,
+      team_id: 5,
       contextIds: [2],
       due_date: '2026-11-21',
       due_time: '18:00',
@@ -87,12 +89,13 @@ describe('draftToCreateInput', () => {
 })
 
 describe('draftForAnother', () => {
-  it('mantém categoria, projeto e contextos e limpa o resto', () => {
+  it('mantém categoria, projeto, time e contextos e limpa o resto', () => {
     const next = draftForAnother(
       draft({
         name: 'A',
         category: 'urgente',
         projectId: 4,
+        teamId: 2,
         contextIds: [1],
         tags: ['x'],
         dueDate: '2026-11-21',
@@ -100,6 +103,12 @@ describe('draftForAnother', () => {
         timeLimit: '30'
       })
     )
-    expect(next).toEqual({ ...EMPTY_DRAFT, category: 'urgente', projectId: 4, contextIds: [1] })
+    expect(next).toEqual({
+      ...EMPTY_DRAFT,
+      category: 'urgente',
+      projectId: 4,
+      teamId: 2,
+      contextIds: [1]
+    })
   })
 })

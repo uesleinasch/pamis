@@ -1,42 +1,57 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpCaller } from './auth'
 import type { ConfirmStore } from './confirmGuard'
 import { MCP_INSTRUCTIONS } from './instructions'
 import { registerPrompts } from './prompts'
 import { ok } from './reply'
+import { guardStepTools } from './stepPolicy'
 import { registerAppTools } from './tools/app'
 import { registerBriefingTools } from './tools/briefing'
 import { registerDrawingTools } from './tools/drawing'
+import { registerFeedTools } from './tools/feed'
 import { registerHistoryTools } from './tools/history'
 import { registerIntegrationTools } from './tools/integrations'
 import { registerMilestoneTools } from './tools/milestones'
+import { registerSequenceTools } from './tools/sequence'
 import { registerNotebookTools } from './tools/notebooks'
 import { registerNotesTools } from './tools/notes'
+import { registerPermissionTools } from './tools/permission'
 import { registerPlanningTools } from './tools/planning'
 import { registerSearchTools } from './tools/search'
 import { registerStructureTools } from './tools/structure'
 import { registerTaskTools } from './tools/tasks'
+import { registerTeamTools } from './tools/teams'
 import { registerTimerTools } from './tools/timer'
 import { registerWorkSessionTools } from './tools/workSession'
+import { registerWorkflowCatalogTools } from './tools/workflowCatalog'
+import { registerWorkflowTools } from './tools/workflows'
 
-export function createMcpServer(bulkThreshold: number, confirmStore: ConfirmStore): McpServer {
+export function createMcpServer(
+  bulkThreshold: number,
+  confirmStore: ConfirmStore,
+  caller: McpCaller,
+  client?: string
+): McpServer {
   const server = new McpServer(
-    { name: 'crafytask', version: '1.0.0' },
+    { name: 'pamis', version: '1.0.0' },
     { instructions: MCP_INSTRUCTIONS }
   )
-  const ctx = { confirmStore, bulkThreshold }
+  const ctx = { confirmStore, bulkThreshold, caller, client }
+  if (caller.kind === 'step') guardStepTools(server, !!caller.iterative)
 
   server.registerTool(
     'server_info',
     {
       title: 'Informações do servidor',
-      description: 'Confirma que o CrafyTask está aberto e respondendo.'
+      description: 'Confirma que a Pamis está aberta e respondendo.'
     },
-    async () => ok({ app: 'CrafyTask', status: 'ok' })
+    async () => ok({ app: 'Pamis', status: 'ok' })
   )
 
   registerTaskTools(server, ctx)
   registerStructureTools(server, ctx)
   registerMilestoneTools(server, ctx)
+  registerSequenceTools(server)
   registerTimerTools(server, ctx)
   registerNotesTools(server, ctx)
   registerHistoryTools(server)
@@ -45,9 +60,14 @@ export function createMcpServer(bulkThreshold: number, confirmStore: ConfirmStor
   registerNotebookTools(server, ctx)
   registerPlanningTools(server, ctx)
   registerIntegrationTools(server, ctx)
-  registerAppTools(server)
+  registerAppTools(server, ctx)
+  registerFeedTools(server, ctx)
   registerBriefingTools(server)
   registerSearchTools(server)
+  registerWorkflowTools(server, ctx)
+  registerWorkflowCatalogTools(server, ctx)
+  registerTeamTools(server, ctx)
+  registerPermissionTools(server, ctx)
   registerPrompts(server)
 
   return server

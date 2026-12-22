@@ -337,7 +337,7 @@ export function ProjectMilestones({
             </Dropdown>
           </Flex>
           <Flex gap={8} align="center" wrap>
-            <Tag bordered={false} style={{ margin: 0 }} icon={<KindIcon {...ICON} />}>
+            <Tag variant="filled" style={{ margin: 0 }} icon={<KindIcon {...ICON} />}>
               <span style={{ marginInlineStart: 4 }}>{MILESTONE_KIND_LABEL[milestone.kind]}</span>
             </Tag>
             {due ? (

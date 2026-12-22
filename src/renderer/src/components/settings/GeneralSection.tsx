@@ -75,7 +75,7 @@ export function GeneralSection({
     <Flex vertical gap={16}>
       <SettingsCard title="Inicialização">
         <SettingRow
-          title="Iniciar o CrafyTask com o sistema"
+          title="Iniciar a Pamis com o sistema"
           description="Abre direto na bandeja, sem janela."
         >
           <Switch
@@ -89,9 +89,9 @@ export function GeneralSection({
       <SettingsCard title="Janela e bandeja">
         <SettingRow
           title="Fechar a janela não encerra o app"
-          description="O CrafyTask continua na bandeja, com os timers e o servidor MCP rodando. Para sair de vez, use Sair no menu da bandeja."
+          description="A Pamis continua na bandeja, com os timers e o servidor MCP rodando. Para sair de vez, use Sair no menu da bandeja."
         >
-          <Tag bordered={false} icon={<Info size={12} strokeWidth={1.75} aria-hidden />}>
+          <Tag variant="filled" icon={<Info size={12} strokeWidth={1.75} aria-hidden />}>
             Comportamento fixo
           </Tag>
         </SettingRow>

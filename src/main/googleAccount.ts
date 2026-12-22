@@ -7,7 +7,7 @@ export const PERMISSION_SCOPE: Record<GooglePermission, string> = {
 }
 
 export const NO_BUILTIN_CLIENT_MESSAGE =
-  'Esta versão do CrafyTask não traz o cliente Google embutido. Use um cliente próprio em Avançado.'
+  'Esta versão da Pamis não traz o cliente Google embutido. Use um cliente próprio em Avançado.'
 export const NO_CUSTOM_CLIENT_MESSAGE = 'Informe o Client ID e o Client Secret antes de conectar.'
 
 export interface GoogleClientConfig {

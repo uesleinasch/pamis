@@ -1,7 +1,7 @@
 # Referências de mercado: padrões dos apps de produtividade
 
 Padrões observados em apps de tarefas/produtividade e em guias de UX (NN/g, Material, Linear,
-Refactoring UI). Para cada um: o que é, a fonte e se o CrafyTask deve **adotar**, **adaptar** ou
+Refactoring UI). Para cada um: o que é, a fonte e se a Pamis deve **adotar**, **adaptar** ou
 **evitar**.
 
 ## 1. Captura rápida em qualquer lugar
@@ -15,7 +15,7 @@ Refactoring UI). Para cada um: o que é, a fonte e se o CrafyTask deve **adotar*
 - **Akiflow**: _command bar_ global (`Ctrl+E` por padrão) e `Ctrl+K` dentro do app; Enter manda
   para o inbox ([Akiflow](https://product.akiflow.com/articles/6483573-command-bar)).
 
-**Para o CrafyTask — adotar e expandir.** Já existe `Ctrl+Shift+Space`. Vale adicionar sintaxe
+**Para a Pamis — adotar e expandir.** Já existe `Ctrl+Shift+Space`. Vale adicionar sintaxe
 inline compatível com o vocabulário GTD (`@contexto`, `#projeto`, datas em pt-BR), com prévia dos
 tokens reconhecidos como chips antes de salvar. A ciência por trás está em
 [01-gtd-e-cognicao.md](01-gtd-e-cognicao.md) (Bellotti: o problema é o esforço).
@@ -42,7 +42,7 @@ próprio sobre `Modal` + `Input` + lista (ver [04-ant-design.md](04-ant-design.m
 - **Bellotti et al. (2004)** pedem visões de dia, semana e projeto, com filtros e ordenação
   ([DOI](https://doi.org/10.1145/985692.985785)).
 
-**Adaptar.** O CrafyTask já tem lista, plano do dia, calendário, projetos, horizontes e revisão.
+**Adaptar.** A Pamis já tem lista, plano do dia, calendário, projetos, horizontes e revisão.
 A refatoração deve dar a essas telas a **mesma linguagem** (mesmo item de task, mesmo menu de
 ações, mesmos filtros) para que trocar de visão não custe reaprender. Filtros salvos ("minhas
 perspectivas") são um passo natural depois.
@@ -106,7 +106,7 @@ para muitas visões fecháveis e botões de rádio para abas secundárias
 ([antd Tabs](https://ant.design/components/tabs)); `Segmented` é para escolher uma opção entre
 várias quando a troca muda o conteúdo de uma área ([antd Segmented](https://ant.design/components/segmented)).
 
-**Para as abas de status do CrafyTask (6 status):**
+**Para as abas de status da Pamis (6 status):**
 
 - Seis abas com contagem estão no limite. Em largura ampla, `Tabs` com contagem discreta e dois
   indicadores de seleção. Abaixo de ~`md`, trocar para `Segmented` só com ícones + tooltip, ou um

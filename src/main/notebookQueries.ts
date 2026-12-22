@@ -131,7 +131,7 @@ export function migrateNoteAssetsOwner(db: SqliteLike): void {
   }
 }
 
-function insertId(result: unknown): number {
+export function insertId(result: unknown): number {
   return Number((result as { lastInsertRowid: number | bigint }).lastInsertRowid)
 }
 
@@ -146,7 +146,7 @@ function nextPosition(db: SqliteLike, sql: string, ...params: SqliteParam[]): nu
   return row.next ?? 0
 }
 
-function setFields(
+export function setFields(
   db: SqliteLike,
   table: string,
   id: number,

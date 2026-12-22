@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   CAL_BLOCK_COLORS,
   CATEGORY_COLORS,
+  DIFF_TINT,
   HORIZON_COLORS,
   STATUS_COLORS,
   TERMINAL,
-  TIME_LEAK_SCALE
+  TIME_LEAK_SCALE,
+  diffLineBg
 } from './semantic'
 import { PALETTE, seedTokens, type ThemeMode } from './tokens'
 
@@ -18,6 +20,17 @@ function luminance(hex: string): number {
 function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05)
+}
+
+function mix(color: string, base: string, percent: number): string {
+  const hex = [1, 3, 5].map((i) => {
+    const value =
+      (parseInt(color.slice(i, i + 2), 16) * percent +
+        parseInt(base.slice(i, i + 2), 16) * (100 - percent)) /
+      100
+    return Math.round(value).toString(16).padStart(2, '0')
+  })
+  return `#${hex.join('')}`
 }
 
 const TEXT_AA = 4.5
@@ -82,6 +95,18 @@ describe.each(MODES)('contraste WCAG no tema %s', (mode) => {
     for (const bg of TIME_LEAK_SCALE[mode]) {
       expect(contrast(c.text, bg)).toBeGreaterThanOrEqual(TEXT_AA)
       expect(contrast(c.text2, bg)).toBeGreaterThanOrEqual(TEXT_AA)
+    }
+  })
+
+  it('linhas do diff: texto, número e sinal passam AA sobre o fundo suave', () => {
+    expect(diffLineBg(c.success, c.surface)).toBe(
+      `color-mix(in srgb, ${c.success} ${DIFF_TINT}%, ${c.surface})`
+    )
+    for (const sign of [c.success, c.error]) {
+      const bg = mix(sign, c.surface, DIFF_TINT)
+      for (const fg of [c.text, c.text2, sign]) {
+        expect(contrast(fg, bg)).toBeGreaterThanOrEqual(TEXT_AA)
+      }
     }
   })
 

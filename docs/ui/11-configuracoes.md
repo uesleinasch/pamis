@@ -17,8 +17,10 @@ item **Configurações** no rodapé da sidebar.
 │ ⚙ Geral                │ ┌ Card "Inicialização" ───────────────────┐    │
 │ ◐ Aparência            │ │ Título da linha          [Switch]       │    │
 │ ⇄ Fluxo de trabalho    │ │ descrição curta                         │    │
+│ ◔ Feed                 │ │                                         │    │
 │ ▣ Terminal             │ ├─────────────────────────────────────────┤    │
-│ ▤ Backup               │ │ ...                                     │    │
+│ ▦ Arquivos             │ │ ...                                     │    │
+│ ▤ Backup               │ │                                         │    │
 │ INTEGRAÇÕES            │ │                                         │    │
 │ 📖 Notion            ● │ │                                         │    │
 │ ☁ Google             ● │ └─────────────────────────────────────────┘    │
@@ -33,7 +35,7 @@ item **Configurações** no rodapé da sidebar.
   palavras-chave, como "tema", "worklog" ou "porta") e `Menu` agrupado em **Aplicativo**, **Integrações**
   e Sobre. Integração leva um `Badge` de estado (conectado/rodando, desligado, falha), com o texto no
   tooltip. Abaixo de `md` a navegação vira um `Select` agrupado.
-- A seção aberta persiste em `localStorage` (`settings.section`, via `usePersistedState`).
+- A seção aberta persiste em `localStorage` (`settings.section`, via `usePersistedState`). `?section=<id>` na rota abre a seção pedida e sai da URL (usado pelo aviso de marca, pelo Configurar o Feed do painel e pelo atalho da seção Feed para Fluxo de trabalho), o que funciona também com a página já aberta.
 - **Cabeçalho da seção** (`SettingsHeader`): ícone em quadrado `colorPrimaryBg`, título, `Tag` com o
   ponto do `Badge` (integrações) e uma frase do que a seção faz.
 - **Conteúdo** com largura máxima de 780px, dentro do `PageContainer` e de um `RegionBoundary` por
@@ -68,13 +70,13 @@ dentro do passo (largura até 420px). Avisos são `Alert` (`warning`/`info`). L�
 Sem a integração conectada, o guia fica num card "Configurar a conexão". Conectada, ele vai para um
 `Collapse` fechado abaixo dos cards, para trocar credenciais. Mensagens de resultado usam
 `App.useApp().message`; ações destrutivas (limpar, desconectar) passam por `Popconfirm` que diz o
-que sai do CrafyTask e o que continua no serviço.
+que sai da Pamis e o que continua no serviço.
 
 ## Seções
 
 ### Geral
 
-- Card **Inicialização**: `Switch` "Iniciar o CrafyTask com o sistema". Se o sistema recusar, aviso
+- Card **Inicialização**: `Switch` "Iniciar a Pamis com o sistema". Se o sistema recusar, aviso
   de erro; senão, aviso de confirmação.
 - Card **Janela e bandeja**: "Fechar a janela não encerra o app" (`Tag` "Comportamento fixo") e
   **Captura rápida** numa linha só: o atalho atual em `KeyCombo` e o botão **Definir atalho**.
@@ -134,11 +136,35 @@ as preferências carregam, a seção mostra um `Spin`; se a leitura falhar, um `
 - Card **Notas**: **Enviar notas ao Notion a cada** (30 s, 1 min ou 5 min; padrão 1 min), o
   envio automático das notas da tarefa aberta.
 
+### Feed
+
+`FeedSection.tsx`. Grava em `feedSystemNotices` das mesmas preferências de Fluxo de trabalho
+(`prefs:setWorkflow`, salva na hora); o `feedService` lê a preferência ao publicar e decide se
+também mostra a notificação do sistema. Mesmos estados de carregando e erro do Fluxo de trabalho.
+
+- Card **Notificação do sistema por origem**: um `Switch` por origem (Workflow `Waypoints`, Time
+  `UsersRound`, Prazo `CalendarClock`, Integrações `RefreshCw`, MCP `Cable`, Sistema `Monitor`),
+  com o que cada uma publica; todos ligados por padrão. Linha fixa **Sempre no Feed** (`Tag`
+  "Comportamento fixo"): desligar só cala o aviso do sistema, o item continua no Feed.
+- Card **Guardar no Feed**: a retenção (lidos e respondidos somem depois de 30 dias, não lidos e
+  perguntas esperando ficam), só informativa, e **Abrir Fluxo de trabalho**, que leva aos avisos
+  de prazo (`/settings?section=fluxo`).
+
+O **Configurar o Feed** do painel do Feed abre esta seção por `/settings?section=feed`.
+
 ### Terminal
 
 Card **Terminal embutido**: shell (`Input` mono, salva ao sair do campo ou no Enter; vazio usa o
 `$SHELL`), `Switch` "Iniciar o timer no primeiro comando" e o atalho do painel (`Ctrl` + `'`).
 Valores em `localStorage` (`lib/terminalPrefs.ts`).
+
+### Arquivos
+
+Card **Explorador de arquivos** com o `Switch` "Mostrar a aba Arquivos nas tarefas" (`FolderTree`,
+`FilesSection`), ligado por padrão. Grava `showFilesTab` nas preferências de fluxo
+(`prefs:setWorkflow`); desligado, a aba Arquivos some do detalhe de todas as tarefas (a aba Git
+fica) e a descrição da linha diz isso. Ligar ou desligar dá a `message` "A aba Arquivos voltou às
+tarefas." ou "A aba Arquivos saiu das tarefas.".
 
 ### Backup
 
@@ -160,11 +186,15 @@ Valores em `localStorage` (`lib/terminalPrefs.ts`).
 - Card **Backups nesta pasta**: `Table` do mais recente para o mais antigo (criado em, tarefas,
   projetos, tamanho, **Restaurar**). **Restaurar de outra pasta…** no cabeçalho do card aceita
   qualquer pasta com `ticktask.db`.
-- Restaurar sempre passa por `backup:inspect` (abre o banco só leitura e roda `integrity_check`) e
-  por um `modal.confirm` com as contagens, dizendo o que acontece (dados atuais para pre-restore,
-  reinício) e o que não volta (conexão com o Google). Confirmado, o main para o MCP e o agendador,
-  fecha o banco, move os dados atuais para `userData/pre-restore-<carimbo>/`, copia o snapshot e
-  reinicia com `app.relaunch()` (sem `--hidden`). Se a cópia falhar, os dados antigos voltam.
+- Restaurar sempre passa por `backup:inspect` (abre o banco só leitura, roda `integrity_check` e
+  confere o sha256 de cada arquivo do `MANIFEST.txt`; o erro vai por `message.error` e diz os
+  arquivos; sem `MANIFEST.txt`, o título do confirm vira "Este backup não tem verificação de
+  integridade. Restaurar mesmo assim?" e o botão, "Restaurar mesmo assim") e por um `modal.confirm` com as contagens, dizendo o que acontece (dados atuais para
+  pre-restore, reinício) e o que não volta (conexão com o Google). Confirmado, o main copia e
+  confere o snapshot em `userData/restore-staging/`, para MCP, agendadores, terminais e ditado,
+  fecha o banco, troca os itens por `rename` (os atuais para `userData/pre-restore-<carimbo>/`,
+  só as 3 mais recentes ficam) e reinicia com `app.relaunch()` (sem `--hidden`). Se a troca
+  falhar, os dados antigos voltam.
 - `Alert`s: o que vai no backup e o aviso de que ele contém a API Key do Notion e o token do MCP.
 - O token do Google não entra: ele é cifrado pelo keyring do sistema e não abre em outra máquina.
 - O mesmo formato é lido e gerado por `scripts/ticktask-backup.sh` (`backup`, `list`,
@@ -198,9 +228,9 @@ O app traz o próprio cliente OAuth, embutido no build da release a partir dos s
 - **Permissões** (conectado) — Agenda e Google Drive, cada uma com `Tag` "Permitida/Permitido"
   (`Check`) ou **Permitir**, que pede só aquele escopo com `include_granted_scopes`. Se a pessoa
   desmarca a permissão no Google, a tela avisa. Com o Drive permitido, a descrição diz que as notas
-  vão para a pasta CrafyTask e **Abrir pasta** (`ExternalLink`) abre a pasta no navegador
+  vão para a pasta Pamis e **Abrir pasta** (`ExternalLink`) abre a pasta no navegador
   (`drive:rootUrl`, que cria a pasta se ela não existe).
-- **Agenda TickTask** (conectado e com a agenda permitida) — `Switch` de auto-sync e
+- **Agenda Pamis** (conectado e com a agenda permitida) — `Switch` de auto-sync e
   **Ressincronizar**.
 - `Collapse` **Avançado: usar um cliente OAuth próprio** — o `SetupGuide` (`settings.gcal.steps`)
   de antes, com Client ID/Secret no passo 5 e **Conectar com o cliente próprio** no 6. Abre sozinho
@@ -209,7 +239,7 @@ O app traz o próprio cliente OAuth, embutido no build da release a partir dos s
 
 ### Jira
 
-- Cards: **Conta** (site, e-mail, token e **Desconectar**), **Boards** (só conectado), **Destino das
+- Cards: **Conta** (site, e-mail, token e **Desconectar**), **Boards e consultas** (só conectado), **Destino das
   tasks importadas** e **Opções**. Desconectar passa por `Popconfirm`: saem site, e-mail, token e
   boards; as tasks importadas e as issues continuam.
 - Autenticação por **site Jira Cloud + e-mail + API token** (Basic auth). O token vai para o
@@ -218,11 +248,17 @@ O app traz o próprio cliente OAuth, embutido no build da release a partir dos s
 - **Boards**: "Carregar boards" (no cabeçalho do card) lista os boards do site agrupados por espaço (nome + chave; boards
   sem espaço, como os de usuário, vão para "Sem espaço" no fim); checkboxes escolhem quais
   alimentam o app.
+- **Consultas JQL**: `Input.TextArea` em mono, uma consulta por linha, salva ao sair do campo
+  (`jira:saveOptions` → `jqlQueries`, linhas vazias e repetidas descartadas). Cada consulta roda em
+  `/rest/api/3/search/jql` e cobre projetos sem board na API Agile (Jira Work Management). Mais de
+  1000 issues numa consulta falha a importação com aviso.
 - **Importar agora**: traz as issues atribuídas a você nos boards marcados (abertas, ou concluídas
-  nos últimos 30 dias) e mostra a contagem. Issue já concluída não vira task nova. Em
+  nos últimos 30 dias) e as das consultas JQL, e mostra a contagem. Falha vira `message.error` com o motivo; com outra
+  importação rodando, `message.info` "Já há uma importação do Jira em andamento.". Fica desligado sem board e sem
+  consulta. Issue já concluída não vira task nova. Em
   re-importação atualiza nome e link; o prazo só quando a issue tem um (prazo local não é apagado).
 - **Status separados**: a task guarda o status do Jira em `tasks.jira_status`, à parte do status
-  local. A importação só atualiza o status Jira; mover a task no CrafyTask não mexe no Jira. O status
+  local. A importação só atualiza o status Jira; mover a task na Pamis não mexe no Jira. O status
   no Jira muda pelo seletor "Jira" do card, da tabela e do detalhe.
 - **Descrição**: a descrição da issue entra nas notas da task, e editar as notas atualiza a
   descrição no Jira.
@@ -237,7 +273,7 @@ O app traz o próprio cliente OAuth, embutido no build da release a partir dos s
   `Select` de status local (`StatusChip`) por linha. Só vale
   quando a importação cria a task. "Padrão da categoria" usa a categoria Jira (A fazer → Inbox, Em
   andamento → Executando, Concluído → Finalizada); uma escolha explícita vence.
-- **Importação automática** (card Boards): 15 min / 30 min / 1 h (só roda com board escolhido).
+- **Importação automática** (card Boards e consultas): 15 min / 30 min / 1 h (só roda com board escolhido ou consulta JQL).
 - **Opções**: "Registrar o tempo no Jira (worklog)" e "Sincronizar tasks do Jira com o Notion"
   (opt-in: tasks do Jira só vão ao Notion se ligado, inclusive no sync em lote e no ressync após
   mudança de tag).
@@ -249,10 +285,32 @@ O app traz o próprio cliente OAuth, embutido no build da release a partir dos s
 
 ### Servidor MCP
 
+- Acima dos cards, o estado do registro no Claude Code (`stores/mcpRegistrationStore.ts`, o mesmo
+  do aviso de marca). Ao abrir a seção, o main roda `claude mcp get crafytask` e `ticktask` com o
+  binário resolvido do Claude Code (`mcp:legacyRegistration`). Com registro antigo: `Alert` `info`
+  "O Claude Code ainda usa o nome antigo", com o nome em mono e o primário **Migrar para pamis**
+  (`mcp:migrateRegistration`: adiciona `pamis` e depois remove o antigo; mesma ponte, porta e
+  token). Migrou: `Alert` `success` fechável "Claude Code migrado para pamis", lembrando os outros
+  clientes MCP, e um `message.success`. Falhou: `Alert` `error` "Não foi possível migrar o
+  registro" com o erro do CLI, o `claude mcp remove <nome> --scope user` para rodar à mão e
+  **Tentar de novo**. Sem registro antigo (ou sem Claude Code instalado), nenhum alerta. O estado de
+  migrado ou de falha vale até o app reiniciar.
 - Card **Servidor**: `Switch` com o estado na descrição: "Desligado", `Rodando em 127.0.0.1:{porta}`
-  ou a falha na porta (texto de erro).
+  ou a falha na porta (texto de erro); linha **Modo código** com `Switch` (`mcpSetCodeMode`, grava
+  `codeMode` no `mcp-config.json`) e a ajuda "O assistente junta várias operações da Pamis num
+  passo só. Vale na próxima sessão do cliente."; ao trocar, `message` de sucesso com a mesma
+  ressalva (a ponte stdio escolhe a rota no `initialize`, então a sessão aberta continua no modo em
+  que começou). Com o Modo código ligado (some quando desligado), linha vertical **Mudanças feitas
+  pelo assistente** ("O que o assistente pode fazer sem perguntar. Vale na próxima sessão do
+  cliente."): dois cartões de escolha (`OptCard` de `workflow/WfOptions.tsx`, `role="radiogroup"`,
+  Enter/Espaço escolhem) — **Pedir aprovação (padrão)** (`ShieldCheck`) e **Automático** (`Zap`) —
+  que gravam `codeModePermission` por `mcpSetCodeModePermission` e mostram um `message` "Pedir
+  aprovação para mudanças." / "Automático." com a mesma ressalva; abaixo, em texto secundário com
+  `Lock`, as travas que valem nos dois modos (pasta do sistema recusada como pasta de trabalho;
+  workflows pedem permissão antes de apagar pastas ou mexer no histórico do git). Linha **Nome do
+  servidor** com a `Tag` mono `pamis`.
 - Card **Registrar no Claude Code**: o comando num bloco mono copiável (`Typography.Paragraph
-  copyable`) e a dica para remover o registro antigo `ticktask`. O comando registra a **ponte
+  copyable`). O comando registra a **ponte
   stdio** (`mcp-bridge`), que lê o token de `mcp-config.json` a cada mensagem: ele não contém o
   token e continua valendo depois de regenerar.
 - **Regenerar** (perigo) pede confirmação dizendo o que acontece (o token atual deixa de valer e
@@ -281,7 +339,7 @@ instalação, Handy fechado). Guia de uso em `docs/integracoes/handy.md`.
   `settings_store.json` do Handy o método de colar `external_script`, apontando para
   `userData/handy/entregar.sh`: o script grava o texto em `userData/handy/inbox/`, que o main
   observa e entrega com `webContents.insertText` à janela em foco (o timer flutuante não conta);
-  sem janela do CrafyTask em foco, vai para a área de transferência com um aviso.
+  sem janela da Pamis em foco, vai para a área de transferência com um aviso.
 - Atalho: no GNOME com Wayland vira atalho personalizado do sistema (caminho próprio
   `crafytask-dictation`) que roda `AppRun --toggle-transcription` (o Handy aberto recebe pela
   instância única); nos outros ambientes, o atalho vai para o binding do próprio Handy, que é
@@ -289,7 +347,10 @@ instalação, Handy fechado). Guia de uso em `docs/integracoes/handy.md`.
 
 ### Sobre
 
-Card **Versões** (`Descriptions`): CrafyTask (`app:getVersion`), Electron, Chromium e Node
+Card **Aplicativo**: logo de 28px, "Personal Action & Mind Inbox System" e o link "O que mudou com o
+nome novo", que reabre o aviso de migração (`BrandNoticeModal`).
+
+Card **Versões** (`Descriptions`): Pamis (`app:getVersion`), Electron, Chromium e Node
 (`window.electron.process.versions`) em mono, e o link da documentação (abre no navegador).
 
 ## O que falta

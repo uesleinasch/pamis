@@ -27,6 +27,7 @@ import {
   Plus,
   Repeat,
   Tags,
+  UsersRound,
   type LucideIcon
 } from 'lucide-react'
 import {
@@ -35,7 +36,8 @@ import {
   type EnergyLevel,
   type Project,
   type ProjectMilestone,
-  type TaskCategory
+  type TaskCategory,
+  type Team
 } from '@shared/types'
 import { isSafeHttpUrl } from '@shared/externalUrl'
 import {
@@ -47,6 +49,7 @@ import { CategoryChip } from '@renderer/components/chips/CategoryChip'
 import { EnergyMeter } from '@renderer/components/chips/EnergyMeter'
 import { MILESTONE_KIND_ICON } from '@renderer/components/projects/milestoneIcons'
 import { MILESTONE_KIND_LABEL } from '@renderer/components/projects/milestoneView'
+import { TeamLabel } from '@renderer/components/teams/TeamLabel'
 import { ProjectLabel } from './ProjectLabel'
 import { dueTone, formatDueShort } from './taskTableFormat'
 
@@ -196,12 +199,11 @@ export function ProjectPill({
         <Flex vertical gap={8}>
           <Select
             autoFocus
-            showSearch
             allowClear
             placeholder="Sem projeto"
             aria-label="Projeto"
             value={value ?? undefined}
-            optionFilterProp="title"
+            showSearch={{ optionFilterProp: 'title' }}
             options={options}
             onChange={(next: number | undefined) => void onChange(next ?? null)}
           />
@@ -219,6 +221,57 @@ export function ProjectPill({
         <>
           <Folder {...ICON} />
           Sem projeto
+        </>
+      )}
+    </PropPill>
+  )
+}
+
+export function TeamPill({
+  value,
+  teams,
+  onChange
+}: {
+  value: number | null
+  teams: Pick<Team, 'id' | 'name' | 'color'>[]
+  onChange: Change<number | null>
+}): React.JSX.Element {
+  const selected = teams.find((t) => t.id === value) ?? null
+  return (
+    <PropPill
+      label="Time"
+      muted={!selected}
+      content={
+        <Flex vertical gap={8}>
+          <Select
+            autoFocus
+            allowClear
+            placeholder="Sem time"
+            aria-label="Time"
+            value={selected?.id}
+            showSearch={{ optionFilterProp: 'title' }}
+            options={teams.map((t) => ({
+              value: t.id,
+              title: t.name,
+              label: <TeamLabel team={t} />
+            }))}
+            onChange={(next: number | undefined) => void onChange(next ?? null)}
+          />
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            Opcional. Ao criar, a tarefa entra na fila do time e os workflows de entrada dele rodam
+            com ela.
+          </Typography.Text>
+        </Flex>
+      }
+    >
+      {selected ? (
+        <span style={{ display: 'inline-flex', minWidth: 0, maxWidth: 200 }}>
+          <TeamLabel team={selected} />
+        </span>
+      ) : (
+        <>
+          <UsersRound {...ICON} />
+          Sem time
         </>
       )}
     </PropPill>

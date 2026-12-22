@@ -1,4 +1,4 @@
-import { prosemirrorToMarkdown } from './notesMarkdown'
+import { prosemirrorToMarkdown } from '@shared/notesMarkdown'
 
 export const HISTORY_NOTE_BODY_LIMIT = 200_000
 

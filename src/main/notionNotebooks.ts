@@ -1,4 +1,4 @@
-import type { Client } from '@notionhq/client'
+import type { Client, PageObjectResponse } from '@notionhq/client'
 import { UNTITLED_PAGE } from '@shared/notebookTree'
 import { notebookDb } from './database'
 import {
@@ -21,7 +21,9 @@ import {
 } from './notion'
 import {
   NOTEBOOKS_ROOT_TITLE,
+  NOTEBOOKS_ROOT_TITLES,
   planPageTarget,
+  rootNeedsRename,
   sameNotionId,
   titleProperty,
   type RemotePage
@@ -39,13 +41,19 @@ export function isNotebookAutoSyncOn(): boolean {
   return !!config?.apiKey && config.autoSync
 }
 
+function pageTitle(page: PageObjectResponse): string {
+  const title = Object.values(page.properties).find((p) => p.type === 'title')
+  return title?.type === 'title' ? title.title.map((t) => t.plain_text).join('') : ''
+}
+
 async function retrieve(client: Client, pageId: string): Promise<RemotePage | null> {
   try {
     const page = await client.pages.retrieve({ page_id: pageId })
     if (!('parent' in page)) return null
     return {
       archived: page.archived || page.in_trash,
-      parentId: page.parent.type === 'page_id' ? page.parent.page_id : null
+      parentId: page.parent.type === 'page_id' ? page.parent.page_id : null,
+      title: pageTitle(page)
     }
   } catch {
     return null
@@ -60,20 +68,34 @@ export async function archiveNotionPage(pageId: string): Promise<void> {
   }
 }
 
-async function findRootBySearch(client: Client, parentId: string): Promise<string | null> {
-  const res = await client.search({
-    query: NOTEBOOKS_ROOT_TITLE,
-    filter: { property: 'object', value: 'page' }
-  })
-  for (const result of res.results) {
-    if (!('parent' in result) || result.object !== 'page') continue
-    if (result.archived || result.in_trash) continue
-    if (result.parent.type !== 'page_id' || !sameNotionId(result.parent.page_id, parentId)) continue
-    const title = Object.values(result.properties).find((p) => p.type === 'title')
-    const text = title?.type === 'title' ? title.title.map((t) => t.plain_text).join('') : ''
-    if (text === NOTEBOOKS_ROOT_TITLE) return result.id
+async function findRootBySearch(
+  client: Client,
+  parentId: string
+): Promise<{ id: string; title: string } | null> {
+  for (const query of NOTEBOOKS_ROOT_TITLES) {
+    const res = await client.search({ query, filter: { property: 'object', value: 'page' } })
+    for (const result of res.results) {
+      if (!('parent' in result) || result.object !== 'page') continue
+      if (result.archived || result.in_trash) continue
+      if (result.parent.type !== 'page_id' || !sameNotionId(result.parent.page_id, parentId))
+        continue
+      const title = pageTitle(result)
+      if (title === query) return { id: result.id, title }
+    }
   }
   return null
+}
+
+async function renameLegacyRoot(client: Client, rootId: string, title?: string): Promise<void> {
+  if (!rootNeedsRename(title)) return
+  try {
+    await client.pages.update({
+      page_id: rootId,
+      properties: { title: titleProperty(NOTEBOOKS_ROOT_TITLE, NOTEBOOKS_ROOT_TITLE) }
+    })
+  } catch (error) {
+    console.error('Erro ao renomear a raiz dos cadernos no Notion:', error)
+  }
 }
 
 /**
@@ -86,7 +108,10 @@ async function ensureRoot(client: Client): Promise<string> {
 
   if (config.notebooksRootPageId) {
     const remote = await retrieve(client, config.notebooksRootPageId)
-    if (remote && !remote.archived) return config.notebooksRootPageId
+    if (remote && !remote.archived) {
+      await renameLegacyRoot(client, config.notebooksRootPageId, remote.title)
+      return config.notebooksRootPageId
+    }
   }
 
   const parentId =
@@ -94,7 +119,9 @@ async function ensureRoot(client: Client): Promise<string> {
       ? config.pageId
       : await findAccessibleParentPage(client)
 
-  let rootId = await findRootBySearch(client, parentId)
+  const found = await findRootBySearch(client, parentId)
+  let rootId = found?.id
+  if (found) await renameLegacyRoot(client, found.id, found.title)
   if (!rootId) {
     const created = await client.pages.create({
       parent: { page_id: parentId },

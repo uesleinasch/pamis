@@ -17,9 +17,14 @@ const review = (completed_at?: string): WeeklyReview => ({
 })
 
 describe('navegação', () => {
-  it('tem os três grupos do guia e o rodapé', () => {
-    expect(NAV_GROUPS.map((group) => group.label)).toEqual(['Fluxo', 'Organizar', 'Conhecimento'])
-    expect(NAV_FOOTER.map((item) => item.route)).toEqual(['/archived', '/settings'])
+  it('tem os grupos do guia e o rodapé', () => {
+    expect(NAV_GROUPS.map((group) => group.label)).toEqual([
+      'Fluxo',
+      'Organizar',
+      'Conhecimento',
+      'Automação'
+    ])
+    expect(NAV_FOOTER.map((item) => item.route)).toEqual(['/feed', '/archived', '/settings'])
   })
 
   it('marca o item da lista no detalhe da tarefa e o de projetos no detalhe do projeto', () => {
@@ -27,8 +32,16 @@ describe('navegação', () => {
     expect(navKeyFor('/task/42')).toBe('tasks')
     expect(navKeyFor('/project/7')).toBe('projects')
     expect(navKeyFor('/tags')).toBe('labels')
+    expect(navKeyFor('/feed')).toBe('feed')
+    expect(screenTitle('/feed')).toBe('Feed')
     expect(navKeyFor('/contexts')).toBe('labels')
     expect(navKeyFor('/settings')).toBe('settings')
+    expect(navKeyFor('/workflows')).toBe('workflows')
+    expect(navKeyFor('/workflows/3')).toBe('workflows')
+    expect(navKeyFor('/catalog')).toBe('catalog')
+    expect(navKeyFor('/catalog/agents/3')).toBe('catalog')
+    expect(navKeyFor('/teams')).toBe('teams')
+    expect(navKeyFor('/teams/2')).toBe('teams')
     expect(navKeyFor('/float')).toBeNull()
   })
 
@@ -37,8 +50,15 @@ describe('navegação', () => {
     expect(screenTitle('/task/1')).toBe('Tarefa')
     expect(screenTitle('/review')).toBe('Revisão semanal')
     expect(screenTitle('/tags')).toBe('Contextos e tags')
+    expect(screenTitle('/workflows/7')).toBe('Workflow')
+    expect(screenTitle('/catalog/agents/3')).toBe('Agente')
+    expect(screenTitle('/catalog/skills/claude')).toBe('Skill')
+    expect(screenTitle('/catalog')).toBe('Agentes e Skills')
     expect(screenTitle('/contexts')).toBe('Contextos e tags')
     expect(screenTitle('/archived')).toBe('Arquivo')
+    expect(screenTitle('/workflows')).toBe('Workflows')
+    expect(screenTitle('/teams')).toBe('Times')
+    expect(screenTitle('/teams/2')).toBe('Time')
   })
 })
 

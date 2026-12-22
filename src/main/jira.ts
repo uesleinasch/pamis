@@ -1,6 +1,6 @@
 import { app, safeStorage } from 'electron'
 import { createHash } from 'node:crypto'
-import fs from 'node:fs'
+import { readJsonConfig, writeJsonAtomic } from './jsonConfigFile'
 import path from 'node:path'
 import type {
   JiraCredentialsInput,
@@ -30,6 +30,7 @@ import {
   updateJiraLinkedTask,
   type JiraLinkedTask
 } from './database'
+import { tellFeed } from './feedService'
 import { createKeyedQueue } from './gcalSyncQueue'
 import { collectAdfMedia, parseDoc, prosemirrorToAdf, type DocNode } from './jiraAdf'
 import {
@@ -42,15 +43,31 @@ import {
 import { describeIssueFields, isSprintField, toJiraValue } from './jiraFields'
 import {
   buildIssueUrl,
+  discardedNotesFeed,
+  hasUnsentNotes,
   mergeChildIssues,
   normalizeJiraSite,
   planDescriptionImport,
+  planDescriptionPush,
   planImport,
+  returnedIssueFeed,
+  returnedIssueKeys,
   type ImportOp,
   type SpaceProjects,
   type StatusMapping
 } from './jiraPlan'
-import { MIN_WORKLOG_SECONDS, pendingWorklogEntries, worklogFor } from './jiraWorklog'
+import {
+  addWorklogRefs,
+  deleteWorklogs,
+  MIN_WORKLOG_SECONDS,
+  pendingWorklogEntries,
+  settleWorklogRefs,
+  worklogFor,
+  type WorklogRef
+} from './jiraWorklog'
+import { e2eFetch } from './e2eOverride'
+import { afterTaskWrite } from './mcp/effects'
+import { prosemirrorToMarkdown } from '@shared/notesMarkdown'
 
 interface StoredConfig {
   site?: string
@@ -59,6 +76,7 @@ interface StoredConfig {
   tokenEncrypted?: boolean
   boardIds?: number[]
   boards?: JiraBoard[]
+  jqlQueries?: string[]
   knownStatuses?: JiraKnownStatus[]
   knownSpaces?: JiraSpace[]
   spaceProjects?: SpaceProjects
@@ -68,21 +86,19 @@ interface StoredConfig {
   projectId?: number | null
   lastImportAt?: string | null
   worklogSince?: string | null
+  importedKeys?: string[]
+  pendingWorklogDeletes?: WorklogRef[]
 }
 
 const configPath = (): string => path.join(app.getPath('userData'), 'jira-config.json')
 
 function readConfig(): StoredConfig {
-  try {
-    return JSON.parse(fs.readFileSync(configPath(), 'utf-8')) as StoredConfig
-  } catch {
-    return {}
-  }
+  return readJsonConfig<StoredConfig>(configPath())
 }
 
 function updateConfig(patch: Partial<StoredConfig>): StoredConfig {
   const next = { ...readConfig(), ...patch }
-  fs.writeFileSync(configPath(), JSON.stringify(next, null, 2))
+  writeJsonAtomic(configPath(), next)
   return next
 }
 
@@ -128,7 +144,7 @@ function apiFor(connection: Connection): JiraApi {
   return createJiraApi({
     site: connection.site,
     authorization: `Basic ${credentials}`,
-    fetch
+    fetch: e2eFetch('PAMIS_E2E_JIRA_URL')
   })
 }
 
@@ -153,6 +169,7 @@ export function getJiraStatus(): JiraStatus {
     connected: currentConnection(config) !== null,
     boardIds: config.boardIds ?? [],
     boards: config.boards ?? [],
+    jqlQueries: config.jqlQueries ?? [],
     knownStatuses: config.knownStatuses ?? [],
     knownSpaces: knownSpaces(config),
     spaceProjects: config.spaceProjects ?? {},
@@ -216,6 +233,9 @@ export function saveJiraOptions(input: JiraOptionsInput): JiraStatus {
     patch.autoImportMinutes = Math.max(0, Math.round(input.autoImportMinutes))
   }
   if (input.projectId !== undefined) patch.projectId = input.projectId
+  if (input.jqlQueries !== undefined) {
+    patch.jqlQueries = [...new Set(input.jqlQueries.map((q) => q.trim()).filter(Boolean))]
+  }
   if (input.syncWorklogs !== undefined) {
     const enabled = Boolean(readConfig().worklogSince)
     if (input.syncWorklogs !== enabled) {
@@ -248,7 +268,9 @@ export function disconnectJira(): JiraStatus {
     boards: [],
     knownStatuses: [],
     knownSpaces: [],
-    lastImportAt: null
+    lastImportAt: null,
+    importedKeys: undefined,
+    pendingWorklogDeletes: undefined
   })
   return getJiraStatus()
 }
@@ -259,15 +281,20 @@ export async function importJiraIssues(): Promise<JiraImportResult> {
   const config = readConfig()
   const connection = currentConnection(config)
   if (!connection) throw new Error(NOT_CONNECTED)
-  if (!config.boardIds?.length) throw new Error('Escolha ao menos um board antes de importar.')
+  if (!hasImportSource(config)) {
+    throw new Error('Marque ao menos um board ou informe uma consulta JQL antes de importar.')
+  }
 
   updateConfig({ lastImportAt: new Date().toISOString() })
   const api = apiFor(connection)
   const issuesByKey = new Map<string, JiraIssue>()
-  for (const boardId of config.boardIds) {
+  for (const boardId of config.boardIds ?? []) {
     for (const issue of await api.listAssignedBoardIssues(boardId)) {
       issuesByKey.set(issue.key, issue)
     }
+  }
+  for (const jql of config.jqlQueries ?? []) {
+    for (const issue of await api.searchIssues(jql)) issuesByKey.set(issue.key, issue)
   }
   const issues = [...issuesByKey.values()]
 
@@ -295,8 +322,13 @@ export async function importJiraIssues(): Promise<JiraImportResult> {
   for (const id of await importDescriptions(api, taskIdByKey)) changedIds.add(id)
   updateConfig({
     knownStatuses: collectKnownStatuses(issues),
-    knownSpaces: mergeKnownSpaces(config.knownSpaces ?? [], issues)
+    knownSpaces: mergeKnownSpaces(config.knownSpaces ?? [], issues),
+    importedKeys: [...new Set([...linked.keys(), ...taskIdByKey.keys()])]
   })
+  for (const key of returnedIssueKeys(ops, config.importedKeys ?? [])) {
+    const taskId = taskIdByKey.get(key)!
+    tellFeed(returnedIssueFeed(key, taskId, issuesByKey.get(key)?.summary ?? key))
+  }
   const taskIds = [...changedIds]
 
   return {
@@ -305,6 +337,10 @@ export async function importJiraIssues(): Promise<JiraImportResult> {
     unchanged: ops.filter((op) => op.type === 'noop').length,
     taskIds
   }
+}
+
+function hasImportSource(config: StoredConfig): boolean {
+  return Boolean(config.boardIds?.length || config.jqlQueries?.length)
 }
 
 function existingProjects(config: StoredConfig): {
@@ -381,15 +417,24 @@ function collectKnownStatuses(issues: JiraIssue[]): JiraKnownStatus[] {
   return [...byName.values()]
 }
 
+let importTimer: NodeJS.Timeout | null = null
+
 export function startJiraScheduler(onDue: () => void): () => void {
-  const timer = setInterval(() => {
+  void flushWorklogDeletes(false)
+  importTimer = setInterval(() => {
+    void flushWorklogDeletes(false)
     const config = readConfig()
     const minutes = config.autoImportMinutes ?? 0
-    if (!minutes || !config.boardIds?.length || !currentConnection(config)) return
+    if (!minutes || !hasImportSource(config) || !currentConnection(config)) return
     const last = config.lastImportAt ? Date.parse(config.lastImportAt) : 0
     if (Date.now() - last >= minutes * 60_000) onDue()
   }, IMPORT_TICK_MS)
-  return () => clearInterval(timer)
+  return stopJiraScheduler
+}
+
+export function stopJiraScheduler(): void {
+  if (importTimer) clearInterval(importTimer)
+  importTimer = null
 }
 
 let reportBackgroundError: (error: unknown) => void = (error) =>
@@ -412,34 +457,40 @@ async function importDescriptions(
   const changed: number[] = []
   for (const [key, taskId] of taskIdByKey) {
     if (!descriptions.has(key)) continue
-    const state = getJiraDescriptionState(taskId)
-    if (!state) continue
-    const description = descriptions.get(key) ?? null
-    const descHash = hashDescription(description)
-    const plan = planDescriptionImport(description, descHash, state)
-    switch (plan.type) {
-      case 'none':
-        break
-      case 'replace':
-        saveJiraDescriptionSync(taskId, {
-          descHash,
-          notesHash: hashNotes(plan.notes),
-          notes: plan.notes
-        })
-        changed.push(taskId)
-        break
-      case 'merge':
-        saveJiraDescriptionSync(taskId, { descHash, notesHash: '', notes: plan.notes })
-        changed.push(taskId)
-        scheduleJiraDescriptionPush(taskId)
-        break
-      case 'push':
-        saveJiraDescriptionSync(taskId, { descHash, notesHash: '' })
-        scheduleJiraDescriptionPush(taskId)
-        break
-    }
+    if (applyJiraDescription(taskId, descriptions.get(key) ?? null)) changed.push(taskId)
   }
   return changed
+}
+
+function applyJiraDescription(taskId: number, description: DocNode | null): boolean {
+  const state = getJiraDescriptionState(taskId)
+  if (!state) return false
+  const descHash = hashDescription(description)
+  const plan = planDescriptionImport(description, descHash, state)
+  switch (plan.type) {
+    case 'none':
+      return false
+    case 'replace': {
+      const discarded = hasUnsentNotes(state, hashNotes(state.notes)) && plan.notes !== state.notes
+      saveJiraDescriptionSync(taskId, {
+        descHash,
+        notesHash: hashNotes(plan.notes),
+        notes: plan.notes
+      })
+      if (discarded && state.jira_key) {
+        tellFeed(discardedNotesFeed(state.jira_key, taskId, prosemirrorToMarkdown(state.notes)))
+      }
+      return true
+    }
+    case 'merge':
+      saveJiraDescriptionSync(taskId, { descHash, notesHash: '', notes: plan.notes })
+      scheduleJiraDescriptionPush(taskId)
+      return true
+    case 'push':
+      saveJiraDescriptionSync(taskId, { descHash, notesHash: '' })
+      scheduleJiraDescriptionPush(taskId)
+      return false
+  }
 }
 
 async function pushDescription(taskId: number): Promise<void> {
@@ -451,8 +502,12 @@ async function pushDescription(taskId: number): Promise<void> {
   if (!connection) return
 
   const api = apiFor(connection)
-  const [current] = (await api.getDescriptions([state.jira_key])).values()
-  const description = prosemirrorToAdf(parseDoc(state.notes), collectAdfMedia(current ?? null))
+  const [current = null] = (await api.getDescriptions([state.jira_key])).values()
+  if (planDescriptionPush(state, notesHash, hashDescription(current)) === 'conflict') {
+    if (applyJiraDescription(taskId, current)) afterTaskWrite(taskId)
+    return
+  }
+  const description = prosemirrorToAdf(parseDoc(state.notes), collectAdfMedia(current))
   await api.updateIssue(state.jira_key, { description })
   const [saved] = (await api.getDescriptions([state.jira_key])).values()
   saveJiraDescriptionSync(taskId, { descHash: hashDescription(saved ?? null), notesHash })
@@ -464,11 +519,7 @@ const pendingDescriptionPush = new Map<number, ReturnType<typeof setTimeout>>()
 
 function needsDescriptionPush(taskId: number): boolean {
   const state = getJiraDescriptionState(taskId)
-  return (
-    !!state?.jira_key &&
-    state.jira_desc_hash !== null &&
-    hashNotes(state.notes) !== state.jira_notes_hash
-  )
+  return !!state?.jira_key && hasUnsentNotes(state, hashNotes(state.notes))
 }
 
 export function scheduleJiraDescriptionPush(taskId: number): void {
@@ -481,6 +532,14 @@ export function scheduleJiraDescriptionPush(taskId: number): void {
       runDescriptionPush(taskId).catch(reportBackgroundError)
     }, DESCRIPTION_PUSH_DELAY_MS)
   )
+}
+
+export function flushJiraDescriptionPushes(): void {
+  for (const [taskId, timer] of [...pendingDescriptionPush]) {
+    clearTimeout(timer)
+    pendingDescriptionPush.delete(taskId)
+    runDescriptionPush(taskId).catch(reportBackgroundError)
+  }
 }
 
 async function pushWorklogs(taskId: number): Promise<void> {
@@ -520,14 +579,37 @@ export function captureJiraWorklogs(taskId: number): CapturedWorklogs | null {
 }
 
 export function deleteJiraWorklogs(captured: CapturedWorklogs | null): void {
-  const connection = currentConnection()
-  if (!captured || !connection) return
-  const api = apiFor(connection)
-  void (async () => {
-    for (const worklogId of captured.worklogIds) {
-      await api.deleteWorklog(captured.issueKey, worklogId)
-    }
-  })().catch(reportBackgroundError)
+  if (!captured || !currentConnection()) return
+  const refs = captured.worklogIds.map((worklogId) => ({ issueKey: captured.issueKey, worklogId }))
+  updateConfig({
+    pendingWorklogDeletes: addWorklogRefs(readConfig().pendingWorklogDeletes ?? [], refs)
+  })
+  void flushWorklogDeletes(true)
+}
+
+let worklogDeletes: Promise<void> = Promise.resolve()
+
+function flushWorklogDeletes(report: boolean): Promise<void> {
+  worklogDeletes = worklogDeletes
+    .then(async () => {
+      const attempted = readConfig().pendingWorklogDeletes ?? []
+      const connection = currentConnection()
+      if (attempted.length === 0 || !connection) return
+      const api = apiFor(connection)
+      const { failed, errors } = await deleteWorklogs(attempted, (ref) =>
+        api.deleteWorklog(ref.issueKey, ref.worklogId)
+      )
+      updateConfig({
+        pendingWorklogDeletes: settleWorklogRefs(
+          readConfig().pendingWorklogDeletes ?? [],
+          attempted,
+          failed
+        )
+      })
+      if (report && errors.length > 0) reportBackgroundError(errors[0])
+    })
+    .catch(reportBackgroundError)
+  return worklogDeletes
 }
 
 const worklogEdits = new Map<number, Promise<void>>()
@@ -578,9 +660,8 @@ export function syncEditedTimeEntry(
 
 export function syncDeletedTimeEntry(taskId: number, worklogId: string | null): void {
   const issueKey = getTask(taskId)?.jira_key
-  const connection = currentConnection()
-  if (!worklogId || !issueKey || !connection || !readConfig().worklogSince) return
-  queueWorklogEdit(taskId, () => apiFor(connection).deleteWorklog(issueKey, worklogId))
+  if (!worklogId || !issueKey || !readConfig().worklogSince) return
+  deleteJiraWorklogs({ issueKey, worklogIds: [worklogId] })
 }
 
 export async function getJiraChildren(taskId: number): Promise<JiraChildrenResult> {

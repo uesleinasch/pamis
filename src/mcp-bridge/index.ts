@@ -1,94 +1,56 @@
-import { spawn } from 'child_process'
 import fs from 'fs'
-import http from 'http'
 import { connect } from 'net'
 import { join } from 'path'
-import { userDataDir } from '../shared/userDataDir'
-import { extractPayload, frameId, jsonRpcError, splitFrames } from './protocol'
+import { HOST, launchApp, post, type HttpReply } from './connection'
+import {
+  CLASSIC_ROUTE,
+  frameId,
+  initializeClientName,
+  isInitialize,
+  jsonRpcError,
+  replyFrame,
+  routeFor,
+  splitFrames
+} from './protocol'
 
 interface BridgeConfig {
   enabled: boolean
   port: number
   token: string
-}
-
-interface HttpReply {
-  status: number
-  contentType: string
-  body: string
+  codeMode: boolean
 }
 
 const CONFIG_FILE = 'mcp-config.json'
-const HOST = '127.0.0.1'
-const ROUTE = '/mcp'
 const LAUNCH_TIMEOUT_MS = 20_000
 const POLL_INTERVAL_MS = 250
 
 let launching: Promise<void> | null = null
+let clientName: string | null = null
+let route = CLASSIC_ROUTE
 
 // Lida a cada frame de propósito: regenerar o token em Settings passa a valer na chamada
-// seguinte, sem reiniciar o cliente MCP.
+// seguinte, sem reiniciar o cliente MCP. O app copia a ponte para a pasta de dados
+// (ensureBridgeScript), então o __dirname dela é o userData, seja ticktask, pamis ou dev.
 function readConfig(): BridgeConfig | null {
   try {
-    const raw = fs.readFileSync(join(userDataDir(), CONFIG_FILE), 'utf-8')
+    const raw = fs.readFileSync(join(__dirname, CONFIG_FILE), 'utf-8')
     const parsed = JSON.parse(raw) as Partial<BridgeConfig>
     if (typeof parsed.port !== 'number' || typeof parsed.token !== 'string') return null
-    return { enabled: parsed.enabled === true, port: parsed.port, token: parsed.token }
+    return {
+      enabled: parsed.enabled === true,
+      port: parsed.port,
+      token: parsed.token,
+      codeMode: parsed.codeMode === true
+    }
   } catch {
     return null
   }
 }
 
-function post(config: BridgeConfig, payload: string): Promise<HttpReply> {
-  return new Promise((resolve, reject) => {
-    const request = http.request(
-      {
-        host: HOST,
-        port: config.port,
-        path: ROUTE,
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
-          Authorization: `Bearer ${config.token}`,
-          'Content-Length': Buffer.byteLength(payload)
-        }
-      },
-      (response) => {
-        const chunks: Buffer[] = []
-        response.on('data', (chunk: Buffer) => chunks.push(chunk))
-        response.on('end', () =>
-          resolve({
-            status: response.statusCode ?? 0,
-            contentType: response.headers['content-type'] ?? '',
-            body: Buffer.concat(chunks).toString('utf-8')
-          })
-        )
-      }
-    )
-
-    request.on('error', reject)
-    request.end(payload)
-  })
-}
-
+// Só porta fechada quer dizer app fechado: ECONNRESET e EPIPE vêm de um servidor que aceitou a
+// conexão, e relançar o app não muda nada.
 function isConnectionRefused(error: unknown): boolean {
-  const code = (error as NodeJS.ErrnoException)?.code
-  return code === 'ECONNREFUSED' || code === 'ECONNRESET' || code === 'EPIPE'
-}
-
-function launchApp(): void {
-  const env = { ...process.env }
-  // A ponte roda sob ELECTRON_RUN_AS_NODE=1; herdada pelo filho, ela faria o Electron subir
-  // como Node puro — sem janela, sem servidor MCP.
-  delete env.ELECTRON_RUN_AS_NODE
-
-  const child = spawn(process.execPath, ['--hidden'], {
-    detached: true,
-    stdio: 'ignore',
-    env
-  })
-  child.unref()
+  return (error as NodeJS.ErrnoException)?.code === 'ECONNREFUSED'
 }
 
 function delay(ms: number): Promise<void> {
@@ -118,13 +80,13 @@ async function waitForServer(config: BridgeConfig): Promise<void> {
     if (await isPortOpen(config.port)) return
   }
 
-  throw new Error('tempo esgotado ao aguardar o CrafyTask abrir')
+  throw new Error('tempo esgotado ao aguardar a Pamis abrir')
 }
 
 async function ensureApp(config: BridgeConfig): Promise<void> {
   if (!launching) {
     launching = (async () => {
-      launchApp()
+      await launchApp()
       await waitForServer(config)
     })().finally(() => {
       launching = null
@@ -135,12 +97,13 @@ async function ensureApp(config: BridgeConfig): Promise<void> {
 }
 
 async function send(config: BridgeConfig, frame: string): Promise<HttpReply> {
+  const target = { port: config.port, token: config.token, clientName, route }
   try {
-    return await post(config, frame)
+    return await post(target, frame)
   } catch (error) {
     if (!isConnectionRefused(error)) throw error
     await ensureApp(config)
-    return await post(config, frame)
+    return await post(target, frame)
   }
 }
 
@@ -150,19 +113,22 @@ function write(payload: string): void {
 
 async function handleFrame(frame: string): Promise<void> {
   const id = frameId(frame)
+  clientName = initializeClientName(frame) ?? clientName
   const config = readConfig()
 
   if (!config) {
-    if (id !== null) write(jsonRpcError(id, 'Configuração do MCP do CrafyTask não encontrada.'))
+    if (id !== null) write(jsonRpcError(id, 'Configuração do MCP da Pamis não encontrada.'))
     return
   }
 
   if (!config.enabled) {
     if (id !== null) {
-      write(jsonRpcError(id, 'Servidor MCP desligado — ative-o em Configurações no CrafyTask.'))
+      write(jsonRpcError(id, 'Servidor MCP desligado — ative-o em Configurações na Pamis.'))
     }
     return
   }
+
+  if (isInitialize(frame)) route = routeFor(config)
 
   try {
     const reply = await send(config, frame)
@@ -176,12 +142,12 @@ async function handleFrame(frame: string): Promise<void> {
       return
     }
 
-    const payload = extractPayload(reply.contentType, reply.body)
+    const payload = replyFrame(id, reply.status, reply.contentType, reply.body)
     if (payload) write(payload)
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'erro desconhecido'
     if (id !== null) {
-      write(jsonRpcError(id, `Não foi possível falar com o CrafyTask (${detail}).`))
+      write(jsonRpcError(id, `Não foi possível falar com a Pamis (${detail}).`))
     }
   }
 }

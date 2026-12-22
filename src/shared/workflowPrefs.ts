@@ -1,4 +1,6 @@
 import type { CalendarPrefs, WeekStart } from './calendarPrefs'
+import { FEED_ORIGINS } from './feed'
+import type { FeedOrigin } from './types'
 
 export interface DueNotices {
   eve: boolean
@@ -16,10 +18,15 @@ export interface WorkflowPrefs {
   calendarEndHour: number
   dueNotices: DueNotices
   notesSyncInterval: number
+  feedSystemNotices: Record<FeedOrigin, boolean>
+  showFilesTab: boolean
 }
 
-export type WorkflowPrefsPatch = Partial<Omit<WorkflowPrefs, 'dueNotices'>> & {
+export type WorkflowPrefsPatch = Partial<
+  Omit<WorkflowPrefs, 'dueNotices' | 'feedSystemNotices'>
+> & {
   dueNotices?: Partial<DueNotices>
+  feedSystemNotices?: Partial<Record<FeedOrigin, boolean>>
 }
 
 export const DEFAULT_WORKFLOW_PREFS: WorkflowPrefs = {
@@ -30,7 +37,12 @@ export const DEFAULT_WORKFLOW_PREFS: WorkflowPrefs = {
   calendarStartHour: 0,
   calendarEndHour: 24,
   dueNotices: { eve: true, day: true, soon: true, atTime: true },
-  notesSyncInterval: 60
+  notesSyncInterval: 60,
+  feedSystemNotices: Object.fromEntries(FEED_ORIGINS.map((o) => [o, true])) as Record<
+    FeedOrigin,
+    boolean
+  >,
+  showFilesTab: true
 }
 
 export const WORKDAY_HOURS_RANGE = { min: 1, max: 16, step: 0.5 } as const
@@ -87,11 +99,17 @@ function calendarRange(
     : { calendarStartHour: fallback.calendarStartHour, calendarEndHour: fallback.calendarEndHour }
 }
 
-function dueNotices(value: unknown, fallback: DueNotices): DueNotices {
+function switches<K extends string>(
+  value: unknown,
+  fallback: Record<K, boolean>
+): Record<K, boolean> {
   const raw = isRecord(value) ? value : {}
-  const pick = (key: keyof DueNotices): boolean =>
-    typeof raw[key] === 'boolean' ? (raw[key] as boolean) : fallback[key]
-  return { eve: pick('eve'), day: pick('day'), soon: pick('soon'), atTime: pick('atTime') }
+  return Object.fromEntries(
+    Object.entries(fallback).map(([key, on]) => [
+      key,
+      typeof raw[key] === 'boolean' ? raw[key] : on
+    ])
+  ) as Record<K, boolean>
 }
 
 export function sanitizeWorkflowPrefs(
@@ -109,12 +127,15 @@ export function sanitizeWorkflowPrefs(
       fallback.timeLeakRepeatMinutes
     ),
     ...calendarRange(value.calendarStartHour, value.calendarEndHour, fallback),
-    dueNotices: dueNotices(value.dueNotices, fallback.dueNotices),
+    dueNotices: switches(value.dueNotices, fallback.dueNotices),
     notesSyncInterval: oneOf(
       NOTES_SYNC_INTERVAL_OPTIONS,
       value.notesSyncInterval,
       fallback.notesSyncInterval
-    )
+    ),
+    feedSystemNotices: switches(value.feedSystemNotices, fallback.feedSystemNotices),
+    showFilesTab:
+      typeof value.showFilesTab === 'boolean' ? value.showFilesTab : fallback.showFilesTab
   }
 }
 
@@ -123,7 +144,11 @@ export function mergeWorkflowPrefs(current: WorkflowPrefs, patch: unknown): Work
   const merged = {
     ...current,
     ...value,
-    dueNotices: { ...current.dueNotices, ...(isRecord(value.dueNotices) ? value.dueNotices : {}) }
+    dueNotices: { ...current.dueNotices, ...(isRecord(value.dueNotices) ? value.dueNotices : {}) },
+    feedSystemNotices: {
+      ...current.feedSystemNotices,
+      ...(isRecord(value.feedSystemNotices) ? value.feedSystemNotices : {})
+    }
   }
   return sanitizeWorkflowPrefs(merged, current)
 }

@@ -17,8 +17,9 @@ beforeEach(() => {
     CREATE TABLE tasks (
       id INTEGER PRIMARY KEY, name TEXT, status TEXT, project_id INTEGER, due_date TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-      is_archived INTEGER DEFAULT 0, parent_task_id INTEGER
+      is_archived INTEGER DEFAULT 0, parent_task_id INTEGER, sequence INTEGER
     );
+    CREATE TABLE task_dependencies (task_id INTEGER, depends_on_task_id INTEGER);
     CREATE TABLE time_entries (id INTEGER PRIMARY KEY, task_id INTEGER, start_time TEXT, end_time TEXT);
     CREATE TABLE weekly_reviews (id INTEGER PRIMARY KEY, started_at TEXT, completed_at TEXT);
   `)
@@ -185,6 +186,8 @@ describe('healthIndicatorsQuery', () => {
         (51, 'inbox', 5);
     `)
     expect(healthIndicatorsQuery(db, NOW).projectsWithoutNextAction).toBe(1)
+    seed("INSERT INTO tasks (id, status, project_id, sequence) VALUES (12, 'inbox', 1, 1)")
+    expect(healthIndicatorsQuery(db, NOW).projectsWithoutNextAction).toBe(0)
   })
 
   it('projeto parado: ativo, antigo, sem sessão nem conclusão nos últimos 7 dias', () => {

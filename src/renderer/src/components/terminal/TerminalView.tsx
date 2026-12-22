@@ -72,7 +72,11 @@ export function TerminalView({ session, visible, focused }: TerminalViewProps): 
       lineHeight: 1.2,
       cursorBlink: true,
       scrollback: 5000,
-      allowProposedApi: false
+      allowProposedApi: false,
+      // O padrão do xterm para link OSC 8 abre janela vazia e põe a URL depois: o Electron só vê about:blank.
+      linkHandler: {
+        activate: (_event, uri) => void window.api.appOpenExternal(uri).catch(() => undefined)
+      }
     })
     const fit = new FitAddon()
     terminal.loadAddon(fit)

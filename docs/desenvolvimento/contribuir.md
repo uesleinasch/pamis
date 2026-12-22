@@ -1,17 +1,20 @@
 # Como contribuir
 
 Contribuições são bem-vindas: correções, melhorias de documentação e novas funcionalidades.
-Para mudanças grandes, abra uma [issue](https://github.com/uesleinasch/crafytask/issues) antes,
+Para mudanças grandes, abra uma [issue](https://github.com/uesleinasch/pamis/issues) antes,
 para combinar a abordagem.
 
 ## Preparar o ambiente
 
 ```bash
-git clone https://github.com/uesleinasch/crafytask.git
-cd crafytask
+git clone https://github.com/uesleinasch/pamis.git
+cd pamis
 npm install
 npm run dev
 ```
+
+O repositório se chamava `crafytask`. Um clone antigo continua funcionando: o GitHub redireciona o
+endereço, e `git remote set-url origin https://github.com/uesleinasch/pamis.git` atualiza o remote.
 
 O `npm install` roda o script `prepare`, que aponta o git para os hooks de `.githooks/`
 (`git config core.hooksPath .githooks`). Eles validam o nome da branch e a mensagem de commit antes
@@ -28,7 +31,22 @@ npm run lint
 npm run test
 ```
 
-A CI roda typecheck, testes e `mkdocs build --strict` em todo PR. Se você mexeu numa tela, confira
+Mexeu no runner de workflows (`workflowRunner.ts`), no Feed ou no MCP? Rode também
+`npm run test:e2e`. Ele gera o `out/` e sobe o app de verdade, escondido na bandeja, numa pasta
+temporária (`HOME` e `TICKTASK_USER_DATA` próprios, MCP numa porta livre), com um Claude Code falso
+(`e2e/fake-claude.mjs`). Os cenários rodam pelo MCP:
+
+- run de topo com Pergunta e sub-execução de um membro, as duas sobrevivendo ao app fechado
+  (`SIGTERM` e `SIGKILL`);
+- `ask_user` de um membro iterativo, com o processo vivo e com o processo morto (retomada por
+  `--resume` na mesma sessão);
+- `ask_permission` num passo restrito: permitir, negar e "Sempre permitir";
+- prazo vencido de Pergunta;
+- passo órfão morto na abertura.
+
+Não toca no app instalado nem na pasta de dev. Sem tela, rode com `xvfb-run -a npm run test:e2e`.
+
+A CI roda typecheck, testes, o e2e (sob `xvfb-run`) e `mkdocs build --strict` em todo PR. Se você mexeu numa tela, confira
 no app de verdade — testes verdes no jsdom não garantem o comportamento no navegador.
 
 ## Convenções de código
@@ -64,4 +82,4 @@ uvx --with mkdocs-material mkdocs serve
 ```
 
 O build da CI usa `--strict`: link quebrado vira erro. Links para arquivos fora de `docs/` devem ser
-absolutos (`https://github.com/uesleinasch/crafytask/blob/production/<caminho>`).
+absolutos (`https://github.com/uesleinasch/pamis/blob/production/<caminho>`).

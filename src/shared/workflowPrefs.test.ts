@@ -23,7 +23,8 @@ describe('sanitizeWorkflowPrefs', () => {
       calendarStartHour: 7,
       calendarEndHour: 22,
       dueNotices: { eve: false },
-      notesSyncInterval: 300
+      notesSyncInterval: 300,
+      showFilesTab: false
     })
     expect(prefs).toEqual({
       workdayHours: 7.5,
@@ -33,7 +34,9 @@ describe('sanitizeWorkflowPrefs', () => {
       calendarStartHour: 7,
       calendarEndHour: 22,
       dueNotices: { eve: false, day: true, soon: true, atTime: true },
-      notesSyncInterval: 300
+      notesSyncInterval: 300,
+      feedSystemNotices: DEFAULT_WORKFLOW_PREFS.feedSystemNotices,
+      showFilesTab: false
     })
   })
 
@@ -45,7 +48,8 @@ describe('sanitizeWorkflowPrefs', () => {
       timeLeakRepeatMinutes: 7,
       calendarStartHour: 22,
       calendarEndHour: 7,
-      notesSyncInterval: 1
+      notesSyncInterval: 1,
+      showFilesTab: 'não'
     })
     expect(prefs).toEqual(DEFAULT_WORKFLOW_PREFS)
     expect(sanitizeWorkflowPrefs({ workdayHours: 17 }).workdayHours).toBe(8)
@@ -69,6 +73,21 @@ describe('mergeWorkflowPrefs', () => {
     expect(next.calendarEndHour).toBe(22)
     expect(next.dueNotices).toEqual({ eve: true, day: true, soon: false, atTime: true })
     expect(next).not.toHaveProperty('extra')
+  })
+
+  it('notificação do sistema do Feed: todas as origens ligadas, desliga uma por vez', () => {
+    expect(Object.values(DEFAULT_WORKFLOW_PREFS.feedSystemNotices).every(Boolean)).toBe(true)
+    const next = mergeWorkflowPrefs(DEFAULT_WORKFLOW_PREFS, {
+      feedSystemNotices: { prazo: false, mcp: 'não', permissao: false }
+    })
+    expect(next.feedSystemNotices).toEqual({
+      workflow: true,
+      time: true,
+      prazo: false,
+      integracao: true,
+      mcp: true,
+      sistema: true
+    })
   })
 })
 

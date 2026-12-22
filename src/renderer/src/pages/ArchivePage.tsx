@@ -45,7 +45,7 @@ import { Field } from '@renderer/components/shell/SectionHeader'
 import { StatusChip } from '@renderer/components/chips/StatusChip'
 import { ProjectLabel } from '@renderer/components/tasks/ProjectLabel'
 import { FloatingActionBar } from '@renderer/components/tasks/FloatingActionBar'
-import { plural } from '@renderer/components/tasks/bulkActionText'
+import { plural, runsCancelNotice } from '@renderer/components/tasks/bulkActionText'
 import { formatShortDuration } from '@renderer/components/tasks/taskTableFormat'
 import {
   archivedAfterFor,
@@ -106,6 +106,7 @@ export function ArchivePage(): React.JSX.Element {
   const [selected, setSelected] = useState<number[]>([])
   const [purge, setPurge] = useState<number | null>(null)
   const [purgeCount, setPurgeCount] = useState(0)
+  const [purgeRuns, setPurgeRuns] = useState(0)
 
   const wide = screens.lg !== false
   const medium = screens.md !== false
@@ -146,6 +147,10 @@ export function ArchivePage(): React.JSX.Element {
       .countArchivedBefore(archiveCutoff(purge, new Date()))
       .then(setPurgeCount)
       .catch(() => setPurgeCount(0))
+    window.api
+      .countTaskActiveRuns(archiveCutoff(purge, new Date()))
+      .then(setPurgeRuns)
+      .catch(() => setPurgeRuns(0))
   }, [purge])
 
   const byId = useMemo(() => new Map((tasks ?? []).map((task) => [task.id, task])), [tasks])
@@ -206,6 +211,13 @@ export function ArchivePage(): React.JSX.Element {
   }
 
   function destroy(ids: number[]): void {
+    void window.api
+      .countTaskActiveRuns(ids)
+      .catch(() => 0)
+      .then((runs) => confirmDestroy(ids, runs))
+  }
+
+  function confirmDestroy(ids: number[], runs: number): void {
     const doomed = ids.map((id) => byId.get(id)).filter((task): task is Task => !!task)
     const seconds = doomed.reduce((sum, task) => sum + task.total_seconds, 0)
     modal.confirm({
@@ -213,7 +225,7 @@ export function ArchivePage(): React.JSX.Element {
         doomed.length === 1
           ? `Excluir "${doomed[0].name}" de vez?`
           : `Excluir ${doomed.length} tarefas de vez?`,
-      content: `Apaga ${doomed.length === 1 ? 'a tarefa' : 'as tarefas'}, ${seconds ? `${formatHoursMinutes(seconds)} de sessões, ` : ''}notas e desenhos. No Notion e no Google também, se estiverem ligados. Não dá para desfazer.`,
+      content: `Apaga ${doomed.length === 1 ? 'a tarefa' : 'as tarefas'}, ${seconds ? `${formatHoursMinutes(seconds)} de sessões, ` : ''}notas e desenhos. No Notion e no Google também, se estiverem ligados.${runsCancelNotice(runs)} Não dá para desfazer.`,
       okText: 'Excluir de vez',
       okButtonProps: { danger: true },
       cancelText: 'Cancelar',
@@ -235,6 +247,7 @@ export function ArchivePage(): React.JSX.Element {
       const deleted = await window.api.deleteArchivedBefore(archiveCutoff(purge, new Date()))
       setPurge(null)
       setPurgeCount(0)
+      setPurgeRuns(0)
       await load()
       message.success(`${plural(deleted, 'tarefa excluída', 'tarefas excluídas')} de vez`)
     } catch (error) {
@@ -590,7 +603,7 @@ export function ArchivePage(): React.JSX.Element {
             type="info"
             showIcon
             style={{ marginBottom: 12 }}
-            message={`${plural(oldCount, 'tarefa está', 'tarefas estão')} no arquivo há mais de um ano.`}
+            title={`${plural(oldCount, 'tarefa está', 'tarefas estão')} no arquivo há mais de um ano.`}
             action={
               <Button size="small" onClick={() => setPurge(12)}>
                 Revisar e limpar
@@ -638,6 +651,7 @@ export function ArchivePage(): React.JSX.Element {
         onCancel={() => {
           setPurge(null)
           setPurgeCount(0)
+          setPurgeRuns(0)
         }}
         onOk={() => void runPurge()}
         destroyOnHidden
@@ -660,7 +674,7 @@ export function ArchivePage(): React.JSX.Element {
                 <span>
                   <strong>{plural(purgeCount, 'tarefa', 'tarefas')}</strong>{' '}
                   {purgeCount === 1 ? 'vai ser apagada' : 'vão ser apagadas'} de vez, com sessões,
-                  notas e desenhos.
+                  notas e desenhos.{runsCancelNotice(purgeRuns)}
                 </span>
               ) : (
                 'Nenhuma tarefa arquivada há tanto tempo.'

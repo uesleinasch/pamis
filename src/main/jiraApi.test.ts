@@ -175,6 +175,25 @@ describe('createJiraApi', () => {
     expect(calls[1].body).toMatchObject({ nextPageToken: 'p2' })
   })
 
+  it('busca issues por JQL livre, com os campos da importação', async () => {
+    const { api, calls } = setup(() =>
+      jsonResponse(200, { issues: [issue('EDD-1', 'A fazer', 'new')] })
+    )
+    const found = await api.searchIssues('project = EDD AND assignee = currentUser()')
+    expect(found.map((i) => i.key)).toEqual(['EDD-1'])
+    expect(calls[0].body).toMatchObject({
+      jql: 'project = EDD AND assignee = currentUser()',
+      fields: ['summary', 'status', 'duedate', 'project', 'issuetype', 'parent']
+    })
+  })
+
+  it('recusa consulta que traz mais de mil issues', async () => {
+    const page = Array.from({ length: 100 }, (_, i) => issue(`EDD-${i}`, 'A fazer', 'new'))
+    const { api, calls } = setup(() => jsonResponse(200, { issues: page, nextPageToken: 'mais' }))
+    await expect(api.searchIssues('project = EDD')).rejects.toThrow(/mais de 1000 issues/)
+    expect(calls).toHaveLength(11)
+  })
+
   it('cria worklog e devolve o id', async () => {
     const { api, calls } = setup(() => jsonResponse(201, { id: '10500' }))
     const id = await api.addWorklog('ABC-1', {
@@ -279,5 +298,25 @@ describe('createJiraApi', () => {
       method: 'POST',
       body: { transition: { id: '31' } }
     })
+  })
+})
+
+const hangUntilAborted = (_url: string, init?: RequestInit): Promise<Response> =>
+  new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+  })
+
+describe('[APP-19] tempo limite das chamadas ao Jira', () => {
+  it('servidor que aceita e não responde falha em vez de segurar a importação', async () => {
+    const fetch = vi.fn(hangUntilAborted)
+    const api = createJiraApi({
+      site: 'jacto.atlassian.net',
+      authorization: 'Basic abc',
+      fetch,
+      sleep: noSleep,
+      timeoutMs: 20
+    })
+    await expect(api.getMyself()).rejects.toThrow()
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 })

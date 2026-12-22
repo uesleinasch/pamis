@@ -7,6 +7,10 @@ export type ErrorCode =
   | 'invalid_token'
   | 'validation'
   | 'app_state'
+  | 'forbidden'
+  | 'timeout'
+  | 'limit'
+  | 'script_error'
 
 export function ok(data: unknown): CallToolResult {
   return { content: [{ type: 'text' as const, text: JSON.stringify(data) }] }

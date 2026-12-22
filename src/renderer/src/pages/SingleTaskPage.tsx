@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { App, Button, Card, ConfigProvider, Drawer, Empty, Flex, Grid, Spin } from 'antd'
 import { ArchivedTaskBanner } from '@renderer/components/tasks/ArchivedTaskBanner'
 import { ArrowLeft } from 'lucide-react'
-import type { TaskStatus, UpdateTaskInput } from '@shared/types'
+import type { TaskStatus, UpdateTaskInput, Workflow } from '@shared/types'
 import { useTaskDetail } from '@renderer/hooks/useTaskDetail'
 import { useParentTask } from '@renderer/hooks/useParentTask'
 import { useTimerStore } from '@renderer/stores/timerStore'
@@ -19,6 +19,11 @@ import { NotesActions } from '@renderer/components/editor/NotesActions'
 import { TaskHeader, type InspectorPlacement } from '@renderer/components/tasks/TaskHeader'
 import { TaskHistoryPanel } from '@renderer/components/tasks/TaskHistoryPanel'
 import { TaskWorkspace } from '@renderer/components/tasks/TaskWorkspace'
+import { TaskGitPanel } from '@renderer/components/git/TaskGitPanel'
+import { TaskFilesPanel } from '@renderer/components/files/TaskFilesPanel'
+import { changedCount } from '@renderer/components/git/gitView'
+import { useGitStatus } from '@renderer/hooks/useGitStatus'
+import { effectiveWorkingDir } from '@shared/workingDir'
 import {
   TaskDetailTabs,
   TaskInspector,
@@ -29,6 +34,28 @@ import { TaskTimePanel } from '@renderer/components/tasks/TaskTimePanel'
 import { TaskDetailsPanel } from '@renderer/components/tasks/TaskDetailsPanel'
 import { TaskRelationsPanel } from '@renderer/components/tasks/TaskRelationsPanel'
 import { useWorkflowPrefs } from '@renderer/lib/workflowPrefs'
+import { useWorkflowList } from '@renderer/hooks/useWorkflows'
+import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
+import { TaskTeamSection } from '@renderer/components/tasks/TaskTeamSection'
+import { TASK_TEAM_ANCHOR } from '@renderer/components/teams/teamWork'
+import { taskWorkflows } from '@renderer/components/workflow/workflowCentral'
+import {
+  TaskRunWorkflowButton,
+  TaskRunWorkflowModal,
+  TaskWorkflowSection
+} from '@renderer/components/tasks/TaskWorkflow'
+import { TaskTeamChip } from '@renderer/components/teams/TaskTeamChip'
+import { useTaskTeam } from '@renderer/components/teams/useTaskTeam'
+import { errorMessage } from '@renderer/components/settings/settingsStatus'
+
+async function syncNotesOnLeave(taskId: number): Promise<void> {
+  try {
+    const config = await window.api.notionGetConfig()
+    if (config?.apiKey && config.databaseId) await window.api.syncTaskNotes(taskId)
+  } catch (e) {
+    console.error('Sync das notas ao sair falhou:', e)
+  }
+}
 
 export function SingleTaskPage(): React.JSX.Element {
   const navigate = useNavigate()
@@ -51,6 +78,7 @@ export function SingleTaskPage(): React.JSX.Element {
     deleteTask
   } = useTaskDetail(taskId)
   const parent = useParentTask(task?.id === taskId ? task.parent_task_id : null)
+  const git = useGitStatus(taskId)
 
   const { timers, startTimer, stopTimer, resetTimer, syncWithDatabase } = useTimerStore()
   const { notify } = useNotification()
@@ -67,13 +95,17 @@ export function SingleTaskPage(): React.JSX.Element {
   const [narrowTab, setNarrowTab] = useState<DetailTab>('notas')
   const [focus, setFocus] = useState(false)
   const [jiraFieldsOpen, setJiraFieldsOpen] = useState(false)
+  const [runTarget, setRunTarget] = useState<Workflow | null>(null)
+  const workflows = useWorkflowList()
+  const taskTeamLoad = useTaskTeam(taskId, task?.id === taskId ? (task.team_id ?? null) : null)
+  const taskTeam = taskTeamLoad.data ?? null
 
   const [syncingNotes, setSyncingNotes] = useState(false)
   const notesEditorRef = useRef<TaskNotesEditorHandle>(null)
   const drawingEditorRef = useRef<TaskDrawingEditorHandle>(null)
   const notesDirtyRef = useRef(false)
   const notesSyncingRef = useRef(false)
-  const { notesSyncInterval } = useWorkflowPrefs()
+  const { notesSyncInterval, showFilesTab } = useWorkflowPrefs()
   const [localExportPath, setLocalExportPath] = useState<string | null>(null)
   const [exportingLocal, setExportingLocal] = useState(false)
   const localExportRef = useRef<string | null>(null)
@@ -97,6 +129,9 @@ export function SingleTaskPage(): React.JSX.Element {
     if (placement === 'side') setInspectorDrawer(false)
   }, [placement])
 
+  useEffect(() => setSavedNotes(null), [task?.notes])
+  useEffect(() => setSavedDrawing(null), [task?.drawing])
+
   const initialNotes = useMemo(
     () => parseNotes(savedNotes ?? task?.notes),
     [savedNotes, task?.notes]
@@ -113,9 +148,9 @@ export function SingleTaskPage(): React.JSX.Element {
   useEffect(() => {
     if (timeLimit && displaySeconds >= timeLimit && !notifiedRef.current) {
       notifiedRef.current = true
-      notify('Tempo Limite!', `A tarefa "${task?.name}" atingiu o limite de tempo`)
+      notify('Tempo Limite!', `A tarefa "${task?.name}" atingiu o limite de tempo`, task?.id)
     }
-  }, [displaySeconds, timeLimit, task?.name, notify])
+  }, [displaySeconds, timeLimit, task?.name, task?.id, notify])
 
   const run = useCallback(
     async (action: () => Promise<unknown>, success?: string): Promise<void> => {
@@ -123,14 +158,15 @@ export function SingleTaskPage(): React.JSX.Element {
         await action()
         if (success) message.success(success)
       } catch (error) {
-        message.error(error instanceof Error ? error.message : 'Não foi possível concluir')
+        message.error(error instanceof Error ? errorMessage(error) : 'Não foi possível concluir')
       }
     },
     [message]
   )
 
   const update = useCallback(
-    (data: UpdateTaskInput): Promise<void> => run(() => updateTask(data)),
+    (data: UpdateTaskInput, options?: { confirmDir?: boolean }): Promise<void> =>
+      run(() => updateTask(data, options)),
     [run, updateTask]
   )
 
@@ -292,7 +328,12 @@ export function SingleTaskPage(): React.JSX.Element {
         notesSyncingRef.current = false
       }
     }, notesSyncInterval * 1000)
-    return () => clearInterval(interval)
+    return () => {
+      clearInterval(interval)
+      if (!notesDirtyRef.current) return
+      notesDirtyRef.current = false
+      void syncNotesOnLeave(taskId)
+    }
   }, [taskId, notesSyncInterval])
 
   const showRelations = useCallback((): void => {
@@ -300,6 +341,22 @@ export function SingleTaskPage(): React.JSX.Element {
     setNarrowTab('relacoes')
     if (placement === 'side') setInspectorOpen(true)
     else if (placement === 'drawer') setInspectorDrawer(true)
+  }, [placement, setInspectorOpen])
+
+  const showTeam = useCallback((): void => {
+    setInspectorTab('detalhes')
+    setNarrowTab('detalhes')
+    if (placement === 'side') setInspectorOpen(true)
+    else if (placement === 'drawer') setInspectorDrawer(true)
+    window.setTimeout(() => {
+      const el = document.getElementById(TASK_TEAM_ANCHOR)
+      if (!el) return
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      el.classList.remove('ct-flash')
+      void el.offsetWidth
+      el.classList.add('ct-flash')
+      window.setTimeout(() => el.classList.remove('ct-flash'), 1400)
+    }, 260)
   }, [placement, setInspectorOpen])
 
   const toggleInspector = useCallback((): void => {
@@ -324,6 +381,7 @@ export function SingleTaskPage(): React.JSX.Element {
 
   const startBlocked = !!task.is_blocked && !isRunning
   const readOnly = !!task.is_archived
+  const runnable = taskWorkflows(workflows, task.workflow_id)
   const lock = (node: React.JSX.Element): React.JSX.Element =>
     readOnly ? <ConfigProvider componentDisabled>{node}</ConfigProvider> : node
   const banner = readOnly ? (
@@ -356,6 +414,34 @@ export function SingleTaskPage(): React.JSX.Element {
       onWorkingDirChange={refreshTask}
       onUpdate={update}
       onShowRelations={showRelations}
+      teamChip={
+        <TaskTeamChip
+          team={
+            task.team_id == null
+              ? null
+              : taskTeam
+                ? { name: taskTeam.state.team_name, color: taskTeam.state.team_color }
+                : { name: '…', color: null }
+          }
+          state={taskTeam?.intake?.state ?? 'marcada'}
+          maxName={220}
+          detail={
+            task.team_id == null
+              ? 'Entregar a um time: os workflows de entrada dele rodam com esta tarefa'
+              : 'Clique para ver o bloco Time'
+          }
+          onClick={showTeam}
+        />
+      }
+      runWorkflow={
+        <TaskRunWorkflowButton
+          task={task}
+          workflows={runnable}
+          showLabel={!!screens.lg}
+          disabled={readOnly}
+          onRun={setRunTarget}
+        />
+      }
     />
   )
 
@@ -388,6 +474,33 @@ export function SingleTaskPage(): React.JSX.Element {
           readOnly={task.is_archived}
         />
       }
+      files={
+        showFilesTab
+          ? (active) => (
+              <TaskFilesPanel
+                key={task.id}
+                taskId={task.id}
+                dir={effectiveWorkingDir(task).dir}
+                active={active}
+                onWorkingDirChange={refreshTask}
+                onWritten={git.reload}
+              />
+            )
+          : undefined
+      }
+      git={{
+        count: changedCount(git.data),
+        render: (active) => (
+          <TaskGitPanel
+            key={task.id}
+            taskId={task.id}
+            dir={effectiveWorkingDir(task).dir}
+            active={active}
+            git={git}
+            onWorkingDirChange={refreshTask}
+          />
+        )
+      }}
       timer={{
         displaySeconds,
         isRunning,
@@ -430,6 +543,25 @@ export function SingleTaskPage(): React.JSX.Element {
         task={task}
         refreshTask={refreshTask}
         onOpenJiraFields={() => setJiraFieldsOpen(true)}
+        teamSection={
+          <TaskTeamSection
+            task={task}
+            team={taskTeam}
+            error={taskTeamLoad.error}
+            onRetry={taskTeamLoad.reload}
+            refreshTask={refreshTask}
+          />
+        }
+        workflowSection={
+          <RegionBoundary region="bloco Workflow" resetKeys={[task.id]}>
+            <TaskWorkflowSection
+              task={task}
+              workflows={runnable}
+              refreshTask={refreshTask}
+              onRun={setRunTarget}
+            />
+          </RegionBoundary>
+        }
       />
     ),
     relacoes: lock(<TaskRelationsPanel task={task} parent={parent} refreshTask={refreshTask} />)
@@ -444,9 +576,22 @@ export function SingleTaskPage(): React.JSX.Element {
     />
   )
 
-  const jiraSheet = task.jira_key ? (
-    <JiraFieldsSheet taskId={task.id} open={jiraFieldsOpen} onOpenChange={setJiraFieldsOpen} />
-  ) : null
+  const overlays = (
+    <>
+      {task.jira_key && (
+        <JiraFieldsSheet taskId={task.id} open={jiraFieldsOpen} onOpenChange={setJiraFieldsOpen} />
+      )}
+      {runTarget && (
+        <RegionBoundary region="rodar workflow" resetKeys={[runTarget.id]}>
+          <TaskRunWorkflowModal
+            workflow={runTarget}
+            taskId={task.id}
+            onClose={() => setRunTarget(null)}
+          />
+        </RegionBoundary>
+      )}
+    </>
+  )
 
   if (placement === 'tabs') {
     return (
@@ -462,7 +607,7 @@ export function SingleTaskPage(): React.JSX.Element {
             panels={panels}
           />
         </PageContainer>
-        {jiraSheet}
+        {overlays}
       </div>
     )
   }
@@ -505,7 +650,7 @@ export function SingleTaskPage(): React.JSX.Element {
           {inspector}
         </Drawer>
       )}
-      {jiraSheet}
+      {overlays}
     </div>
   )
 }

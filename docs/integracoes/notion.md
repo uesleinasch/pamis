@@ -2,7 +2,7 @@
 
 Envia suas tarefas para um banco de dados no Notion chamado **GTD APP**, com as notas e o desenho
 de cada tarefa no corpo da página. Os [cadernos](../guias/cadernos.md) também podem ir para o
-Notion. A sincronização é do **CrafyTask para o Notion**: o que você editar no Notion não volta
+Notion. A sincronização é da **Pamis para o Notion**: o que você editar no Notion não volta
 para o app.
 
 ## Configurar
@@ -29,7 +29,9 @@ Em **Configurações → Notion**:
 
 Com o banco criado, a seção mostra o id do banco e a última sincronização, e oferece:
 
-- **Sincronização automática** — sincroniza ao criar, editar ou excluir tarefas.
+- **Sincronização automática** — sincroniza ao criar ou editar tarefas. Excluir uma tarefa arquiva
+  a página dela no Notion mesmo com a sincronização automática desligada: depois da exclusão
+  nenhuma sincronização alcança aquela página.
 - **Sincronizar todas as tarefas** — envia tudo de uma vez (útil na primeira vez).
 - **Salvar e sincronizar**, no painel de notas da tarefa — envia aquela nota na hora.
 - **Limpar configurações** — remove a API Key e o vínculo com o banco do app. **Nada é apagado no
@@ -61,7 +63,19 @@ PNG do desenho.
 - Tarefas importadas do Jira só vão ao Notion se você ligar **Sincronizar tasks do Jira com o
   Notion** em [Configurações → Jira](jira.md#opcoes).
 - Diretório de trabalho e comando do terminal são locais e não são enviados.
+- Nome e descrição vão em pedaços de até 2000 caracteres (o limite do Notion por trecho), até 100
+  pedaços; o que passar disso fica de fora.
+- O app só procura ou cria outro banco quando o Notion responde que o salvo não existe ou que a
+  chave não vale mais, e avisa no Feed. O banco salvo fica na configuração até o novo existir, então
+  a sincronização automática nunca desliga sozinha. Erro de rede, limite de requisições, falha do
+  Notion ou uma propriedade recusada (como um nome com vírgula) fazem só aquela sincronização
+  falhar, com aviso no Feed; a próxima tenta de novo no mesmo banco.
+- Uma tarefa sincroniza uma vez por vez: duas mudanças seguidas esperam uma pela outra, e nunca
+  criam duas páginas para a mesma tarefa.
+- O corpo da página é trocado escrevendo o novo antes de apagar o antigo; se o envio falhar no
+  meio, o que já foi escrito é desfeito e a página fica como estava.
 - Cadernos: mover uma página arquiva a antiga e cria outra no Notion; a ordem das páginas no
   Notion é a de criação. Veja [Cadernos](../guias/cadernos.md#notion).
-- O banco continua se chamando **GTD APP** e a raiz dos cadernos **Cadernos TickTask**, para que
-  quem já sincronizava continue no mesmo lugar.
+- O banco continua se chamando **GTD APP**. A raiz dos cadernos se chama **Cadernos Pamis**; quem
+  já sincronizava tem uma raiz **Cadernos TickTask**, que é renomeada no lugar (mesma página, mesmo
+  id) na próxima sincronização de caderno. Se a raiz tiver outro nome escolhido por você, ele fica.

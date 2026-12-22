@@ -1,11 +1,11 @@
-site_name: CrafyTask
+site_name: Pamis
 site_description: Tarefas e controle de tempo no estilo GTD, local-first, para Linux.
-site_url: https://uesleinasch.github.io/crafytask/
-repo_url: https://github.com/uesleinasch/crafytask
-repo_name: uesleinasch/crafytask
+site_url: https://uesleinasch.github.io/pamis/
+repo_url: https://github.com/uesleinasch/pamis
+repo_name: uesleinasch/pamis
 edit_uri: edit/production/docs/
 docs_dir: docs
-copyright: CrafyTask — código aberto sob licença MIT
+copyright: Pamis — código aberto sob licença MIT
 
 theme:
   name: material
@@ -63,13 +63,16 @@ nav:
   - Instalação: instalacao.md
   - Guias:
       - guias/index.md
-      - Fluxo GTD no CrafyTask: guias/fluxo-gtd.md
+      - Fluxo GTD na Pamis: guias/fluxo-gtd.md
       - Timer e controle de tempo: guias/timer.md
       - Plano do dia e calendário: guias/plano-do-dia.md
       - Revisão semanal: guias/revisao-semanal.md
       - Notas e desenho: guias/notas-e-desenho.md
       - Cadernos: guias/cadernos.md
       - Terminal embutido: guias/terminal.md
+      - "Workflows e times: primeiros passos": guias/workflows-primeiros-passos.md
+      - Workflows e times: guias/workflows-e-times.md
+      - Feed: guias/feed.md
       - Backup e restauração: guias/backup.md
   - Integrações:
       - integracoes/index.md
@@ -91,6 +94,17 @@ nav:
       - Fluxo git: desenvolvimento/fluxo-git.md
   - Releases:
       - releases/index.md
+      - v4.5.0: releases/v4.5.0.md
+      - v4.4.0: releases/v4.4.0.md
+      - v4.3.0: releases/v4.3.0.md
+      - v4.2.1: releases/v4.2.1.md
+      - v4.2.0: releases/v4.2.0.md
+      - v4.1.0: releases/v4.1.0.md
+      - v4.0.1: releases/v4.0.1.md
+      - v4.0.0: releases/v4.0.0.md
+      - v3.24.0: releases/v3.24.0.md
+      - v3.23.0: releases/v3.23.0.md
+      - v3.22.0: releases/v3.22.0.md
       - v3.21.0: releases/v3.21.0.md
       - v3.20.1: releases/v3.20.1.md
       - v3.20.0: releases/v3.20.0.md
@@ -122,6 +136,9 @@ nav:
           - Inconsistências: ui/15-inconsistencias.md
           - Terminal: ui/16-terminal.md
           - Cadernos: ui/17-cadernos.md
+          - Workflows: ui/18-workflows.md
+          - Times: ui/19-times.md
+          - Feed: ui/20-feed.md
       - Identidade visual:
           - design/index.md
           - Guia de design: design/guia-de-design.md
@@ -137,3 +154,7 @@ nav:
       - Decisões (ADR):
           - 0001 — Cadernos: adr/0001-cadernos.md
           - 0002 — Ant Design na interface: adr/0002-ant-design.md
+          - 0003 — Runner dos workflows: adr/0003-workflows-runner.md
+          - 0004 — Agentes de apoio do membro: adr/0004-agentes-de-apoio.md
+          - 0005 — Modo código no MCP: adr/0005-code-mode-mcp.md
+          - 0006 — Pacotes: adr/0006-pacotes.md

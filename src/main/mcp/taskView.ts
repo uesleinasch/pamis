@@ -65,6 +65,7 @@ export function compactTask(task: Task): CompactTask {
 export function fullTask(task: Task): Task {
   const clean: Task = { ...task }
   delete clean.notes
+  delete clean.team_badge
   return clean
 }
 

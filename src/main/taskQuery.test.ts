@@ -74,6 +74,24 @@ describe('buildTaskListWhere', () => {
     expect(buildTaskListWhere({ projectId: null }).clause).not.toContain('t.project_id')
   })
 
+  it('filtra por time informado', () => {
+    const { clause, params } = buildTaskListWhere({ teamId: 3 })
+
+    expect(clause).toContain('t.team_id = ?')
+    expect(params).toEqual([0, 3])
+  })
+
+  it('filtra tarefas sem time sem consumir parâmetro', () => {
+    const { clause, params } = buildTaskListWhere({ teamId: 'none' })
+
+    expect(clause).toContain('t.team_id IS NULL')
+    expect(params).toEqual([0])
+  })
+
+  it('ignora teamId nulo', () => {
+    expect(buildTaskListWhere({ teamId: null }).clause).not.toContain('t.team_id')
+  })
+
   it('filtra tag por EXISTS para não duplicar linhas', () => {
     const { clause, params } = buildTaskListWhere({ tagId: 3 })
 

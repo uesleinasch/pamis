@@ -1,0 +1,479 @@
+import type {
+  WorkflowBranch,
+  WorkflowEdge,
+  WorkflowEndResult,
+  WorkflowGraph,
+  WorkflowNode,
+  WorkflowNodeType,
+  WorkflowSessionMode,
+  WorkflowStepSessionMode
+} from './types'
+
+export const DEFAULT_MAX_LOOPS = 3
+export const MAX_LOOPS_LIMIT = 10
+export const RUN_RETENTION_DAYS = 7
+export const MAX_CONCURRENT_RUNS = 2
+export const MAX_QUESTION_DEADLINE_MINUTES = 30 * 24 * 60
+
+const STEP_TYPES: WorkflowNodeType[] = ['membro', 'agente', 'instrucao']
+
+export type WorkflowIssueCode =
+  | 'inicio_ausente'
+  | 'inicio_repetido'
+  | 'ligacao_invalida'
+  | 'no_inalcancavel'
+  | 'sem_agente'
+  | 'membro_em_workflow_global'
+  | 'membro_fora_do_time'
+  | 'prompt_vazio'
+  | 'condicao_sem_regra'
+  | 'condicao_saida_solta'
+  | 'pergunta_vazia'
+  | 'pergunta_saida_solta'
+  | 'prazo_invalido'
+  | 'ciclo_sem_condicao'
+  | 'laco_sem_limite'
+  | 'variavel_no_inexistente'
+  | 'saida_solta'
+  | 'sem_fim'
+  | 'sessao_sem_anterior'
+  | 'agente_de_projeto'
+
+export interface WorkflowIssue {
+  level: 'erro' | 'aviso'
+  code: WorkflowIssueCode
+  message: string
+  node_id?: string
+  edge_id?: string
+}
+
+export interface WorkflowGraphContext {
+  teamId: number | null
+  agentIds: number[]
+  memberIds: number[]
+}
+
+/** Workflow global só usa agentes globais; o de time, os globais e os do próprio time. */
+export const visibleAgentIds = (
+  agents: readonly { id: number; team_id: number | null }[],
+  teamId: number | null
+): number[] => agents.filter((a) => a.team_id === null || a.team_id === teamId).map((a) => a.id)
+
+export interface Connection {
+  source: string
+  target: string
+  output?: WorkflowBranch
+}
+
+export type ConnectionCheck =
+  | { ok: true; loop: boolean; replaces?: string }
+  | { ok: false; reason: string }
+
+function nodeMap(graph: WorkflowGraph): Map<string, WorkflowNode> {
+  return new Map(graph.nodes.map((n) => [n.id, n]))
+}
+
+function outgoing(edges: WorkflowEdge[]): Map<string, string[]> {
+  const map = new Map<string, string[]>()
+  for (const e of edges) map.set(e.source, [...(map.get(e.source) ?? []), e.target])
+  return map
+}
+
+function reachable(adj: Map<string, string[]>, from: string): Set<string> {
+  const seen = new Set<string>([from])
+  const stack = [from]
+  while (stack.length > 0) {
+    for (const next of adj.get(stack.pop() as string) ?? []) {
+      if (!seen.has(next)) {
+        seen.add(next)
+        stack.push(next)
+      }
+    }
+  }
+  return seen
+}
+
+function hasCycle(nodeIds: string[], adj: Map<string, string[]>): boolean {
+  const state = new Map<string, 1 | 2>()
+  const visit = (id: string): boolean => {
+    state.set(id, 1)
+    for (const next of adj.get(id) ?? []) {
+      const s = state.get(next)
+      if (s === 1 || (s === undefined && visit(next))) return true
+    }
+    state.set(id, 2)
+    return false
+  }
+  return nodeIds.some((id) => !state.has(id) && visit(id))
+}
+
+/** Condição e Pergunta de confirmar saem por sim ou não; os outros nós, por uma saída só. */
+export const hasBranches = (node: Pick<WorkflowNode, 'type' | 'ask'>): boolean =>
+  node.type === 'condicao' || (node.type === 'pergunta' && node.ask !== 'texto')
+
+function structuralProblem(nodes: Map<string, WorkflowNode>, conn: Connection): string | null {
+  const source = nodes.get(conn.source)
+  const target = nodes.get(conn.target)
+  if (!source || !target) return 'A ligação aponta para um nó que não existe.'
+  if (source.id === target.id) return 'Um nó não liga nele mesmo.'
+  if (target.type === 'inicio') return 'Nada liga no Início.'
+  if (source.type === 'fim') return 'O Fim não tem saída.'
+  if (hasBranches(source) && !conn.output)
+    return `Escolha a saída sim ou não da ${NODE_NAMES[source.type]}.`
+  if (!hasBranches(source) && conn.output) {
+    return 'Só a Condição e a Pergunta de confirmar têm saídas sim e não.'
+  }
+  return null
+}
+
+function sameOutput(e: WorkflowEdge, conn: Connection): boolean {
+  return e.source === conn.source && (e.output ?? null) === (conn.output ?? null)
+}
+
+export function canConnect(graph: WorkflowGraph, conn: Connection): ConnectionCheck {
+  const nodes = nodeMap(graph)
+  const problem = structuralProblem(nodes, conn)
+  if (problem) return { ok: false, reason: problem }
+  const current = graph.edges.find((e) => sameOutput(e, conn))
+  if (current?.target === conn.target) return { ok: false, reason: 'Essa ligação já existe.' }
+
+  const adj = outgoing(graph.edges.filter((e) => e !== current))
+  const fromTarget = reachable(adj, conn.target)
+  const loop = fromTarget.has(conn.source)
+  if (loop) {
+    const throughCondition = graph.nodes.some(
+      (n) => n.type === 'condicao' && fromTarget.has(n.id) && reachable(adj, n.id).has(conn.source)
+    )
+    if (!throughCondition) {
+      return { ok: false, reason: 'Um laço precisa passar por uma Condição.' }
+    }
+  }
+  return current ? { ok: true, loop, replaces: current.id } : { ok: true, loop }
+}
+
+const VARIABLE = /\{\{\s*([\w.-]+)\s*\}\}/g
+const NODE_OUTPUT = /^no\.([\w-]+)\.saida$/
+const FIXED_VARIABLES = [
+  'anterior',
+  'entrada',
+  'task.nome',
+  'task.notas',
+  'time.nome',
+  'membro.cargo'
+]
+
+export function referencedNodeIds(text: string): string[] {
+  return [...text.matchAll(VARIABLE)]
+    .map((m) => NODE_OUTPUT.exec(m[1])?.[1])
+    .filter((id): id is string => id !== undefined)
+}
+
+export function substituteVariables(text: string, values: Record<string, string>): string {
+  return text.replace(VARIABLE, (whole, name: string) =>
+    FIXED_VARIABLES.includes(name) || NODE_OUTPUT.test(name) ? (values[name] ?? '') : whole
+  )
+}
+
+const NODE_NAMES: Record<WorkflowNodeType, string> = {
+  inicio: 'Início',
+  membro: 'Membro',
+  agente: 'Agente',
+  instrucao: 'Instrução',
+  condicao: 'Condição',
+  pergunta: 'Pergunta',
+  fim: 'Fim'
+}
+
+function label(node: WorkflowNode): string {
+  return node.title?.trim() || NODE_NAMES[node.type]
+}
+
+function conditionProblem(node: WorkflowNode): string | null {
+  const c = node.condition
+  if (!c) return 'Condição sem regra.'
+  if (c.type === 'ia') return c.criterion.trim() ? null : 'Escreva o critério da Condição por IA.'
+  if (!c.rule) return 'Condição sem regra.'
+  if (c.rule === 'contem' && !c.value?.trim()) return 'Diga o texto que a saída deve conter.'
+  if (c.rule === 'regex') {
+    if (!c.value) return 'Escreva a expressão regular.'
+    try {
+      new RegExp(c.value)
+    } catch {
+      return 'Expressão regular inválida.'
+    }
+  }
+  return null
+}
+
+function hasSessionBefore(graph: WorkflowGraph, node: WorkflowNode): boolean {
+  const reverse = new Map<string, string[]>()
+  for (const e of graph.edges) reverse.set(e.target, [...(reverse.get(e.target) ?? []), e.source])
+  const ancestors = new Set<string>()
+  const stack = [...(reverse.get(node.id) ?? [])]
+  while (stack.length > 0) {
+    const id = stack.pop() as string
+    if (ancestors.has(id)) continue
+    ancestors.add(id)
+    stack.push(...(reverse.get(id) ?? []))
+  }
+  return graph.nodes.some(
+    (n) =>
+      ancestors.has(n.id) &&
+      STEP_TYPES.includes(n.type) &&
+      (node.type !== 'membro' || (n.type === 'membro' && n.member_id === node.member_id))
+  )
+}
+
+export function validateWorkflowGraph(
+  graph: WorkflowGraph,
+  ctx: WorkflowGraphContext
+): WorkflowIssue[] {
+  const issues: WorkflowIssue[] = []
+  const erro = (
+    code: WorkflowIssueCode,
+    message: string,
+    at: Partial<WorkflowIssue> = {}
+  ): void => {
+    issues.push({ level: 'erro', code, message, ...at })
+  }
+  const aviso = (
+    code: WorkflowIssueCode,
+    message: string,
+    at: Partial<WorkflowIssue> = {}
+  ): void => {
+    issues.push({ level: 'aviso', code, message, ...at })
+  }
+  const nodes = nodeMap(graph)
+
+  const starts = graph.nodes.filter((n) => n.type === 'inicio')
+  if (starts.length === 0) erro('inicio_ausente', 'O workflow não tem Início.')
+  for (const extra of starts.slice(1)) {
+    erro('inicio_repetido', 'O workflow só pode ter um Início.', { node_id: extra.id })
+  }
+
+  const valid: WorkflowEdge[] = []
+  for (const edge of graph.edges) {
+    const problem = structuralProblem(nodes, edge)
+    if (problem) erro('ligacao_invalida', problem, { edge_id: edge.id })
+    else if (valid.some((e) => sameOutput(e, edge))) {
+      erro('ligacao_invalida', 'Cada saída leva a um só destino.', { edge_id: edge.id })
+    } else valid.push(edge)
+  }
+  const adj = outgoing(valid)
+
+  const fromStart = starts[0] ? reachable(adj, starts[0].id) : new Set<string>()
+  const ids = new Set(graph.nodes.map((n) => n.id))
+  for (const node of graph.nodes) {
+    const at = { node_id: node.id }
+    const name = label(node)
+    if (node.type !== 'inicio' && !fromStart.has(node.id)) {
+      erro('no_inalcancavel', `${name}: o Início não chega até este nó.`, at)
+    }
+    if (
+      node.type === 'agente' &&
+      (node.agent_id == null || !ctx.agentIds.includes(node.agent_id))
+    ) {
+      erro(
+        'sem_agente',
+        `${name}: escolha um agente (o anterior foi apagado ou não está disponível).`,
+        at
+      )
+    }
+    if (node.type === 'membro') {
+      if (ctx.teamId === null) {
+        erro('membro_em_workflow_global', `${name}: nó Membro só existe em workflow de time.`, at)
+      } else if (node.member_id == null || !ctx.memberIds.includes(node.member_id)) {
+        erro('membro_fora_do_time', `${name}: escolha um membro deste time.`, at)
+      }
+    }
+    if (STEP_TYPES.includes(node.type)) {
+      if (!node.prompt?.trim()) erro('prompt_vazio', `${name}: o prompt está vazio.`, at)
+      if (!adj.has(node.id))
+        aviso('saida_solta', `${name}: saída solta, a execução termina aqui.`, at)
+      const resumes =
+        node.session === 'bifurcar' || (node.session === 'continuar' && node.type !== 'membro')
+      if (resumes && !hasSessionBefore({ nodes: graph.nodes, edges: valid }, node)) {
+        aviso('sessao_sem_anterior', `${name}: não há passo anterior com sessão para retomar.`, at)
+      }
+    }
+    if (node.type === 'condicao') {
+      const problem = conditionProblem(node)
+      if (problem) erro('condicao_sem_regra', `${name}: ${problem}`, at)
+    }
+    if (hasBranches(node)) {
+      for (const branch of ['sim', 'nao'] as const) {
+        if (!valid.some((e) => e.source === node.id && e.output === branch)) {
+          erro(
+            node.type === 'condicao' ? 'condicao_saida_solta' : 'pergunta_saida_solta',
+            `${name}: a saída ${branch === 'sim' ? 'sim' : 'não'} está solta.`,
+            at
+          )
+        }
+      }
+    }
+    if (node.type === 'pergunta') {
+      if (!node.prompt?.trim()) erro('pergunta_vazia', `${name}: escreva a pergunta.`, at)
+      if (node.ask === 'texto' && !adj.has(node.id)) {
+        aviso('saida_solta', `${name}: saída solta, a execução termina depois da resposta.`, at)
+      }
+      if (node.deadline_minutes != null && !isDeadline(node.deadline_minutes)) {
+        erro(
+          'prazo_invalido',
+          `${name}: o prazo vai de 1 minuto a ${MAX_QUESTION_DEADLINE_MINUTES / 1440} dias.`,
+          at
+        )
+      }
+    }
+    const texts = [node.prompt ?? '', node.condition?.type === 'ia' ? node.condition.criterion : '']
+    for (const ref of new Set(texts.flatMap(referencedNodeIds))) {
+      if (!ids.has(ref)) {
+        erro(
+          'variavel_no_inexistente',
+          `${name}: a variável {{no.${ref}.saida}} aponta para um nó que não existe.`,
+          at
+        )
+      }
+    }
+  }
+
+  const nodeIds = graph.nodes.map((n) => n.id)
+  const withoutConditions = valid.filter(
+    (e) => nodes.get(e.source)?.type !== 'condicao' && nodes.get(e.target)?.type !== 'condicao'
+  )
+  if (hasCycle(nodeIds, outgoing(withoutConditions))) {
+    erro('ciclo_sem_condicao', 'Há um ciclo que não passa por uma Condição.')
+  }
+  for (const edge of valid) {
+    if (edge.max_loops !== undefined && !isLoopLimit(edge.max_loops)) {
+      erro('laco_sem_limite', `O limite do laço vai de 1 a ${MAX_LOOPS_LIMIT}.`, {
+        edge_id: edge.id
+      })
+    }
+  }
+  if (hasCycle(nodeIds, outgoing(valid.filter((e) => e.max_loops === undefined)))) {
+    erro('laco_sem_limite', 'Há um laço sem limite de repetições.')
+  }
+
+  if (!graph.nodes.some((n) => n.type === 'fim')) aviso('sem_fim', 'O workflow não tem nó Fim.')
+  return issues
+}
+
+function isDeadline(n: number): boolean {
+  return Number.isInteger(n) && n >= 1 && n <= MAX_QUESTION_DEADLINE_MINUTES
+}
+
+function isLoopLimit(n: number): boolean {
+  return Number.isInteger(n) && n >= 1 && n <= MAX_LOOPS_LIMIT
+}
+
+export function hasBlockingIssues(issues: WorkflowIssue[]): boolean {
+  return issues.some((i) => i.level === 'erro')
+}
+
+export interface StepResult {
+  ok: boolean
+  branch?: WorkflowBranch
+}
+
+export type NextStep =
+  | { kind: 'no'; node_id: string; edge_id: string; loops: Record<string, number> }
+  | { kind: 'fim'; result: WorkflowEndResult; node_id?: string }
+  | { kind: 'pausa'; edge_id: string }
+
+export function nextStep(
+  graph: WorkflowGraph,
+  nodeId: string,
+  step: StepResult,
+  loops: Record<string, number>
+): NextStep {
+  const nodes = nodeMap(graph)
+  const node = nodes.get(nodeId)
+  if (!node) return { kind: 'fim', result: 'falhou' }
+  if (node.type === 'fim') return { kind: 'fim', result: node.result ?? 'ok', node_id: node.id }
+
+  const isCondition = hasBranches(node)
+  if (isCondition && !step.branch) return { kind: 'fim', result: 'falhou' }
+  const edge = graph.edges.find(
+    (e) => e.source === nodeId && (isCondition ? e.output === step.branch : !e.output)
+  )
+  const target = edge ? nodes.get(edge.target) : undefined
+  if (!step.ok && !isCondition && !acceptsFailure(target)) return { kind: 'fim', result: 'falhou' }
+  if (!edge || !target) return { kind: 'fim', result: 'ok' }
+
+  if (edge.max_loops !== undefined) {
+    const done = loops[edge.id] ?? 0
+    if (done >= edge.max_loops) return { kind: 'pausa', edge_id: edge.id }
+    loops = { ...loops, [edge.id]: done + 1 }
+  }
+  if (target.type === 'fim')
+    return { kind: 'fim', result: target.result ?? 'ok', node_id: target.id }
+  return { kind: 'no', node_id: target.id, edge_id: edge.id, loops }
+}
+
+export interface LoopExit {
+  node_id: string
+  branch: WorkflowBranch
+}
+
+export function findLoopExit(graph: WorkflowGraph, edgeId: string): LoopExit | null {
+  const loopEdge = graph.edges.find((e) => e.id === edgeId)
+  if (!loopEdge) return null
+  const nodes = nodeMap(graph)
+  const back = outgoing(graph.edges.map((e) => ({ ...e, source: e.target, target: e.source })))
+  const toSource = reachable(back, loopEdge.source)
+  const inLoop = new Set(
+    [...reachable(outgoing(graph.edges), loopEdge.target)].filter((id) => toSource.has(id))
+  )
+  for (const id of [loopEdge.source, ...inLoop]) {
+    if (nodes.get(id)?.type !== 'condicao') continue
+    const exit = graph.edges.find((e) => e.source === id && e.output && !inLoop.has(e.target))
+    if (exit?.output) return { node_id: id, branch: exit.output }
+  }
+  return null
+}
+
+function acceptsFailure(node: WorkflowNode | undefined): boolean {
+  const c = node?.type === 'condicao' ? node.condition : undefined
+  return c?.type === 'regra' && (c.rule === 'falhou' || c.rule === 'deu_certo')
+}
+
+export function resolveModel(levels: {
+  node?: string | null
+  agent?: string | null
+  workflow?: string | null
+  team?: string | null
+}): string | null {
+  for (const m of [levels.node, levels.agent, levels.workflow, levels.team]) {
+    if (m?.trim()) return m.trim()
+  }
+  return null
+}
+
+export const FULL_ACCESS = 'total'
+
+interface RunDefaults {
+  default_model?: string | null
+  permission_mode?: string | null
+}
+
+export function effectiveRunSettings(
+  workflow: RunDefaults | null | undefined,
+  team?: RunDefaults | null
+): { model: string | null; fullAccess: boolean } {
+  return {
+    model: resolveModel({ workflow: workflow?.default_model, team: team?.default_model }),
+    fullAccess: (workflow?.permission_mode ?? team?.permission_mode) === FULL_ACCESS
+  }
+}
+
+export type ResolvedSession = WorkflowStepSessionMode
+
+export function resolveSessionMode(
+  node: WorkflowNode,
+  workflowMode: WorkflowSessionMode
+): ResolvedSession {
+  if (node.type === 'condicao') return 'nova'
+  if (node.session && node.session !== 'padrao') return node.session
+  if (node.type === 'membro') return 'continuar'
+  return workflowMode === 'unica' ? 'continuar' : 'nova'
+}

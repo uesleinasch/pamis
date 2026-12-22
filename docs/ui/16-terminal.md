@@ -2,20 +2,27 @@
 
 Painel de terminal no rodapé da janela principal, por task ou por projeto, no estilo do VS Code. Cada task pode
 ter um **diretório de trabalho** (`tasks.working_dir`) e um **comando inicial**
-(`tasks.start_command`); o terminal abre nessa pasta e digita o comando.
+(`tasks.start_command`); o terminal abre nessa pasta e digita o comando. Pela tela, qualquer comando
+inicial é aceito; pelo MCP (`create_task`/`update_task`), um comando git ou rm destrutivo
+(`git push --force`, `git reset --hard`, `rm -rf`… — lista em `src/main/dangerousCommand.ts`) é
+recusado com "configure pela tela da task".
 
 O projeto também pode ter um diretório (`projects.working_dir`, editado no detalhe do projeto). A
 task sem diretório próprio **herda** o do projeto: o campo mostra o caminho com a etiqueta *do
 projeto*, e **Alterar** grava um diretório só da task. Com diretório próprio e projeto com
 diretório, o botão `↶` limpa o da task e volta a herdar. A regra é `effectiveWorkingDir`
 (`shared/workingDir.ts`, testada), usada no renderer e no `terminal:create`. O comando inicial
-continua sendo só da task.
+continua sendo só da task. Pasta do sistema (`/`, `/etc`, `/usr`…), a pasta pessoal inteira e
+`~/.ssh`, `~/.gnupg`, `~/.config` são recusadas ao gravar, na task e no projeto: o seletor mostra o
+motivo num `message.error` e nada muda (regra em `src/main/protectedPaths.ts`). Trocar a pasta (ou o projeto) de uma task com execução de acesso total
+na fila pede confirmação antes de gravar (ver [02-detalhe-da-tarefa.md](02-detalhe-da-tarefa.md));
+o botão **Terminal** sem diretório passa pela mesma confirmação.
 
 Toda sessão tem um **dono** (`TerminalOwner = { kind: 'task' | 'project', id }`): `terminal:create`
 recebe o dono, e a sessão de projeto abre em `projects.working_dir`, sem comando inicial. O id da
 sessão leva o tipo (`t12-1`, `p3-1`). Ao excluir, as sessões do dono morrem: `task:delete`,
 `task:bulkDelete` e `delete_tasks` (`disposeTerminalsForTasks`), `project:delete` e o
-`manage_structure` do MCP (`disposeTerminalsForProjects`, via `afterProjectDeleted`).
+`manage_structure` do MCP (`disposeTerminalsForProjects`, via `deleteProjectWithEffects`).
 
 ## Onde aparece
 
@@ -59,7 +66,7 @@ Modelo do VS Code: os terminais vivem em **grupos**; um grupo é um ou mais term
 As regras de grupo (criar, dividir, remover, separar, reiniciar no mesmo lugar, reconciliar com o
 main) são puras, em `stores/terminalPanes.ts` (testadas).
 
-- Irmão de `<main>` em `App.tsx`; empurra o conteúdo para cima. Altura arrastável entre 120px e
+- Irmão do `Content` em `components/shell/AppShell.tsx`; empurra o conteúdo para cima. Altura arrastável entre 120px e
   70% da janela, guardada em `terminal.height`.
 - **Cabeçalho**: ícone, ponto de atividade e nome do terminal focado. **Duplo clique** no nome (ou
   botão direito → **Renomear**) troca o nome: Enter salva, Esc cancela, vazio volta ao padrão;
@@ -96,7 +103,8 @@ main) são puras, em `stores/terminalPanes.ts` (testadas).
 
 - Cada `TerminalView` fica dentro de um `RegionBoundary` ("terminal", com fundo de superfície no
   fallback): se o xterm quebra, só aquela sessão mostra "Esta área falhou"; "Tentar de novo"
-  remonta a view, que repõe o buffer da sessão.
+  remonta a view, que repõe o buffer da sessão. O painel inteiro (`TerminalPanel`, no `AppShell`)
+  tem outro boundary ("painel do terminal"): se a barra de abas quebra, o resto do app segue.
 
 - As sessões vivem no **main** (`src/main/terminal.ts` + `terminalSessions.ts`) e sobrevivem à
   navegação e ao fechar a janela (que só esconde para o tray). Morrem ao **Sair** do app e quando
@@ -104,6 +112,9 @@ main) são puras, em `stores/terminalPanes.ts` (testadas).
 - **Shift + Enter** envia `ESC + CR` (o "Alt+Enter" dos terminais) em vez do CR puro que o xterm
   manda nas duas teclas. Claude Code e outras TUIs entendem como nova linha sem enviar; no zsh é o
   `self-insert-unmeta` (quebra a linha no buffer). Regra pura em `terminalKeys.ts` (testada).
+- Clicar num link (hyperlink OSC 8, como os do Claude Code) abre a URL no navegador por
+  `app:openExternal`, sem confirmação; o main só aceita `http(s)`. O padrão do xterm abriria uma
+  janela vazia e o navegador receberia `about:blank`. URL em texto puro não vira link.
 - O primeiro Enter de cada sessão de task inicia o timer da task se ele não estiver rodando e o toggle
   estiver ligado (sessão de projeto não tem timer); a notificação (`notification` do antd) oferece **Parar**.
 - Diretório que deixou de existir ou shell configurado inválido viram notificação (`terminalNotices.ts`,

@@ -1,10 +1,35 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
 import type { DrawingRenderPayload, DrawingRenderResult } from '@shared/drawingRender'
+import type { MentionGroup, MentionType } from '@shared/mentions'
+import type { GitDiffRequest, GitDiffResult, GitOpResult, GitStatusResult } from '@shared/gitTypes'
+import type {
+  FileReadResult,
+  FilesCountResult,
+  FilesCreateRequest,
+  FilesCreateResult,
+  FilesListResult,
+  FilesOpResult,
+  FilesRenameRequest,
+  FilesWriteRequest,
+  FilesWriteResult
+} from '@shared/filesTypes'
+import type {
+  ExportedPackage,
+  ExportPreview,
+  ImportInput,
+  ImportPreview,
+  ImportResult,
+  PackageResult,
+  PackageTarget
+} from '@shared/packageTypes'
 import type {
   DriveEventTarget,
   DriveNotebookResult,
   DriveTarget,
   DriveTargetStatus,
+  FeedCounts,
+  FeedItem,
+  FeedListFilters,
   GcalStatus,
   GoogleClientMode,
   GooglePermission,
@@ -59,6 +84,8 @@ import type {
   TagWithUsage,
   ContextWithUsage,
   UpdateTagInput,
+  McpMigrationResult,
+  CodeModePermission,
   McpStatus,
   HandyStatus,
   HandyUpdateInfo,
@@ -81,8 +108,43 @@ import type {
   TaskHistoryView,
   ProjectMilestone,
   CreateMilestoneInput,
-  UpdateMilestoneInput
+  UpdateMilestoneInput,
+  Agent,
+  AgentSkill,
+  AgentUsage,
+  CreateAgentInput,
+  UpdateAgentInput,
+  CreateAgentSkillInput,
+  UpdateAgentSkillInput,
+  Workflow,
+  CreateWorkflowInput,
+  UpdateWorkflowInput,
+  WorkflowRun,
+  WorkflowRunInput,
+  WorkflowRunSummary,
+  WorkflowRunFilters,
+  WorkflowRunDetail,
+  WorkflowRunEvent,
+  WorkflowEditorContext,
+  Team,
+  TeamMember,
+  TeamOrgMemberInput,
+  TeamOrgSaved,
+  TeamEntryWorkflow,
+  TeamEntryWorkflowInput,
+  TeamQueueCount,
+  TeamQueueRun,
+  TaskDirChange,
+  TaskDirPatch,
+  TaskTeamState,
+  TeamSummary,
+  WorkflowUsage,
+  CreateTeamInput,
+  UpdateTeamInput,
+  ClaudeStatus,
+  ClaudeDiscovery
 } from '../shared/types'
+import type { ResumeAction } from '../main/workflowEngine'
 import type { ThemePreference } from '../shared/themePreference'
 import type { WorkflowPrefs, WorkflowPrefsPatch } from '../shared/workflowPrefs'
 import type { AppPrefsStatus } from '../shared/appPrefs'
@@ -130,6 +192,62 @@ interface API {
   syncNotebookToNotion: (id: number) => Promise<void>
   onNotebooksRefresh: (callback: () => void) => () => void
 
+  // Workflows
+  listAgents: () => Promise<Agent[]>
+  getAgent: (id: number) => Promise<Agent>
+  createAgent: (input: CreateAgentInput) => Promise<Agent>
+  updateAgent: (id: number, input: UpdateAgentInput) => Promise<Agent>
+  listAgentUsage: () => Promise<AgentUsage[]>
+  deleteAgent: (id: number) => Promise<void>
+  listSkills: () => Promise<AgentSkill[]>
+  getSkill: (id: number) => Promise<AgentSkill>
+  createSkill: (input: CreateAgentSkillInput) => Promise<AgentSkill>
+  updateSkill: (id: number, input: UpdateAgentSkillInput) => Promise<AgentSkill>
+  deleteSkill: (id: number) => Promise<void>
+  listTeams: () => Promise<TeamSummary[]>
+  getTeam: (id: number) => Promise<Team>
+  createTeam: (input: CreateTeamInput) => Promise<Team>
+  updateTeam: (id: number, input: UpdateTeamInput) => Promise<Team>
+  deleteTeam: (id: number) => Promise<void>
+  listMembers: (teamId: number) => Promise<TeamMember[]>
+  saveTeamOrg: (teamId: number, members: TeamOrgMemberInput[]) => Promise<TeamOrgSaved>
+  memberUsage: (id: number) => Promise<WorkflowUsage[]>
+  listTeamEntry: (teamId: number) => Promise<TeamEntryWorkflow[]>
+  setTeamEntry: (teamId: number, entries: TeamEntryWorkflowInput[]) => Promise<TeamEntryWorkflow[]>
+  teamIntakePreview: (teamId: number) => Promise<TeamEntryWorkflow[]>
+  teamQueue: (teamId: number) => Promise<TeamQueueRun[]>
+  teamQueueCounts: () => Promise<TeamQueueCount[]>
+  cancelTeamQueue: (teamId: number, taskId?: number) => Promise<number>
+  taskTeamState: (taskId: number) => Promise<TaskTeamState | null>
+  taskDirChanges: (taskId: number, patch: TaskDirPatch) => Promise<TaskDirChange[]>
+  resendToTeam: (taskId: number) => Promise<TaskTeamState>
+  listWorkflows: () => Promise<Workflow[]>
+  getWorkflow: (id: number) => Promise<Workflow>
+  getWorkflowEditorContext: () => Promise<WorkflowEditorContext>
+  pickWorkflowDirectory: (current: string | null) => Promise<string | null>
+  createWorkflow: (input: CreateWorkflowInput) => Promise<Workflow>
+  updateWorkflow: (id: number, input: UpdateWorkflowInput) => Promise<Workflow>
+  deleteWorkflow: (id: number) => Promise<void>
+  duplicateWorkflow: (id: number) => Promise<Workflow>
+  runWorkflow: (input: WorkflowRunInput) => Promise<WorkflowRun>
+  listWorkflowRuns: (filters?: WorkflowRunFilters) => Promise<WorkflowRunSummary[]>
+  getWorkflowRun: (id: number) => Promise<WorkflowRunDetail>
+  getWorkflowRunLog: (runId: number, stepId: number) => Promise<string | null>
+  cancelWorkflowRun: (id: number) => Promise<void>
+  setWorkflowRunAutoMode: (id: number, on: boolean) => Promise<void>
+  resumeWorkflowRunLoop: (id: number, action: ResumeAction) => Promise<void>
+  getClaudeStatus: () => Promise<ClaudeStatus>
+  pickClaudeBinary: () => Promise<ClaudeStatus | null>
+  discoverClaude: () => Promise<ClaudeDiscovery>
+  readClaudeItem: (path: string) => Promise<string>
+  showClaudeItem: (path: string) => Promise<void>
+  previewPackage: (target: PackageTarget) => Promise<PackageResult<ExportPreview>>
+  exportPackage: (target: PackageTarget) => Promise<PackageResult<ExportedPackage | null>>
+  openPackage: () => Promise<PackageResult<ImportPreview | null>>
+  importPackage: (input: ImportInput) => Promise<PackageResult<ImportResult>>
+  onWorkflowsRefresh: (callback: () => void) => () => void
+  onWorkflowRunEvent: (callback: (event: WorkflowRunEvent) => void) => () => void
+
   // Task CRUD
   createTask: (data: CreateTaskInput) => Promise<Task>
   listTasks: (filters?: TaskListFilters) => Promise<Task[]>
@@ -138,12 +256,14 @@ interface API {
   listActiveTasksLight: () => Promise<TaskListItem[]>
   listRunningTasks: () => Promise<Task[]>
   getTask: (id: number) => Promise<Task | undefined>
-  updateTask: (id: number, data: UpdateTaskInput) => Promise<void>
+  updateTask: (
+    id: number,
+    data: UpdateTaskInput,
+    options?: { confirmDir?: boolean }
+  ) => Promise<void>
   updateTaskNotes: (id: number, notes: string | null) => Promise<void>
   saveDrawing: (id: number, drawing: string | null, preview: Uint8Array | null) => Promise<void>
-  searchMentions: (
-    query: string
-  ) => Promise<Array<{ id: number; label: string; type: 'task' | 'project' | 'context' | 'page' }>>
+  searchMentions: (query: string, type?: MentionType) => Promise<MentionGroup[]>
   saveNoteImage: (
     owner: NotesOwner,
     bytes: Uint8Array,
@@ -157,8 +277,13 @@ interface API {
   bulkDeleteTasks: (ids: number[]) => Promise<void>
   countArchivedBefore: (cutoff: string) => Promise<number>
   deleteArchivedBefore: (cutoff: string) => Promise<number>
+  countTaskActiveRuns: (target: number[] | string) => Promise<number>
   bulkUpdateStatus: (ids: number[], status: TaskStatus) => Promise<void>
-  bulkMoveToProject: (ids: number[], projectId: number | null) => Promise<void>
+  bulkMoveToProject: (
+    ids: number[],
+    projectId: number | null,
+    options?: { confirmDir?: boolean }
+  ) => Promise<void>
   archiveTask: (id: number) => Promise<void>
   unarchiveTask: (id: number) => Promise<void>
   taskTotals: (filters?: TaskListFilters) => Promise<{ count: number; seconds: number }>
@@ -166,7 +291,6 @@ interface API {
   bulkSetArchived: (ids: number[], archived: boolean) => Promise<void>
   startTask: (id: number) => Promise<void>
   stopTask: (id: number) => Promise<void>
-  updateTimer: (id: number, seconds: number) => Promise<void>
   resetTask: (id: number) => Promise<void>
   addManualTime: (id: number, seconds: number) => Promise<void>
   setTotalTime: (id: number, seconds: number) => Promise<void>
@@ -178,7 +302,31 @@ interface API {
   deleteTimeEntry: (id: number) => Promise<void>
   listTimeEntriesRange: (fromIso: string, toIso: string) => Promise<TimeEntrySpan[]>
   getActiveTimeEntry: (taskId: number) => Promise<TimeEntry | undefined>
-  showNotification: (title: string, body: string) => void
+  showNotification: (title: string, body: string, taskId?: number) => void
+  listFeed: (filters?: FeedListFilters) => Promise<FeedItem[]>
+  getFeedItem: (id: number) => Promise<FeedItem | null>
+  getFeedCounts: () => Promise<FeedCounts>
+  markFeedRead: (ids: number[] | 'all', read: boolean) => Promise<number>
+  deleteFeedItems: (ids: number[]) => Promise<number>
+  answerFeed: (id: number, answer: string) => Promise<FeedItem>
+  onFeedRefresh: (callback: () => void) => () => void
+  gitStatus: (taskId: number) => Promise<GitStatusResult>
+  gitDiff: (taskId: number, request: GitDiffRequest) => Promise<GitDiffResult>
+  gitStage: (taskId: number, paths: string[] | null) => Promise<GitOpResult>
+  gitUnstage: (taskId: number, paths: string[] | null) => Promise<GitOpResult>
+  gitCommit: (taskId: number, message: string) => Promise<GitOpResult>
+  gitPush: (taskId: number) => Promise<GitOpResult>
+  gitPublish: (taskId: number) => Promise<GitOpResult>
+  gitFetch: (taskId: number, opts?: { auto?: boolean }) => Promise<GitOpResult>
+  gitPull: (taskId: number) => Promise<GitOpResult>
+  filesList: (taskId: number, path: string) => Promise<FilesListResult>
+  filesRead: (taskId: number, path: string) => Promise<FileReadResult>
+  filesWrite: (taskId: number, request: FilesWriteRequest) => Promise<FilesWriteResult>
+  filesCreate: (taskId: number, request: FilesCreateRequest) => Promise<FilesCreateResult>
+  filesRename: (taskId: number, request: FilesRenameRequest) => Promise<FilesCreateResult>
+  filesCount: (taskId: number, path: string) => Promise<FilesCountResult>
+  filesDelete: (taskId: number, path: string) => Promise<FilesOpResult>
+  filesShow: (taskId: number, path: string) => Promise<FilesOpResult>
 
   // Float window controls
   updateFloatTimer: (timers: FloatTimerData[]) => Promise<void>
@@ -260,6 +408,8 @@ interface API {
 
   // FASE 2: Subtarefas
   listSubtasks: (parentId: number) => Promise<Task[]>
+  reorderSubtasks: (parentId: number, taskIds: number[]) => Promise<void>
+  setProjectSequence: (projectId: number, taskIds: number[]) => Promise<void>
   createSubtask: (data: { name: string; parent_task_id: number }) => Promise<Task>
 
   // FASE 2: Dependências
@@ -311,6 +461,9 @@ interface API {
   onJiraSync: (
     callback: (status: 'syncing' | 'success' | 'error', detail?: string) => void
   ) => () => void
+  onNotionSync: (
+    callback: (status: 'syncing' | 'success' | 'error', detail?: string) => void
+  ) => () => void
   gcalGetStatus: () => Promise<GcalStatus>
   gcalSaveCredentials: (clientId: string, clientSecret: string) => Promise<GcalStatus>
   gcalConnect: (permission?: GooglePermission, mode?: GoogleClientMode) => Promise<GcalStatus>
@@ -359,14 +512,6 @@ interface API {
   updateGoal: (id: number, data: UpdateGoalInput) => Promise<void>
   deleteGoal: (id: number) => Promise<void>
 
-  // Sync notification events
-  onSyncStart?: (callback: (event: unknown, taskName?: string) => void) => void
-  offSyncStart?: (callback: (event: unknown, taskName?: string) => void) => void
-  onSyncSuccess?: (callback: (event: unknown, taskName?: string) => void) => void
-  offSyncSuccess?: (callback: (event: unknown, taskName?: string) => void) => void
-  onSyncError?: (callback: (event: unknown, error?: string) => void) => void
-  offSyncError?: (callback: (event: unknown, error?: string) => void) => void
-
   // Inicialização
   appGetVersion: () => Promise<string>
   appGetAutostart: () => Promise<boolean>
@@ -386,6 +531,7 @@ interface API {
   ) => () => void
   sendDrawingRenderResult: (requestId: string, result: DrawingRenderResult) => Promise<void>
   onRendererRecovered: (callback: () => void) => () => void
+  onFlushBeforeQuit: (flush: () => Promise<void>) => () => void
   onNavigate: (callback: (path: string) => void) => () => void
 
   // Backup
@@ -399,7 +545,11 @@ interface API {
   // MCP Server
   mcpGetStatus: () => Promise<McpStatus>
   mcpSetEnabled: (enabled: boolean) => Promise<McpStatus>
+  mcpSetCodeMode: (codeMode: boolean) => Promise<McpStatus>
+  mcpSetCodeModePermission: (permission: CodeModePermission) => Promise<McpStatus>
   mcpRegenerateToken: () => Promise<McpStatus>
+  mcpLegacyRegistration: () => Promise<string[]>
+  mcpMigrateRegistration: () => Promise<McpMigrationResult>
   handyGetStatus: () => Promise<HandyStatus>
   handyCheckUpdate: () => Promise<HandyUpdateInfo>
   handyInstall: () => Promise<HandyStatus>
@@ -423,7 +573,8 @@ interface API {
   terminalPickProjectDirectory: (projectId: number) => Promise<string | null>
   terminalSetTaskWorkspace: (
     taskId: number,
-    workspace: { working_dir?: string | null; start_command?: string | null }
+    workspace: { working_dir?: string | null; start_command?: string | null },
+    options?: { confirmDir?: boolean }
   ) => Promise<void>
   onTerminalData: (callback: (id: string, chunk: string, seq: number) => void) => () => void
   onTerminalExit: (callback: (id: string, exitCode: number) => void) => () => void

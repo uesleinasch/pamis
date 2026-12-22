@@ -2,15 +2,17 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { DRAWING_SKELETON_LIMIT, DRAWING_SKELETON_TYPES } from '@shared/drawingRender'
 import type { NotesOwner } from '@shared/types'
-import { getTask, notebookDb, updateTaskDrawing } from '../../database'
-import { deleteDrawingPreview, readDrawingPreview, saveDrawingPreview } from '../../drawingAssets'
-import { getPage, updatePageDrawing } from '../../notebookQueries'
-import { autoSyncNotebook } from '../../notebookService'
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import { getTask } from '../../database'
+import { readDrawingPreview, readOwnerDrawing, saveOwnerDrawing } from '../../drawingAssets'
+import { afterPageContentChange } from '../../notebookService'
 import { DRAWING_GUIDE } from '../drawingGuide'
 import { afterTaskWrite, recordOperation, renderDrawing } from '../effects'
 import { drawingWrittenSummary } from '../operationSummary'
 import { fail, ok, okImage } from '../reply'
 import type { ToolContext } from '../toolContext'
+
+const WRITE_ATTEMPTS = 5
 
 const SKELETON = z
   .object({ type: z.enum(DRAWING_SKELETON_TYPES) })
@@ -115,19 +117,14 @@ export function registerDrawingTools(server: McpServer, ctx: ToolContext): void 
         return fail('validation', 'Informe task_id ou page_id, só um dos dois.')
       }
 
-      let owner: NotesOwner
-      let current: string | null
-      if (task_id !== undefined) {
-        const task = getTask(task_id)
-        if (!task) return fail('not_found', `Task ${task_id} não existe.`)
-        owner = { kind: 'task', id: task_id }
-        current = task.drawing ?? null
-      } else {
-        const page = getPage(notebookDb(), page_id!)
-        if (!page) return fail('not_found', `Página ${page_id} não existe.`)
-        owner = { kind: 'page', id: page_id! }
-        current = page.drawing ?? null
-      }
+      const owner: NotesOwner =
+        task_id !== undefined ? { kind: 'task', id: task_id } : { kind: 'page', id: page_id! }
+      const missing = (): CallToolResult =>
+        owner.kind === 'task'
+          ? fail('not_found', `Task ${owner.id} não existe.`)
+          : fail('not_found', `Página ${owner.id} não existe.`)
+      let current = readOwnerDrawing(owner)
+      if (current === undefined) return missing()
 
       const effectiveMode = mode ?? 'append'
       const existing = describeElements(current)
@@ -144,25 +141,42 @@ export function registerDrawingTools(server: McpServer, ctx: ToolContext): void 
         if (!consumed.ok) return fail(consumed.code, consumed.message)
       }
 
-      const rendered = await renderDrawing({
-        skeleton: elements,
-        base: effectiveMode === 'append' ? current : null
-      })
-      if (!rendered.ok)
-        return fail('app_state', `Não foi possível gerar o desenho: ${rendered.error}`)
+      let elementCount = 0
+      for (let attempt = 1; ; attempt++) {
+        const rendered = await renderDrawing({
+          skeleton: elements,
+          base: effectiveMode === 'append' ? current : null
+        })
+        if (!rendered.ok)
+          return fail('app_state', `Não foi possível gerar o desenho: ${rendered.error}`)
 
-      if (rendered.preview) await saveDrawingPreview(owner, rendered.preview)
-      else await deleteDrawingPreview(owner)
+        const result = await saveOwnerDrawing(owner, {
+          drawing: rendered.drawing,
+          preview: rendered.preview,
+          expected: current
+        })
+        if (result === 'missing') return missing()
+        if (result === 'saved') {
+          elementCount = rendered.elements
+          break
+        }
+        if (attempt === WRITE_ATTEMPTS)
+          return fail(
+            'app_state',
+            'O desenho mudou enquanto era gerado, várias vezes seguidas. Tente de novo.'
+          )
+        current = readOwnerDrawing(owner)
+        if (current === undefined) return missing()
+      }
+
       if (owner.kind === 'task') {
-        updateTaskDrawing(owner.id, rendered.drawing)
         recordOperation(owner.id, drawingWrittenSummary(effectiveMode, elements.length))
         afterTaskWrite(owner.id)
       } else {
-        updatePageDrawing(notebookDb(), owner.id, rendered.drawing)
-        autoSyncNotebook({ kind: 'page', id: owner.id })
+        afterPageContentChange(owner.id)
       }
 
-      return ok({ ...owner, mode: effectiveMode, elements: rendered.elements })
+      return ok({ ...owner, mode: effectiveMode, elements: elementCount })
     }
   )
 }

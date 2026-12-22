@@ -51,13 +51,15 @@ Abrir leva ao detalhe em modo só leitura, com a faixa "Arquivada em … · só 
 
 - **Desarquivar** (linha, menu ou massa): `task:bulkSetArchived(ids, false)` e mensagem "N tarefas
   voltaram para as listas · Desfazer". Desfazer chama `task:restoreArchived` com as datas originais.
-- **Excluir de vez**: `modal.confirm` com o tempo de sessões que vai junto e o aviso do Notion e do
-  Google; usa `task:bulkDelete`.
+- **Excluir de vez**: `modal.confirm` com o tempo de sessões que vai junto, o aviso do Notion e do
+  Google e, quando houver, quantas execuções de workflow ainda não encerradas serão canceladas
+  (`task:countActiveRuns`); usa `task:bulkDelete`.
 - **Ações em massa**: seleção por checkbox e a mesma barra flutuante da lista (`FloatingActionBar`),
   com Desarquivar e Excluir de vez.
 - **Limpar o arquivo**: `Modal` com "Arquivadas há mais de 3 meses / 6 meses / 1 ano / 2 anos", a
   contagem que vai sair e a dica de backup. Uma confirmação só: `task:deleteArchivedBefore`, com os
-  mesmos efeitos do `task:bulkDelete` (Notion, Google, terminais).
+  mesmos efeitos do `task:bulkDelete` (Notion, Google, terminais, execuções de workflow), e o
+  texto diz quantas execuções serão canceladas.
 
 ## Estados
 

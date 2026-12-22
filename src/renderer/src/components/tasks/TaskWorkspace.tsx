@@ -1,6 +1,17 @@
 import { useState, type ReactNode, type Ref } from 'react'
 import { Button, Flex, Segmented, Space, Tabs, Tooltip, theme } from 'antd'
-import { ArrowLeft, Expand, FileText, History, Pause, PenTool, Play, Shrink } from 'lucide-react'
+import {
+  ArrowLeft,
+  Expand,
+  FileText,
+  FolderTree,
+  GitBranch,
+  History,
+  Pause,
+  PenTool,
+  Play,
+  Shrink
+} from 'lucide-react'
 import type { JSONContent } from '@tiptap/core'
 import type { NotesOwner } from '@shared/types'
 import { FocusOverlay } from '@renderer/components/editor/FocusOverlay'
@@ -25,6 +36,11 @@ interface TaskWorkspaceProps {
   onFocusChange: (focus: boolean) => void
   notesActions: ReactNode
   history?: ReactNode
+  files?: (active: boolean) => ReactNode
+  git?: {
+    count: number
+    render: (active: boolean) => ReactNode
+  }
   timer?: {
     displaySeconds: number
     isRunning: boolean
@@ -54,6 +70,8 @@ export function TaskWorkspace({
   onFocusChange,
   notesActions,
   history,
+  files,
+  git,
   timer,
   initialContent,
   editorRef,
@@ -67,8 +85,13 @@ export function TaskWorkspace({
 }: TaskWorkspaceProps): React.JSX.Element {
   const { token } = theme.useToken()
   const exit = (): void => onFocusChange(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const showingHistory = Boolean(history) && historyOpen && !focus
+  const [side, setSide] = useState<'history' | 'files' | 'git' | null>(null)
+  const [gitOpened, setGitOpened] = useState(false)
+  const [filesOpened, setFilesOpened] = useState(false)
+  const showingHistory = Boolean(history) && side === 'history' && !focus
+  const showingFiles = Boolean(files) && side === 'files' && !focus
+  const showingGit = Boolean(git) && side === 'git' && !focus
+  const showingNotes = !showingHistory && !showingFiles && !showingGit
 
   const header = (
     <Flex
@@ -78,10 +101,16 @@ export function TaskWorkspace({
     >
       <Tabs
         size="small"
-        activeKey={showingHistory ? 'history' : tab}
+        activeKey={showingHistory ? 'history' : showingFiles ? 'files' : showingGit ? 'git' : tab}
         onChange={(key) => {
-          setHistoryOpen(key === 'history')
-          if (key !== 'history') onTabChange(key as NotesTab)
+          if (key === 'history' || key === 'files' || key === 'git') {
+            setSide(key)
+            if (key === 'git') setGitOpened(true)
+            if (key === 'files') setFilesOpened(true)
+          } else {
+            setSide(null)
+            onTabChange(key as NotesTab)
+          }
         }}
         tabBarStyle={{ margin: 0 }}
         style={{ flex: 1, minWidth: 0, marginBottom: -1 }}
@@ -116,11 +145,52 @@ export function TaskWorkspace({
                   )
                 }
               ]
+            : []),
+          ...(files
+            ? [
+                {
+                  key: 'files',
+                  label: (
+                    <Space size={4}>
+                      <FolderTree size={14} strokeWidth={1.75} aria-hidden />
+                      Arquivos
+                    </Space>
+                  )
+                }
+              ]
+            : []),
+          ...(git
+            ? [
+                {
+                  key: 'git',
+                  label: (
+                    <Space size={4}>
+                      <GitBranch size={14} strokeWidth={1.75} aria-hidden />
+                      Git
+                      {git.count > 0 && (
+                        <span
+                          style={{
+                            fontFamily: token.fontFamilyCode,
+                            fontVariantNumeric: 'tabular-nums',
+                            fontSize: 12,
+                            color: token.colorTextSecondary
+                          }}
+                        >
+                          <span aria-hidden="true">{git.count}</span>
+                          <span className="sr-only">
+                            {git.count === 1 ? '1 alteração' : `${git.count} alterações`}
+                          </span>
+                        </span>
+                      )}
+                    </Space>
+                  )
+                }
+              ]
             : [])
         ]}
       />
-      {!showingHistory && tab === 'notes' && notesActions}
-      {!showingHistory && (
+      {showingNotes && tab === 'notes' && notesActions}
+      {showingNotes && (
         <Tooltip title="Modo foco (Esc sai)">
           <Button
             type="text"
@@ -230,6 +300,9 @@ export function TaskWorkspace({
           flexDirection: 'column',
           minHeight: fill || focus ? 0 : tab === 'drawing' ? 480 : 360,
           flex: fill || focus ? 1 : undefined,
+          ...((showingGit || showingFiles) && !fill
+            ? { height: 'clamp(440px, calc(100vh - 260px), 680px)' }
+            : null),
           ...(focus && tab === 'notes'
             ? {
                 paddingLeft: 'max(16px, env(safe-area-inset-left, 0px))',
@@ -248,9 +321,23 @@ export function TaskWorkspace({
             </RegionBoundary>
           </div>
         )}
+        {files && filesOpened && (
+          <div style={{ display: showingFiles ? 'flex' : 'none', flex: 1, minHeight: 0 }}>
+            <RegionBoundary region="arquivos da tarefa" resetKeys={[owner.kind, owner.id]}>
+              {files(showingFiles)}
+            </RegionBoundary>
+          </div>
+        )}
+        {git && gitOpened && (
+          <div style={{ display: showingGit ? 'flex' : 'none', flex: 1, minHeight: 0 }}>
+            <RegionBoundary region="git da tarefa" resetKeys={[owner.kind, owner.id]}>
+              {git.render(showingGit)}
+            </RegionBoundary>
+          </div>
+        )}
         <div
           style={{
-            display: showingHistory ? 'none' : 'flex',
+            display: showingNotes ? 'flex' : 'none',
             flexDirection: 'column',
             flex: 1,
             minHeight: 0

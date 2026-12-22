@@ -8,6 +8,18 @@ A lista ajuda a saber o que é possível.
 Ferramentas marcadas com **confirmação** devolvem primeiro uma prévia e só executam quando o
 assistente repete a chamada com o `confirm_token` — ele deve mostrar a prévia para você antes.
 
+!!! note "Modo código"
+    Com o [modo código](../integracoes/mcp.md#modo-codigo) ligado, o assistente vê só
+    `api_search` e `execute`, e cada ferramenta desta página vira `pamis.<nome>` dentro do script
+    (`await pamis.get_task({ id: 12 })`), com os mesmos argumentos e a mesma confirmação.
+
+## Modo código
+
+| Ferramenta | O que faz |
+| --- | --- |
+| `api_search` | mostra a assinatura das ferramentas: sem argumentos, o índice; `names`, as pedidas; `query`, busca por palavra |
+| `execute` | roda um script JavaScript que chama as ferramentas como `pamis.<nome>` e devolve só o resultado; até 120 s e 50 chamadas; confirmação sempre em outra execução |
+
 ## Tarefas
 
 | Ferramenta | O que faz |
@@ -15,7 +27,7 @@ assistente repete a chamada com o `confirm_token` — ele deve mostrar a prévia
 | `search_tasks` | lista tarefas com filtros (status, categoria, energia, projeto, contexto, busca, datas); não inclui subtarefas |
 | `get_task` | detalhe completo: campos, notas em Markdown, subtarefas, dependências, registros de tempo |
 | `create_task` | cria uma tarefa; projeto/contexto por nome ou id, tags criadas se não existirem; aceita horários e link externo |
-| `update_task` | altera campos; `tags`/`contexts` substituem a lista inteira |
+| `update_task` | altera campos; `tags`/`contexts` substituem a lista inteira; `parent_task_id` troca a tarefa pai (`null` solta) |
 | `bulk_update_tasks` | altera status/projeto/arquivamento de várias tarefas — **confirmação** acima de 5 itens |
 | `delete_tasks` | exclui tarefas e subtarefas — sempre com **confirmação** |
 
@@ -61,10 +73,39 @@ assistente repete a chamada com o `confirm_token` — ele deve mostrar a prévia
 | `write_page` | grava Markdown numa página — substituir conteúdo pede **confirmação** |
 | `delete_page` | apaga a página e as subpáginas — sempre com **confirmação** |
 
+## Workflows e times
+
+Guia do recurso em [Workflows e times](../guias/workflows-e-times.md).
+
+| Ferramenta | O que faz |
+| --- | --- |
+| `run_workflow` | põe um workflow na fila (com tarefa e entrada opcionais) e devolve o `run_id` na hora |
+| `workflow_runs` | lista, detalha, cancela e retoma execuções (resposta à pausa do laço) |
+| `list_workflows` | catálogo: times, membros, agentes, skills, workflows (com erros do grafo) e o que está instalado no Claude Code |
+| `workflow_guide` | como montar o grafo de `write_workflow`: nós, ligações, condição, laço, variáveis, agenda |
+| `write_workflow` | cria ou altera um workflow (dados, grafo, agenda, "Pela task"); grafo inválido não é gravado |
+| `manage_agents` | lê, cria, altera e apaga agentes e skills — apagar com **confirmação** |
+| `manage_teams` | times, membros (chefe, líder, agente do Claude Code) e workflows de entrada — apagar com **confirmação** |
+| `my_team`, `delegate_to_member` | só dentro de um passo de workflow: quem o membro é no time e a delegação a um subordinado direto |
+
+Dentro de um passo de workflow, as ferramentas de escrita do catálogo (`write_workflow`,
+`manage_agents`, `manage_teams`) não aparecem. Detalhes em
+[Servidor MCP](../mcp-server.md#token-do-passo-e-limites-da-delegacao).
+
+## Feed
+
+| Ferramenta | O que faz |
+| --- | --- |
+| `feed` | publica no Feed um aviso ou uma pergunta (Confirmar/Negar ou texto), lista e filtra, conta não lidos e perguntas aguardando, marca como lido ou não lido (todos de uma vez com **confirmação** acima de 5 itens), lê um item, espera a resposta com tempo limite e responde quando você pedir |
+| `notify` | aviso rápido no Feed, com a notificação do sistema |
+
+Um passo de workflow publica e lê o Feed, mas não responde pergunta nem aprova permissão: a
+decisão é sua.
+
 ## Diagnóstico
 
 | Ferramenta | O que faz |
 | --- | --- |
-| `server_info` | confirma que o app está aberto e respondendo (responde `app: 'TickTask'`, nome mantido por compatibilidade) |
+| `server_info` | confirma que o app está aberto e respondendo (responde `app: 'Pamis'`) |
 
 Referência técnica completa, com parâmetros e limitações: [Servidor MCP](../mcp-server.md).

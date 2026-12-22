@@ -15,7 +15,9 @@ fi
 # restriction does not apply to, so on its own it would wrongly conclude that the namespace
 # sandbox works and drop the SUID bit — and the app aborts at launch for every normal user.
 # The profile restores the namespace sandbox; SUID stays as the fallback if it can't be loaded.
-APPARMOR_PROFILE='/etc/apparmor.d/${executable}'
+# Named pamis, not ${executable}: purging the old ticktask package (left in "rc" state when pamis
+# replaced it) runs its postrm, which deletes the profile file named after the executable.
+APPARMOR_PROFILE='/etc/apparmor.d/pamis'
 SANDBOX_OK=0
 
 if [ -d /etc/apparmor.d ] && hash apparmor_parser 2>/dev/null; then
@@ -24,10 +26,10 @@ if [ -d /etc/apparmor.d ] && hash apparmor_parser 2>/dev/null; then
 abi <abi/4.0>,
 include <tunables/global>
 
-profile ${executable} "/opt/${sanitizedProductName}/${executable}" flags=(unconfined) {
+profile pamis "/opt/${sanitizedProductName}/${executable}" flags=(unconfined) {
   userns,
 
-  include if exists <local/${executable}>
+  include if exists <local/pamis>
 }
 EOF
     if apparmor_parser --replace --write-cache --skip-read-cache "$APPARMOR_PROFILE" 2>/dev/null; then

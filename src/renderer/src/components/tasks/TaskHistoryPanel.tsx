@@ -169,7 +169,7 @@ export function TaskHistoryPanel({
           <Flex gap={6} align="center" wrap>
             <Text strong>{kind.label}</Text>
             <Tag
-              bordered={false}
+              variant="filled"
               icon={item.origin === 'mcp' ? <Bot {...ICON} /> : <User {...ICON} />}
             >
               <span style={{ marginInlineStart: 4 }}>

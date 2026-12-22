@@ -112,6 +112,10 @@ As ações das linhas mostram texto a partir de `lg` e só ícone com tooltip ab
 ícone). Cada captura entra na lista "No Inbox nesta revisão" (`captured`), que vale para todos os
 passos com captura.
 
+Excluir pede confirmação (`modal.confirm`, "Excluir "{tarefa}"?") com o mesmo texto do Excluir do
+detalhe da tarefa (`deleteTaskNotice`), que soma as execuções de workflow ainda não encerradas que
+a exclusão cancela (`task:countActiveRuns`). O contador só sobe depois de confirmar.
+
 ### 4. Lateral
 
 A partir de `xxl`, coluna de 300px ao lado do card; antes disso, embaixo dele.
@@ -124,9 +128,10 @@ A partir de `xxl`, coluna de 300px ao lado do card; antes disso, embaixo dele.
 ### 5. Fechar a revisão
 
 Resumo (Inbox começo → agora, coletados, processados, projetos com próxima ação nova, cobranças,
-tiradas das listas), um `Alert` com os passos sem marcar e a duração. **Concluir revisão**: com
-passos sem marcar, confirma ("Eles ficam registrados como pulados. Tudo bem: uma revisão parcial
-vale mais que nenhuma."); depois volta à entrada com a revisão no histórico.
+tiradas das listas), um `Alert` com os passos sem marcar (os pulados e depois os pendentes) e a
+duração. **Concluir revisão**: só com passo pendente, confirma ("Eles ficam registrados como
+pulados. Tudo bem: uma revisão parcial vale mais que nenhuma."); depois volta à entrada com a
+revisão no histórico.
 
 ---
 

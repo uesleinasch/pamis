@@ -28,6 +28,7 @@ describe('pickDueNotifications', () => {
     expect(soon).toEqual([
       {
         key: '1-soon-2026-10-06-18:00',
+        taskId: 1,
         title: '⏰ Prazo às 18:00',
         body: '"Relatório" vence às 18:00.'
       }

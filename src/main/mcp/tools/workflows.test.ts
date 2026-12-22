@@ -1,0 +1,325 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { WorkflowRunDetail, WorkflowRunStepNode } from '@shared/types'
+import type { McpCaller } from '../auth'
+import { createConfirmStore } from '../confirmGuard'
+import type { ToolContext } from '../toolContext'
+import * as service from '../../workflowService'
+import * as runner from '../../workflowRunner'
+import { registerWorkflowTools } from './workflows'
+
+vi.mock('../../database', () => ({ workflowDb: () => ({}) }))
+vi.mock('../../workflowQueries', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../workflowQueries')>()),
+  runTreeIds: () => [1, 5]
+}))
+vi.mock('../../teamQueries', () => ({
+  listMembers: () => [{ id: 7, role: 'Revisor' }]
+}))
+vi.mock('../../workflowService', () => ({
+  runWorkflow: vi.fn(),
+  getWorkflow: vi.fn(),
+  getTeam: vi.fn(),
+  workflowRunDir: vi.fn(),
+  listRuns: vi.fn(),
+  getRunDetail: vi.fn(),
+  cancelWorkflowRun: vi.fn(),
+  resumeWorkflowRun: vi.fn(),
+  setRunAutoMode: vi.fn(),
+  runRoute: (id: number) => `/workflows/runs/${id}`
+}))
+vi.mock('../../workflowRunner', () => ({ runMemberWorkflow: vi.fn() }))
+
+type Handler = (args: Record<string, unknown>, extra?: unknown) => Promise<CallToolResult>
+
+function tools(caller: McpCaller = { kind: 'user' }): Map<string, Handler> {
+  const registered = new Map<string, Handler>()
+  const server = {
+    registerTool: (name: string, _def: unknown, handler: Handler) => registered.set(name, handler)
+  } as unknown as McpServer
+  registerWorkflowTools(server, { caller, confirmStore: createConfirmStore() } as ToolContext)
+  return registered
+}
+
+function body(result: CallToolResult): Record<string, unknown> {
+  const first = result.content[0]
+  return JSON.parse(first.type === 'text' ? first.text : '{}')
+}
+
+const step = (id: number, extra: Partial<WorkflowRunStepNode> = {}): WorkflowRunStepNode => ({
+  id,
+  run_id: 1,
+  node_id: null,
+  node_type: 'agente',
+  member_id: null,
+  parent_step_id: null,
+  delegated_by_member_id: null,
+  depth: 0,
+  instruction: null,
+  iteration: 0,
+  status: 'ok',
+  model: null,
+  claude_session_id: 'sess',
+  session_mode: 'nova',
+  output: 'saída',
+  error: null,
+  cost_usd: 0.01,
+  started_at: '2026-12-04 10:00:00',
+  ended_at: '2026-12-04 10:01:00',
+  children: [],
+  ...extra
+})
+
+const detail = (extra: Partial<WorkflowRunDetail> = {}): WorkflowRunDetail => ({
+  id: 1,
+  workflow_id: 3,
+  workflow_name: 'Revisão',
+  origin: 'mcp',
+  task_id: null,
+  team_id: 2,
+  intake_id: null,
+  intake_position: null,
+  intake_mode: null,
+  parent_step_id: null,
+  input: null,
+  output: 'fim',
+  status: 'ok',
+  pause_reason: null,
+  created_at: '2026-12-04 10:00:00',
+  started_at: '2026-12-04 10:00:00',
+  ended_at: '2026-12-04 10:02:00',
+  error: null,
+  cost_usd: 0.02,
+  graph_snapshot: {
+    nodes: [{ id: 'm', type: 'membro', position: { x: 0, y: 0 }, title: 'Revisar' }],
+    edges: []
+  },
+  team_snapshot: null,
+  steps: [
+    step(10, {
+      node_id: 'm',
+      node_type: 'membro',
+      member_id: 7,
+      children: [step(11, { node_type: 'delegacao', parent_step_id: 10 })]
+    })
+  ],
+  ...extra
+})
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(service.getWorkflow).mockReturnValue({
+    id: 3,
+    name: 'Revisão',
+    team_id: 2,
+    permission_mode: null
+  } as ReturnType<typeof service.getWorkflow>)
+  vi.mocked(service.getTeam).mockReturnValue({
+    id: 2,
+    permission_mode: null
+  } as ReturnType<typeof service.getTeam>)
+  vi.mocked(service.workflowRunDir).mockImplementation((_w, taskId) =>
+    taskId ? '/tarefa' : '/workflow'
+  )
+})
+
+describe('run_workflow', () => {
+  it('põe na fila com origem mcp e devolve o run_id', async () => {
+    vi.mocked(service.runWorkflow).mockReturnValue({
+      ...detail({ status: 'fila', task_id: 5 }),
+      id: 42
+    })
+    const result = await tools().get('run_workflow')!({ workflow_id: 3, task_id: 5, input: 'x' })
+    expect(service.runWorkflow).toHaveBeenCalledWith(
+      { workflow_id: 3, task_id: 5, input: 'x' },
+      'mcp',
+      'mcp'
+    )
+    expect(body(result)).toEqual({
+      run_id: 42,
+      workflow_name: 'Revisão',
+      status: 'fila',
+      task_id: 5,
+      route: '/workflows/runs/42'
+    })
+  })
+
+  it('permissão total numa pasta que não é a do workflow pede confirmação', async () => {
+    vi.mocked(service.getTeam).mockReturnValue({
+      id: 2,
+      permission_mode: 'total'
+    } as ReturnType<typeof service.getTeam>)
+    vi.mocked(service.runWorkflow).mockReturnValue({ ...detail({ status: 'fila' }), id: 42 })
+    const run = tools().get('run_workflow')!
+    const first = body(await run({ workflow_id: 3, task_id: 5 }))
+    expect(first).toMatchObject({
+      code: 'needs_confirmation',
+      preview: { changes: ['permissão total na pasta /tarefa'] }
+    })
+    expect(first.message).toContain('/tarefa')
+    expect(service.runWorkflow).not.toHaveBeenCalled()
+    expect(
+      body(await run({ workflow_id: 3, task_id: 6, confirm_token: first.confirm_token })).code
+    ).toBe('invalid_token')
+    const again = body(await run({ workflow_id: 3, task_id: 5 })).confirm_token
+    const result = await run({ workflow_id: 3, task_id: 5, confirm_token: again })
+    expect(result.isError).toBeUndefined()
+    expect(service.runWorkflow).toHaveBeenCalledWith(
+      { workflow_id: 3, task_id: 5, input: undefined },
+      'mcp',
+      'mcp'
+    )
+  })
+
+  it('permissão total na pasta do próprio workflow roda sem confirmação', async () => {
+    vi.mocked(service.getWorkflow).mockReturnValue({
+      id: 3,
+      name: 'Revisão',
+      team_id: null,
+      permission_mode: 'total'
+    } as ReturnType<typeof service.getWorkflow>)
+    vi.mocked(service.workflowRunDir).mockReturnValue('/workflow')
+    vi.mocked(service.runWorkflow).mockReturnValue({ ...detail({ status: 'fila' }), id: 42 })
+    const result = await tools().get('run_workflow')!({ workflow_id: 3, task_id: 5 })
+    expect(result.isError).toBeUndefined()
+    expect(service.runWorkflow).toHaveBeenCalled()
+  })
+
+  it('traduz erro de não encontrado', async () => {
+    vi.mocked(service.runWorkflow).mockImplementation(() => {
+      throw new Error('Workflow não encontrado.')
+    })
+    const result = await tools().get('run_workflow')!({ workflow_id: 9 })
+    expect(result.isError).toBe(true)
+    expect(body(result).code).toBe('not_found')
+  })
+
+  const stepCaller: McpCaller = {
+    kind: 'step',
+    runId: 1,
+    stepId: 2,
+    memberId: 5,
+    teamId: 9,
+    depth: 0
+  }
+  const extra = { signal: new AbortController().signal, sendNotification: vi.fn() }
+
+  it('com token do passo roda o workflow do membro como sub-run e espera a saída', async () => {
+    vi.mocked(runner.runMemberWorkflow).mockResolvedValue({
+      run_id: 40,
+      status: 'ok',
+      output: 'feito',
+      error: null,
+      cost_usd: 0.02
+    })
+    const result = await tools(stepCaller).get('run_workflow')!(
+      { workflow_id: 3, input: 'x' },
+      extra
+    )
+    expect(runner.runMemberWorkflow).toHaveBeenCalledWith(
+      stepCaller,
+      3,
+      'x',
+      expect.objectContaining({ signal: extra.signal })
+    )
+    expect(body(result)).toMatchObject({ run_id: 40, output: 'feito' })
+    expect(service.runWorkflow).not.toHaveBeenCalled()
+  })
+
+  it('com token do passo devolve a recusa e a sub-run que falhou como erro', async () => {
+    vi.mocked(runner.runMemberWorkflow).mockRejectedValueOnce(new Error('fora da lista'))
+    const refused = await tools(stepCaller).get('run_workflow')!({ workflow_id: 3 }, extra)
+    expect(body(refused)).toMatchObject({ code: 'app_state', message: 'fora da lista' })
+
+    vi.mocked(runner.runMemberWorkflow).mockResolvedValueOnce({
+      run_id: 41,
+      status: 'falhou',
+      output: null,
+      error: 'quebrou',
+      cost_usd: 0
+    })
+    const failed = await tools(stepCaller).get('run_workflow')!({ workflow_id: 3 }, extra)
+    expect(failed.isError).toBe(true)
+    expect(body(failed)).toMatchObject({ run_id: 41, message: expect.stringContaining('quebrou') })
+  })
+})
+
+describe('workflow_runs', () => {
+  it('lista com limite padrão', async () => {
+    vi.mocked(service.listRuns).mockReturnValue([])
+    const result = await tools().get('workflow_runs')!({ action: 'list', status: ['ok'] })
+    expect(service.listRuns).toHaveBeenCalledWith({ status: ['ok'], limit: 20 })
+    expect(body(result)).toEqual({ runs: [], limit: 20, offset: 0 })
+  })
+
+  it('lê a árvore de passos com título do nó e cargo do membro', async () => {
+    vi.mocked(service.getRunDetail).mockReturnValue(detail())
+    const view = body(await tools().get('workflow_runs')!({ action: 'get', run_id: 1 }))
+    expect(view).not.toHaveProperty('graph_snapshot')
+    expect(view.route).toBe('/workflows/runs/1')
+    const [root] = view.steps as Record<string, unknown>[]
+    expect(root).toMatchObject({ node_title: 'Revisar', member_role: 'Revisor', output: 'saída' })
+    expect((root.children as Record<string, unknown>[])[0]).toMatchObject({
+      id: 11,
+      node_type: 'delegacao'
+    })
+  })
+
+  it('exige run_id fora do list', async () => {
+    const result = await tools().get('workflow_runs')!({ action: 'get' })
+    expect(body(result).code).toBe('validation')
+  })
+
+  it('cancela e devolve o estado atual', async () => {
+    vi.mocked(service.getRunDetail).mockReturnValue(detail({ status: 'cancelada' }))
+    const result = await tools().get('workflow_runs')!({ action: 'cancel', run_id: 1 })
+    expect(service.cancelWorkflowRun).toHaveBeenCalledWith(1)
+    expect(body(result)).toEqual({ run_id: 1, status: 'cancelada', pause_reason: null })
+  })
+
+  it('liga e desliga o auto mode, com on obrigatório', async () => {
+    vi.mocked(service.getRunDetail).mockReturnValue(
+      detail({ status: 'aguardando', auto_mode: true })
+    )
+    const handler = tools().get('workflow_runs')!
+    const result = await handler({ action: 'auto_mode', run_id: 1, on: true })
+    expect(service.setRunAutoMode).toHaveBeenCalledWith(1, true)
+    expect(body(result)).toEqual({ run_id: 1, auto_mode: true, status: 'aguardando' })
+    expect(body(await handler({ action: 'auto_mode', run_id: 1 })).code).toBe('validation')
+  })
+
+  it('responde à pausa do laço', async () => {
+    vi.mocked(service.getRunDetail).mockReturnValue(detail({ status: 'rodando' }))
+    const handler = tools().get('workflow_runs')!
+    await handler({ action: 'resume', run_id: 1, resume: 'continuar', loops: 2 })
+    expect(service.resumeWorkflowRun).toHaveBeenLastCalledWith(1, { type: 'continuar', loops: 2 })
+    await handler({ action: 'resume', run_id: 1, resume: 'sair' })
+    expect(service.resumeWorkflowRun).toHaveBeenLastCalledWith(1, { type: 'sair' })
+    const missing = await handler({ action: 'resume', run_id: 1 })
+    expect(body(missing).code).toBe('validation')
+  })
+
+  it('passo pode ler mas não cancelar', async () => {
+    const caller: McpCaller = {
+      kind: 'step',
+      runId: 1,
+      stepId: 2,
+      memberId: null,
+      teamId: null,
+      depth: 0
+    }
+    vi.mocked(service.getRunDetail).mockReturnValue(detail())
+    const handler = tools(caller).get('workflow_runs')!
+    expect((await handler({ action: 'get', run_id: 1 })).isError).toBeUndefined()
+    expect(body(await handler({ action: 'get', run_id: 9 })).code).toBe('forbidden')
+    await handler({ action: 'list', workflow_id: 3 })
+    expect(service.listRuns).toHaveBeenCalledWith(
+      expect.objectContaining({ workflow_id: 3, ids: [1, 5] })
+    )
+    expect(body(await handler({ action: 'cancel', run_id: 1 })).code).toBe('app_state')
+    expect(service.cancelWorkflowRun).not.toHaveBeenCalled()
+    expect(body(await handler({ action: 'auto_mode', run_id: 1, on: true })).code).toBe('app_state')
+    expect(service.setRunAutoMode).not.toHaveBeenCalled()
+  })
+})

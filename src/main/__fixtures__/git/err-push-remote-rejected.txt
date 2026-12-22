@@ -1,0 +1,4 @@
+remote: proibido pelo servidor        
+To /tmp/x/remote.git
+ ! [remote rejected] main -> main (pre-receive hook declined)
+error: failed to push some refs to '/tmp/x/remote.git'

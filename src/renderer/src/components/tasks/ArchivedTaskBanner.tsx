@@ -20,7 +20,7 @@ export function ArchivedTaskBanner({
       showIcon
       icon={<Archive size={16} strokeWidth={1.75} aria-hidden />}
       style={{ marginBottom: 12 }}
-      message={`Arquivada${date ? ` em ${date}` : ''} · só leitura`}
+      title={`Arquivada${date ? ` em ${date}` : ''} · só leitura`}
       description="Notas, desenho, campos e timer ficam travados. Desarquive para editar; a tarefa volta ao status que tinha."
       action={
         <Button size="small" icon={<ArchiveRestore {...ICON} />} onClick={onUnarchive}>

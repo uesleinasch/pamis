@@ -384,7 +384,7 @@ export function CalendarPage(): React.JSX.Element {
           variant="borderless"
           format={() => label}
           inputReadOnly
-          suffixIcon={<ChevronDown size={12} strokeWidth={1.75} />}
+          suffix={<ChevronDown size={12} strokeWidth={1.75} />}
           style={{ fontWeight: 600, fontSize: 15, width: 'auto', minWidth: 200 }}
           aria-label="Ir para a data"
         />

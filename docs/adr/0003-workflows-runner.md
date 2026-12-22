@@ -1,0 +1,315 @@
+# ADR 0003 — Workflows: como o runner chama o Claude Code
+
+- Status: aceito
+- Data: 2026-12-04
+
+## Contexto
+
+Cada passo de um workflow (e cada delegação entre membros de um time) roda o Claude Code headless
+já instalado na máquina. Antes de escrever o runner, este spike conferiu no binário real
+(Claude Code 2.1.337, modelo haiku, prompts mínimos) os pontos que o plano deixou em aberto. As
+saídas reais, anonimizadas, ficam em `src/main/__fixtures__/claude-stream/` para testar o parser.
+
+## Linha de comando base
+
+```text
+~/.local/bin/claude -p --output-format stream-json --verbose
+  --model <modelo> --mcp-config <arquivo do passo> --strict-mcp-config
+  [--resume <id> [--fork-session]] [--system-prompt-snapshot off]
+  [--agents <json ou arquivo> --agent <nome>] [--plugin-dir <pasta>]
+  [--append-system-prompt <identidade>] [--allowedTools …] [--disallowedTools …]
+  [--max-budget-usd <valor>]
+```
+
+O processo nasce com `spawn` direto no binário (sem shell) e `MCP_TOOL_TIMEOUT` no ambiente. O
+**prompt vai pelo stdin**, que é fechado logo depois de escrito: como argumento, o Linux recusa
+qualquer um acima de 128 KB (`spawn E2BIG`), e `{{task.notas}}`, `{{anterior}}` e `{{entrada}}`
+passam disso. Sem fechar o stdin, o CLI espera 3 s por dados e escreve `Warning: no stdin data
+received in 3s` no stderr. Pelo mesmo limite, o JSON do `--agents` que passa de 128 KB vai para
+`<passo>.agents.json` na pasta da execução (com `-p`, o CLI aceita o caminho), apagado ao fim do
+passo; abaixo disso, segue inline. Conferido no 2.1.337 com haiku: prompt de 164 KB pelo stdin e
+`--agents` de 175 KB por arquivo.
+
+## Os oito pontos
+
+| #   | Ponto                                                                                | Resultado                                                                                                                                                                                                                                                                                                                                                               | Decisão                                                                                                                                                                                                                      |
+| --- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Linhas que não são JSON na saída                                                     | Não reproduzido nesta versão em `stream-json` nem em `json`; o aviso de login já foi visto antes na saída padrão, no teste do plano.                                                                                                                                                                                                                                    | Parser lê linha a linha e descarta o que não for JSON válido (fixture `linha-nao-json.jsonl`, com a linha reconstituída).                                                                                                    |
+| 2   | `session_id`, custo e resultado no resume e no fork                                  | Funciona. Todo evento traz `session_id`; o `init` já traz o da sessão (no fork, o novo). O evento `result` traz `result`, `total_cost_usd`, `usage`, `modelUsage`, `num_turns`, `permission_denials`, `terminal_reason` e `credential_expires_at`. Resume mantém o id; fork gera outro e lembra o histórico.                                                            | Pegar o `session_id` do `init` (disponível antes do fim) e custo/resultado do `result`.                                                                                                                                      |
+| 3   | `--mcp-config` com o mesmo nome `crafytask` do registro do usuário                   | O arquivo do passo vence: o servidor aparece com `source: "dynamic"` e o registro do usuário some. Sem `--strict-mcp-config` continuam os MCP de plugins e os conectores do claude.ai.                                                                                                                                                                                  | Usar `--mcp-config` **com** `--strict-mcp-config`: o passo só enxerga o MCP do passo.                                                                                                                                        |
+| 4   | `--allowedTools` / `--disallowedTools` no `--resume`                                 | Funciona. Resume com `--disallowedTools` tirou uma tool liberada na chamada anterior; fork com `--allowedTools` liberou de novo.                                                                                                                                                                                                                                        | Passar as restrições em toda chamada, inclusive no resume.                                                                                                                                                                   |
+| 5   | `MCP_TOOL_TIMEOUT` segura tool MCP HTTP longa                                        | Só em parte. `MCP_TOOL_TIMEOUT=5000` corta em 5 s, mas há um segundo limite, de **ociosidade**: 300 s sem resposta nem progresso aborta a tool, com ou sem `MCP_TOOL_TIMEOUT=900000`.                                                                                                                                                                                   | `timeout` por servidor no arquivo do passo **e** progresso na `delegate_to_member` (seção abaixo). Delegação síncrona continua de pé; plano B assíncrono não é preciso.                                                      |
+| 6   | `--agents` + `--agent`, `--plugin-dir`, `--append-system-prompt`, `--max-budget-usd` | Todos funcionam. A skill do plugin aparece como `<plugin>:<skill>` (precisa de `.claude-plugin/plugin.json` com `name`). O `init` não diz qual agente está ativo. O teto de gasto é conferido **depois** do turno: o turno termina, passa do teto, e sai `subtype: "error_max_budget_usd"`, `is_error: true`, `terminal_reason: "budget_exhausted"`, código de saída 1. | Teto é aproximado: a soma de uma run pode passar do limite em até um turno. Para a delegação, repassar ao filho só o que sobra e tratar `error_max_budget_usd` como "parar com o que tem".                                   |
+| 7   | Achar o binário sem shell                                                            | `env -i which claude` não acha nada (o PATH de um app aberto pelo atalho não tem `~/.local/bin`). `~/.local/bin/claude` (link para `~/.local/share/claude/versions/<versão>`) roda com o ambiente mínimo, só `HOME`, e autentica.                                                                                                                                       | Ordem: caminho escolhido pelo usuário ("Procurar o binário…") → lugares conhecidos (`~/.local/bin`, `~/.claude/local`, `~/.npm-global/bin`, `~/.bun/bin`, `~/.volta/bin`, `~/.nvm/versions/node/*/bin`) → `PATH` → `/usr/local/bin`, `/usr/bin` → `PATH` do shell de login (`$SHELL -lic`, 5 s, uma vez). O shell só informa o `PATH`; o binário roda sem shell. |
+| 8   | Erro de login expirado                                                               | Código de saída 1, evento `assistant` sintético (`model: "<synthetic>"`, `error: "authentication_failed"`) e `result` com `is_error: true` mas `subtype: "success"`, `terminal_reason: "api_error"`, custo 0. Texto: `Failed to authenticate: OAuth session expired and could not be refreshed` (vencido) ou `Not logged in · Please run /login` (sem login).           | Detectar por `assistant.error === "authentication_failed"` e mostrar erro de login no nó, não falha genérica. Validade: `credential_expires_at` no `result` e `claude auth status` (JSON com `loggedIn` e `loginExpiresAt`). |
+
+Nunca usar `subtype` sozinho para decidir sucesso: o erro de login vem com `subtype: "success"`.
+Sucesso é `is_error === false`.
+
+## Agente e identidade no resume
+
+O teste do plano mostrou que `--agent` diferente no `--resume` é ignorado. A causa é o
+`--system-prompt-snapshot`, ligado por padrão: o system prompt da primeira chamada (com agente e
+`--append-system-prompt`) é gravado e reenviado igual em todo resume. Com
+`--system-prompt-snapshot off` no resume, o agente novo **e** a identidade nova valem (teste com
+controle: `on` manteve agente e cargo antigos; `off` trocou os dois). A conversa continua lembrada.
+
+Decisão: quando o nó usa agente ou identidade diferente da sessão que ele continua, o runner passa
+`--system-prompt-snapshot off` naquela chamada. Isso substitui a ideia de injetar as instruções do
+agente no prompt do passo. Mesmo agente e mesma identidade: só `--resume`, que aproveita o cache.
+
+## MCP_TOOL_TIMEOUT e a delegação
+
+Teste com um servidor MCP HTTP igual ao embutido (stateless, `StreamableHTTPServerTransport`) e
+uma tool que espera 330 s:
+
+| Configuração                                        | Resultado                                                                              |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `MCP_TOOL_TIMEOUT=5000`, tool de 15 s               | Corta em 5 s: `tool "espera" timed out after 5s`.                                      |
+| `MCP_TOOL_TIMEOUT=900000`, tool de 330 s            | Corta em 300 s: `sent no response or progress for 300s; aborting`.                     |
+| Sem variável, tool de 330 s                         | Igual: corta em 300 s por ociosidade.                                                  |
+| `"timeout": 400000` no servidor do `--mcp-config`   | Passa: a tool devolve depois de 330 s.                                                 |
+| Tool que manda `notifications/progress` a cada 60 s | Passa: o Claude Code envia `progressToken` em `_meta` e o progresso zera a ociosidade. |
+
+A mensagem do erro cita também `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` (global; `0` desliga). Quando o
+cliente desiste, o servidor vê o `close` da resposta HTTP: dá para cancelar o subordinado em vez de
+deixá-lo rodando à toa.
+
+Decisão:
+
+- O arquivo `--mcp-config` do passo põe `"timeout"` no servidor `pamis` (antes `crafytask`; o tempo que ainda
+  resta da run, com um teto) e o runner passa `MCP_TOOL_TIMEOUT` com o mesmo valor.
+- `delegate_to_member` manda `notifications/progress` enquanto o subordinado trabalha (por exemplo,
+  a cada evento do stream dele ou a cada minuto), quando a chamada traz `progressToken`.
+- Se a resposta HTTP da tool fechar antes do fim, o servidor cancela o passo filho.
+
+## Configuração do usuário
+
+Sem `--setting-sources`, o passo carrega hooks, plugins, skills e o `CLAUDE.md` do usuário (o custo
+de um "OK" subiu de US$ 0,0017 para US$ 0,0078 no teste). `--setting-sources ""` tira tudo isso,
+inclusive os MCP de escopo do usuário. `--bare` não serve: só aceita `ANTHROPIC_API_KEY`, e o login
+do usuário é OAuth.
+
+Decisão: o runner herda a configuração do usuário por padrão (os agentes e skills instalados dele
+fazem parte do produto) e isola o MCP com `--strict-mcp-config`. Isolar o resto fica para quando
+houver pedido.
+
+## Agentes e skills da pasta do projeto
+
+As abas Agentes e Skills mostram o que o Claude Code acha em `~/.claude`, nos plugins e em
+`<pasta>/.claude` dos projetos. Decisão (2026-12-05):
+
+- **De quais pastas**: a `working_dir` de cada projeto do CrafyTask em `active` ou `someday`
+  (`listClaudeProjectDirs`). Projeto `done` ou `archived` fica de fora. A pasta do workflow e a do
+  time não são lidas: a origem mostra o nome do projeto, e essas pastas costumam ser a de um
+  projeto. Pasta repetida é lida uma vez (vale o primeiro projeto por nome); pasta igual à pessoal
+  não é relida como projeto. Plugins de escopo de projeto entram quando o `projectPath` é uma
+  dessas pastas.
+- **Mesmo nome em dois lugares**: o catálogo identifica o item pelo nome, então fica o primeiro, na
+  ordem `~/.claude` → projetos (por nome) → plugins. O de `~/.claude` vale em qualquer pasta.
+- **Uso**: o Claude Code só acha o item do projeto quando o passo roda na pasta daquele projeto
+  (ver a ordem de `cwd` abaixo). A tela diz isso no aviso de só leitura; o runner não muda.
+- `claude:discover` não recebe mais pasta do renderer: o main lê os projetos do banco, e
+  `claude:readItem`/`claude:showItem` aceitam só arquivo dessa mesma busca.
+
+## Agente do Claude Code no membro e no nó Agente
+
+Decisão (2026-12-05, W33): o membro do organograma e o nó Agente escolhem também os agentes
+descobertos no Claude Code, não só os já guardados.
+
+- **Referência**: o mesmo registro de `agents` que o catálogo já previa, com `source = 'claude'` e
+  `external_name` = o nome que o Claude Code usa (`<plugin>:<agente>` nos de plugin). O membro e o
+  nó continuam apontando `agent_id`. A origem (usuário, projeto, plugin) não é gravada: vem da
+  descoberta a cada uso, porque o arquivo pode mudar de lugar.
+- **Quando o registro nasce**: ao escolher o agente no seletor ou na paleta (organograma e editor
+  de workflow). Antes disso ele aparece no grupo "Do Claude Code" sem registro; escolher cria o
+  registro ou reaproveita o que já tem o mesmo `external_name`. A criação é idempotente no main:
+  `createAgent` com `source = 'claude'` procura, na mesma transação, o registro com esse
+  `external_name` e devolve ele em vez de inserir outro. Na tela, `useClaudeAgents` junta cliques
+  repetidos na mesma criação e trava o seletor enquanto ela corre.
+- **Na linha de comando**: `--agent <external_name>`, sem `--agents` (`claudeArgs`). Instruções,
+  ferramentas e modelo ficam no arquivo do agente.
+- **Agente que não está disponível**: o Claude Code 2.1 avisa `--agent '<nome>' not found` e roda
+  sem o agente, com código 0. Por isso o runner confere antes de cada passo
+  (`claudeAgentRefusal` em `shared/claudeAgents.ts`) e falha o passo com o motivo quando o agente
+  sumiu da descoberta ou quando é de projeto e a pasta da run não é a pasta do projeto nem fica
+  dentro dela. O Claude Code acha o agente de projeto também de uma subpasta (conferido com
+  haiku em 2026-12-05).
+- **Aviso antes de rodar**: agente de projeto ganha aviso no painel e em Problemas, no organograma
+  (`orgIssues`) e no nó Agente (`projectAgentIssues`, código `agente_de_projeto`). É aviso, não erro:
+  a pasta só se sabe na hora da run.
+- **Limitação**: agente de plugin instalado com escopo de projeto é tratado como de plugin e vale
+  em qualquer pasta: a descoberta não guarda o `projectPath` dele. Fora daquela pasta, o Claude
+  Code não acha o agente, e o passo roda sem ele, sem aviso nem recusa.
+
+## Pasta, teto por passo e modelo da Condição
+
+- **Pasta (`cwd`)**: a da task da run (ou a do projeto dela), depois a do workflow, a do projeto do
+  workflow, a do time e por fim a pasta pessoal. A task vem primeiro porque quem roda pela task quer
+  o repositório dela; é a ordem que o editor já anunciava ("Rodando pela task, vale a pasta da
+  task"). Regra em `runWorkingDir` (`workflowRunPlan.ts`). O runner grava essa pasta em
+  `workflow_runs.working_dir` ao começar, e todo `claude --resume` copiado ou aberto no terminal
+  usa ela: o Claude Code guarda a sessão por pasta. Runs de antes da coluna caem na pasta do
+  workflow ou na do time (`runResumeDir` em `runView.ts`).
+- **Teto por passo**: coluna `workflows.step_budget_usd` (dado do workflow, não do nó). O passo
+  recebe em `--max-budget-usd` o menor entre ele e o que sobra do teto do time; vazio, só vale o
+  do time.
+- **Modelo da Condição por IA**: `node.model` do nó Condição, no JSON do grafo; vazio usa haiku.
+
+## Agenda
+
+- **Onde roda**: uma varredura por minuto no main (`startWorkflowScheduler`, em
+  `workflowService.ts`), no desenho de `startNotificationScheduler`. Só com o app aberto; a bandeja
+  conta. A regra de quando vencer é pura (`workflowSchedule.ts`): diário, dias da semana + hora, ou
+  intervalo em minutos (a tela usa horas).
+- **App fechado na hora marcada**: `last_scheduled_at` guarda a última vez em que a agenda contou.
+  Se uma ou mais horas marcadas caíram depois dela, o workflow roda **uma vez** e a marca vira
+  agora; os atrasos acumulados não disparam em rajada. Reabrir o app às 10h depois de três dias
+  fechado roda o diário das 06h uma vez, às 10h.
+- **Ligar ou mudar a agenda recomeça a contagem** (`scheduleRestarts`): retomar uma agenda pausada
+  ou trocar o horário não dispara o que ficou para trás.
+- **Fila**: a run entra com origem `agenda` na fila do time ou do workflow, como as outras. Se o
+  workflow já tem execução na fila, rodando ou pausada, a vez é pulada (e contada), para não
+  empilhar runs de um intervalo curto. Quando quem segura a vez é uma execução pausada (dele ou do
+  time), a primeira vez pulada avisa por notificação; as seguintes, da mesma pausa, não.
+- **Relógio para trás**: `last_scheduled_at` no futuro recomeça a contagem de agora, sem rodar;
+  antes a agenda congelava até o relógio passar da marca.
+- **Workflow com erro** no canvas: a vez é pulada, contada e avisada por notificação do sistema,
+  com a mensagem do erro (`workflowGraphError`, a mesma validação do runner).
+- **Pasta**: a run agendada não tem task, então roda na pasta do workflow, do projeto dele, do time
+  ou na pessoal (`runWorkingDir`). Agente de projeto do Claude Code fora dessa pasta falha o passo
+  (`claudeAgentRefusal`), como em qualquer run.
+- **Pela task** é escolha do workflow (`workflows.by_task`), não mais deduzida de `{{task.*}}` no
+  prompt: decide se ele aparece no campo Workflow das tarefas e se o modal Rodar oferece a task. A
+  migração liga a coluna nos workflows que já usavam `{{task.*}}`.
+
+## Organograma: membro sem chefe é líder
+
+Decisão do usuário (2026-12-05): o organograma pode **desligar** um membro do chefe, e quem fica
+sem chefe passa a ser líder.
+
+- **Subordinados do desligado** continuam com ele: o membro vira líder do próprio ramo e leva quem
+  está abaixo. É o que desfazer a ligação no canvas mostra, e nada mais se mexe.
+- **Dois ou mais membros sem chefe** são válidos: cada um é líder do seu ramo, com a coroa e o
+  texto "Você é o líder do time" na identidade. `checkOrg` (`shared/teamTree.ts`) só exige ao
+  menos um líder, chefe do mesmo time e nenhum ciclo; `saveOrg` e `updateMember` gravam o
+  desligamento. A delegação continua só para quem está logo abaixo, então o ramo de um líder não
+  recebe trabalho delegado pelo outro (Problemas avisa). Membro novo sem chefe escolhido nasce sob o
+  primeiro líder (menor id).
+- **Tornar líder** põe o escolhido no topo e todos os líderes atuais abaixo dele: o time volta a
+  ter um líder só (`setTeamLeader`, `makeLeader`).
+- Apagar continua recusado para líder com subordinados.
+
+## Token do passo
+
+Cada passo fala com o MCP do app por um token próprio (`stepTokens` em `mcp/auth.ts`), emitido ao
+lançar o passo, gravado no arquivo do `--mcp-config` e revogado, com o arquivo apagado, quando o
+passo termina. O token só existe na memória do app. Com ele, o servidor sabe a execução, o passo, o
+membro, o time e a profundidade de quem chama: libera `my_team` e `delegate_to_member`, limita
+`run_workflow` aos workflows do membro, deixa `workflow_runs` só leitura e esconde as tools que
+escrevem workflows, agentes e times. Um passo não reescreve o que está rodando.
+
+Como ninguém acompanha o passo, ele também não apaga nem mexe em lote: `mcp/stepPolicy.ts` recusa
+`delete_tasks`, `delete_page`, `bulk_update_tasks`, as ações `delete`/`merge_tag` de
+`manage_structure` e `delete` de `manage_notebooks`, a troca de `team` em `create_task`/`update_task`
+(entregar a time passa pela delegação e pelos limites dela) e qualquer `confirm_token`, que serve
+para o usuário confirmar, não o próprio passo. Do lado do usuário, `permission_mode` `total` e
+mudança de `working_dir` pelo MCP pedem confirmação, e `allowed_tools` não aceita item começando
+com `-`, para nenhum virar flag do Claude Code.
+
+## Saída, crash e restauração
+
+- **Saída limpa** (`before-quit`) e **restauração de backup** chamam `shutdownWorkflowRunner`: aborta
+  as execuções vivas, mata o grupo de processo de cada passo e fecha `rodando`/`pausada` como
+  `cancelada`. A restauração precisa disso porque reinicia com `app.exit`, que não emite
+  `before-quit`.
+- **Abertura** depois de crash: as mesmas execuções viram `falhou` (o estado da pausa vive só na
+  memória). Antes disso, os passos que ficaram vivos são mortos: cada passo grava o PID
+  (`workflow_run_steps.pid`, líder do grupo, já que o processo nasce `detached`), e só se mata o
+  grupo cujo `/proc/<pid>/cmdline` ainda traz o `--mcp-config` daquele passo, para não acertar um
+  PID reusado.
+- Nos dois casos, cada execução fechada passa pela mesma reação do recebimento que uma execução que
+  termina sozinha (`closeInterruptedRuns` → `followIntake`): status da tarefa por
+  `changeTaskStatus`, cadeia interrompida e entrada no histórico. Na saída não há notificação.
+- **A fila sobrevive** à saída limpa, como já sobrevivia ao crash: o que estava esperando a vez roda
+  na próxima abertura. Antes, sair cancelava a fila inteira e o crash a preservava, sem decisão.
+- **Na abertura, a fila só anda depois de o MCP subir** (ou de a subida falhar), quando ele está
+  ligado nas configurações: `initWorkflowRunner` recebe a promise de `mcpStartSettled` e o `pump`
+  espera por ela. Sem isso, a agenda atrasada e a fila que sobreviveu disputavam com o bind da porta
+  e o nó Membro falhava com "precisa do servidor MCP ligado". A agenda carimba a vez e enfileira
+  normalmente; a execução espera na fila.
+- `stopMcpServer` fecha as conexões abertas (`closeAllConnections`): uma delegação esperando o
+  subordinado segura a requisição por horas, e `http.Server.close()` esperaria por ela.
+
+## Aguardando resposta (Feed)
+
+- **Estado novo `aguardando`**, na run e no passo. Ao contrário da pausa do laço, o estado do motor
+  (`EngineState`, JSON) vai para `workflow_runs.engine_state` e a run sobrevive ao app fechado: a
+  abertura e a saída só fecham `rodando`/`pausada`. Sair de aguardando apaga a coluna.
+- **Nó Pergunta**: não chama o Claude Code. O motor devolve `waiting` (nó, volta, pergunta com as
+  variáveis já trocadas); o runner grava o passo `pergunta` em aguardando, publica o item no Feed e
+  solta a execução sem processo vivo. A resposta (`onFeedAnswered`) ou o prazo vencido (varredura
+  de minuto) chamam `answerRun`, que segue do nó com a resposta como saída.
+- **Pergunta de um passo vivo** (permissão e modo iterativo): `askFromStep` publica, para o relógio
+  do passo e espera. Se o processo morrer com a pergunta aberta (app fechado, tool que desistiu),
+  o motor para em aguardando com a sessão do passo; a resposta relança o mesmo passo com
+  `--resume <claude_session_id>` e a resposta como prompt. Por isso o runner grava a sessão no
+  `init` do stream, não só no fim. Só o passo do grafo de uma run de topo retoma assim; delegação e
+  sub-execução não guardam estado, e a pergunta delas expira quando o processo acaba.
+- **Sub-execução na Pergunta** (#1188): a sub-execução (`run_workflow` de um membro) para em
+  aguardando como uma run de topo e guarda no estado a profundidade e o teto com que começou, para
+  seguir igual depois da resposta. O passo que a rodou fica em aguardando com o relógio parado
+  (como na pergunta de passo vivo) e o `run_workflow` espera até ela terminar, sem passar pela fila
+  nem contar delegação. Se o processo do passo pai acabar antes (tempo da tool, app fechado), vale a
+  mesma regra do `--resume`: no passo do grafo de uma run de topo, a run pai fica em aguardando
+  nesse passo e o fim da sub-execução a retoma com o resultado como prompt; em delegação ou dentro
+  de outra sub-execução não há como retomar, e a sub-execução é cancelada quando a chamada cai. Na
+  abertura e na saída, a sub-execução aguardando cuja run pai não espera no passo dela é fechada; a
+  que já tinha resposta e rodava é fechada com as outras, e na abertura (depois do MCP subir) o
+  resultado dela, falhou ou cancelada, retoma a run pai por `--resume` para o passo decidir.
+  Run encerrada (cancelada inclusive) cancela as sub-execuções ativas e expira as perguntas delas.
+- **Permissão de ferramenta**: passo restrito roda com `--permission-prompt-tool
+  mcp__pamis__ask_permission`. Conferido no Claude Code 2.1.341 com um MCP de teste: a tool recebe
+  `{ tool_name, input, tool_use_id }` só para ferramentas fora do `--allowedTools`, e a resposta é um
+  único bloco de texto com `{"behavior":"allow","updatedInput":…}` ou
+  `{"behavior":"deny","message":…}` (o deny entra em `permission_denials` do `result`). A regra
+  `Bash(pwd:*)` libera o `pwd` sem argumento. "Sempre permitir" grava a regra do comando exato
+  (`Bash(<comando>)`, nunca prefixo, que liberaria o interpretador inteiro) em
+  `workflows.allowed_tools`, não no agente: o agente é compartilhado entre workflows e a escolha é
+  "neste workflow". Vale para todos os passos restritos do workflow, delegação incluída.
+- **Vaga**: aguardando segura a vez do time ou do workflow, mas não ocupa vaga no app. A resposta
+  retoma na hora, mesmo com as vagas cheias: recusar depois de o usuário responder perderia a
+  resposta.
+
+## Skills do passo e cópia do organograma
+
+- **Skills do passo**: o passo recebe só as skills locais do agente dele (vínculo N:N feito na
+  edição do agente) mais as extras do nó (`skill_ids`), entre as que o time da execução enxerga
+  (globais ou do time). `stepSkills` (`workflowRunPlan.ts`) escolhe; o runner grava o plugin numa
+  pasta por passo (`skillPluginDir(runsDir, runId, stepId)` = `<execução>/<passo>.plugin`), apagada
+  com a execução na poda. Delegação usa as skills do agente do membro; Instrução, sem agente, não
+  leva skill local. Skill com origem `claude` vinculada não muda nada: o Claude Code já enxerga
+  todas as instaladas e o runner não as esconde.
+- **Organograma**: `createRun` grava `team_snapshot` (membros com cargo, chefe, "pode delegar",
+  agente e instruções dele) em toda execução de time, inclusive sub-execução e recebimento. A tela
+  da execução e o `workflow_runs` do MCP leem os cargos dessa cópia; execução antiga, sem cópia, cai
+  nos membros de hoje. Apagar membro não zera mais `member_id` nos passos (o gatilho
+  `team_members_clear_refs` saiu): o id não é reusado (`AUTOINCREMENT`) e a cópia ainda o resolve.
+  É só exibição: para delegar e retomar, o runner usa o retrato `settings_snapshot` (workflow, time
+  e membros gravados quando a execução começa, `runSettingsFor`).
+
+## Fixtures
+
+`src/main/__fixtures__/claude-stream/`: `sucesso`, `tool-use` (ToolSearch + tool MCP), `resume`
+(com `--disallowedTools`), `fork`, `resume-troca-agente` (`--system-prompt-snapshot off`),
+`erro-orcamento`, `erro-login` e `linha-nao-json`. Caminhos trocados por `/work/spike` e
+`/home/user`; no `init`, as listas de plugins, skills, agentes e MCP foram reduzidas ao que é
+embutido ou do teste.
+
+## Consequências
+
+- `claudeArgs` (W05) monta a linha acima; `claudeStream` lê o JSON linha a linha e decide sucesso
+  por `is_error`, login por `assistant.error`, orçamento por `subtype`.
+- O runner passa o prompt pelo stdin e o fecha, não usa shell e acha o binário pela ordem do ponto 7.
+- A tela do nó não precisa mais do aviso "agente diferente na mesma sessão: instruções vão no
+  prompt".

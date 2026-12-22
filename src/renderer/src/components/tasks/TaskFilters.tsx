@@ -8,10 +8,13 @@ import {
   type EnergyLevel,
   type Project,
   type Tag,
-  type TaskCategory
+  type TaskCategory,
+  type TeamSummary
 } from '@shared/types'
+import { TeamLabel } from '@renderer/components/teams/TeamLabel'
 import {
   EMPTY_TASK_FILTERS,
+  NO_TEAM_FILTER,
   STALE_DAYS_OPTIONS,
   activeFilterCount,
   type TaskFiltersValue
@@ -28,6 +31,7 @@ interface TaskFiltersProps {
   contexts: Context[]
   projects: Project[]
   tags: Tag[]
+  teams: TeamSummary[]
   shown: number
   total: number
   hideProject?: boolean
@@ -39,6 +43,7 @@ export function TaskFilters({
   contexts,
   projects,
   tags,
+  teams,
   shown,
   total,
   hideProject
@@ -98,6 +103,22 @@ export function TaskFilters({
           ]}
         />
       )}
+      <Select
+        aria-label="Time"
+        placeholder="Time"
+        allowClear
+        showSearch={{ optionFilterProp: 'title' }}
+        value={value.teamId ?? undefined}
+        onChange={(teamId) => onChange({ teamId: teamId ?? null })}
+        options={[
+          { value: NO_TEAM_FILTER, title: 'Sem time', label: 'Sem time' },
+          ...teams.map((team) => ({
+            value: team.id,
+            title: team.name,
+            label: <TeamLabel team={team} />
+          }))
+        ]}
+      />
       <Select
         aria-label="Tag"
         placeholder="Tag"

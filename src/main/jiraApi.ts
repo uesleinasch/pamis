@@ -62,6 +62,7 @@ export interface JiraApiDeps {
   authorization: string
   fetch: FetchFn
   sleep?: (ms: number) => Promise<void>
+  timeoutMs?: number
 }
 
 export interface JiraApi {
@@ -76,6 +77,7 @@ export interface JiraApi {
   doTransition: (issueKey: string, transitionId: string) => Promise<void>
   listOpenSprints: (boardId: number) => Promise<JiraSprint[]>
   searchUsers: (query: string, assignableTo?: string) => Promise<JiraAccount[]>
+  searchIssues: (jql: string) => Promise<JiraIssue[]>
   listChildIssues: (parentKey: string) => Promise<JiraIssue[]>
   addWorklog: (issueKey: string, worklog: JiraWorklogInput) => Promise<string>
   updateWorklog: (issueKey: string, worklogId: string, worklog: JiraWorklogInput) => Promise<void>
@@ -91,8 +93,11 @@ const RETRY_DELAY_MS = 1000
 const PAGE_SIZE = 100
 const ISSUE_FIELDS = 'summary,status,duedate,project,issuetype,parent'
 const SEARCH_BATCH = 100
+const MAX_QUERY_ISSUES = 1000
 const ASSIGNED_ISSUES_JQL =
   'assignee = currentUser() AND (statusCategory != Done OR updated >= -30d)'
+
+export const REQUEST_TIMEOUT_MS = 30_000
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
@@ -112,7 +117,8 @@ export function createJiraApi(deps: JiraApiDeps): JiraApi {
             Accept: 'application/json',
             ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
           },
-          body: body === undefined ? undefined : JSON.stringify(body)
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: AbortSignal.timeout(deps.timeoutMs ?? REQUEST_TIMEOUT_MS)
         })
       } catch (error) {
         if (retried) throw error
@@ -137,6 +143,31 @@ export function createJiraApi(deps: JiraApiDeps): JiraApi {
       }
       return data as T
     }
+  }
+
+  async function searchIssues(jql: string): Promise<JiraIssue[]> {
+    const issues: JiraIssue[] = []
+    let nextPageToken: string | undefined
+    do {
+      const page = await request<{ issues: RawIssue[]; nextPageToken?: string }>(
+        'POST',
+        '/rest/api/3/search/jql',
+        {
+          jql,
+          fields: ISSUE_FIELDS.split(','),
+          maxResults: SEARCH_BATCH,
+          ...(nextPageToken ? { nextPageToken } : {})
+        }
+      )
+      issues.push(...page.issues.map(toIssue))
+      if (issues.length > MAX_QUERY_ISSUES) {
+        throw new Error(
+          `A consulta "${jql}" traz mais de ${MAX_QUERY_ISSUES} issues. Restrinja a JQL (ex.: assignee = currentUser()).`
+        )
+      }
+      nextPageToken = page.nextPageToken
+    } while (nextPageToken)
+    return issues
   }
 
   return {
@@ -265,24 +296,10 @@ export function createJiraApi(deps: JiraApiDeps): JiraApi {
         .map((u) => ({ accountId: u.accountId, displayName: u.displayName }))
     },
 
-    async listChildIssues(parentKey) {
-      const issues: JiraIssue[] = []
-      let nextPageToken: string | undefined
-      do {
-        const page = await request<{ issues: RawIssue[]; nextPageToken?: string }>(
-          'POST',
-          '/rest/api/3/search/jql',
-          {
-            jql: `parent = "${parentKey.replace(/"/g, '')}" ORDER BY key`,
-            fields: ISSUE_FIELDS.split(','),
-            maxResults: SEARCH_BATCH,
-            ...(nextPageToken ? { nextPageToken } : {})
-          }
-        )
-        issues.push(...page.issues.map(toIssue))
-        nextPageToken = page.nextPageToken
-      } while (nextPageToken)
-      return issues
+    searchIssues,
+
+    listChildIssues(parentKey) {
+      return searchIssues(`parent = "${parentKey.replace(/"/g, '')}" ORDER BY key`)
     },
 
     async addWorklog(issueKey, worklog) {

@@ -10,6 +10,7 @@ export interface DueTaskLike {
 
 export interface DueNotification {
   key: string
+  taskId: number
   title: string
   body: string
 }
@@ -46,6 +47,7 @@ export function pickDueNotifications(
       if (notices.day) {
         add({
           key: `${task.id}-today`,
+          taskId: task.id,
           title: '⏰ Prazo hoje!',
           body: `"${task.name}" vence hoje.`
         })
@@ -53,6 +55,7 @@ export function pickDueNotifications(
     } else if (dueDate === tomorrow && notices.eve) {
       add({
         key: `${task.id}-tomorrow`,
+        taskId: task.id,
         title: '📅 Prazo amanhã',
         body: `"${task.name}" vence amanhã.`
       })
@@ -64,6 +67,7 @@ export function pickDueNotifications(
       if (notices.soon) {
         add({
           key: `${task.id}-soon-${dueDate}-${task.due_time}`,
+          taskId: task.id,
           title: `⏰ Prazo às ${task.due_time}`,
           body: `"${task.name}" vence às ${task.due_time}.`
         })
@@ -71,6 +75,7 @@ export function pickDueNotifications(
     } else if (until <= 0 && until > -LEAD_MINUTES && notices.atTime) {
       add({
         key: `${task.id}-due-${dueDate}-${task.due_time}`,
+        taskId: task.id,
         title: '⏰ Prazo agora',
         body: `"${task.name}" vence agora (${task.due_time}).`
       })

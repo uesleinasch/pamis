@@ -1,6 +1,6 @@
 # Visão geral
 
-## O que é o CrafyTask
+## O que é a Pamis
 
 Aplicativo de desktop (Electron) para gestão pessoal de tarefas e tempo, organizado em torno do
 método **GTD** (*Getting Things Done*). Local-first: tudo vive num SQLite na máquina do usuário;
@@ -110,7 +110,7 @@ baixa".
 │          ├───────────────────────────────────────────────────┤
 │          │ TerminalPanel (quando aberto)                     │
 │          ├───────────────────────────────────────────────────┤
-│          │ StatusBar — 28px: Notion · Google · Jira · MCP    │
+│          │ StatusBar — 28px: Notion · Google · Jira · MCP …  │
 └──────────┴───────────────────────────────────────────────────┘
 Sobrepostos: message e modal do antd (App.useApp()), CommandPalette, NewTaskModal
 ```
@@ -121,8 +121,14 @@ Dentro do `Content`, a página usa `PageContainer` (`components/shell/`): 24px d
 cima ou de baixo, para telas com cabeçalho fixo e conteúdo rolável, como a lista de tarefas.
 
 O shell é `components/shell/AppShell.tsx` (antd `Layout`), com as rotas aninhadas no `HashRouter`
-(`App.tsx`); `/float` e `/quick-capture` ficam fora dele. Sidebar, header e conteúdo têm cada um o
-seu `RegionBoundary`: se um quebra, os outros continuam.
+(`App.tsx`); `/float` e `/quick-capture` ficam fora dele. Sidebar, header, conteúdo e terminal têm
+cada um o seu `RegionBoundary`: se um quebra, os outros continuam. Rota desconhecida (link antigo
+do Feed ou do `open_in_app`) mostra `NotFoundPage`: `Result` 404 "Esta tela não existe" com
+**Ir para Tarefas**, no mesmo padrão do "Time não encontrado".
+
+O `HashRouter` troca de rota numa transição (`startTransition`): até ela entrar, a tela anterior
+segue na tela e clicável. O `Content` (`<main>`) leva `data-route` com a rota já desenhada
+(`pathname + search`); os testes de UI (`goto` em `ui-tests/app.ts`) esperam por ele.
 
 Abaixo do breakpoint `lg` (992px) a sidebar fica sempre recolhida em 64px e o item "Recolher menu"
 some; abaixo de `md` (768px) ela sai e abre num `Drawer` pelo botão de menu do header, que fecha ao
@@ -134,8 +140,8 @@ estão ligados a nenhum botão**.
 
 ### Sidebar (`components/shell/SiderNav.tsx`)
 
-Em todas as rotas. Logo "CrafyTask" (Denk One; só "C" com a sidebar recolhida) e três grupos, como
-no guia de design §7. Itens e rotas em `navigation.ts`:
+Em todas as rotas. Logo "Pamis" (`PamisLogo`, Denk One; só "P" com a sidebar recolhida, com o nome por
+extenso no `title`) e quatro grupos, como no guia de design §7. Itens e rotas em `navigation.ts`:
 
 | Grupo | Item | Ícone | Rota | Indicador |
 | --- | --- | --- | --- | --- |
@@ -148,16 +154,24 @@ no guia de design §7. Itens e rotas em `navigation.ts`:
 | Organizar | Contextos e tags | `Tags` | `/contexts` (e `/tags`) | — |
 | Conhecimento | Cadernos | `NotebookTabs` | `/notebooks` | — |
 | Conhecimento | Dashboard | `BarChart3` | `/dashboard` | — |
+| Automação | Times | `UsersRound` | `/teams` (e `/teams/:id`) | — |
+| Automação | Workflows | `Waypoints` | `/workflows` (e `/workflows/...`) | execuções pausadas ou aguardando sua resposta |
+| Automação | Agentes e Skills | `Bot` | `/catalog` (e `/catalog/...`) | — |
+| Rodapé | Feed | `Bell` | `/feed` | perguntas esperando resposta (badge em `warning`) |
 | Rodapé | Terminais | `SquareTerminal` | alterna o painel (`Ctrl + '`); desabilitado sem sessão | sessões abertas |
 | Rodapé | Arquivo | `Archive` | `/archived` | — |
 | Rodapé | Configurações | `Settings` | `/settings` | — |
 | Rodapé | Recolher menu | `PanelLeftClose` | alterna 232px ⇄ 64px (`ticktask:siderCollapsed`) | — |
 
-Os contadores (`useNavCounts`) são relidos a cada troca de rota e a cada `tasks:refresh`.
+Os contadores (`useNavCounts`) são relidos a cada troca de rota e a cada `tasks:refresh`; o de
+Workflows, a cada `workflows:refresh` e a cada mudança de estado de uma execução; o do Feed, a cada
+`feed:refresh`.
 
 ### Header (`components/shell/ShellHeader.tsx`)
 
-Grid de três zonas (`minmax(max-content, 1fr) · 200–520px · minmax(max-content, 1fr)`):
+Grid de três zonas (`minmax(0, 1fr) · 200–520px · minmax(max-content, 1fr)`): a zona da esquerda
+pode encolher, então numa janela estreita o título da tela corta com reticências antes de os botões
+da direita apertarem.
 
 - **Esquerda:** botão de menu (só abaixo de `md`, abre o `Drawer`) e o título da tela (`screenTitle`).
 - **Centro:** `HeaderCapture`, o campo "Capturar para o Inbox…": Enter grava pelo mesmo
@@ -168,7 +182,8 @@ Grid de três zonas (`minmax(max-content, 1fr) · 200–520px · minmax(max-cont
   o antigo `FloatingTimer`. Depois, **Buscar** (abre a paleta; mostra "Ctrl K" a partir de `xxl`),
   **Aparência** (`Dropdown` com o grupo Tema — Seguir o sistema, Claro, Escuro, com o atual
   marcado — e a troca de densidade; o ícone do botão segue o tema escolhido: `Monitor`, `Sun` ou
-  `Moon`) e **Nova tarefa** (só ícone com tooltip abaixo de `lg`), que abre o
+  `Moon`), o **sino do Feed** (`FeedBell`: badge de não lidos, na cor de aviso quando há pergunta
+  esperando; abre o painel do Feed, ver [20-feed.md](20-feed.md)) e **Nova tarefa** (só ícone com tooltip abaixo de `lg`), que abre o
   `NewTaskModal` montado no shell, por cima da tela atual (`lib/newTaskRequest.ts`).
 
 As telas não têm mais botão "Voltar"; só os detalhes (tarefa e projeto) mantêm o seu.
@@ -178,7 +193,9 @@ As telas não têm mais botão "Voltar"; só os detalhes (tarefa e projeto) mant
 Faixa de 28px no pé da coluna de conteúdo, com indicadores passivos: Notion, Google Calendar e Jira
 (ponto + texto: sincronizando, sincronizado há X, não conectado, com erro) e o MCP (porta, parado
 ou desligado). Erro vira ponto vermelho com tooltip; clicar abre Configurações. À direita, a dica
-de que fechar a janela mantém o app na bandeja. Abaixo de `md` fica só o Notion. O estado inicial
+de que fechar a janela mantém o app na bandeja. Com execução de workflow ativa, aparece também
+"N rodando · N pausada · N aguardando você · N na fila" (`Waypoints`), que abre a aba Execuções (ver
+`18-workflows.md`). Abaixo de `md` ficam só o Notion e as execuções. O estado inicial
 vem das configs (`notionGetConfig`, `gcalGetStatus`, `jiraGetStatus`, `mcpGetStatus`, relidas a
 cada troca de rota) e muda com os eventos de sync; as regras ficam em `integrationStatus.ts`
 (testado). Substituiu o banner `SyncNotification`.
@@ -194,12 +211,32 @@ atalho é do shell. Um `Modal` com campo de busca e lista navegável por setas e
 - **Ir para:** uma entrada por tela da sidebar.
 - **Tarefas:** `listTasks({ search, limit: 8 })`, com botão para iniciar o timer de quem não está
   rodando.
-- **Projetos:** `listProjects` ao abrir a paleta, filtrado pelo nome (sem acento e caixa), até 5,
-  abrindo `/project/<id>`; arquivado leva a dica "Arquivado".
+- **Projetos:** `listProjects` ao abrir a paleta, filtrado pelo nome (sem acento e caixa) ou pelo
+  número exato (`12` ou `#12`, que vem primeiro), até 5, abrindo `/project/<id>`; a dica é `#id`, ou
+  `#id · Arquivado`.
+- **Times:** para cada time, "Time <nome> · organograma", "· tarefas" e "· fila" (abrem
+  `/teams/<id>` na aba) e "Tarefas do time <nome>" (abre a lista com `?status=all&time=<id>`).
+- **Execuções:** ao abrir a paleta, as execuções ativas e, até completar 5, as mais recentes
+  (`listWorkflowRuns`), "Execução #id · workflow" com o estado na dica, abrindo
+  `/workflows/runs/<id>`.
 - **Páginas:** `searchPages`, até 5, abrindo `/notebooks?page=<id>`.
 
 A busca espera 150 ms sem digitar e descarta respostas atrasadas. A filtragem de comandos ignora
 acento e caixa (`paletteCommands.ts`, testado).
+
+### Aviso de migração da marca (`components/shell/BrandNoticeModal.tsx`)
+
+`Modal` de 520px que o `AppShell` abre uma vez na janela principal, até o clique em **Entendi** ou
+no fechar (`pamis:brandNoticeSeen` no `localStorage`). Só abre para quem já usava o app: alguma
+preferência guardada no `localStorage` ou alguma task no banco (`brandNotice.ts`); numa instalação
+nova, a chave é gravada sem mostrar nada. Título é a logo; depois "Personal Action &
+Mind Inbox System", "CrafyTask agora é Pamis", "Só o nome mudou…" e quatro linhas com ícone: Nome
+novo (`Type`), Servidor MCP agora é `pamis` (`Plug`), Google e Notion (`CalendarDays`) e Seus dados
+(`Database`). A linha do MCP aceita o estado da migração do registro (botão **Migrar para pamis**,
+"Claude Code já usa pamis" ou a falha com **Ver em Servidor MCP**, que abre
+`/settings?section=mcp`). O estado vem de `stores/mcpRegistrationStore.ts`, o mesmo de
+Configurações → Servidor MCP, lido quando o aviso abre; sem registro antigo no Claude Code (ou sem o
+Claude Code), a linha sai sem ação. Configurações → Sobre reabre o mesmo aviso (`useBrandNoticeStore`).
 
 ## Rotas
 
@@ -210,6 +247,14 @@ acento e caixa (`paletteCommands.ts`, testado).
 | `/today` | Plano do dia | [03](03-plano-do-dia.md) | sim |
 | `/calendar` | Calendário | [04](04-calendario.md) | sim |
 | `/notebooks` | Cadernos | [17](17-cadernos.md) | sim |
+| `/workflows` | Central de Workflows (`?tab=runs` para Execuções) | [18](18-workflows.md) | sim |
+| `/workflows/:id` | Editor do workflow | [18](18-workflows.md) | sim |
+| `/workflows/runs/:id` | Execução | [18](18-workflows.md) | sim |
+| `/catalog` | Agentes e Skills (`?tab=skills`, `?team=`) | [18](18-workflows.md) | sim |
+| `/catalog/agents/:id` | Agente (`/workflows/agents/:id` redireciona) | [18](18-workflows.md) | sim |
+| `/catalog/skills/:id` | Skill (`/workflows/skills/:id` redireciona) | [18](18-workflows.md) | sim |
+| `/teams` | Times | [19](19-times.md) | sim |
+| `/teams/:id` | Tela do time | [19](19-times.md) | sim |
 | `/projects` | Projetos | [05](05-projetos.md) | sim |
 | `/project/:id` | Detalhe do projeto | [05](05-projetos.md) | sim |
 | `/horizons` | Horizontes GTD | [06](06-horizontes.md) | sim |
@@ -217,6 +262,7 @@ acento e caixa (`paletteCommands.ts`, testado).
 | `/dashboard` | Dashboard | [08](08-dashboard.md) | sim |
 | `/contexts` | Contextos e tags (aba Contextos) | [09](09-contextos-e-tags.md) | sim |
 | `/tags` | Contextos e tags (aba Tags) | [09](09-contextos-e-tags.md) | sim |
+| `/feed` | Feed (`?state=` filtra o status) | [20](20-feed.md) | sim |
 | `/archived` | Arquivo | [10](10-arquivadas.md) | sim |
 | `/settings` | Configurações | [11](11-configuracoes.md) | sim |
 | `/float` | Timer flutuante | [12](12-janelas-auxiliares.md) | janela própria |
@@ -238,10 +284,12 @@ Todas as três carregam **o mesmo bundle do renderer** e se diferenciam pelo has
 Regras de exibição do float, decididas no processo principal (não pelo renderer):
 
 - **Minimizar** ou **fechar** a janela principal → mostra o float **se houver timer rodando**.
-- **Restaurar** ou **focar** a janela principal → esconde o float.
+- Timer que começa com a janela principal escondida ou minimizada (ex.: `work_session start` do
+  MCP com o app na bandeja) → mostra o float.
+- **Mostrar**, **restaurar** ou **focar** a janela principal → esconde o float.
 - Fechar a janela principal não encerra o app: ele fica na bandeja.
 
-O app também registra um **ícone de bandeja** (Abrir CrafyTask · Captura rápida · Sair) e um **atalho
+O app também registra um **ícone de bandeja** (Abrir Pamis · Captura rápida · Sair) e um **atalho
 global** (padrão `Ctrl/Cmd + Shift + Space`, trocado em Configurações → Geral) que abre a captura
 rápida de qualquer lugar do sistema.
 
@@ -332,17 +380,17 @@ busca o que precisa através de hooks que chamam `window.api.*` (IPC para o proc
 
 | Hook | Fornece |
 | --- | --- |
-| `useTasks(filters)` | Lista de tarefas filtrada + `createTask` / `refreshTasks` |
+| `useTasks(filters)` | Lista de tarefas filtrada, 30 por vez (`loadMore`/`hasMore`) + `createTask` / `refreshTasks` |
 | `useTaskDetail(id)` | Tarefa, sessões de tempo, update/status/arquivar/deletar |
 | `useParentTask(parentId)` | Tarefa pai de uma subtarefa (cabeçalho e Relações), relida a cada `tasks:refresh` |
 | `useProjects()` | Projetos |
 | `useLabels()` | Contextos e tags com uso e abertas |
 | `useCalendarRange(de, até)` | Blocos, tarefas e sessões do intervalo do Calendário |
 | `useWeeklyReview()` | Revisão corrente, histórico, indicadores de saúde |
-| `useTimer()` / `timerStore` | Cronômetros ativos |
+| `timerStore` | Cronômetros ativos |
 | `useNotification()` | Notificações do SO |
 | `usePersistedState(chave, inicial)` | Preferência de visualização em `localStorage` |
-| `useIncrementalList(itens, chave)` | Renderização em lotes de 60 via `IntersectionObserver` |
+| `useLoadMoreSentinel(hasMore, loadMore)` | Chama `loadMore` quando a sentinela chega perto da tela (`IntersectionObserver`) |
 
 **Atualização entre telas** acontece por evento, não por estado compartilhado: o processo principal
 emite `tasks:refresh` e as telas interessadas recarregam. Outros eventos push: `float:update`,
@@ -370,6 +418,7 @@ Chaves em `localStorage`, quase todas via `usePersistedState`:
 | `ticktask:projects-by-area` | `false` | Agrupar Projetos por área |
 | `ticktask:review-active` | — | Id da revisão semanal aberta (em `sessionStorage`) |
 | `ticktask.notebooks.notebook` / `.section` / `.page` / `.tab` | — | Último caderno, seção, página e aba abertos |
+| `pamis:filesTreeWidth` | `280` | Largura em px da árvore na aba Arquivos da tarefa, a mesma para todas as tarefas |
 | `settings.section` | `'geral'` | Seção aberta em Configurações |
 | `terminal.shell` / `terminal.autoTimer` / `terminal.height` | — / `true` / 280 | Shell, timer no primeiro comando e altura do painel |
 
@@ -378,4 +427,4 @@ As chaves antigas da lista (`ticktask:taskListViewMode`, `taskListGrouping`, `ta
 (`legacyListPrefs` em `lib/taskListView.ts`).
 
 Note a inconsistência de nomenclatura: a maioria usa `ticktask:`, os cadernos usam `ticktask.`, e
-Configurações e terminal não têm prefixo.
+Configurações e terminal não têm prefixo. Chave nova usa `pamis:`.

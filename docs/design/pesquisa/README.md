@@ -1,6 +1,6 @@
 # Pesquisa de UI/UX para a refatoração visual
 
-Base de pesquisa para a refatoração do CrafyTask para **Ant Design** com paleta própria, AppShell
+Base de pesquisa para a refatoração da Pamis para **Ant Design** com paleta própria, AppShell
 resiliente, responsividade de ~360 px a monitores largos e modo escuro. Feita em novembro de 2026. Cada afirmação aponta para a fonte; a lista completa está em [referencias.md](referencias.md).
 
 Este conjunto **não** é o guia de design: é o insumo dele. O estado atual da interface está em

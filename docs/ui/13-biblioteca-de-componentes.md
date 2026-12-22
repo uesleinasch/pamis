@@ -53,13 +53,17 @@ o antd está no guia de design, §10.
 | --- | --- | --- |
 | `AppShell` | `Layout` com sidebar, header, conteúdo, terminal e barra de status; um `RegionBoundary` por região | todas as rotas, menos `/float` e `/quick-capture` |
 | `SiderNav` | logo, grupos de navegação e rodapé (itens em `navigation.ts`, contadores de `useNavCounts`) | `AppShell` (fixa ou em `Drawer`) |
+| `PamisLogo` | logo "Pamis" em Denk One (`font-brand`, cor `PALETTE[mode].brand`); `mini` mostra só "P" | `SiderNav`, `BrandNoticeModal`, Configurações → Sobre |
+| `BrandNoticeModal` | aviso único da troca de nome; aberto pelo `useBrandNoticeStore` (`stores/brandNoticeStore.ts`) | `AppShell` (uma instância); Sobre só a abre |
 | `ShellHeader` | título da tela, `HeaderCapture`, `RunningTimersPill`, Buscar, Aparência e Nova tarefa | `AppShell` |
 | `HeaderCapture` | campo "Capturar para o Inbox…" do header | `ShellHeader` |
 | `RunningTimersPill` | tempo do timer mais recente, contador e popover com todos | `ShellHeader` |
 | `StatusBar` | faixa de 28px com Notion, Google Calendar, Jira e MCP (regras em `integrationStatus.ts`) | `AppShell` |
 | `CommandPalette` | paleta `Ctrl+K`: ações, telas, tarefas, projetos e páginas (`paletteCommands.ts`) | `AppShell` |
+| `smallListyProps` (`listy.ts`) | props do `Listy` no lugar do antigo `List size="small"` (depreciado no antd 6.6): item 8/16px, linha entre itens e não depois do último, sem hover | sessões do painel de tempo, lista do Hoje |
 | `PageContainer` | margens e largura máxima (1480px) da página; `fullWidth` e `padBlock` | todas as telas da sidebar e os detalhes |
 | `RegionBoundary` | isola uma região: `Result` "Esta área falhou", Tentar de novo, Copiar detalhes | raiz, shell, rota, editores, terminal, dashboard, revisão, calendário, cadernos, Configurações |
+| `LoadErrorAlert` | bloco que não carregou: `Alert` de aviso (`TriangleAlert`) "Não deu para carregar …", a mensagem do erro e Tentar de novo (`RotateCcw`), sem derrubar a rota | bloco Time da tarefa, modal Enviar ao time, execução, editor de workflow |
 | `SectionHeader`, `Section`, `Field` | rótulo de seção 11/600 em maiúsculas com linha até o fim e número em mono; `Section` junta cabeçalho e conteúdo; `Field` é a grade rótulo (92px) + valor | inspetor da tarefa, dashboard, revisão, Campos do Jira, Arquivo, novo bloco |
 | `Kbd`, `KeyCombo` | tecla em mono (`.ct-kbd`) e combinação de teclas | captura rápida, Configurações (Geral, Terminal), rodapé do `NewTaskModal` |
 | `MenuRow` | `<tr>` de `Table` com o menu da linha no botão direito (via `RowMenuContext`) | `TaskTable`, `ProjectTable`, Contextos e tags, Arquivo |
@@ -79,14 +83,64 @@ o antd está no guia de design, §10.
 | `NewTaskModal` | "Nova tarefa" do header, por cima de qualquer tela | `Modal` com as pílulas do detalhe |
 | `propertyPills` (`PropPill` e as pílulas de Categoria, Projeto, Contextos, Prazo, Energia, Programado, Recorrência, Tags e Link) | detalhe (`TaskPropertyBar`), `NewTaskModal`, cabeçalho do projeto | cada pílula com `value`/`onChange` |
 | `TaskHeader`, `TaskInspector`, `TaskDetailsPanel`, `TaskTimePanel`, `TaskRelationsPanel` | detalhe da tarefa | ver [02](02-detalhe-da-tarefa.md) |
-| `TaskWorkspace` | detalhe da tarefa e página de caderno | abas Notas/Desenho, ações da nota e modo foco |
+| `TaskWorkspace` | detalhe da tarefa e página de caderno | abas Notas/Desenho (e Histórico e Git só na tarefa), ações da nota e modo foco |
+| `TaskGitPanel` (`components/git/`) | aba Git do detalhe da tarefa | Source Control da pasta da task: `GitBar`, `GitOpAlert`, `GitCommitBox`, `GitFileList`, `GitDiffView`; textos em `gitView.ts` |
 | `ArchivedTaskBanner` | tarefa arquivada aberta | faixa "Arquivada em … · só leitura" com Desarquivar |
+| `TaskTeamSection` (`EntryList`, `NewTaskTeamPreview`) | bloco Time do detalhe; campo Time do `NewTaskModal` | membro atual, "2 de 3 · workflow", Enviar de novo, Cancelar fila; confirmação na 1ª vez por time |
+| `TaskWorkflow.tsx` (`TaskWorkflowSection`, `TaskRunWorkflowButton`, `TaskRunWorkflowModal`) | bloco Workflow e botão "Rodar workflow" do detalhe | seletor, última execução, aviso de pausa; modal Rodar com a tarefa já escolhida |
+| `SendToTeamModal` (regras em `teamSend.ts`) | "Enviar ao time…" na barra do lote e no menu da linha | marca as bloqueadas; recusas `BLOCKED_FOR_TEAM` num aviso só |
+
+## `components/workflow/` — Workflows
+
+Telas em [18-workflows.md](18-workflows.md). A lógica pura fica nos `.ts` ao lado (testados).
+
+| Componente | Onde aparece | Notas |
+| --- | --- | --- |
+| `WorkflowList.tsx` (`WorkflowTable`, `WorkflowCards`) | aba Workflows da central | tabela ≥ `md`, cartões abaixo; dados de `workflowCentral.ts` |
+| `RunWorkflowModal` | Rodar (central, editor, tarefa) | pasta herdada, limites; acesso total confirma em toda execução |
+| `ClaudeCodeStatus.tsx` (`ClaudeStatusButton`, `ClaudeStatusAlert`) | topo da central | estado do Claude Code (versão, login, binário, porta do MCP); "Procurar o binário…" |
+| `CatalogTables.tsx` (`AgentTable`, `SkillTable`, `SourceTag`, `ProjectOrigin`, `ItemIcon`) | página Agentes e Skills (`/catalog`) | origem Pamis, Claude Code ou "Projeto <nome>" (reticências + dica) |
+| `CatalogEditor` (`CatalogLayout`, `MarkdownEditor`, `SaveIndicator`, `UsageLink`, `ClaudeFileBody`) e `useCatalogDelete` (`catalogDelete.tsx`) | `/catalog/agents/:id` e `/catalog/skills/:id` | item do Claude Code só leitura, com o texto e "Abrir pasta" |
+| `WfCanvas` | editor, execução (só leitura) e organograma (vertical) | `@xyflow/react`; menu de contexto de nó, ligação e fundo; Organizar (dagre, `canvasLayout.ts`); trava |
+| `WfNodeCard` (`WfNode.tsx`), `WfPalette`, `WfProps`, `WfOptions` (`ProblemsButton`) | editor | paleta com `title` = nome; propriedades do nó ou "N nós selecionados"; gaveta Opções (gatilho, agenda, pasta, limites) |
+| `RunStateChip` (`runStateMeta.ts`) | central, aba Execuções, execução, tarefa, paleta | estado da execução com ícone e texto |
+| `RunsTab` | aba Execuções | filtros em SQL; retenção de 7 dias |
+| `RunStepList`, `RunStepDetail` | execução | passos, abas Log ao vivo/Prompt/Saída, "Copiar comando" com `cd <pasta> &&` |
+| `useEditHistory` (`editHistory.ts`), `useSaveState` | editor e organograma | desfazer/refazer (50 versões); estado do salvamento automático |
+
+## `components/packages/` — Pacotes
+
+Modais e botões de exportar e importar, descritos em
+[18-workflows.md](18-workflows.md#exportar-e-importar-pacotes-componentspackages).
+
+| Componente | Onde aparece | Notas |
+| --- | --- | --- |
+| `PackageModals` (`ExportPackageModal`, `ImportPackageModal`), `usePackages` | Workflows, Times, Agentes e Skills, e a tela de cada item | um par de modais por página; regras puras em `packageView.ts` |
+| `ImportPackageButton` | barra e vazio das listas | `compact` deixa só o ícone, com dica |
+| `exportMenuItem` | `⋯` dos quatro tipos | item desligado com o motivo na dica |
+| `PackageParts` (`PackageBody`, `PackageRoot`, `PackageNotices`, `PackageItems`, `PackageErrorAlert`) | dentro dos dois modais | miolo que rola, avisos agrupados, lista por tipo |
+
+## `components/teams/` — Times
+
+Telas em [19-times.md](19-times.md).
+
+| Componente | Onde aparece | Notas |
+| --- | --- | --- |
+| `TeamList.tsx` (`TeamTable`, `TeamCards`), `NewTeamModal` | `/teams` | líder com "+N" quando há vários; criar time |
+| `TeamLabel`, `TeamDot`, `TeamQueueChip`, `TeamSelect` | lista, filtros, modais, aba Execuções | nome e cor do time (cor anunciada pelo nome); estado da fila |
+| `TaskTeamChip.tsx` (`TaskTeamChip`, `ListTeamChip`) | detalhe da tarefa, lista (tabela compacta, cards, Kanban), projeto, Hoje | selo do time com o estado da fila; "Sem time" tracejado |
+| `TeamOrgTab` (`OrgNodeCard` em `OrgNode.tsx`, `OrgPalette`, `OrgProps`, `useOrgEditor`, `orgChart.ts`) | aba Organograma | `WfCanvas` vertical, rascunho local, `member:saveOrg` numa transação; agente "Do Claude Code" |
+| `TeamWorkTabs.tsx` (`TeamTasksTab`, `TeamQueueTab`, `MemberNow`, `IntakeRunRow`), `useTeamWork` | abas Tarefas e Fila | "delegado pelo X · nível N"; estados em `teamWork.ts` |
+| `TeamEntryTab` | aba Entrada | workflows de entrada em ordem, modo e ligado |
+| `TeamConfigTab` (`CardTitle`), `useTeamDelete` | aba Configuração | limites, pasta, permissões; excluir lista o que impede |
 
 ## Outras pastas
 
 | Componente | Para que serve | Onde é usado |
 | --- | --- | --- |
-| `SortableGroups` (`components/`) | grupos reordenáveis por arraste | cards agrupados e Kanban |
+| `SortableGroups` (`components/`) | itens reordenáveis por arraste e teclado | cards agrupados, Kanban e `SequenceList` |
+| `tasks/SequenceList` | lista numerada com alça e Subir/Descer, que mostra a ordem nova antes de gravar | Sequência do projeto, subtarefas na aba Relações |
+| `projects/ProjectSequence` | visão Sequência do projeto | detalhe do projeto |
 | `color/ColorSwatches` | seletor de cor de `USER_COLORS` (`radiogroup`, cor anunciada pelo nome; a cor atual fora da paleta vira mais uma opção) | rótulo, projeto (criar e cabeçalho), caderno e seção |
 | `health/HealthCard`, `HealthGrid` | indicador de saúde clicável que abre a lista filtrada | dashboard (Agora) e entrada da revisão |
 | `dashboard/ChartCard`, `HBarList` | cartão de gráfico com "Ver como tabela" e vazio; barras horizontais em HTML com `CHART_COLORS` | dashboard |
@@ -113,7 +167,7 @@ o antd está no guia de design, §10.
 | `extensions.ts` | conjunto de extensões: StarterKit, Highlight, TextStyle+FontSize, TaskList/TaskItem aninhável, Placeholder, TableKit redimensionável, SlashCommand, Mention, Image com `assetId`, FileHandler |
 | `BubbleToolbar` | barra flutuante na seleção: negrito, itálico, tachado, código, marca-texto, tamanho da fonte (12–32px), link |
 | `slash/SlashCommand` + `SlashMenu` | menu do `/` com 11 comandos; navegação por ↑↓ e Enter; máximo de 12 itens visíveis |
-| `mention/mentionConfig` + `MentionList` | menções `@` a tarefas, projetos e contextos, com o tipo à direita de cada item |
+| `mention/mentionConfig` + `MentionList` | menções `@` a tarefas, páginas de caderno, projetos e contextos, agrupadas, com a origem embaixo de cada item (`searchMentions` em `main/mentionQueries.ts`) |
 | `TableContextMenu` | menu de botão direito: 10 operações de tabela dentro dela, "Inserir tabela" fora |
 | `NotesActions` | botões "Salvar local" e "Salvar e sincronizar" |
 | `FocusOverlay` | modo foco do `TaskWorkspace` (tarefa e página de caderno): camada fixa sobre o shell com barra de 48px (sair, nome, cronômetro e iniciar/pausar só na tarefa, Notas/Desenho, ações da nota); `Esc` sai |
@@ -132,7 +186,7 @@ O terminal (`components/terminal/`) tem documento próprio: [16](16-terminal.md)
 | Hook | Função |
 | --- | --- |
 | `usePersistedState(chave, inicial)` | `useState` espelhado em `localStorage`; tolerante a falha de acesso |
-| `useIncrementalList(itens, chaveDeReset, tamanho=60)` | renderização em lotes via `IntersectionObserver` com `rootMargin: 400px` |
+| `useLoadMoreSentinel(hasMore, loadMore)` | chama `loadMore` quando a sentinela se aproxima da tela (`IntersectionObserver` com `rootMargin: 400px`) |
 | `useDebouncedValue(valor, ms)` | valor atrasado; a busca da lista espera 250 ms |
 | `useLiveSeconds(tarefa)` | segundos da tarefa: os do timer rodando (`timerStore`) ou o `total_seconds` gravado |
 | `useAuxWindow()` | marca o `body` das janelas auxiliares (`aux-window`, fundo transparente) |

@@ -78,7 +78,7 @@ export function SettingsHeader({
             {title}
           </Typography.Title>
           {status && (
-            <Tag bordered={false} style={{ margin: 0 }}>
+            <Tag variant="filled" style={{ margin: 0 }}>
               <Badge status={STATUS_BADGE[status.tone]} /> {status.label}
             </Tag>
           )}

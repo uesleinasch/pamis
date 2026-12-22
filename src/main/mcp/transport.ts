@@ -1,29 +1,32 @@
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
-import { timingSafeEqual } from 'crypto'
+import type { CodeModePermission } from '@shared/types'
 import http from 'http'
+import { resolveCaller, type McpCaller } from './auth'
+import { CLIENT_HEADER, clientFromHeader } from './clientLabel'
 import type { McpConfig } from './config'
+import { createCodeModeServer } from './codeMode/server'
 import { createConfirmStore, type ConfirmStore } from './confirmGuard'
 import { createMcpServer } from './server'
 
 const HOST = '127.0.0.1'
-const ROUTE = '/mcp'
+export const ROUTE = '/mcp'
+export const CODE_ROUTE = '/mcp/code'
 
 let httpServer: http.Server | null = null
 let startPromise: Promise<void> | null = null
+let codeModePermission: CodeModePermission = 'perguntar'
 
-export function isAuthorized(header: string | undefined, token: string): boolean {
-  if (!header || token.length === 0) return false
-  if (!header.startsWith('Bearer ')) return false
-
-  const provided = Buffer.from(header.slice('Bearer '.length))
-  const expected = Buffer.from(token)
-  if (provided.length !== expected.length) return false
-
-  return timingSafeEqual(provided, expected)
+export function setCodeModePermission(permission: CodeModePermission): void {
+  codeModePermission = permission
 }
 
 export function isMcpRunning(): boolean {
   return httpServer !== null
+}
+
+export function mcpAddress(): string | null {
+  const address = httpServer?.address()
+  return address && typeof address === 'object' ? `${HOST}:${address.port}` : null
 }
 
 export function startMcpServer(config: McpConfig): Promise<void> {
@@ -48,9 +51,20 @@ async function handleMcpRequest(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   config: McpConfig,
-  confirmStore: ConfirmStore
+  confirmStore: ConfirmStore,
+  caller: McpCaller,
+  codeMode: boolean
 ): Promise<void> {
-  const server = createMcpServer(config.bulkThreshold, confirmStore)
+  const client = clientFromHeader(req.headers[CLIENT_HEADER])
+  const server = codeMode
+    ? await createCodeModeServer(
+        config.bulkThreshold,
+        confirmStore,
+        caller,
+        client,
+        codeModePermission
+      )
+    : createMcpServer(config.bulkThreshold, confirmStore, caller, client)
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
 
   res.on('close', () => {
@@ -64,19 +78,35 @@ async function handleMcpRequest(
 
 async function performStart(config: McpConfig): Promise<void> {
   const confirmStore = createConfirmStore()
+  codeModePermission = config.codeModePermission
   const instance = http.createServer((req, res) => {
     const url = (req.url ?? '').split('?')[0]
-    if (url !== ROUTE) {
+    if (url !== ROUTE && url !== CODE_ROUTE) {
       res.writeHead(404).end()
       return
     }
-    if (!isAuthorized(req.headers.authorization, config.token)) {
+    const caller = resolveCaller(req.headers.authorization, config.token)
+    if (!caller) {
       res.writeHead(401).end()
       return
     }
-    handleMcpRequest(req, res, config, confirmStore).catch((error) => {
+    // Com execute, liberar uma tool no --allowedTools do passo seria liberar todas.
+    const codeMode = url === CODE_ROUTE
+    if (codeMode && caller.kind === 'step') {
+      res.writeHead(403).end()
+      return
+    }
+    handleMcpRequest(req, res, config, confirmStore, caller, codeMode).catch((error) => {
       console.error('[mcp] falha ao tratar requisição:', error)
-      if (!res.headersSent) res.writeHead(500).end()
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'application/json' }).end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32603, message: 'Erro interno da Pamis ao tratar a chamada.' }
+          })
+        )
+      }
     })
   })
 
@@ -101,5 +131,7 @@ export async function stopMcpServer(): Promise<void> {
   const instance = httpServer
   if (!instance) return
   httpServer = null
-  await new Promise<void>((resolve) => instance.close(() => resolve()))
+  const closed = new Promise<void>((resolve) => instance.close(() => resolve()))
+  instance.closeAllConnections()
+  await closed
 }

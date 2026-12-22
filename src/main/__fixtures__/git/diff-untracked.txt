@@ -1,0 +1,8 @@
+diff --git a/dir/untr.txt b/dir/untr.txt
+new file mode 100644
+index 0000000..8ff1852
+--- /dev/null
++++ b/dir/untr.txt
+@@ -0,0 +1,2 @@
++u1
++u2

@@ -1,6 +1,6 @@
 # Identidade visual
 
-Planejamento da refatoração visual do CrafyTask: sair de Tailwind + shadcn para Ant Design com
+Planejamento da refatoração visual da Pamis: sair de Tailwind + shadcn para Ant Design com
 paleta própria, um AppShell que isola falhas, layout responsivo e modo escuro. Nada aqui está
 implementado ainda; o plano diz a ordem.
 

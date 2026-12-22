@@ -16,16 +16,18 @@ import {
   listRunningTasks,
   setTaskGitLink,
   listTasksInProgress,
-  startTask,
   stopTask,
   updateTask
 } from '../../database'
 import { TASK_HISTORY_TEXT_LIMIT } from '../../taskHistoryQueries'
-import { afterTaskWrite, changeTaskStatus } from '../effects'
+import { afterTaskWrite, changeTaskStatus, startTaskTimer } from '../effects'
 import { resumeHint } from '../gitLink'
 import { GIT_BRANCH, SESSION_ID } from '../gitLinkSchema'
 import { fail, ok } from '../reply'
 import { compactTask } from '../taskView'
+import { notesToMarkdown } from './notes'
+import { nextInSequence } from './sequence'
+import { taskReadingFor } from './tasks'
 import { chooseDirectoryStart, matchByDirectory } from '../workDirMatch'
 
 const RESUME_ENTRIES = 15
@@ -33,6 +35,9 @@ const text = z.string().max(TASK_HISTORY_TEXT_LIMIT)
 const CANDIDATE_LIMIT = 20
 const PARENT_LEFT_OPEN_HINT =
   'Todas as subtarefas estão concluídas, mas a task pai continua aberta. Se o trabalho dela acabou, conclua com work_session finish; se virão novas subtarefas, crie-as ou pause a pai com work_session pause.'
+
+const PARENT_FINISHED_HINT =
+  'A task pai está finalizada e continua assim. Se o trabalho dela voltou, reabra com update_task (status).'
 
 function tasksOfDirectory(
   directory: string
@@ -46,13 +51,17 @@ function brief(task: Task): { id: number; name: string; status: TaskStatus } {
   return { id: task.id, name: task.name, status: task.status }
 }
 
-function moveTo(id: number, status: TaskStatus): string | null {
+function refusalOf(action: () => unknown): string | null {
   try {
-    changeTaskStatus(id, status)
+    action()
     return null
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
   }
+}
+
+function moveTo(id: number, status: TaskStatus): string | null {
+  return refusalOf(() => changeTaskStatus(id, status))
 }
 
 function stopTimerIfRunning(id: number): void {
@@ -65,7 +74,7 @@ export function registerWorkSessionTools(server: McpServer): void {
     {
       title: 'Sessão de trabalho numa task',
       description:
-        'Mantém o CrafyTask igual ao que está sendo feito de verdade. action=start ao começar ou retomar: põe a task (e a task pai) em executando, liga o timer e devolve o último checkpoint, o histórico recente e as subtarefas. action=pause ao parar sem concluir: para o timer, grava um checkpoint (summary obrigatório) e move para aguardando se waiting_for for informado, senão para proximas. action=finish ao concluir: para o timer, grava o checkpoint final e move para finalizada (recusa se houver subtarefa aberta). action=status lista o que está em executando e os timers ligados. Sem saber o id, passe directory (a pasta em que você está trabalhando) no lugar de task_id: start abre a task em executando daquela pasta, ou devolve as candidatas; status lista só o que é daquela pasta. Passe session_id (o id da sua sessão) e git_branch (a branch atual) em start, pause e finish: a branch fica na task e a sessão no histórico, e start devolve previous_session com o comando para retomar a conversa anterior. Numa task com subtarefas, abra a sessão na subtarefa em andamento.',
+        'Mantém a Pamis igual ao que está sendo feito de verdade. action=start ao começar ou retomar: põe a task (e a task pai) em executando, liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, as notas da task e das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read) e as regras de trabalho (rules). action=pause ao parar sem concluir: para o timer, grava um checkpoint (summary obrigatório) e move para aguardando se waiting_for for informado, senão para proximas. action=finish ao concluir: para o timer, grava o checkpoint final e move para finalizada, junto com as subtarefas abertas. action=status lista o que está em executando e os timers ligados. Sem saber o id, passe directory (a pasta em que você está trabalhando) no lugar de task_id: start abre a task em executando daquela pasta, ou devolve as candidatas; status lista só o que é daquela pasta. Passe session_id (o id da sua sessão) e git_branch (a branch atual) em start, pause e finish: a branch fica na task e a sessão no histórico, e start devolve previous_session com o comando para retomar a conversa anterior. Numa task com subtarefas, abra a sessão na subtarefa em andamento.',
       inputSchema: {
         action: z.enum(['start', 'pause', 'finish', 'status']),
         task_id: z.number().int().positive().optional(),
@@ -159,7 +168,12 @@ export function registerWorkSessionTools(server: McpServer): void {
       if (!task) return fail('not_found', `Task ${task_id} não existe.`)
 
       if (action === 'start') {
-        const refusal = task.status === 'executando' ? null : moveTo(task_id, 'executando')
+        const refusal =
+          timer === false
+            ? task.status === 'executando'
+              ? null
+              : moveTo(task_id, 'executando')
+            : refusalOf(() => startTaskTimer(task_id))
         if (refusal) return fail('app_state', refusal)
         const previousSession = getTaskLastSession(task_id, true)
         if (git_branch !== undefined) setTaskGitLink(task_id, { git_branch })
@@ -169,19 +183,23 @@ export function registerWorkSessionTools(server: McpServer): void {
             'mcp'
           )
         }
-        if (timer !== false && !getActiveTimeEntry(task_id)) startTask(task_id)
 
         const parent = task.parent_task_id ? getTask(task.parent_task_id) : undefined
-        if (parent && parent.status !== 'executando') {
-          moveTo(parent.id, 'executando')
+        let parentNotMoved: string | null = null
+        if (parent?.status === 'finalizada') {
+          parentNotMoved = PARENT_FINISHED_HINT
+        } else if (parent && parent.status !== 'executando') {
+          parentNotMoved = moveTo(parent.id, 'executando')
           afterTaskWrite(parent.id)
         }
         afterTaskWrite(task_id)
+        const current = getTask(task_id)!
 
         return ok({
           task: brief(getTask(task_id)!),
           ...(givenTaskId === undefined && { matched_by: 'directory' }),
           parent: parent ? brief(getTask(parent.id)!) : null,
+          ...(parentNotMoved && { parent_not_moved: parentNotMoved }),
           timer_running: Boolean(getActiveTimeEntry(task_id)),
           git_branch: getTask(task_id)!.git_branch ?? null,
           pr_url: getTask(task_id)!.pr_url ?? null,
@@ -199,7 +217,12 @@ export function registerWorkSessionTools(server: McpServer): void {
             includeSubtasks: true,
             limit: RESUME_ENTRIES
           }),
-          subtasks: getSubtasks(task_id).map(brief),
+          subtasks: getSubtasks(task_id).map((subtask, index) => ({
+            step: index + 1,
+            ...brief(subtask)
+          })),
+          notes_markdown: current.notes ? notesToMarkdown(current.notes) : null,
+          ...taskReadingFor(current),
           other_timers: listRunningTasks()
             .filter((running) => running.id !== task_id)
             .map(brief)
@@ -210,33 +233,22 @@ export function registerWorkSessionTools(server: McpServer): void {
       if (git_branch !== undefined) setTaskGitLink(task_id, { git_branch })
 
       if (action === 'finish') {
-        const open = getSubtasks(task_id).filter((subtask) => subtask.status !== 'finalizada')
-        if (open.length > 0) {
-          return fail(
-            'app_state',
-            'A task tem subtarefas abertas; conclua ou mova cada uma antes.',
-            {
-              open_subtasks: open.map(brief)
-            }
-          )
-        }
-        stopTimerIfRunning(task_id)
         const refusal = task.status === 'finalizada' ? null : moveTo(task_id, 'finalizada')
-        if (refusal) {
-          afterTaskWrite(task_id)
-          return fail('app_state', refusal)
-        }
+        if (refusal) return fail('app_state', refusal)
+        stopTimerIfRunning(task_id)
         addTaskHistory({ task_id, summary, done, session_id }, 'mcp')
         afterTaskWrite(task_id)
         const parent = task.parent_task_id ? getTask(task.parent_task_id) : undefined
         const nextSubtasks = parent
           ? getSubtasks(parent.id).filter((subtask) => subtask.status !== 'finalizada')
           : []
+        const nextTask = !parent && task.project_id ? nextInSequence(task.project_id) : null
         const parentLeftOpen = parent && parent.status !== 'finalizada' && nextSubtasks.length === 0
         return ok({
           task: brief(getTask(task_id)!),
           parent: parent ? brief(parent) : null,
           next_subtasks: nextSubtasks.map(brief),
+          ...(nextTask && { next_in_project: nextTask }),
           ...(parentLeftOpen && { hint: PARENT_LEFT_OPEN_HINT })
         })
       }

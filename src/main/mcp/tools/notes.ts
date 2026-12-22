@@ -6,9 +6,9 @@ import {
   markdownToProsemirror,
   type MentionEntityType,
   type PMDoc
-} from '../../markdownToProsemirror'
+} from '@shared/markdownToProsemirror'
 import { detectNotesDialect } from '../../notionBlocks'
-import { prosemirrorToMarkdown } from '../../notesMarkdown'
+import { prosemirrorToMarkdown } from '@shared/notesMarkdown'
 import { readSection, replaceSection, type SectionHeading } from '../../notesSection'
 import { needsConfirmation } from '../confirmGuard'
 import { afterTaskWrite, recordOperation } from '../effects'

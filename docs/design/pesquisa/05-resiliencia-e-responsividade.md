@@ -96,7 +96,7 @@ painel importa mais que a da janela.
 - Regra prática: **media query (antd `useBreakpoint`) para o shell; container query para
   componentes** (item de task, card, cabeçalho de painel, barra de filtros).
 
-## 5. Breakpoints recomendados para o CrafyTask
+## 5. Breakpoints recomendados para a Pamis
 
 Usar os do antd ([Grid](https://ant.design/components/grid), [Layout](https://ant.design/components/layout)),
 sem inventar outros. Comportamento sugerido:

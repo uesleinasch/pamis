@@ -1,7 +1,7 @@
 # GTD e cognição: o que a ciência diz e o que muda na UI
 
 Este documento reúne os estudos que explicam **por que** o GTD funciona (ou falha) e o que isso
-pede da interface do CrafyTask. Cada estudo foi conferido pelo DOI (Crossref) ou pelo texto
+pede da interface da Pamis. Cada estudo foi conferido pelo DOI (Crossref) ou pelo texto
 original. A lista completa está em [referencias.md](referencias.md).
 
 ## 1. GTD como cognição distribuída
@@ -188,7 +188,7 @@ hora do dia e pelo dia da semana.
   badges coloridos.
 - Ações frequentes (iniciar timer, concluir) grandes e perto do título; ações raras no menu `...`.
 - Atalhos de teclado para quem já é especialista (heurística 7 de
-  [Nielsen](https://www.nngroup.com/articles/ten-usability-heuristics/)): o usuário do CrafyTask
+  [Nielsen](https://www.nngroup.com/articles/ten-usability-heuristics/)): o usuário da Pamis
   passa o dia no app.
 
 ## 7. Cor e atenção

@@ -10,11 +10,13 @@ export const STALE_DAYS_OPTIONS = [7, 14, 30] as const
 const TASK_CATEGORIES: readonly TaskCategory[] = ['urgente', 'prioridade', 'normal', 'time_leak']
 const ENERGY_LEVELS: readonly EnergyLevel[] = ['alto', 'medio', 'baixo']
 export const NO_PROJECT_FILTER = -1
+export const NO_TEAM_FILTER = -1
 
 export interface TaskFiltersValue {
   category: FilterCategory
   contextId: number | null
   projectId: number | null
+  teamId?: number | null
   energy?: EnergyLevel | null
   tagId: number | null
   blockedOnly: boolean
@@ -27,6 +29,7 @@ export const EMPTY_TASK_FILTERS: TaskFiltersValue = {
   category: 'all',
   contextId: null,
   projectId: null,
+  teamId: null,
   energy: null,
   tagId: null,
   blockedOnly: false,
@@ -40,6 +43,7 @@ export function activeFilterCount(value: TaskFiltersValue): number {
     (value.category !== 'all' ? 1 : 0) +
     (value.contextId !== null ? 1 : 0) +
     (value.projectId !== null ? 1 : 0) +
+    (value.teamId != null ? 1 : 0) +
     (value.energy ? 1 : 0) +
     (value.tagId !== null ? 1 : 0) +
     (value.blockedOnly ? 1 : 0) +
@@ -76,6 +80,7 @@ export function listIntentFromSearch(search: string): ListIntent | null {
   const energyParam = params.get('energia')
   const energy = ENERGY_LEVELS.find((e) => e === energyParam) ?? null
   const noProject = params.get('projeto') === 'sem'
+  const teamId = params.get('time') === 'sem' ? NO_TEAM_FILTER : idParam(params, 'time')
   if (
     contextId === null &&
     tagId === null &&
@@ -85,7 +90,8 @@ export function listIntentFromSearch(search: string): ListIntent | null {
     !sort &&
     !category &&
     !energy &&
-    !noProject
+    !noProject &&
+    teamId === null
   ) {
     return null
   }
@@ -95,6 +101,7 @@ export function listIntentFromSearch(search: string): ListIntent | null {
       ...EMPTY_TASK_FILTERS,
       category: category ?? 'all',
       projectId: noProject ? NO_PROJECT_FILTER : null,
+      teamId,
       energy,
       contextId,
       tagId,

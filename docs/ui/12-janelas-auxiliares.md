@@ -73,7 +73,7 @@ de linhas muda — redimensionar a cada tique repintaria a janela transparente s
 
 - `LiveDot` (ponto verde que pulsa; parado com `prefers-reduced-motion`);
 - nome da tarefa como botão sem moldura (`.ct-aux-name`), focável, truncado, que fica na cor
-  primária no hover. Tooltip "Abrir a tarefa no CrafyTask"; o clique chama `float:openTask`;
+  primária no hover. Tooltip "Abrir a tarefa na Pamis"; o clique chama `float:openTask`;
 - tempo em Geist Mono tabular, 14/600;
 - **Pausar**: botão `text` só com ícone (`Pause`), tooltip "Pausar", `aria-label` "Pausar <nome>".
   Sem vermelho, como na pílula de timers do header.
@@ -87,7 +87,7 @@ Fundo `colorBgContainer`, borda de cima em `colorBorderSecondary`:
 
 - esquerda: "N em andamento";
 - **Pausar todos** (`Pause` + texto), só com mais de um timer;
-- **Abrir CrafyTask**: botão-ícone (`Maximize2`) com tooltip; chama `float:restore`.
+- **Abrir Pamis**: botão-ícone (`Maximize2`) com tooltip; chama `float:restore`.
 
 ### Estado de espera
 
@@ -164,8 +164,18 @@ sempre no topo, fora da barra de tarefas, sem sombra. **Fecha ao perder o foco**
 | --- | --- |
 | Capturado | o corpo vira `CircleCheck` em `colorSuccess`, "Capturado no Inbox" e o texto em cinza (`role="status"`); a janela fecha sozinha em **1,2 s** |
 | Erro | o texto fica no campo (`status="error"`) e o rodapé troca as teclas por "Não foi possível capturar. Tente de novo." em `danger` (`role="alert"`), sem mudar a altura. Digitar volta ao normal |
+| Rascunho | a janela abriu com um rascunho: o texto volta no campo com o cursor no fim, e o rodapé troca as teclas por `PencilLine` + "Rascunho guardado" (`role="status"` só no texto) e o link **Descartar**, sem mudar a altura. Some quando o campo fica vazio ou depois de Descartar |
 
 O `quickCapture:capture` não fecha mais a janela: quem fecha é o renderer, depois da confirmação.
+
+### Rascunho
+
+O texto do campo é gravado a cada mudança no `localStorage` (chave `pamis:quickCaptureDraft`,
+`lib/quickCaptureDraft.ts`), a mesma origem das três janelas. Por isso fechar sem capturar (perder o
+foco, `Esc`, o app fechar) não perde nada: a janela é recriada a cada abertura e lê o rascunho ao
+montar. Campo vazio ou só com espaços apaga a chave; Capturar (depois de gravar) e Descartar também.
+Ao fechar a janela, o main chama `session.defaultSession.flushStorageData()`, para o rascunho já
+estar no disco se o app cair depois.
 
 ## O que a captura cria
 
@@ -181,16 +191,16 @@ e mostra uma notificação do sistema.
 
 `src/main/tray.ts`
 
-Ícone de 32px com tooltip "CrafyTask". Menu de contexto:
+Ícone de 32px com tooltip "Pamis". Menu de contexto:
 
 | Item | Ação |
 | --- | --- |
-| Abrir CrafyTask | restaura e foca a janela principal (e esconde o float) |
+| Abrir Pamis | restaura e foca a janela principal (e esconde o float) |
 | Captura rápida | abre a janela de captura |
 | — | separador |
 | Sair | encerra o app de fato |
 
-Clique simples no ícone equivale a "Abrir CrafyTask".
+Clique simples no ícone equivale a "Abrir Pamis".
 
 A bandeja é o que sustenta dois comportamentos que a interface principal não explica:
 

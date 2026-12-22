@@ -1,12 +1,12 @@
 import { app, safeStorage, shell } from 'electron'
-import fs from 'node:fs'
+import { readJsonConfig, writeJsonAtomic } from './jsonConfigFile'
 import http from 'node:http'
 import path from 'node:path'
 import { randomBytes } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
 import type { GcalStatus, GoogleClientMode, GooglePermission, Task } from '@shared/types'
 import { getTask, getTimeBlocksForTask, listGcalSyncedTaskIds } from './database'
-import { buildDesiredEvents, type GcalTaskInput } from './gcalPlan'
+import { CALENDAR_NAME, buildDesiredEvents, type GcalTaskInput } from './gcalPlan'
 import { createKeyedQueue } from './gcalSyncQueue'
 import { createCalendarApi, reconcileTaskEvents } from './googleCalendarApi'
 import {
@@ -27,8 +27,8 @@ import {
   refreshAccessToken,
   revokeToken
 } from './googleOAuth'
+import { e2eFetch } from './e2eOverride'
 
-const CALENDAR_NAME = 'TickTask'
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000
 
 interface StoredConfig {
@@ -40,23 +40,22 @@ interface StoredConfig {
   refreshToken?: string
   tokenEncrypted?: boolean
   calendarId?: string
+  calendarNamed?: string
   autoSync?: boolean
+  pendingDeletes?: number[]
 }
 
 const configPath = (): string => path.join(app.getPath('userData'), 'gcal-config.json')
 
 let accessToken: { token: string; expiresAt: number } | null = null
+export const googleFetch = e2eFetch('PAMIS_E2E_GOOGLE_URL')
 
 function readConfig(): StoredConfig {
-  try {
-    return JSON.parse(fs.readFileSync(configPath(), 'utf-8')) as StoredConfig
-  } catch {
-    return {}
-  }
+  return readJsonConfig<StoredConfig>(configPath())
 }
 
 function writeConfig(config: StoredConfig): void {
-  fs.writeFileSync(configPath(), JSON.stringify(config, null, 2))
+  writeJsonAtomic(configPath(), config)
 }
 
 function updateConfig(patch: Partial<StoredConfig>): StoredConfig {
@@ -164,7 +163,11 @@ async function getAccessToken(forceRefresh: boolean): Promise<string> {
     throw new Error('O Google não está conectado.')
   }
   try {
-    const refreshed = await refreshAccessToken(fetch, { ...oauth, refreshToken }, Date.now())
+    const refreshed = await refreshAccessToken(
+      googleFetch,
+      { ...oauth, refreshToken },
+      Date.now()
+    )
     accessToken = { token: refreshed.accessToken, expiresAt: refreshed.expiresAt }
     return refreshed.accessToken
   } catch (error) {
@@ -183,7 +186,7 @@ export function hasDrivePermission(): boolean {
   return isConnected(config) && grantedPermissions(config.scopes).drive
 }
 
-const api = createCalendarApi({ fetch, getAccessToken })
+const api = createCalendarApi({ fetch: googleFetch, getAccessToken })
 
 let recreating: Promise<string> | null = null
 
@@ -194,13 +197,29 @@ function recreateCalendar(failedId: string | undefined): Promise<string> {
   recreating ??= api
     .createCalendar(CALENDAR_NAME, systemTimeZone())
     .then((calendarId) => {
-      updateConfig({ calendarId })
+      updateConfig({ calendarId, calendarNamed: calendarId })
       return calendarId
     })
     .finally(() => {
       recreating = null
     })
   return recreating
+}
+
+let naming: Promise<void> | null = null
+
+function ensureCalendarName(calendarId: string): Promise<void> {
+  if (readConfig().calendarNamed === calendarId) return Promise.resolve()
+  naming ??= api
+    .renameLegacyCalendar(calendarId)
+    .then(() => {
+      updateConfig({ calendarNamed: calendarId })
+    })
+    .catch((error) => console.error('[gcal] falha ao renomear a agenda:', error))
+    .finally(() => {
+      naming = null
+    })
+  return naming
 }
 
 function waitForAuthCode(
@@ -222,7 +241,7 @@ function waitForAuthCode(
         return
       }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-      res.end('<p style="font-family:sans-serif">Pode fechar esta aba e voltar ao CrafyTask.</p>')
+      res.end('<p style="font-family:sans-serif">Pode fechar esta aba e voltar à Pamis.</p>')
       if (error) settle.reject(new Error(`O Google recusou a autorização: ${error}`))
       else settle.resolve(received!)
     })
@@ -301,8 +320,10 @@ export async function connectGcal(
   }
 
   const after = readConfig()
-  if (grantedPermissions(after.scopes).calendar && !after.calendarId) {
-    await recreateCalendar(undefined)
+  if (grantedPermissions(after.scopes).calendar) {
+    if (after.calendarId) await ensureCalendarName(after.calendarId)
+    else await recreateCalendar(undefined)
+    void retryGcalDeletes()
   }
   return getGcalStatus()
 }
@@ -337,6 +358,7 @@ async function runTaskSync(taskId: number): Promise<void> {
   const config = readConfig()
   if (!isCalendarReady(config)) return
   const calendarId = config.calendarId ?? (await recreateCalendar(undefined))
+  await ensureCalendarName(calendarId)
 
   const task = getTask(taskId)
   const timeZone = systemTimeZone()
@@ -351,11 +373,39 @@ async function runTaskSync(taskId: number): Promise<void> {
     timeZone,
     recreateCalendar: () => recreateCalendar(calendarId)
   })
+  const pending = readConfig().pendingDeletes
+  if (pending?.includes(taskId)) {
+    updateConfig({ pendingDeletes: pending.filter((id) => id !== taskId) })
+  }
 }
 
 export const syncTaskToGoogle = createKeyedQueue(runTaskSync)
 
+/** Task apagada fica pendente até um sync dela dar certo: sem isso, um erro deixa o evento órfão. */
+export function queueGcalDeletes(taskIds: number[]): void {
+  if (taskIds.length === 0) return
+  const pending = new Set([...(readConfig().pendingDeletes ?? []), ...taskIds])
+  updateConfig({ pendingDeletes: [...pending] })
+}
+
+let retryingDeletes = false
+
+export async function retryGcalDeletes(): Promise<void> {
+  if (retryingDeletes || !isGcalConnected()) return
+  retryingDeletes = true
+  try {
+    for (const id of readConfig().pendingDeletes ?? []) {
+      await syncTaskToGoogle(id).catch((error) =>
+        console.error(`[gcal] exclusão pendente da tarefa ${id} falhou de novo:`, error)
+      )
+    }
+  } finally {
+    retryingDeletes = false
+  }
+}
+
 export async function syncAllToGoogle(): Promise<{ success: number; failed: number }> {
+  await retryGcalDeletes()
   let success = 0
   let failed = 0
   for (const id of listGcalSyncedTaskIds()) {

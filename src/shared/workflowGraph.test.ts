@@ -1,0 +1,597 @@
+import { describe, expect, it } from 'vitest'
+import type { WorkflowEdge, WorkflowGraph, WorkflowNode } from './types'
+import {
+  canConnect,
+  findLoopExit,
+  hasBlockingIssues,
+  nextStep,
+  referencedNodeIds,
+  effectiveRunSettings,
+  resolveModel,
+  resolveSessionMode,
+  substituteVariables,
+  validateWorkflowGraph,
+  visibleAgentIds,
+  type WorkflowGraphContext,
+  type WorkflowIssueCode
+} from './workflowGraph'
+
+const at = { x: 0, y: 0 }
+const inicio: WorkflowNode = { id: 'ini', type: 'inicio', position: at }
+const agente = (id: string, extra: Partial<WorkflowNode> = {}): WorkflowNode => ({
+  id,
+  type: 'agente',
+  position: at,
+  agent_id: 1,
+  prompt: 'faça',
+  ...extra
+})
+const instrucao = (id: string, extra: Partial<WorkflowNode> = {}): WorkflowNode => ({
+  id,
+  type: 'instrucao',
+  position: at,
+  prompt: 'faça',
+  ...extra
+})
+const membro = (
+  id: string,
+  member_id: number,
+  extra: Partial<WorkflowNode> = {}
+): WorkflowNode => ({
+  id,
+  type: 'membro',
+  position: at,
+  member_id,
+  prompt: 'faça',
+  ...extra
+})
+const condicao = (id: string, extra: Partial<WorkflowNode> = {}): WorkflowNode => ({
+  id,
+  type: 'condicao',
+  position: at,
+  condition: { type: 'regra', rule: 'contem', value: 'APROVADO' },
+  ...extra
+})
+const fim = (id: string, extra: Partial<WorkflowNode> = {}): WorkflowNode => ({
+  id,
+  type: 'fim',
+  position: at,
+  ...extra
+})
+const edge = (source: string, target: string, extra: Partial<WorkflowEdge> = {}): WorkflowEdge => ({
+  id: `${source}-${extra.output ?? ''}-${target}`,
+  source,
+  target,
+  ...extra
+})
+
+const GLOBAL: WorkflowGraphContext = { teamId: null, agentIds: [1, 2], memberIds: [] }
+const TEAM: WorkflowGraphContext = { teamId: 7, agentIds: [1, 2], memberIds: [10, 11] }
+
+// ini → exec → rev → cond(sim → fim, nao → exec, até 3×)
+const REVIEW_LOOP: WorkflowGraph = {
+  nodes: [inicio, agente('exec'), agente('rev'), condicao('cond'), fim('fim')],
+  edges: [
+    edge('ini', 'exec'),
+    edge('exec', 'rev'),
+    edge('rev', 'cond'),
+    edge('cond', 'fim', { output: 'sim' }),
+    edge('cond', 'exec', { output: 'nao', max_loops: 3 })
+  ]
+}
+
+function codes(graph: WorkflowGraph, ctx = GLOBAL): WorkflowIssueCode[] {
+  return validateWorkflowGraph(graph, ctx).map((i) => i.code)
+}
+
+describe('validateWorkflowGraph', () => {
+  it('aceita o laço executor → revisor sem problemas', () => {
+    expect(validateWorkflowGraph(REVIEW_LOOP, GLOBAL)).toEqual([])
+  })
+
+  it('exige exatamente um Início', () => {
+    expect(codes({ nodes: [fim('f')], edges: [] })).toContain('inicio_ausente')
+    const two = { nodes: [inicio, { ...inicio, id: 'ini2' }, fim('f')], edges: [edge('ini', 'f')] }
+    expect(codes(two)).toContain('inicio_repetido')
+  })
+
+  it('erro: nó que o Início não alcança', () => {
+    const g = { nodes: [inicio, agente('a'), fim('f')], edges: [edge('ini', 'f')] }
+    const issues = validateWorkflowGraph(g, GLOBAL)
+    expect(issues).toContainEqual(
+      expect.objectContaining({ level: 'erro', code: 'no_inalcancavel', node_id: 'a' })
+    )
+  })
+
+  it('erro: Agente sem agente ou com agente apagado', () => {
+    const g = (a: WorkflowNode): WorkflowGraph => ({
+      nodes: [inicio, a, fim('f')],
+      edges: [edge('ini', 'a'), edge('a', 'f')]
+    })
+    expect(codes(g(agente('a', { agent_id: null })))).toEqual(['sem_agente'])
+    expect(codes(g(agente('a', { agent_id: 99 })))).toEqual(['sem_agente'])
+  })
+
+  it('erro: agente de time fora do próprio time', () => {
+    const agents = [
+      { id: 1, team_id: null },
+      { id: 2, team_id: 7 },
+      { id: 3, team_id: 8 }
+    ]
+    const g = (agent_id: number): WorkflowGraph => ({
+      nodes: [inicio, agente('a', { agent_id }), fim('f')],
+      edges: [edge('ini', 'a'), edge('a', 'f')]
+    })
+    const ctx = (teamId: number | null): WorkflowGraphContext => ({
+      teamId,
+      agentIds: visibleAgentIds(agents, teamId),
+      memberIds: []
+    })
+    expect(codes(g(1), ctx(null))).toEqual([])
+    expect(codes(g(2), ctx(null))).toEqual(['sem_agente'])
+    expect(codes(g(2), ctx(7))).toEqual([])
+    expect(codes(g(3), ctx(7))).toEqual(['sem_agente'])
+  })
+
+  it('erro: Agente, Instrução ou Membro com prompt vazio', () => {
+    for (const n of [agente('a', { prompt: '  ' }), instrucao('a', { prompt: '' })]) {
+      const g = { nodes: [inicio, n, fim('f')], edges: [edge('ini', 'a'), edge('a', 'f')] }
+      expect(codes(g)).toEqual(['prompt_vazio'])
+    }
+    const m = {
+      nodes: [inicio, membro('a', 10, { prompt: '' }), fim('f')],
+      edges: [edge('ini', 'a'), edge('a', 'f')]
+    }
+    expect(codes(m, TEAM)).toEqual(['prompt_vazio'])
+  })
+
+  it('erro: Membro em workflow global ou de outro time', () => {
+    const g = (m: WorkflowNode): WorkflowGraph => ({
+      nodes: [inicio, m, fim('f')],
+      edges: [edge('ini', 'a'), edge('a', 'f')]
+    })
+    expect(codes(g(membro('a', 10)), GLOBAL)).toEqual(['membro_em_workflow_global'])
+    expect(codes(g(membro('a', 99)), TEAM)).toEqual(['membro_fora_do_time'])
+    expect(codes(g(membro('a', 10)), TEAM)).toEqual([])
+  })
+
+  it('erro: Condição sem regra, com regra incompleta ou regex inválida', () => {
+    const g = (c: WorkflowNode): WorkflowGraph => ({
+      nodes: [inicio, c, fim('s'), fim('n')],
+      edges: [
+        edge('ini', 'c'),
+        edge('c', 's', { output: 'sim' }),
+        edge('c', 'n', { output: 'nao' })
+      ]
+    })
+    const bad: WorkflowNode['condition'][] = [
+      undefined,
+      { type: 'regra', rule: null },
+      { type: 'regra', rule: 'contem', value: ' ' },
+      { type: 'regra', rule: 'regex', value: '([' },
+      { type: 'ia', criterion: '' }
+    ]
+    for (const condition of bad) {
+      expect(codes(g(condicao('c', { condition })))).toEqual(['condicao_sem_regra'])
+    }
+    expect(codes(g(condicao('c', { condition: { type: 'ia', criterion: 'Aprovado?' } })))).toEqual(
+      []
+    )
+    expect(codes(g(condicao('c', { condition: { type: 'regra', rule: 'falhou' } })))).toEqual([])
+  })
+
+  it('erro: Condição com saída sim ou não solta', () => {
+    const g = {
+      nodes: [inicio, condicao('c'), fim('s')],
+      edges: [edge('ini', 'c'), edge('c', 's', { output: 'sim' })]
+    }
+    expect(validateWorkflowGraph(g, GLOBAL)).toEqual([
+      expect.objectContaining({
+        code: 'condicao_saida_solta',
+        message: expect.stringContaining('não')
+      })
+    ])
+  })
+
+  it('erro: ciclo sem Condição (dados antigos ou MCP)', () => {
+    const g = {
+      nodes: [inicio, agente('a'), agente('b'), fim('f')],
+      edges: [edge('ini', 'a'), edge('a', 'b'), edge('b', 'a', { max_loops: 3 })]
+    }
+    expect(codes(g)).toContain('ciclo_sem_condicao')
+  })
+
+  it('erro: laço sem limite ou com limite fora de 1 a 10', () => {
+    const noLimit = {
+      ...REVIEW_LOOP,
+      edges: REVIEW_LOOP.edges.map((e) => (e.max_loops ? { ...e, max_loops: undefined } : e))
+    }
+    expect(codes(noLimit)).toEqual(['laco_sem_limite'])
+    for (const max_loops of [0, 11, 2.5]) {
+      const g = {
+        ...REVIEW_LOOP,
+        edges: REVIEW_LOOP.edges.map((e) => (e.max_loops ? { ...e, max_loops } : e))
+      }
+      expect(codes(g)).toEqual(['laco_sem_limite'])
+    }
+  })
+
+  it('erro: variável para nó inexistente', () => {
+    const g = {
+      nodes: [
+        inicio,
+        agente('a', { prompt: 'Revise {{no.ini.saida}} e {{ no.sumiu.saida }}' }),
+        fim('f')
+      ],
+      edges: [edge('ini', 'a'), edge('a', 'f')]
+    }
+    expect(validateWorkflowGraph(g, GLOBAL)).toEqual([
+      expect.objectContaining({ code: 'variavel_no_inexistente', node_id: 'a' })
+    ])
+  })
+
+  it('erro: ligação inválida guardada (no Início, do Fim, saída repetida, nó sumido)', () => {
+    const g = {
+      nodes: [inicio, agente('a'), agente('b'), fim('f')],
+      edges: [
+        edge('ini', 'a'),
+        edge('a', 'b'),
+        edge('a', 'f'),
+        edge('b', 'f'),
+        edge('f', 'b'),
+        edge('b', 'ini'),
+        edge('b', 'x')
+      ]
+    }
+    expect(codes(g).filter((c) => c === 'ligacao_invalida')).toHaveLength(4)
+  })
+
+  it('aviso: Agente ou Instrução com saída solta', () => {
+    const g = { nodes: [inicio, instrucao('a'), fim('f')], edges: [edge('ini', 'a')] }
+    const issues = validateWorkflowGraph(g, GLOBAL)
+    expect(issues).toEqual([
+      expect.objectContaining({ level: 'aviso', code: 'saida_solta', node_id: 'a' }),
+      expect.objectContaining({ level: 'erro', code: 'no_inalcancavel', node_id: 'f' })
+    ])
+  })
+
+  it('aviso: workflow sem Fim', () => {
+    const g = { nodes: [inicio, agente('a')], edges: [edge('ini', 'a')] }
+    expect(validateWorkflowGraph(g, GLOBAL)).toEqual([
+      expect.objectContaining({ level: 'aviso', code: 'saida_solta' }),
+      expect.objectContaining({ level: 'aviso', code: 'sem_fim' })
+    ])
+    expect(hasBlockingIssues(validateWorkflowGraph(g, GLOBAL))).toBe(false)
+  })
+
+  it('aviso: Continuar ou Bifurcar sem passo anterior com sessão', () => {
+    const g = (a: WorkflowNode, b: WorkflowNode): WorkflowGraph => ({
+      nodes: [inicio, a, b, fim('f')],
+      edges: [edge('ini', 'a'), edge('a', 'b'), edge('b', 'f')]
+    })
+    expect(codes(g(agente('a', { session: 'continuar' }), agente('b')))).toEqual([
+      'sessao_sem_anterior'
+    ])
+    expect(codes(g(agente('a'), instrucao('b', { session: 'bifurcar' })))).toEqual([])
+    expect(codes(g(membro('a', 10, { session: 'continuar' }), membro('b', 11)), TEAM)).toEqual([])
+    expect(codes(g(membro('a', 10), membro('b', 11, { session: 'bifurcar' })), TEAM)).toEqual([
+      'sessao_sem_anterior'
+    ])
+    expect(codes(g(membro('a', 11), membro('b', 11, { session: 'bifurcar' })), TEAM)).toEqual([])
+  })
+
+  it('Continuar no nó que repete no laço não avisa', () => {
+    const g = {
+      ...REVIEW_LOOP,
+      nodes: REVIEW_LOOP.nodes.map((n) =>
+        n.id === 'exec' ? { ...n, session: 'bifurcar' as const } : n
+      )
+    }
+    expect(codes(g)).toEqual([])
+  })
+})
+
+describe('canConnect', () => {
+  const base: WorkflowGraph = {
+    nodes: [inicio, agente('a'), agente('b'), condicao('c'), fim('f')],
+    edges: [edge('ini', 'a')]
+  }
+
+  it('Início: sem entrada, uma saída', () => {
+    expect(canConnect(base, { source: 'a', target: 'ini' })).toEqual({
+      ok: false,
+      reason: 'Nada liga no Início.'
+    })
+    expect(canConnect(base, { source: 'ini', target: 'b' })).toEqual({
+      ok: true,
+      loop: false,
+      replaces: 'ini--a'
+    })
+  })
+
+  it('Agente / Instrução: entrada aceita várias arestas, saída uma só', () => {
+    const g = { ...base, edges: [edge('ini', 'a'), edge('c', 'b', { output: 'sim' })] }
+    expect(canConnect(g, { source: 'a', target: 'b' })).toEqual({ ok: true, loop: false })
+    expect(canConnect(g, { source: 'a', target: 'b', output: 'sim' }).ok).toBe(false)
+  })
+
+  it('Condição: duas saídas, uma aresta em cada', () => {
+    const g = { ...base, edges: [edge('c', 'a', { output: 'sim' })] }
+    expect(canConnect(g, { source: 'c', target: 'b' }).ok).toBe(false)
+    expect(canConnect(g, { source: 'c', target: 'b', output: 'nao' })).toEqual({
+      ok: true,
+      loop: false
+    })
+    expect(canConnect(g, { source: 'c', target: 'b', output: 'sim' })).toEqual({
+      ok: true,
+      loop: false,
+      replaces: 'c-sim-a'
+    })
+  })
+
+  it('Fim: entrada aceita várias arestas, sem saída', () => {
+    const g = { ...base, edges: [edge('a', 'f')] }
+    expect(canConnect(g, { source: 'b', target: 'f' })).toEqual({ ok: true, loop: false })
+    expect(canConnect(g, { source: 'f', target: 'b' })).toEqual({
+      ok: false,
+      reason: 'O Fim não tem saída.'
+    })
+  })
+
+  it('recusa auto-ligação, aresta repetida e nó inexistente', () => {
+    expect(canConnect(base, { source: 'a', target: 'a' }).ok).toBe(false)
+    expect(canConnect(base, { source: 'ini', target: 'a' })).toEqual({
+      ok: false,
+      reason: 'Essa ligação já existe.'
+    })
+    expect(canConnect(base, { source: 'a', target: 'x' }).ok).toBe(false)
+  })
+
+  it('laço que passa por Condição é aceito e marcado', () => {
+    const g = { ...REVIEW_LOOP, edges: REVIEW_LOOP.edges.slice(0, 4) }
+    expect(canConnect(g, { source: 'cond', target: 'exec', output: 'nao' })).toEqual({
+      ok: true,
+      loop: true
+    })
+  })
+
+  it('laço sem Condição é recusado', () => {
+    const g = { ...base, edges: [edge('ini', 'a'), edge('a', 'b')] }
+    expect(canConnect(g, { source: 'b', target: 'a' })).toEqual({
+      ok: false,
+      reason: 'Um laço precisa passar por uma Condição.'
+    })
+  })
+})
+
+describe('nextStep', () => {
+  it('segue a aresta e conta as voltas do laço até pausar', () => {
+    expect(nextStep(REVIEW_LOOP, 'ini', { ok: true }, {})).toEqual({
+      kind: 'no',
+      node_id: 'exec',
+      edge_id: 'ini--exec',
+      loops: {}
+    })
+    let loops: Record<string, number> = {}
+    for (let i = 1; i <= 3; i++) {
+      const step = nextStep(REVIEW_LOOP, 'cond', { ok: true, branch: 'nao' }, loops)
+      expect(step).toMatchObject({ kind: 'no', node_id: 'exec' })
+      if (step.kind === 'no') loops = step.loops
+      expect(loops['cond-nao-exec']).toBe(i)
+    }
+    expect(nextStep(REVIEW_LOOP, 'cond', { ok: true, branch: 'nao' }, loops)).toEqual({
+      kind: 'pausa',
+      edge_id: 'cond-nao-exec'
+    })
+  })
+
+  it('chega ao Fim com o resultado dele', () => {
+    expect(nextStep(REVIEW_LOOP, 'cond', { ok: true, branch: 'sim' }, {})).toEqual({
+      kind: 'fim',
+      result: 'ok',
+      node_id: 'fim'
+    })
+    const g = {
+      ...REVIEW_LOOP,
+      nodes: REVIEW_LOOP.nodes.map((n) => (n.id === 'fim' ? fim('fim', { result: 'falhou' }) : n))
+    }
+    expect(nextStep(g, 'cond', { ok: true, branch: 'sim' }, {})).toMatchObject({ result: 'falhou' })
+  })
+
+  it('nó sem saída encerra com ok', () => {
+    const g = { nodes: [inicio, agente('a')], edges: [edge('ini', 'a')] }
+    expect(nextStep(g, 'a', { ok: true }, {})).toEqual({ kind: 'fim', result: 'ok' })
+  })
+
+  it('passo que falha encerra, a não ser que a Condição seguinte olhe o resultado', () => {
+    expect(nextStep(REVIEW_LOOP, 'exec', { ok: false }, {})).toEqual({
+      kind: 'fim',
+      result: 'falhou'
+    })
+    const g = {
+      ...REVIEW_LOOP,
+      nodes: REVIEW_LOOP.nodes.map((n) =>
+        n.id === 'cond' ? condicao('cond', { condition: { type: 'regra', rule: 'falhou' } }) : n
+      )
+    }
+    expect(nextStep(g, 'rev', { ok: false }, {})).toMatchObject({ kind: 'no', node_id: 'cond' })
+  })
+
+  it('Condição sem resposta sim/não falha', () => {
+    expect(nextStep(REVIEW_LOOP, 'cond', { ok: false }, {})).toEqual({
+      kind: 'fim',
+      result: 'falhou'
+    })
+  })
+})
+
+describe('variáveis', () => {
+  it('troca as variáveis conhecidas e deixa as desconhecidas', () => {
+    const text =
+      '{{entrada}} | {{anterior}} | {{task.nome}} | {{task.notas}} | {{ no.a.saida }} | {{time.nome}} | {{membro.cargo}} | {{outra}}'
+    expect(
+      substituteVariables(text, {
+        entrada: 'E',
+        anterior: 'A',
+        'task.nome': 'T',
+        'task.notas': 'N',
+        'no.a.saida': 'S',
+        'time.nome': 'Jacto',
+        'membro.cargo': 'CEO'
+      })
+    ).toBe('E | A | T | N | S | Jacto | CEO | {{outra}}')
+    expect(substituteVariables('{{task.nome}}!', {})).toBe('!')
+  })
+
+  it('lista os nós citados', () => {
+    expect(referencedNodeIds('{{no.a.saida}} {{no.b-2.saida}} {{anterior}}')).toEqual(['a', 'b-2'])
+  })
+})
+
+describe('resolução', () => {
+  it('modelo: nó → agente → workflow → time → padrão', () => {
+    expect(resolveModel({ node: 'opus', agent: 'sonnet', workflow: 'haiku', team: 'x' })).toBe(
+      'opus'
+    )
+    expect(resolveModel({ node: ' ', agent: 'sonnet', workflow: 'haiku' })).toBe('sonnet')
+    expect(resolveModel({ node: null, agent: null, workflow: 'haiku', team: 'x' })).toBe('haiku')
+    expect(resolveModel({ team: 'claude-opus-5-5' })).toBe('claude-opus-5-5')
+    expect(resolveModel({})).toBeNull()
+  })
+
+  it('permissão e modelo efetivos: o workflow vence; vazio herda do time', () => {
+    const team = { default_model: 'opus', permission_mode: 'total' }
+    expect(effectiveRunSettings({ default_model: null, permission_mode: null }, team)).toEqual({
+      model: 'opus',
+      fullAccess: true
+    })
+    expect(
+      effectiveRunSettings({ default_model: 'haiku', permission_mode: 'restrito' }, team)
+    ).toEqual({ model: 'haiku', fullAccess: false })
+    expect(effectiveRunSettings({ permission_mode: 'total' }, null)).toEqual({
+      model: null,
+      fullAccess: true
+    })
+    expect(effectiveRunSettings({}, { permission_mode: 'restrito' })).toEqual({
+      model: null,
+      fullAccess: false
+    })
+  })
+
+  it('sessão: nó → padrão do workflow; Membro continua a própria; Condição sempre nova', () => {
+    expect(resolveSessionMode(agente('a'), 'unica')).toBe('continuar')
+    expect(resolveSessionMode(agente('a', { session: 'padrao' }), 'nova')).toBe('nova')
+    expect(resolveSessionMode(instrucao('a', { session: 'bifurcar' }), 'unica')).toBe('bifurcar')
+    expect(resolveSessionMode(membro('m', 10), 'nova')).toBe('continuar')
+    expect(resolveSessionMode(membro('m', 10, { session: 'nova' }), 'unica')).toBe('nova')
+    expect(resolveSessionMode(condicao('c'), 'unica')).toBe('nova')
+  })
+})
+
+describe('findLoopExit', () => {
+  it('acha a saída da Condição que fecha o laço', () => {
+    expect(findLoopExit(REVIEW_LOOP, 'cond-nao-exec')).toEqual({ node_id: 'cond', branch: 'sim' })
+  })
+
+  it('acha a Condição do laço mesmo quando a volta sai de outro nó', () => {
+    // ini → exec → cond(nao → fim, sim → rev) ; rev → exec (até 2×)
+    const g: WorkflowGraph = {
+      nodes: [inicio, agente('exec'), condicao('cond'), agente('rev'), fim('fim')],
+      edges: [
+        edge('ini', 'exec'),
+        edge('exec', 'cond'),
+        edge('cond', 'fim', { output: 'nao' }),
+        edge('cond', 'rev', { output: 'sim' }),
+        edge('rev', 'exec', { max_loops: 2 })
+      ]
+    }
+    expect(findLoopExit(g, 'rev--exec')).toEqual({ node_id: 'cond', branch: 'nao' })
+  })
+
+  it('sem saída ou aresta desconhecida devolve null', () => {
+    const g: WorkflowGraph = {
+      nodes: [inicio, agente('a'), condicao('cond')],
+      edges: [
+        edge('ini', 'a'),
+        edge('a', 'cond'),
+        edge('cond', 'a', { output: 'sim', max_loops: 2 }),
+        edge('cond', 'a', { output: 'nao', max_loops: 2 })
+      ]
+    }
+    expect(findLoopExit(g, 'cond-sim-a')).toBeNull()
+    expect(findLoopExit(REVIEW_LOOP, 'nada')).toBeNull()
+  })
+})
+
+describe('nó Pergunta', () => {
+  const pergunta = (extra: Partial<WorkflowNode> = {}): WorkflowNode => ({
+    id: 'q',
+    type: 'pergunta',
+    position: at,
+    prompt: 'Publicar {{no.a.saida}}?',
+    ...extra
+  })
+  const confirmar = (q: WorkflowNode = pergunta()): WorkflowGraph => ({
+    nodes: [inicio, agente('a'), q, fim('s'), fim('n')],
+    edges: [
+      edge('ini', 'a'),
+      edge('a', 'q'),
+      edge('q', 's', { output: 'sim' }),
+      edge('q', 'n', { output: 'nao' })
+    ]
+  })
+
+  it('confirmar com as duas saídas e texto com uma passam', () => {
+    expect(codes(confirmar())).toEqual([])
+    const texto: WorkflowGraph = {
+      nodes: [inicio, pergunta({ ask: 'texto', prompt: 'Nome?' }), fim('f')],
+      edges: [edge('ini', 'q'), edge('q', 'f')]
+    }
+    expect(codes(texto)).toEqual([])
+  })
+
+  it('pede a pergunta, as saídas Sim e Não e um prazo válido', () => {
+    expect(codes(confirmar(pergunta({ prompt: '  ' })))).toEqual(['pergunta_vazia'])
+    const semNao = confirmar()
+    semNao.edges = semNao.edges.filter((e) => e.output !== 'nao')
+    expect(codes(semNao)).toEqual(['pergunta_saida_solta', 'no_inalcancavel'])
+    expect(codes(confirmar(pergunta({ deadline_minutes: 0 })))).toEqual(['prazo_invalido'])
+    expect(codes(confirmar(pergunta({ deadline_minutes: 60 })))).toEqual([])
+    expect(codes(confirmar(pergunta({ prompt: 'Ok {{no.x.saida}}?' })))).toEqual([
+      'variavel_no_inexistente'
+    ])
+  })
+
+  it('texto sem saída avisa que a execução termina depois da resposta', () => {
+    const g: WorkflowGraph = {
+      nodes: [inicio, pergunta({ ask: 'texto', prompt: 'Nome?' })],
+      edges: [edge('ini', 'q')]
+    }
+    expect(validateWorkflowGraph(g, GLOBAL).map((i) => [i.code, i.level])).toEqual([
+      ['saida_solta', 'aviso'],
+      ['sem_fim', 'aviso']
+    ])
+  })
+
+  it('canConnect: confirmar exige sim ou não; texto não aceita', () => {
+    const g = confirmar()
+    expect(canConnect(g, { source: 'q', target: 'a' })).toEqual({
+      ok: false,
+      reason: 'Escolha a saída sim ou não da Pergunta.'
+    })
+    const texto: WorkflowGraph = {
+      ...g,
+      nodes: g.nodes.map((n) => (n.id === 'q' ? { ...n, ask: 'texto' } : n))
+    }
+    expect(canConnect(texto, { source: 'q', target: 's', output: 'sim' }).ok).toBe(false)
+  })
+
+  it('nextStep segue o ramo da resposta', () => {
+    expect(nextStep(confirmar(), 'q', { ok: true, branch: 'nao' }, {})).toEqual({
+      kind: 'fim',
+      result: 'ok',
+      node_id: 'n'
+    })
+    expect(nextStep(confirmar(), 'q', { ok: true }, {})).toEqual({ kind: 'fim', result: 'falhou' })
+  })
+})

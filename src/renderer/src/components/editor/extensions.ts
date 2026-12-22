@@ -21,9 +21,9 @@ const ImageWithAsset = Image.extend({
   }
 })
 
-export function buildViewExtensions(): Extensions {
+export function buildViewExtensions(openLinks = true): Extensions {
   return [
-    StarterKit,
+    StarterKit.configure({ link: { openOnClick: openLinks } }),
     Highlight,
     TextStyle,
     FontSize,
@@ -37,8 +37,11 @@ export function buildViewExtensions(): Extensions {
 
 const NOTES_PLACEHOLDER = 'Escreva suas anotações... (digite / para comandos)'
 
-export function buildExtensions(owner: NotesOwner, placeholder = NOTES_PLACEHOLDER): Extensions {
-  return [
+export function buildExtensions(
+  owner: NotesOwner | null,
+  placeholder = NOTES_PLACEHOLDER
+): Extensions {
+  const base = [
     // StarterKit v3: paragraph, heading, listas, blockquote, codeBlock, hr,
     // bold, italic, strike, code, link, underline, histórico (undo/redo).
     StarterKit,
@@ -52,7 +55,11 @@ export function buildExtensions(owner: NotesOwner, placeholder = NOTES_PLACEHOLD
     TableKit.configure({ table: { resizable: true } }),
     SlashCommand.configure({ owner }),
     MentionExtension,
-    ImageWithAsset,
+    ImageWithAsset
+  ]
+  if (!owner) return base
+  return [
+    ...base,
     FileHandler.configure({
       allowedMimeTypes: IMAGE_MIME_TYPES,
       // Consome o evento de paste quando há arquivos, evitando que outras paste

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { markdownToProsemirror } from './markdownToProsemirror'
-import { prosemirrorToMarkdown } from './notesMarkdown'
+import { markdownToProsemirror } from '@shared/markdownToProsemirror'
+import { prosemirrorToMarkdown } from '@shared/notesMarkdown'
 import { findSection, listHeadings, readSection, replaceSection } from './notesSection'
 
 const SOURCE = [

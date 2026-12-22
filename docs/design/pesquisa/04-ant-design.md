@@ -14,7 +14,7 @@ Pesquisa feita em novembro de 2026 na documentação oficial (ant.design) e no r
 | Navegadores   | Só modernos; IE removido. Electron consta na tabela de ambientes suportados — [Introdução](https://ant.design/docs/react/introduce)                             |
 | v5            | Ramo `5.x-stable` com 1 ano de manutenção só para bugs graves — [issue #55804](https://github.com/ant-design/ant-design/issues/55804)                           |
 
-O CrafyTask usa React `^19.1.1`, Tailwind `^4.1.17` e Electron `^38`. **Recomendação: antd `^6.7`
+A Pamis usa React `^19.1.1`, Tailwind `^4.1.17` e Electron `^38`. **Recomendação: antd `^6.7`
 com `@ant-design/icons` `^6`**, sem patch de compatibilidade. Começar direto na v6 evita a
 migração v5 → v6 depois (APIs renomeadas, DOM interno alterado).
 
@@ -92,7 +92,7 @@ componentes (sublinhado das abas, sombras, foco). Para trocar de verdade:
 6. **Componentes de identidade próprios**, construídos sobre primitivas antd: item de task,
    badge de status, timer, paleta de comandos, captura rápida.
 
-## 4. Componentes que resolvem problemas do CrafyTask
+## 4. Componentes que resolvem problemas da Pamis
 
 | Necessidade                                                       | Componente                   | Nota da doc                                                                                                                                                 |
 | ----------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -105,7 +105,7 @@ componentes (sublinhado das abas, sombras, foco). Para trocar de verdade:
 | Layout responsivo                                                 | `Grid`, `Grid.useBreakpoint` | Breakpoints na seção 6 — [Grid](https://ant.design/components/grid)                                                                                         |
 
 Não existe no antd: paleta de comandos, editor rico, calendário semanal com blocos de tempo
-arrastáveis no nível do CrafyTask. Esses continuam próprios (ou de bibliotecas atuais) e recebem
+arrastáveis no nível da Pamis. Esses continuam próprios (ou de bibliotecas atuais) e recebem
 os tokens via CSS variables.
 
 ## 5. Convivência com Tailwind v4
@@ -157,7 +157,7 @@ redimensionáveis, ver container queries em
   carregando). Eles vão para o bundle de qualquer forma.
 - Os componentes aceitam qualquer `ReactNode` como ícone; o `Segmented`, por exemplo, documenta
   `<svg>` de biblioteca de terceiros alinhado ao rótulo ([Segmented](https://ant.design/components/segmented)).
-- O CrafyTask já usa `lucide-react` (atual: 1.x no npm). **Sugestão**: manter lucide nos ícones do
+- A Pamis já usa `lucide-react` (atual: 1.x no npm). **Sugestão**: manter lucide nos ícones do
   produto (traço consistente, já conhecido) e aceitar os ícones internos do antd. Ajustar
   `strokeWidth`/tamanho do lucide para ficar próximo do peso visual dos ícones internos.
 

@@ -1,10 +1,17 @@
-export const NOTEBOOKS_ROOT_TITLE = 'Cadernos TickTask'
+export const NOTEBOOKS_ROOT_TITLE = 'Cadernos Pamis'
+export const LEGACY_NOTEBOOKS_ROOT_TITLE = 'Cadernos TickTask'
+export const NOTEBOOKS_ROOT_TITLES = [NOTEBOOKS_ROOT_TITLE, LEGACY_NOTEBOOKS_ROOT_TITLE]
+
+export function rootNeedsRename(title: string | undefined): boolean {
+  return title === LEGACY_NOTEBOOKS_ROOT_TITLE
+}
 
 const TITLE_LIMIT = 2000
 
 export interface RemotePage {
   archived: boolean
   parentId: string | null
+  title?: string
 }
 
 export type PageAction = 'create' | 'update' | 'recreate'

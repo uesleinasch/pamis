@@ -14,6 +14,7 @@ import {
   Pause,
   Plug,
   Play,
+  SendHorizontal,
   SlidersHorizontal,
   Trash2
 } from 'lucide-react'
@@ -57,7 +58,8 @@ export function TaskContextMenu({
 }: TaskContextMenuProps): React.JSX.Element {
   const { message } = App.useApp()
   const onChanged = useContext(TaskMenuChangedContext)
-  const { projects, contexts, milestones, selectedIds, taskById } = useContext(TaskMenuDataContext)
+  const { projects, contexts, milestones, selectedIds, taskById, onSendToTeam } =
+    useContext(TaskMenuDataContext)
   const { mode } = useThemeSettings()
   const startTimer = useTimerStore((s) => s.startTimer)
   const stopTimer = useTimerStore((s) => s.stopTimer)
@@ -194,6 +196,9 @@ export function TaskContextMenu({
         label: `${check((task.category ?? 'normal') === category)}${CATEGORY_LABELS[category]}`
       }))
     },
+    ...(onSendToTeam
+      ? [{ key: 'team', icon: <SendHorizontal {...ICON} />, label: tag('Enviar ao time…') }]
+      : []),
     {
       key: 'project',
       icon: <Folder {...ICON} />,
@@ -279,6 +284,7 @@ export function TaskContextMenu({
     }
     if (kind === 'status') void bulk.setStatus(ids, value as TaskStatus)
     if (kind === 'category') void bulk.setCategory(ids, value as TaskCategory)
+    if (kind === 'team') onSendToTeam?.(ids)
     if (kind === 'project') {
       const projectId = value === 'none' ? null : Number(value)
       const name = projects.find((p) => p.id === projectId)?.name

@@ -4,6 +4,7 @@ import type { TerminalCreateResult, TerminalOwner, TerminalTabCustomization } fr
 import { effectiveWorkingDir } from '@shared/workingDir'
 import { getProject, getTask, setTaskWorkspace, updateProject } from './database'
 import { TerminalManager, resolveShell, type SpawnPty } from './terminalSessions'
+import { assertTaskDirConfirmed } from './workflowService'
 
 let manager: TerminalManager | null = null
 let loadError: string | null = null
@@ -174,7 +175,9 @@ export function registerTerminalIpc(getWindow: () => BrowserWindow | null): void
     const task = getTask(taskId)
     if (!task) return null
     const dir = await pickDirectory('Diretório de trabalho da task', effectiveWorkingDir(task).dir)
-    if (dir) setTaskWorkspace(taskId, { working_dir: dir })
+    if (!dir) return null
+    assertTaskDirConfirmed(taskId, { working_dir: dir }, false)
+    setTaskWorkspace(taskId, { working_dir: dir })
     return dir
   })
   ipcMain.handle('terminal:pickProjectDirectory', async (_, projectId: number) => {
@@ -189,8 +192,14 @@ export function registerTerminalIpc(getWindow: () => BrowserWindow | null): void
     (
       _,
       taskId: number,
-      workspace: { working_dir?: string | null; start_command?: string | null }
-    ) => setTaskWorkspace(taskId, workspace)
+      workspace: { working_dir?: string | null; start_command?: string | null },
+      options?: { confirmDir?: boolean }
+    ) => {
+      if (workspace.working_dir !== undefined) {
+        assertTaskDirConfirmed(taskId, { working_dir: workspace.working_dir }, options?.confirmDir)
+      }
+      setTaskWorkspace(taskId, workspace)
+    }
   )
 }
 

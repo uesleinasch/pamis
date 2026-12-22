@@ -1,3 +1,5 @@
+import { mentionText } from '@shared/mentions'
+
 interface PMNode {
   type?: string
   text?: string
@@ -31,7 +33,7 @@ export function notesPlainText(raw: string | null | undefined): string {
   const parts: string[] = []
   const walk = (node: PMNode): void => {
     if (node.type === 'text' && node.text) parts.push(node.text)
-    else if (node.type === 'mention') parts.push(`@${String(node.attrs?.label ?? '')}`)
+    else if (node.type === 'mention') parts.push(mentionText(String(node.attrs?.label ?? '')))
     else if (node.type === 'hardBreak') parts.push('\n')
     node.content?.forEach(walk)
     if (node.type && BLOCK_TYPES.has(node.type)) parts.push('\n')

@@ -13,8 +13,14 @@ import {
   theme,
   type InputRef
 } from 'antd'
-import { CalendarClock, Inbox, Link, Repeat, Tags, Timer } from 'lucide-react'
-import type { Context, Project, Tag as TaskTag } from '@shared/types'
+import { CalendarClock, Inbox, Link, Repeat, Tags, Timer, UsersRound } from 'lucide-react'
+import type {
+  Context,
+  Project,
+  Tag as TaskTag,
+  TeamEntryWorkflow,
+  TeamSummary
+} from '@shared/types'
 import { KeyCombo } from '@renderer/components/shell/Kbd'
 import { onNewTaskRequest } from '@renderer/lib/newTaskRequest'
 import {
@@ -29,6 +35,7 @@ import {
   RecurrencePill,
   SchedulePill,
   TagsPill,
+  TeamPill,
   type OptionalPill
 } from './propertyPills'
 import {
@@ -40,8 +47,11 @@ import {
   type NewTaskDraft
 } from './newTaskDraft'
 import { inlineEditStyle } from '@renderer/lib/inlineEdit'
+import { markTeamConfirmed } from '@renderer/components/teams/teamIntakeConfirm'
+import { NewTaskTeamPreview } from './TaskTeamSection'
 
 const INBOX_HINT = 'Vai para o Inbox'
+const TEAM_HINT = 'Vai para a fila do time'
 
 type OptionalKey = 'programado' | 'recorrencia' | 'tags' | 'link' | 'limite'
 
@@ -68,6 +78,9 @@ export function NewTaskModal(): React.JSX.Element {
   const [projects, setProjects] = useState<Project[]>([])
   const [contexts, setContexts] = useState<Context[]>([])
   const [tags, setTags] = useState<TaskTag[]>([])
+  const [teams, setTeams] = useState<TeamSummary[]>([])
+  const [entries, setEntries] = useState<TeamEntryWorkflow[] | null>(null)
+  const team = teams.find((t) => t.id === draft.teamId) ?? null
 
   useEffect(
     () =>
@@ -81,16 +94,35 @@ export function NewTaskModal(): React.JSX.Element {
 
   useEffect(() => {
     if (!open) return
-    Promise.all([window.api.listProjects(), window.api.listContexts(), window.api.listTags()])
-      .then(([nextProjects, nextContexts, nextTags]) => {
+    Promise.all([
+      window.api.listProjects(),
+      window.api.listContexts(),
+      window.api.listTags(),
+      window.api.listTeams()
+    ])
+      .then(([nextProjects, nextContexts, nextTags, nextTeams]) => {
         setProjects(nextProjects)
         setContexts(nextContexts)
         setTags(nextTags)
+        setTeams(nextTeams)
       })
       .catch((error: unknown) =>
         message.error(error instanceof Error ? error.message : 'Não foi possível carregar a lista')
       )
   }, [open, message])
+
+  useEffect(() => {
+    setEntries(null)
+    if (draft.teamId == null) return
+    let alive = true
+    window.api
+      .teamIntakePreview(draft.teamId)
+      .then((next) => alive && setEntries(next))
+      .catch((error) => console.error('Falha ao carregar a entrada do time:', error))
+    return () => {
+      alive = false
+    }
+  }, [draft.teamId])
 
   const set = (patch: Partial<NewTaskDraft>): void => setDraft((prev) => ({ ...prev, ...patch }))
   const problem = draftProblem(draft)
@@ -114,13 +146,14 @@ export function NewTaskModal(): React.JSX.Element {
     setSaving(true)
     try {
       const task = await window.api.createTask(input)
+      if (team) markTeamConfirmed(team.id)
       if (another) {
         message.success(`Tarefa criada: ${task.name}`)
         setDraft(draftForAnother(draft))
         setShown([])
         nameRef.current?.focus()
       } else {
-        message.success('Tarefa criada')
+        message.success(team ? `Tarefa criada e entregue ao time ${team.name}` : 'Tarefa criada')
         setOpen(false)
         navigate(`/task/${task.id}`)
       }
@@ -139,8 +172,12 @@ export function NewTaskModal(): React.JSX.Element {
           Criar outra em seguida
         </Checkbox>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          <Inbox size={14} strokeWidth={1.75} aria-hidden style={{ verticalAlign: -2 }} />{' '}
-          {INBOX_HINT}
+          {team ? (
+            <UsersRound size={14} strokeWidth={1.75} aria-hidden style={{ verticalAlign: -2 }} />
+          ) : (
+            <Inbox size={14} strokeWidth={1.75} aria-hidden style={{ verticalAlign: -2 }} />
+          )}{' '}
+          {team ? TEAM_HINT : INBOX_HINT}
         </Typography.Text>
       </Flex>
       <Flex align="center" gap={8}>
@@ -212,6 +249,7 @@ export function NewTaskModal(): React.JSX.Element {
             projects={projects}
             onChange={(projectId) => set({ projectId })}
           />
+          <TeamPill value={draft.teamId} teams={teams} onChange={(teamId) => set({ teamId })} />
           <ContextsPill
             selected={contexts.filter((c) => draft.contextIds.includes(c.id))}
             contexts={contexts}
@@ -322,6 +360,7 @@ export function NewTaskModal(): React.JSX.Element {
             onAdd={(key) => setShown([...shown, key])}
           />
         </Flex>
+        {team && <NewTaskTeamPreview entries={entries} />}
       </div>
     </Modal>
   )

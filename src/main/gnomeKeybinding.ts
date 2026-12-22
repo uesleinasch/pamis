@@ -2,7 +2,7 @@ export const MEDIA_KEYS_SCHEMA = 'org.gnome.settings-daemon.plugins.media-keys'
 export const CUSTOM_SCHEMA = 'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding'
 export const CRAFYTASK_PATH =
   '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/crafytask-capture/'
-export const KEYBINDING_NAME = 'CrafyTask: captura rápida'
+export const KEYBINDING_NAME = 'Pamis: captura rápida'
 
 export interface GnomeKeybindingSlot {
   path: string
@@ -12,7 +12,7 @@ export interface GnomeKeybindingSlot {
 export const CAPTURE_SLOT: GnomeKeybindingSlot = { path: CRAFYTASK_PATH, name: KEYBINDING_NAME }
 export const DICTATION_SLOT: GnomeKeybindingSlot = {
   path: '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/crafytask-dictation/',
-  name: 'CrafyTask: ditado'
+  name: 'Pamis: ditado'
 }
 
 export type GsettingsRun = (args: string[]) => Promise<string>
@@ -88,6 +88,18 @@ export async function writeGnomeKeybinding(
   const paths = parseStrv(await run(['get', MEDIA_KEYS_SCHEMA, 'custom-keybindings']))
   if (!paths.includes(slot.path)) {
     await run(['set', MEDIA_KEYS_SCHEMA, 'custom-keybindings', formatStrv([...paths, slot.path])])
+  }
+}
+
+export async function renameGnomeKeybindings(
+  run: GsettingsRun,
+  slots: GnomeKeybindingSlot[] = [CAPTURE_SLOT, DICTATION_SLOT]
+): Promise<void> {
+  const paths = parseStrv(await run(['get', MEDIA_KEYS_SCHEMA, 'custom-keybindings']))
+  for (const slot of slots) {
+    if (paths.includes(slot.path)) {
+      await run(['set', `${CUSTOM_SCHEMA}:${slot.path}`, 'name', gvariantString(slot.name)])
+    }
   }
 }
 

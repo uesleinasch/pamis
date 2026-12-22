@@ -163,7 +163,7 @@ export function HandySection({
       {status.error && !status.installing && <Alert type="error" showIcon title={status.error} />}
       <SettingsCard title="Handy">
         {versionRow}
-        <SettingRow title="Ditado por voz" description="Liga o Handy junto com o CrafyTask.">
+        <SettingRow title="Ditado por voz" description="Liga o Handy junto com a Pamis.">
           <Tooltip title={status.installed ? undefined : 'Instale o Handy primeiro.'}>
             <Switch
               checked={status.enabled && status.installed}

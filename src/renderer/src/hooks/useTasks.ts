@@ -6,6 +6,8 @@ interface UseTasksReturn {
   total: number
   loading: boolean
   error: string | null
+  hasMore: boolean
+  loadMore: () => void
   refreshTasks: () => Promise<void>
   createTask: (data: CreateTaskInput) => Promise<Task>
   deleteTask: (id: number) => Promise<void>
@@ -13,8 +15,9 @@ interface UseTasksReturn {
 }
 
 const SEARCH_DEBOUNCE_MS = 250
+export const TASK_PAGE_SIZE = 30
 
-export function useTasks(filters: TaskListFilters = {}): UseTasksReturn {
+export function useTasks(filters: TaskListFilters = {}, paged = true): UseTasksReturn {
   const [tasks, setTasks] = useState<Task[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -24,36 +27,51 @@ export function useTasks(filters: TaskListFilters = {}): UseTasksReturn {
   const filtersKey = JSON.stringify(filters)
   const filtersRef = useRef(filters)
   filtersRef.current = filters
+  const limitRef = useRef<number | undefined>(TASK_PAGE_SIZE)
+  const requestRef = useRef(0)
 
   const fetchTasks = useCallback(async (): Promise<void> => {
-    setLoading(true)
+    const request = ++requestRef.current
+    const current = filtersRef.current
     try {
-      const current = filtersRef.current
       const [result, count] = await Promise.all([
-        window.api.listTasks(current),
+        window.api.listTasks({ ...current, limit: limitRef.current, offset: undefined }),
         window.api.countTasks({ ...current, limit: undefined, offset: undefined })
       ])
+      if (request !== requestRef.current) return
       setTasks(result)
       setTotal(count)
       setError(null)
     } catch (err) {
+      if (request !== requestRef.current) return
       console.error('Falha ao carregar tarefas:', err)
       setError(err instanceof Error ? err.message : 'Falha ao carregar tarefas')
     } finally {
-      setLoading(false)
+      if (request === requestRef.current) setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    const hasSearch = Boolean(filtersRef.current.search?.trim())
-    if (!hasSearch) {
-      fetchTasks()
+    const load = (): void => {
+      limitRef.current = paged ? TASK_PAGE_SIZE : undefined
+      setLoading(true)
+      void fetchTasks()
+    }
+    if (!filtersRef.current.search?.trim()) {
+      load()
       return
     }
 
-    const timeout = setTimeout(fetchTasks, SEARCH_DEBOUNCE_MS)
+    const timeout = setTimeout(load, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timeout)
-  }, [filtersKey, fetchTasks])
+  }, [filtersKey, paged, fetchTasks])
+
+  const hasMore = tasks.length < total
+  const loadMore = useCallback((): void => {
+    if (loading || limitRef.current === undefined || limitRef.current > tasks.length) return
+    limitRef.current += TASK_PAGE_SIZE
+    void fetchTasks()
+  }, [loading, tasks.length, fetchTasks])
 
   const createTask = useCallback(
     async (data: CreateTaskInput): Promise<Task> => {
@@ -85,6 +103,8 @@ export function useTasks(filters: TaskListFilters = {}): UseTasksReturn {
     total,
     loading,
     error,
+    hasMore,
+    loadMore,
     refreshTasks: fetchTasks,
     createTask,
     deleteTask,

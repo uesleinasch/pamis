@@ -53,6 +53,7 @@ No componente, a cor vem de `theme.useToken()`; quando depende do tema e não é
 | `CATEGORY_COLORS` | urgente, prioridade e time leak (`normal` não tem cor), lidos pelo `CategoryChip` |
 | `PROJECT_STATUS_COLORS` | status de projeto, reaproveitando os de tarefa |
 | `TIME_LEAK_SCALE`, `timeLeakLevel`, `timeLeakBackground` | os três fundos de time leak e o cálculo do nível pelos limites das preferências |
+| `DIFF_TINT`, `diffLineBg` | fundo das linhas adicionada e removida do diff da aba Git: `color-mix` de `success` ou `error` a 10% sobre `surface` (exceção do guia §14); o contraste de texto, número e sinal sobre ele está em `contrast.test.ts` |
 | `ENERGY_BARS`, `ENERGY_LABELS` | barras cheias e rótulo de cada nível de energia (o `EnergyMeter` usa a cor primária) |
 | `CHART_COLORS` | gráficos: cor única, apagada, escala sequencial (heatmaps) e categórica |
 | `HORIZON_COLORS` | escala única H0–H5 dos horizontes |
@@ -95,7 +96,7 @@ Empacotadas (o app é offline e a CSP não busca fonte remota) e importadas no t
 | --- | --- | --- |
 | Geist | `@fontsource-variable/geist` | interface (`fontFamily` do antd, `--font-sans` do Tailwind) |
 | Geist Mono | `@fontsource-variable/geist-mono` | números, tempo, ids e teclas (`fontFamilyCode`, `--font-mono`) |
-| Denk One | `@fontsource/denk-one` | só a logo "CrafyTask" na sidebar (`font-brand`) |
+| Denk One | `@fontsource/denk-one` | só a logo "Pamis" (`font-brand`, `PamisLogo`): sidebar, aviso de migração e Sobre |
 
 Tamanhos e pesos: guia §4.
 

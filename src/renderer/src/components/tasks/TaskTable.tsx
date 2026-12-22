@@ -29,6 +29,7 @@ import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { useTimeLeakThresholds } from '@renderer/lib/workflowPrefs'
 import { ContextsCell } from './ContextsCell'
 import { JiraKey } from './JiraKey'
+import { ListTeamChip } from '@renderer/components/teams/TaskTeamChip'
 import { WaitingForIcon } from './WaitingFor'
 import { GroupHeader } from './GroupHeader'
 import { ProjectLabel } from './ProjectLabel'
@@ -113,7 +114,10 @@ function MenuRow(
   )
 }
 
-const TABLE_COMPONENTS: TableProps<TableRow>['components'] = { body: { row: MenuRow } }
+const TABLE_COMPONENTS: TableProps<TableRow>['components'] = {
+  body: { row: MenuRow },
+  ExpandIcon: () => null
+}
 
 function rowKeyOf(prefix: 't' | 's', id: number, groupKey?: string): string {
   return groupKey ? `${prefix}:${id}@${groupKey}` : `${prefix}:${id}`
@@ -275,7 +279,7 @@ export function TaskTable({
     const parentBlocked = isSub && row.parent.is_blocked && !done
 
     return (
-      <Flex align="center" gap={6} style={{ minWidth: 0 }}>
+      <Flex align="center" gap={6} style={{ minWidth: 0, paddingInlineStart: isSub ? 28 : 0 }}>
         {subtaskCount > 0 && !isSub ? (
           <Tooltip
             title={`${subtaskCount} subtarefas, ${task.completed_subtask_count ?? 0} concluídas`}
@@ -345,6 +349,7 @@ export function TaskTable({
         )}
         <WaitingForIcon text={task.waiting_for} />
         <JiraKey {...task} />
+        {!isSub && <ListTeamChip task={task} compact />}
         {otherContexts.length > 0 && (
           <Tooltip title={`Também em ${otherContexts.join(', ')}`}>
             <Copy
@@ -522,12 +527,7 @@ export function TaskTable({
         pagination={false}
         components={TABLE_COMPONENTS}
         onRow={onRow}
-        expandable={{
-          expandedRowKeys,
-          expandIcon: () => null,
-          indentSize: 28,
-          expandIconColumnIndex: 3
-        }}
+        expandable={{ expandedRowKeys, indentSize: 0 }}
         rowSelection={{
           selectedRowKeys,
           checkStrictly: true,
@@ -540,7 +540,9 @@ export function TaskTable({
           onSelect: (row, selected) => {
             if (row.kind !== 'group') onToggleTaskSelection(row.task.id, selected)
           },
-          onSelectAll: (selected) => onToggleSelectAll(selected)
+          onChange: (keys, _rows, info) => {
+            if (info.type === 'all') onToggleSelectAll(keys.length > 0)
+          }
         }}
       />
     </RowMenuContext.Provider>

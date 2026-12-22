@@ -2,7 +2,7 @@
 
 `src/renderer/src/pages/ProjectsPage.tsx` · `src/renderer/src/pages/ProjectDetailPage.tsx`
 
-No GTD, projeto é qualquer resultado que exige mais de uma ação. No CrafyTask ele agrupa tarefas,
+No GTD, projeto é qualquer resultado que exige mais de uma ação. Na Pamis ele agrupa tarefas,
 carrega um *outcome* (resultado desejado), uma cor que se propaga para todas as listagens e,
 opcionalmente, uma área de foco.
 
@@ -11,15 +11,17 @@ opcionalmente, uma área de foco.
 # Lista de projetos — `/projects`
 
 `ProjectsPage.tsx` · `components/projects/` (`ProjectCard.tsx`, `ProjectTable.tsx`,
-`ProjectCells.tsx`, `NewProjectModal.tsx`, `useProjectMenu.tsx` e `projectList.ts`, puro e testado).
+`ProjectCells.tsx`, `NewProjectModal.tsx`, `useProjectMenu.tsx`, `useCopyProjectId.ts` e
+`projectList.ts`, puro e testado).
 Dados: `project:list` (todos os status de uma vez) e `area:list`; relê em `tasks:refresh`.
 
 ## Abas e barra
 
 - **Abas de status** (`Tabs`; `Select` abaixo de `md`): Todos, Ativos (padrão), Someday, Concluídos e
   Arquivados, cada uma com o ícone e a cor do status e o contador em mono (`ProjectTabLabel`).
-- **Barra:** busca em nome, resultado desejado, descrição e área (começa com `?q=` da URL, que
-  Horizontes usa em "Ver projetos da área"); ordenar (prazo, sem prazo no fim;
+- **Barra:** busca em nome, resultado desejado, descrição e área, ou pelo número exato, `12` ou `#12`
+  (`searchedId`), sempre dentro da aba aberta (começa com `?q=` da URL, que Horizontes usa em "Ver
+  projetos da área"); ordenar (prazo, sem prazo no fim;
   progresso; mais recentes; nome; mais parados primeiro, pela `last_activity_at`); **Cards / Tabela** (`Segmented`, só a partir de `md`: abaixo
   disso é sempre Cards); agrupar por área de foco; **Novo projeto** (primário).
 - Visão, ordem e agrupamento ficam em `localStorage` (`ticktask:projectListViewMode`, o valor antigo
@@ -58,17 +60,17 @@ e **Mostrar todos**.
 ## Card
 
 Grade automática (mínimo 260px). `Card` pequeno e clicável; o nome é o link (é ele que o teclado
-alcança): ponto da cor, nome,
-status (só na aba Todos) e `⋯`; resultado desejado com `Target`; progresso `feitas/total` com barra
-curta; próxima ação (`CircleArrowRight` na cor de Próximas) ou o chip âmbar "Sem próxima ação";
-área (ou "Sem área") e prazo com `CalendarDays`. A cor do projeto é só o ponto, nunca fundo nem
-borda.
+alcança). Na primeira linha, ponto da cor, `#id` em mono 12px secundário, status (só na aba Todos) e
+`⋯`; na de baixo, o nome, com reticências e o nome inteiro no `title`. Depois, resultado desejado
+com `Target`; progresso `feitas/total` com barra curta; próxima ação (`CircleArrowRight` na cor de
+Próximas) ou o chip âmbar "Sem próxima ação"; área (ou "Sem área") e prazo com `CalendarDays`. A cor
+do projeto é só o ponto, nunca fundo nem borda.
 
 ## Tabela
 
-Uma linha por projeto: Projeto (ponto, nome como link e `Target` com o resultado no tooltip) ·
-Status (só em Todos) · Área (`lg+`, some ao agrupar) · Próxima ação · Progresso · Prazo (`md+`) ·
-Tempo (`xl+`, soma do tempo das tarefas) · `⋯`.
+Uma linha por projeto: ID (72px, `#id` em mono 12px secundário) · Projeto (ponto, nome como link e
+`Target` com o resultado no tooltip) · Status (só em Todos) · Área (`lg+`, some ao agrupar) · Próxima
+ação · Progresso · Prazo (`md+`) · Tempo (`xl+`, soma do tempo das tarefas) · `⋯`.
 
 Prazo em mono `DD/MM` com tooltip ("Faltam 3 dias", "Vence hoje", "Venceu há 2 dias"); num projeto
 ativo fica âmbar a 7 dias ou menos e vermelho quando venceu.
@@ -83,8 +85,8 @@ acima da grade, na Tabela uma linha de grupo.
 
 Botão direito no card ou na linha, e o `⋯`: **Abrir** · **Marcar como ▸** (os quatro status, com ✓
 no atual) · **Área de foco ▸** (as áreas e "Sem área") · **Meta ▸** (as metas agrupadas por H3, H4
-e H5, mais "Sem meta") · **Excluir…**, que pede confirmação e avisa
-que as tarefas não são apagadas: ficam sem projeto (`ON DELETE SET NULL`).
+e H5, mais "Sem meta") · **Copiar #id** (como no cabeçalho do detalhe) · **Excluir…**, que
+pede confirmação e avisa que as tarefas não são apagadas: ficam sem projeto (`ON DELETE SET NULL`).
 
 ## Vazio
 
@@ -103,7 +105,8 @@ propósito este projeto serve?") e Cor (as dez cores de `USER_COLORS`, como rád
 `project:list` usa `listProjectsQuery` (`src/main/projectQueries.ts`, testado): uma consulta com a
 área, a meta (`goal_id`, `goal_name`; `projects.goal_id` é `ON DELETE SET NULL`), `task_count`, `completed_task_count`, `open_task_count` (sem as arquivadas), `total_seconds`
 (soma do tempo das tarefas) e a próxima ação (`next_action` e `next_action_id`: a escolhida em
-`projects.next_task_id` se ainda estiver aberta, no projeto e fora do arquivo; senão, a tarefa em
+`projects.next_task_id` se ainda estiver aberta, no projeto e fora do arquivo; senão, a primeira da
+sequência que dá para fazer, pulando bloqueada, Aguardando e Someday; senão, a tarefa em
 Próximas mais recente fora do arquivo) — no lugar das três consultas por projeto de antes.
 `project:get` usa a mesma consulta.
 
@@ -120,10 +123,13 @@ em `components/tasks/TaskListView.tsx`, o mesmo miolo da lista de tarefas. Dados
 
 - **Voltar:** "← Projetos" e, com área, "/ {área}" como link para `/horizons`.
 - **Status:** `Select` pequeno com ícone e cor de cada status.
+- **Número:** `#id` em `Tag` mono ao lado do status, com a dica "Copiar número". Clique, Enter ou
+  Espaço copiam o número sem `#` e mostram "#12 copiado"; se falhar, "Não foi possível copiar o
+  número" (`useCopyProjectId`).
 - **Nome** (ponto da cor + `Input` sem borda, grava ao sair ou com Enter; vazio volta ao anterior)
   e **descrição** (`TextArea` sem borda, grava ao sair).
-- **`⋯`:** Copiar nome · Arquivar / Reativar · Excluir projeto… (confirma e avisa que as tarefas
-  ficam sem projeto; depois volta para `/projects`).
+- **`⋯`:** Copiar #id · Copiar nome · Arquivar / Reativar · Excluir projeto… (confirma e avisa
+  que as tarefas ficam sem projeto; depois volta para `/projects`).
 - **Terminal** (`SquareTerminal`, à esquerda do `⋯`): só com diretório de trabalho; tooltip "Terminal
   em {diretório}". Abre a sessão do projeto no painel do terminal, ou foca a que já existe; com ela em
   foco, esconde o painel. Ver [16-terminal.md](16-terminal.md).
@@ -164,13 +170,29 @@ contexto, **Marco ▸**. Visão e agrupamento
 do projeto têm chaves próprias em `localStorage` (`ticktask:projectTaskView`,
 `ticktask:projectTaskGroup`).
 
+**Sequência** (`ListOrdered`, quarta opção da visão, `ProjectSequence.tsx`): a ordem de execução das
+tarefas abertas do projeto, em `tasks.sequence`. Esconde abas de status, busca, filtros e
+agrupamento. Cada linha tem a alça, o número, `#id` e nome, status, "Bloqueada", `feitas/total` das
+subtarefas, **Subir**/**Descer** e **Tirar da sequência**; a da próxima ação ganha borda e fundo
+primários e o rótulo "Próxima ação". A ordem muda arrastando a alça, pelos botões ou pelo teclado na
+alça (espaço pega, setas movem, espaço solta; avisos do leitor de tela em português). Abaixo de
+`sm` a alça some e ficam os botões. O caret abre
+as subtarefas na ordem delas (`SequenceList`, o mesmo componente da aba Relações). O épico da próxima ação
+já vem aberto. **Fora da sequência** lista as outras tarefas abertas, com **Adicionar** (entra no fim)
+e **Adicionar todas no fim**. Finalizada sai da lista, guarda o lugar e volta a ele ao reabrir.
+Trocar de projeto tira da sequência. Grava por `project:setSequence`, com a ordem inteira; a tela já
+mostra a ordem nova e volta atrás se a gravação falhar.
+
 ## Resumo
 
 - **Próxima ação:** nome (abre a tarefa), status, contextos e **Iniciar** (timer; desabilitado se
   bloqueada), ou "Nenhuma tarefa marcada como próxima ação."; embaixo, o `Select` "Escolher outra
   tarefa como próxima…" com as tarefas abertas. A escolha grava `projects.next_task_id`; vale
-  enquanto a tarefa está aberta, no projeto e fora do arquivo, senão volta a regra antiga (a tarefa
-  em Próximas mais recente).
+  enquanto a tarefa está aberta, no projeto e fora do arquivo, senão vale a sequência e, sem ela, a
+  tarefa em Próximas mais recente. Em épico, mostra "Passo n/total" com a primeira subtarefa que dá
+  para fazer, e **Iniciar** liga o timer dela. "Depois" lista as duas seguintes da sequência. Escolhida
+  à mão com outra na vez: "Escolhida fora da sequência." e **Seguir a sequência** (limpa
+  `next_task_id`).
 - **Marcos** (`ProjectMilestones.tsx`, logo abaixo da Próxima ação; entre `md` e `lg`, numa linha
   inteira abaixo dos três cards): `Timeline` dos marcos (`milestone:list`, ordem início →
   desenvolvimento por data → fim) com nome (abre o `Modal`), `Tag` do tipo, data com "faltam Nd"

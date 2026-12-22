@@ -1,5 +1,5 @@
 import { Client } from '@notionhq/client'
-import { app } from 'electron'
+import { app, safeStorage } from 'electron'
 import path from 'path'
 import fs from 'fs'
 import type { NotesOwner, Task, Tag } from '@shared/types'
@@ -7,6 +7,7 @@ import { drawingPreviewPath } from './drawingAssets'
 import {
   collectImageAssetIds,
   notesToNotionBlocks,
+  plainTextToRichText,
   type ImageResolver,
   type NotionBlock
 } from './notionBlocks'
@@ -14,6 +15,12 @@ import { getNoteAsset, setNoteAssetUpload } from './database'
 import { uploadImageToNotion } from './notionFileUpload'
 import { getAssetFilePath } from './notesAssets'
 import { bodyBlockIdsToDelete } from './notionNotebookPlan'
+import { isNotionResourceGone } from './notionErrors'
+import { e2eBaseUrl } from './e2eOverride'
+import { createKeyedSerial } from './debouncedSerialQueue'
+import { publishFeed } from './mcp/effects'
+import { readJsonConfig, writeJsonAtomic } from './jsonConfigFile'
+import { openSecret, sealSecret, type Cipher } from './secretSeal'
 
 // Caminho do arquivo de configuração
 function configPath(): string {
@@ -68,26 +75,70 @@ let currentConfig: NotionConfig | null = null
 
 // ===================== CONFIGURAÇÃO =====================
 
+interface StoredNotionConfig extends NotionConfig {
+  keyEncrypted?: boolean
+}
+
+let unreadableKey: string | null = null
+
+const cipher = (): Cipher | null => (safeStorage?.isEncryptionAvailable() ? safeStorage : null)
+
+function writeStored(config: NotionConfig): void {
+  const sealed =
+    !config.apiKey && unreadableKey
+      ? { value: unreadableKey, encrypted: true }
+      : sealSecret(cipher(), config.apiKey)
+  writeJsonAtomic(configPath(), { ...config, apiKey: sealed.value, keyEncrypted: sealed.encrypted })
+}
+
 export function loadNotionConfig(): NotionConfig | null {
   try {
-    if (fs.existsSync(configPath())) {
-      const data = fs.readFileSync(configPath(), 'utf-8')
-      currentConfig = JSON.parse(data)
-      return currentConfig
+    if (!fs.existsSync(configPath())) return null
+    const { keyEncrypted, ...stored } = readJsonConfig<StoredNotionConfig>(configPath())
+    if (Object.keys(stored).length === 0) return null
+    const apiKey = openSecret(cipher(), { value: stored.apiKey ?? '', encrypted: !!keyEncrypted })
+    currentConfig = { ...stored, apiKey: apiKey ?? '' }
+    notionClient = null
+    if (apiKey === null) {
+      warnUnreadableKey(stored.apiKey)
+    } else if (!keyEncrypted && apiKey && cipher()) {
+      writeStored(currentConfig)
     }
+    return currentConfig
   } catch (error) {
     console.error('Erro ao carregar configuração do Notion:', error)
   }
   return null
 }
 
+function warnUnreadableKey(sealed: string): void {
+  if (unreadableKey === sealed) return
+  unreadableKey = sealed
+  try {
+    publishFeed({
+      origin: 'integracao',
+      sub_origin: 'Notion',
+      tone: 'aviso',
+      title: 'A chave do Notion não abre nesta máquina',
+      body: 'Ela é cifrada pelo chaveiro do sistema e veio de outra máquina (por um backup) ou o chaveiro mudou. Informe a chave de novo em Configurações → Notion; o banco "GTD APP" e as páginas continuam os mesmos.',
+      route: '/settings?section=notion'
+    })
+  } catch (error) {
+    console.error('[notion] falha ao avisar da chave ilegível:', error)
+  }
+}
+
 export function saveNotionConfig(config: NotionConfig): void {
   try {
-    fs.writeFileSync(configPath(), JSON.stringify(config, null, 2))
+    writeStored(config)
+    if (config.apiKey) unreadableKey = null
     currentConfig = config
     // Reinicializar cliente com nova configuração
     if (config.apiKey) {
-      notionClient = new Client({ auth: config.apiKey })
+      notionClient = new Client({
+        auth: config.apiKey,
+        baseUrl: e2eBaseUrl('PAMIS_E2E_NOTION_URL')
+      })
     }
   } catch (error) {
     console.error('Erro ao salvar configuração do Notion:', error)
@@ -108,6 +159,7 @@ export function clearNotionConfig(): void {
       fs.unlinkSync(configPath())
     }
     currentConfig = null
+    unreadableKey = null
     notionClient = null
   } catch (error) {
     console.error('Erro ao limpar configuração do Notion:', error)
@@ -126,7 +178,10 @@ function getClient(): Client {
     if (!config || !config.apiKey) {
       throw new Error('Notion não está configurado. Configure a API Key nas configurações.')
     }
-    notionClient = new Client({ auth: config.apiKey })
+    notionClient = new Client({
+      auth: config.apiKey,
+      baseUrl: e2eBaseUrl('PAMIS_E2E_NOTION_URL')
+    })
   }
   return notionClient
 }
@@ -136,40 +191,34 @@ function getClient(): Client {
 // Buscar um database existente chamado "GTD APP" que a integração tenha acesso
 // e que tenha as propriedades necessárias
 async function findExistingDatabase(client: Client): Promise<string | null> {
-  try {
-    // Usar search sem filtro de tipo e verificar manualmente
-    const response = await client.search({
-      query: 'GTD APP'
-    })
+  const response = await client.search({
+    query: 'GTD APP'
+  })
 
-    for (const result of response.results) {
-      // Verificar se é um database pelo objeto ou propriedades
-      if ('object' in result) {
-        const obj = result as {
-          object: string
-          id: string
-          title?: Array<{ plain_text?: string }>
-          properties?: Record<string, unknown>
-        }
-        if (obj.object === 'database' && obj.title) {
-          const title = obj.title.map((t) => t.plain_text || '').join('')
-          if (title === 'GTD APP') {
-            // Verificar se tem as propriedades necessárias
-            if (obj.properties && 'Nome' in obj.properties && 'ID Local' in obj.properties) {
-              console.log('Database GTD APP válido encontrado:', obj.id)
-              return obj.id
-            } else {
-              console.log('Database GTD APP encontrado mas sem propriedades corretas, ignorando...')
-            }
+  for (const result of response.results) {
+    // Verificar se é um database pelo objeto ou propriedades
+    if ('object' in result) {
+      const obj = result as {
+        object: string
+        id: string
+        title?: Array<{ plain_text?: string }>
+        properties?: Record<string, unknown>
+      }
+      if (obj.object === 'database' && obj.title) {
+        const title = obj.title.map((t) => t.plain_text || '').join('')
+        if (title === 'GTD APP') {
+          // Verificar se tem as propriedades necessárias
+          if (obj.properties && 'Nome' in obj.properties && 'ID Local' in obj.properties) {
+            console.log('Database GTD APP válido encontrado:', obj.id)
+            return obj.id
+          } else {
+            console.log('Database GTD APP encontrado mas sem propriedades corretas, ignorando...')
           }
         }
       }
     }
-    return null
-  } catch (error) {
-    console.log('Erro ao buscar database existente:', error)
-    return null
   }
+  return null
 }
 
 // Encontrar uma página que podemos usar como parent para criar o database
@@ -218,13 +267,13 @@ export async function isPageAccessible(client: Client, pageId: string): Promise<
   }
 }
 
-// Verificar se um database específico está acessível
 async function isDatabaseAccessible(client: Client, databaseId: string): Promise<boolean> {
   try {
     await client.databases.retrieve({ database_id: databaseId })
     return true
-  } catch {
-    return false
+  } catch (error) {
+    if (isNotionResourceGone(error)) return false
+    throw error
   }
 }
 
@@ -261,8 +310,7 @@ export async function createGTDDatabase(): Promise<string> {
         // Limpar pageId inválido da config
         const configWithoutPage: NotionConfig = {
           ...config,
-          pageId: undefined,
-          databaseId: undefined
+          pageId: undefined
         }
         saveNotionConfig(configWithoutPage)
       }
@@ -390,15 +438,6 @@ export async function createGTDDatabase(): Promise<string> {
     console.log('Banco de dados GTD APP criado com sucesso:', response.id)
     return response.id
   } catch (error) {
-    // Se o erro for "object_not_found", limpar a configuração para forçar nova busca
-    if (error instanceof Error && error.message.includes('object_not_found')) {
-      console.error('Página ou database não encontrado, limpando configuração...')
-      const cleanConfig: NotionConfig = {
-        apiKey: config.apiKey,
-        autoSync: config.autoSync
-      }
-      saveNotionConfig(cleanConfig)
-    }
     console.error('Erro ao criar banco de dados:', error)
     throw error
   }
@@ -415,14 +454,15 @@ export async function findOrCreateDatabase(): Promise<string> {
       return config.databaseId
     }
 
-    // Database não está mais acessível, limpar e recriar
-    console.log('Database salvo não está acessível, recriando...')
-    const cleanConfig: NotionConfig = {
-      apiKey: config.apiKey,
-      autoSync: config.autoSync,
-      pageId: config.pageId // Manter pageId para tentar usar
-    }
-    saveNotionConfig(cleanConfig)
+    publishFeed({
+      origin: 'integracao',
+      sub_origin: 'Notion',
+      tone: 'aviso',
+      title: 'O banco "GTD APP" do Notion não está mais acessível',
+      body: 'Ele foi apagado ou a integração perdeu o acesso. A Pamis vai usar outro banco "GTD APP" a que tenha acesso ou criar um novo; até conseguir, o banco salvo fica na configuração e cada sincronização que falhar aparece aqui.',
+      route: '/settings?section=notion',
+      dedupe_key: `notion:db-gone:${config.databaseId}`
+    })
   }
 
   // Criar novo banco de dados
@@ -477,150 +517,116 @@ async function ensureNotionSchema(client: Client, databaseId: string): Promise<v
   }
 }
 
-export async function syncTaskToNotion(task: Task): Promise<string> {
+const notionTaskQueue = createKeyedSerial<number>()
+
+export function syncTaskToNotion(task: Task): Promise<string> {
+  return notionTaskQueue(task.id, () => writeTaskPage(task))
+}
+
+async function writeTaskPage(task: Task): Promise<string> {
   const client = getClient()
-  const config = getNotionConfig()
+  const databaseId = await findOrCreateDatabase()
+  await ensureNotionSchema(client, databaseId)
 
-  try {
-    const databaseId = await findOrCreateDatabase()
-    await ensureNotionSchema(client, databaseId)
+  // Verificar se a tarefa já existe no Notion (pelo ID local)
+  const existingPage = await findTaskInNotion(task.id)
 
-    // Verificar se a tarefa já existe no Notion (pelo ID local)
-    const existingPage = await findTaskInNotion(task.id)
+  // Relação com a tarefa pai (subtarefas). Requer a pai já sincronizada.
+  let parentRelation: Array<{ id: string }> = []
+  if (task.parent_task_id) {
+    const parentPageId = await findTaskInNotion(task.parent_task_id)
+    if (parentPageId) {
+      parentRelation = [{ id: parentPageId }]
+    }
+  }
 
-    // Relação com a tarefa pai (subtarefas). Requer a pai já sincronizada.
-    let parentRelation: Array<{ id: string }> = []
-    if (task.parent_task_id) {
-      const parentPageId = await findTaskInNotion(task.parent_task_id)
-      if (parentPageId) {
-        parentRelation = [{ id: parentPageId }]
+  const properties = {
+    Nome: {
+      title: plainTextToRichText(task.name)
+    },
+    Descrição: {
+      rich_text: plainTextToRichText(task.description)
+    },
+    Status: {
+      select: {
+        name: STATUS_MAP[task.status] || 'Inbox'
       }
-    }
-
-    const properties = {
-      Nome: {
-        title: [
-          {
-            type: 'text',
-            text: {
-              content: task.name
-            }
-          }
-        ]
-      },
-      Descrição: {
-        rich_text: task.description
-          ? [
-              {
-                type: 'text',
-                text: {
-                  content: task.description
-                }
-              }
-            ]
-          : []
-      },
-      Status: {
-        select: {
-          name: STATUS_MAP[task.status] || 'Inbox'
-        }
-      },
-      Categoria: {
-        select: {
-          name: CATEGORY_MAP[task.category] || 'Normal'
-        }
-      },
-      'Fonte/Tags': {
-        multi_select:
-          task.tags?.map((tag) => ({
-            name: tag.name,
-            color: getNotionColorForTag(tag)
-          })) || []
-      },
-      Contextos: {
-        multi_select:
-          task.contexts?.map((ctx) => ({
-            name: ctx.name,
-            color: getNotionColorForName(ctx.name)
-          })) || []
-      },
-      Projeto: task.project_name ? { select: { name: task.project_name } } : { select: null },
-      'Tarefa Pai': {
-        relation: parentRelation
-      },
-      'Link Externo': {
-        url: task.external_url || null
-      },
-      'Jira Key': {
-        rich_text: task.jira_key ? [{ text: { content: task.jira_key } }] : []
-      },
-      'Tempo Total (min)': {
-        number: formatSecondsToMinutes(task.total_seconds)
-      },
-      'Limite (min)': {
-        number: task.time_limit_seconds ? formatSecondsToMinutes(task.time_limit_seconds) : null
-      },
-      'Em Execução': {
-        checkbox: task.is_running
-      },
-      Arquivada: {
-        checkbox: task.is_archived
-      },
-      'Criado em': {
-        date: {
-          start: task.created_at
-        }
-      },
-      'Atualizado em': {
-        date: {
-          start: task.updated_at
-        }
-      },
-      'ID Local': {
-        number: task.id
+    },
+    Categoria: {
+      select: {
+        name: CATEGORY_MAP[task.category] || 'Normal'
       }
-    }
-
-    if (existingPage) {
-      // Atualizar página existente
-      const response = await client.pages.update({
-        page_id: existingPage,
-        properties: properties as Parameters<typeof client.pages.update>[0]['properties']
-      })
-      console.log('Tarefa atualizada no Notion:', task.name)
-      return response.id
-    } else {
-      // Criar nova página
-      const response = await client.pages.create({
-        parent: {
-          type: 'database_id',
-          database_id: databaseId
-        },
-        properties: properties as Parameters<typeof client.pages.create>[0]['properties']
-      })
-      console.log('Tarefa criada no Notion:', task.name)
-      return response.id
-    }
-  } catch (error) {
-    // Se o erro for de validação (propriedades não existem), limpar a config do database
-    if (
-      error instanceof Error &&
-      (error.message.includes('is not a property that exists') ||
-        error.message.includes('validation_error'))
-    ) {
-      console.error(
-        'Erro de validação - o database não tem as propriedades corretas. Limpando configuração...'
-      )
-      if (config) {
-        saveNotionConfig({
-          apiKey: config.apiKey,
-          autoSync: config.autoSync,
-          pageId: config.pageId
-          // databaseId removido para forçar recriação
-        })
+    },
+    'Fonte/Tags': {
+      multi_select:
+        task.tags?.map((tag) => ({
+          name: tag.name,
+          color: getNotionColorForTag(tag)
+        })) || []
+    },
+    Contextos: {
+      multi_select:
+        task.contexts?.map((ctx) => ({
+          name: ctx.name,
+          color: getNotionColorForName(ctx.name)
+        })) || []
+    },
+    Projeto: task.project_name ? { select: { name: task.project_name } } : { select: null },
+    'Tarefa Pai': {
+      relation: parentRelation
+    },
+    'Link Externo': {
+      url: task.external_url || null
+    },
+    'Jira Key': {
+      rich_text: task.jira_key ? [{ text: { content: task.jira_key } }] : []
+    },
+    'Tempo Total (min)': {
+      number: formatSecondsToMinutes(task.total_seconds)
+    },
+    'Limite (min)': {
+      number: task.time_limit_seconds ? formatSecondsToMinutes(task.time_limit_seconds) : null
+    },
+    'Em Execução': {
+      checkbox: task.is_running
+    },
+    Arquivada: {
+      checkbox: task.is_archived
+    },
+    'Criado em': {
+      date: {
+        start: task.created_at
       }
+    },
+    'Atualizado em': {
+      date: {
+        start: task.updated_at
+      }
+    },
+    'ID Local': {
+      number: task.id
     }
-    throw error
+  }
+
+  if (existingPage) {
+    // Atualizar página existente
+    const response = await client.pages.update({
+      page_id: existingPage,
+      properties: properties as Parameters<typeof client.pages.update>[0]['properties']
+    })
+    console.log('Tarefa atualizada no Notion:', task.name)
+    return response.id
+  } else {
+    // Criar nova página
+    const response = await client.pages.create({
+      parent: {
+        type: 'database_id',
+        database_id: databaseId
+      },
+      properties: properties as Parameters<typeof client.pages.create>[0]['properties']
+    })
+    console.log('Tarefa criada no Notion:', task.name)
+    return response.id
   }
 }
 
@@ -677,8 +683,9 @@ async function resolveNoteImages(client: Client, notes: string | null): Promise<
 
 /**
  * Reescreve o corpo de uma página do Notion com as notas ricas (Tiptap ou o legado Editor.js) e,
- * ao final, o PNG do desenho. O Notion não tem "replace all children": listamos, apagamos e
- * recriamos — menos as subpáginas, que também são blocos.
+ * ao final, o PNG do desenho. O Notion não tem "replace all children": escrevemos o corpo novo e só
+ * então apagamos o antigo (menos as subpáginas, que também são blocos); falha no meio desfaz o que
+ * foi escrito e deixa a página como estava.
  */
 export async function replacePageBody(
   client: Client,
@@ -701,14 +708,6 @@ export async function replacePageBody(
     cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined
   } while (cursor)
 
-  for (const blockId of bodyBlockIdsToDelete(existing)) {
-    try {
-      await client.blocks.delete({ block_id: blockId })
-    } catch (error) {
-      console.error('Erro ao deletar bloco do Notion:', error)
-    }
-  }
-
   const blocks = notesToNotionBlocks(notes, await resolveNoteImages(client, notes))
 
   // O desenho é reenviado a cada sync: o PNG é regravado a cada save e não há asset id para
@@ -716,31 +715,45 @@ export async function replacePageBody(
   const drawingBlock = await buildDrawingBlock(client, owner, drawing)
   if (drawingBlock) blocks.push(drawingBlock)
 
-  for (let i = 0; i < blocks.length; i += 100) {
-    await client.blocks.children.append({
-      block_id: notionPageId,
-      children: blocks.slice(i, i + 100) as Parameters<
-        typeof client.blocks.children.append
-      >[0]['children']
-    })
+  const appended: string[] = []
+  try {
+    for (let i = 0; i < blocks.length; i += 100) {
+      const res = await client.blocks.children.append({
+        block_id: notionPageId,
+        children: blocks.slice(i, i + 100) as Parameters<
+          typeof client.blocks.children.append
+        >[0]['children']
+      })
+      appended.push(...res.results.map((block) => block.id))
+    }
+  } catch (error) {
+    await deleteBlocks(client, appended)
+    throw error
+  }
+  await deleteBlocks(client, bodyBlockIdsToDelete(existing))
+}
+
+async function deleteBlocks(client: Client, blockIds: string[]): Promise<void> {
+  for (const blockId of blockIds) {
+    try {
+      await client.blocks.delete({ block_id: blockId })
+    } catch (error) {
+      console.error('Erro ao deletar bloco do Notion:', error)
+    }
   }
 }
 
-export async function syncTaskNotesToNotion(task: Task): Promise<void> {
-  const client = getClient() // lança se Notion não configurado
-
-  // Garante que a página existe e está com as properties atualizadas.
-  await syncTaskToNotion(task)
-  const pageId = await findTaskInNotion(task.id)
-  if (!pageId) throw new Error('Não foi possível localizar a página da tarefa no Notion')
-
-  await replacePageBody(
-    client,
-    pageId,
-    { kind: 'task', id: task.id },
-    task.notes ?? null,
-    task.drawing ?? null
-  )
+export function syncTaskNotesToNotion(task: Task): Promise<void> {
+  return notionTaskQueue(task.id, async () => {
+    const pageId = await writeTaskPage(task)
+    await replacePageBody(
+      getClient(),
+      pageId,
+      { kind: 'task', id: task.id },
+      task.notes ?? null,
+      task.drawing ?? null
+    )
+  })
 }
 
 export async function findTaskInNotion(localId: number): Promise<string | null> {
@@ -751,33 +764,18 @@ export async function findTaskInNotion(localId: number): Promise<string | null> 
     return null
   }
 
-  try {
-    // Verificar se o database existe e está acessível
-    const isAccessible = await isDatabaseAccessible(client, config.databaseId)
-    if (!isAccessible) {
-      console.log('Database não está acessível para buscar tarefa')
-      return null
-    }
+  if (!(await isDatabaseAccessible(client, config.databaseId))) return null
 
-    // Usar o método nativo do SDK para query do database
-    const response = await client.databases.query({
-      database_id: config.databaseId,
-      filter: {
-        property: 'ID Local',
-        number: {
-          equals: localId
-        }
+  const response = await client.databases.query({
+    database_id: config.databaseId,
+    filter: {
+      property: 'ID Local',
+      number: {
+        equals: localId
       }
-    })
-
-    if (response.results.length > 0) {
-      return response.results[0].id
     }
-  } catch (error) {
-    console.error('Erro ao buscar tarefa no Notion:', error)
-  }
-
-  return null
+  })
+  return response.results[0]?.id ?? null
 }
 
 export async function syncAllTasks(tasks: Task[]): Promise<{ success: number; failed: number }> {
@@ -806,25 +804,13 @@ export async function syncAllTasks(tasks: Task[]): Promise<{ success: number; fa
   return { success, failed }
 }
 
-export async function deleteTaskFromNotion(localId: number): Promise<boolean> {
-  const client = getClient()
-  const pageId = await findTaskInNotion(localId)
-
-  if (!pageId) {
-    return false
-  }
-
-  try {
-    await client.pages.update({
-      page_id: pageId,
-      archived: true
-    })
-    console.log('Tarefa arquivada no Notion:', localId)
+export function deleteTaskFromNotion(localId: number): Promise<boolean> {
+  return notionTaskQueue(localId, async () => {
+    const pageId = await findTaskInNotion(localId)
+    if (!pageId) return false
+    await getClient().pages.update({ page_id: pageId, archived: true })
     return true
-  } catch (error) {
-    console.error('Erro ao deletar tarefa do Notion:', error)
-    return false
-  }
+  })
 }
 
 // ===================== TESTE DE CONEXÃO =====================

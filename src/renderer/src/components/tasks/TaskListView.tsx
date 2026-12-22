@@ -11,6 +11,7 @@ import {
   Select,
   Spin,
   Tabs,
+  Tag as AntTag,
   Typography
 } from 'antd'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -22,7 +23,7 @@ import { STATUS_COLORS } from '@renderer/theme/semantic'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { useTasks } from '@renderer/hooks/useTasks'
 import { usePersistedState } from '@renderer/hooks/usePersistedState'
-import { useIncrementalList } from '@renderer/hooks/useIncrementalList'
+import { useLoadMoreSentinel } from '@renderer/hooks/useLoadMoreSentinel'
 import { applyGroupOrder, moveGroupKey } from '@renderer/lib/groupOrder'
 import {
   buildTaskGroups,
@@ -41,8 +42,13 @@ import { plural } from '@renderer/components/tasks/bulkActionText'
 import { StatusTabLabel } from '@renderer/components/tasks/StatusTabLabel'
 import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
 import { TaskFilters } from '@renderer/components/tasks/TaskFilters'
+import { SendToTeamModal } from '@renderer/components/tasks/SendToTeamModal'
+import { TeamLabel } from '@renderer/components/teams/TeamLabel'
+import { useTeams } from '@renderer/hooks/useTeams'
+import { subscribeLive } from '@renderer/hooks/useLiveLoad'
 import {
   EMPTY_TASK_FILTERS,
+  NO_TEAM_FILTER,
   listIntentFromSearch,
   type FilterStatus,
   activeFilterCount,
@@ -72,7 +78,7 @@ import {
   type TaskListFilters,
   type ProjectMilestone
 } from '@shared/types'
-import { Copy, LayoutGrid, Plus, Search, Columns3, Table2 } from 'lucide-react'
+import { Columns3, Copy, LayoutGrid, ListOrdered, Plus, Search, Table2, X } from 'lucide-react'
 
 const STATUS_TABS: FilterStatus[] = ['all', ...TASK_STATUSES]
 const SEARCH_DEBOUNCE_MS = 250
@@ -96,6 +102,7 @@ const GROUP_BY_OPTIONS: { value: GroupBy; label: string }[] = [
 interface TaskListViewProps {
   project?: { id: number; name: string }
   milestones?: ProjectMilestone[]
+  sequence?: React.ReactNode
   onChanged?: () => void
 }
 
@@ -118,6 +125,7 @@ const NO_MILESTONES: ProjectMilestone[] = []
 export function TaskListView({
   project,
   milestones = NO_MILESTONES,
+  sequence,
   onChanged
 }: TaskListViewProps): React.JSX.Element {
   const navigate = useNavigate()
@@ -147,6 +155,7 @@ export function TaskListView({
     category: categoryFilter,
     contextId: contextFilter,
     projectId: projectFilter,
+    teamId: teamFilter = null,
     energy: energyFilter,
     tagId: tagFilter,
     blockedOnly: blockedFilter,
@@ -160,6 +169,8 @@ export function TaskListView({
   const [availableTags, setAvailableTags] = useState<Tag[]>([])
   const [availableContexts, setAvailableContexts] = useState<Context[]>([])
   const [availableProjects, setAvailableProjects] = useState<Project[]>([])
+  const teams = useTeams(true) ?? []
+  const [sendIds, setSendIds] = useState<number[] | null>(null)
   const legacyPrefs = useMemo(() => legacyListPrefs(readStorage), [])
   const [listView, setListView] = usePersistedState<ListView>(
     inProject ? PROJECT_VIEW_KEY : LIST_VIEW_KEY,
@@ -177,6 +188,7 @@ export function TaskListView({
   const narrow = screens.md === false
   const view = effectiveListView(listView, statusFilter, narrow, inProject)
   const kanbanActive = view === 'kanban'
+  const sequenceActive = view === 'sequence'
   const groupingEnabled =
     !kanbanActive && listGroup !== 'none' && !(inProject && listGroup === 'project')
   const showGroups = kanbanActive || groupingEnabled
@@ -200,6 +212,7 @@ export function TaskListView({
       status: statusFilter,
       category: categoryFilter,
       projectId: projectId ?? (projectFilter === -1 ? 'none' : projectFilter),
+      teamId: teamFilter === NO_TEAM_FILTER ? 'none' : teamFilter,
       energy: energyFilter ?? undefined,
       tagId: tagFilter,
       contextId: contextFilter,
@@ -220,6 +233,7 @@ export function TaskListView({
       statusFilter,
       categoryFilter,
       projectFilter,
+      teamFilter,
       energyFilter,
       tagFilter,
       contextFilter,
@@ -229,24 +243,27 @@ export function TaskListView({
     ]
   )
 
-  const { tasks, loading, error, createTask, refreshTasks } = useTasks(filters)
+  const { tasks, total, loading, error, hasMore, loadMore, createTask, refreshTasks } = useTasks(
+    filters,
+    !kanbanActive
+  )
   const [statusCounts, setStatusCounts] = useState<TaskStatusCounts | null>(null)
 
   useEffect(() => {
     window.api.getTaskStatusCounts(filters).then(setStatusCounts).catch(console.error)
   }, [filters, tasks])
   const [totalTasks, setTotalTasks] = useState(0)
-  const {
-    visible: renderedTasks,
-    hasMore,
-    remaining,
-    sentinelRef
-  } = useIncrementalList(tasks, JSON.stringify(filters))
+  const sentinelRef = useLoadMoreSentinel(hasMore, loadMore)
+  const remaining = total - tasks.length
 
   useEffect(() => {
-    window.api.listTags().then(setAvailableTags).catch(console.error)
-    window.api.listContexts().then(setAvailableContexts).catch(console.error)
-    window.api.listProjects().then(setAvailableProjects).catch(console.error)
+    const loadOptions = (): void => {
+      window.api.listTags().then(setAvailableTags).catch(console.error)
+      window.api.listContexts().then(setAvailableContexts).catch(console.error)
+      window.api.listProjects().then(setAvailableProjects).catch(console.error)
+    }
+    loadOptions()
+    return window.api.onTasksRefresh(loadOptions)
   }, [])
 
   useEffect(() => {
@@ -266,6 +283,12 @@ export function TaskListView({
     })
     return unsubscribe
   }, [refreshTasks])
+
+  const hasTeamTasks = tasks.some((task) => task.team_badge)
+  useEffect(() => {
+    if (!hasTeamTasks) return
+    return subscribeLive({ runs: true }, () => void refreshTasks())
+  }, [hasTeamTasks, refreshTasks])
 
   const filteredTaskIds = useMemo(() => tasks.map((task) => task.id), [tasks])
 
@@ -300,7 +323,8 @@ export function TaskListView({
       contexts: availableContexts,
       milestones,
       selectedIds: selectedTaskIds,
-      taskById
+      taskById,
+      onSendToTeam: setSendIds
     }),
     [availableProjects, availableContexts, milestones, selectedTaskIds, taskById]
   )
@@ -439,6 +463,83 @@ export function TaskListView({
     })
   }, [])
 
+  const viewSwitch = (
+    <Segmented<ListView>
+      value={view}
+      onChange={setListView}
+      aria-label="Visão"
+      options={[
+        ...(narrow
+          ? []
+          : [
+              {
+                value: 'table' as const,
+                icon: <Table2 size={16} strokeWidth={1.75} />,
+                label: screens.lg ? 'Tabela' : undefined,
+                title: 'Tabela'
+              }
+            ]),
+        {
+          value: 'cards',
+          icon: <LayoutGrid size={16} strokeWidth={1.75} />,
+          label: screens.lg ? 'Cards' : undefined,
+          title: 'Cards'
+        },
+        ...(statusFilter === 'executando' || inProject
+          ? [
+              {
+                value: 'kanban' as const,
+                icon: <Columns3 size={16} strokeWidth={1.75} />,
+                label: screens.lg ? 'Kanban' : undefined,
+                title: 'Kanban'
+              }
+            ]
+          : []),
+        ...(sequence
+          ? [
+              {
+                value: 'sequence' as const,
+                icon: <ListOrdered size={16} strokeWidth={1.75} />,
+                label: screens.lg ? 'Sequência' : undefined,
+                title: 'Sequência'
+              }
+            ]
+          : [])
+      ]}
+    />
+  )
+  const addInput = project && (
+    <AntInput
+      value={newName}
+      onChange={(e) => setNewName(e.target.value)}
+      onPressEnter={() => void addToProject()}
+      placeholder={`Adicionar tarefa a ${project.name}…`}
+      aria-label="Adicionar tarefa ao projeto"
+      prefix={<Plus size={14} strokeWidth={1.75} aria-hidden />}
+      suffix={
+        <Typography.Text
+          type="secondary"
+          style={{ fontSize: 12, fontFamily: 'var(--ant-font-family-code)' }}
+        >
+          Enter
+        </Typography.Text>
+      }
+      style={{ marginTop: 12 }}
+    />
+  )
+
+  if (sequenceActive) {
+    return (
+      <>
+        <Flex justify="flex-end">{viewSwitch}</Flex>
+        {addInput}
+        <div style={{ paddingTop: 12 }}>
+          <RegionBoundary region="sequência do projeto">{sequence}</RegionBoundary>
+        </div>
+      </>
+    )
+  }
+
   return (
     <>
       {screens.md === false ? (
@@ -478,44 +579,13 @@ export function TaskListView({
           contexts={availableContexts}
           projects={availableProjects}
           tags={availableTags}
-          shown={tasks.length}
+          teams={teams}
+          shown={total}
           total={totalTasks}
           hideProject={inProject}
         />
         <div style={{ flex: 1 }} />
-        <Segmented<ListView>
-          value={view}
-          onChange={setListView}
-          aria-label="Visão"
-          options={[
-            ...(narrow
-              ? []
-              : [
-                  {
-                    value: 'table' as const,
-                    icon: <Table2 size={16} strokeWidth={1.75} />,
-                    label: screens.lg ? 'Tabela' : undefined,
-                    title: 'Tabela'
-                  }
-                ]),
-            {
-              value: 'cards',
-              icon: <LayoutGrid size={16} strokeWidth={1.75} />,
-              label: screens.lg ? 'Cards' : undefined,
-              title: 'Cards'
-            },
-            ...(statusFilter === 'executando' || inProject
-              ? [
-                  {
-                    value: 'kanban' as const,
-                    icon: <Columns3 size={16} strokeWidth={1.75} />,
-                    label: screens.lg ? 'Kanban' : undefined,
-                    title: 'Kanban'
-                  }
-                ]
-              : [])
-          ]}
-        />
+        {viewSwitch}
         {!(inProject && kanbanActive) && (
           <Select<ListGroup>
             value={
@@ -546,24 +616,34 @@ export function TaskListView({
           />
         )}
       </Flex>
-      {project && (
-        <AntInput
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          onPressEnter={() => void addToProject()}
-          placeholder={`Adicionar tarefa a ${project.name}…`}
-          aria-label="Adicionar tarefa ao projeto"
-          prefix={<Plus size={14} strokeWidth={1.75} aria-hidden />}
-          suffix={
-            <Typography.Text
-              type="secondary"
-              style={{ fontSize: 12, fontFamily: 'var(--ant-font-family-code)' }}
-            >
-              Enter
-            </Typography.Text>
-          }
-          style={{ marginTop: 12 }}
-        />
+      {addInput}
+
+      {teamFilter != null && (
+        <Flex align="center" gap={8} wrap="wrap" style={{ marginTop: 12, minWidth: 0 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            Filtrando por
+          </Typography.Text>
+          <AntTag
+            closable
+            variant="filled"
+            closeIcon={<X size={12} strokeWidth={1.75} aria-label="Tirar o filtro de time" />}
+            onClose={() => setFilterValue((current) => ({ ...current, teamId: null }))}
+            style={{ margin: 0, maxWidth: '100%', display: 'inline-flex', alignItems: 'center' }}
+          >
+            {teamFilter === NO_TEAM_FILTER ? (
+              'Sem time'
+            ) : (
+              <TeamLabel
+                team={
+                  teams.find((team) => team.id === teamFilter) ?? {
+                    name: `#${teamFilter}`,
+                    color: null
+                  }
+                }
+              />
+            )}
+          </AntTag>
+        </Flex>
       )}
 
       <TaskMenuChangedContext.Provider value={handleMenuChanged}>
@@ -687,7 +767,7 @@ export function TaskListView({
             ) : viewMode === 'cards' ? (
               <RegionBoundary region="cards de tarefas">
                 <TaskCardGrid
-                  tasks={renderedTasks}
+                  tasks={tasks}
                   onTaskClick={handleTaskClick}
                   selectedTaskIds={selectedTaskIdSet}
                   onToggleTaskSelection={toggleTaskSelection}
@@ -700,7 +780,7 @@ export function TaskListView({
             ) : (
               <RegionBoundary region="tabela de tarefas">
                 <TaskTable
-                  tasks={renderedTasks}
+                  tasks={tasks}
                   groups={groupingEnabled ? taskGroups : null}
                   groupBy={groupingEnabled ? activeGroupBy : null}
                   status={statusFilter}
@@ -719,7 +799,7 @@ export function TaskListView({
               </RegionBoundary>
             )}
 
-            {hasMore && !showGroups && (
+            {hasMore && (
               <div ref={sentinelRef} style={{ padding: '24px 0', textAlign: 'center' }}>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   Carregando mais {remaining} {remaining === 1 ? 'tarefa' : 'tarefas'}...
@@ -736,6 +816,18 @@ export function TaskListView({
                 setSelectedTaskIds((current) => [...new Set([...current, ...filteredTaskIds])])
               }
               onClear={() => setSelectedTaskIds([])}
+              onSendToTeam={() => setSendIds(selectedTaskIds)}
+            />
+            <SendToTeamModal
+              ids={sendIds}
+              taskById={taskById}
+              teams={teams}
+              onClose={() => setSendIds(null)}
+              onSent={() => {
+                setSendIds(null)
+                setSelectedTaskIds([])
+                handleMenuChanged()
+              }}
             />
           </div>
         </TaskMenuDataContext.Provider>

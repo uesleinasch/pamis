@@ -1,4 +1,4 @@
-import type { PMDoc, PMNode } from './markdownToProsemirror'
+import type { PMDoc, PMNode } from '@shared/markdownToProsemirror'
 
 export interface SectionHeading {
   text: string

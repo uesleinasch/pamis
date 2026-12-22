@@ -1,11 +1,11 @@
 ---
 name: design-crafytask
-description: Direção de design do CrafyTask. Use antes de mexer em qualquer tela, componente visual, cor, fonte, espaçamento, gráfico, tema escuro ou layout responsivo do renderer; ao executar uma subtarefa da refatoração visual para Ant Design (F0–F9); ao mudar a identidade visual; e quando pedirem para conferir se o protótipo foi implementado ("auditar design", "o que falta do protótipo", "design:audit").
+description: Direção de design da Pamis. Use antes de mexer em qualquer tela, componente visual, cor, fonte, espaçamento, gráfico, tema escuro ou layout responsivo do renderer; ao executar uma subtarefa da refatoração visual para Ant Design (F0–F9); ao mudar a identidade visual; e quando pedirem para conferir se o protótipo foi implementado ("auditar design", "o que falta do protótipo", "design:audit").
 ---
 
-# Direção de design do CrafyTask
+# Direção de design da Pamis
 
-Esta skill constrói e mantém a identidade visual do CrafyTask. Ela vale só para este repositório.
+Esta skill constrói e mantém a identidade visual da Pamis. Ela vale só para este repositório.
 
 ## Fontes da verdade
 
@@ -21,11 +21,13 @@ Desempate: guia e protótipo discordando, vale o protótipo e o guia é corrigid
 
 ## Onde está cada tela no guia
 
+- §1.1 Marca: Pamis (logo, nome por extenso, nomes antigos, aviso de migração; checklist fase R).
 - §3 Cor (base, domínio GTD, time leak, energia, gráficos), §4 Tipografia, §5 Forma, §6 Ícones.
 - §7 AppShell: sidebar, Header, paleta Ctrl+K, barra de status, RegionBoundary, modo foco, detalhe da task.
 - §8 Responsividade e telas: Tabela de tarefas, Projetos (lista e detalhe), Horizontes, Contextos e tags, Configurações, Cadernos, Arquivo, Hoje, Calendário, Revisão semanal, Dashboard.
 - §9 Modo escuro, §10 componentes atuais → antd, §11 padrões de tela, §14 proibido.
 - §8 Janelas auxiliares: captura rápida e timer flutuante (protótipo `#janelas`).
+- §8 Workflows e Times: central, editor em canvas, execução, agente, skill, Times e o selo do time na tarefa (protótipo `#workflows`, `#workflow`, `#execucao`, `#agente`, `#skill`, `#times`, `#time`, `#wf-icones`; checklist fase W).
 - O terminal não tem protótipo: segue tokens, §7 e os padrões das outras telas.
 
 ## Construir: ao mexer em tela ou componente
@@ -41,7 +43,7 @@ Desempate: guia e protótipo discordando, vale o protótipo e o guia é corrigid
 9. Tempo, ids e contadores usam Geist Mono tabular; números de painel (dashboard) usam Geist proporcional.
 10. Gráfico novo ou paleta nova: carregue a skill `dataviz` e rode o `validate_palette.js` dela nos dois temas, com as superfícies do guia. Barra ordenada no lugar de pizza, rosca ou funil.
 11. Rode `npm run typecheck && npm run lint && npm run test` e `npm run design:audit -- --fase=<fase>`.
-12. Antes de abrir o PR, rode o agente `design-reviewer` (`.claude/agents/design-reviewer.md`) sobre o diff da branch e trate o que ele apontar. Recurso do protótipo que não existe no código nem tem subtarefa vira subtarefa nova do épico #745 no CrafyTask.
+12. Antes de abrir o PR, rode o agente `design-reviewer` (`.claude/agents/design-reviewer.md`) sobre o diff da branch e trate o que ele apontar. Recurso do protótipo que não existe no código nem tem subtarefa vira subtarefa nova de um épico **aberto** na Pamis (o da vez, ou um épico novo para as sobras), nunca de task finalizada como o #745; adiar para fora da entrega atual é decisão do usuário.
 13. Peça ao usuário para validar o visual no app rodando (`npm run dev`). Não automatize o navegador. Teste verde não é validação visual.
 
 ## Verificar: o protótipo foi implementado?
@@ -67,7 +69,7 @@ Mudança de regra (nova cor, outro raio, nova tela, novo padrão) atualiza tudo 
 2. `src/renderer/src/theme/` — tokens e cores semânticas (quando a fase F0 já existir).
 3. `docs/design/prototipo/index.html` — se a mudança é visível, ajuste o protótipo e republique no mesmo artifact (link em `checklist.json`).
 4. `docs/design/prototipo/checklist.json` — item novo ou ajustado, com verificação automática quando der; cite o id na coluna "Fecha" do plano. Rode o script para ver se o item funciona e se não passa por engano no código atual.
-5. `docs/design/plano-de-refatoracao.md` e a subtarefa correspondente no CrafyTask (#745).
+5. `docs/design/plano-de-refatoracao.md` e a subtarefa correspondente na Pamis (num épico aberto).
 6. `docs/ui/` — a tela que mudou, quando o código mudar.
 
 Paleta nova precisa passar contraste WCAG AA (4,5:1 para texto, 3:1 para ícone e borda de controle) nos dois temas. Calcule antes de propor.
@@ -81,6 +83,6 @@ Paleta nova precisa passar contraste WCAG AA (4,5:1 para texto, 3:1 para ícone 
 - Pizza, rosca e funil; status, categoria ou energia como cor de série de gráfico.
 - Status só com cor; vermelho fora de erro e prazo vencido.
 - `h-screen` em página; fonte ou asset remoto (o app é offline e a CSP bloqueia; fontes vêm de `@fontsource`).
-- Renomear identificadores da era TickTask (ver "Rebrand: só visual" no CLAUDE.md).
+- Renomear identificadores da era TickTask (ver "Marca: Pamis" no CLAUDE.md).
 - Efeito global no escopo de módulo sem a guarda de `stores/timerWindow.ts`: as três janelas carregam o mesmo bundle.
 - Comentário narrativo no código. A justificativa fica no guia.

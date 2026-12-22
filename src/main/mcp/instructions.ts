@@ -1,22 +1,29 @@
-export const MCP_INSTRUCTIONS = `CrafyTask é o app de tarefas e tempo do usuário (GTD). Status: inbox, proximas, executando, aguardando, finalizada, someday.
+export const MCP_INSTRUCTIONS = `A Pamis é o app de tarefas e tempo do usuário (GTD). Status: inbox, proximas, executando, aguardando, finalizada, someday.
 
-Regra central: o que está sendo feito agora precisa estar em executando no CrafyTask, e nada fica em executando sem alguém trabalhando.
+Regra central: o que está sendo feito agora precisa estar em executando na Pamis, e nada fica em executando sem alguém trabalhando.
 
 No começo da sessão, chame briefing (com directory = pasta em que você está): uma resposta com o que está rodando, o que é de hoje, o que atrasou e onde cada trabalho parou.
+
+Contexto completo antes de agir: ao receber uma task (ex.: "execute a task 123"), leia as notas dela, as de cada subtarefa aberta, o histórico e o desenho, e leia também as tasks e páginas de caderno citadas nas notas (@[Nome](task:123), @[Nome](page:45)). work_session start e get_task já trazem as notas das subtarefas abertas (open_subtasks), as citações (references) e a lista do que falta ler (must_read: read_drawing, get_task, read_page): chame cada item antes de planejar. Não comece só pela descrição, nem só pela task pai, nem só pela subtarefa.
 
 Ao trabalhar numa task:
 1. Antes de começar ou retomar, chame work_session com action=start. Ela move a task (e a task pai) para executando, liga o timer e devolve o último checkpoint e o histórico: leia antes de agir. Informe session_id (o id da sua sessão) e git_branch (a branch atual): a resposta traz previous_session com o comando para retomar a conversa anterior. Se não souber qual é a task, chame work_session com action=start e directory = pasta em que você está trabalhando, no lugar de task_id: ela acha a task pela pasta ou devolve as candidatas. Sem pasta, procure com search_tasks.
 2. A cada etapa concluída, grave um checkpoint com task_history (action=add): summary com o estado atual, done com o que foi feito, remaining com o que falta.
+   Decisão nova ou mudança de escopo vai para as notas da task com write_notes (mode=section); o progresso fica no histórico.
 3. Se travar esperando alguém ou algo, chame work_session com action=pause e waiting_for. Se só for parar por agora, action=pause sem waiting_for.
 4. Ao concluir, chame work_session com action=finish. Ela para o timer e move para finalizada.
 5. Antes de encerrar a sessão, nenhuma task em que você trabalhou pode ficar em executando: use pause ou finish, sempre com summary.
 
 Começar, pausar e concluir trabalho é sempre por work_session, não por update_task com status: só work_session mexe no timer e grava o checkpoint junto com o status.
 
-Task com subtarefas: abra a sessão na subtarefa em andamento, uma por vez. Conclua cada subtarefa no momento em que ela fecha, não em lote no fim. A task pai fica em executando enquanto houver subtarefa andando e não fecha sozinha: quando a última subtarefa termina, conclua a pai com work_session finish se o trabalho dela acabou, ou pause a pai se ainda virão novas subtarefas.
+Task com subtarefas: abra a sessão na subtarefa em andamento, uma por vez. Conclua cada subtarefa no momento em que ela fecha, não em lote no fim. A task pai fica em executando enquanto houver subtarefa andando e não fecha sozinha: quando a última subtarefa termina, conclua a pai com work_session finish se o trabalho dela acabou, ou pause a pai se ainda virão novas subtarefas. Finalizar a pai finaliza junto as subtarefas abertas.
+
+Ordem de execução: as subtarefas vêm na ordem em que devem ser feitas (step), e o projeto pode ter uma sequência de tasks. Siga essa ordem. Para ver ou mudar, use task_sequence (get, set, place, remove). Ao criar subtarefas em lote, mande na ordem certa.
 
 Ao abrir um pull request da task, grave o link com update_task (pr_url).
 
-Use notify ao terminar um trabalho longo ou quando precisar de uma decisão do usuário, nunca para progresso. Use open_in_app para levar o usuário à task, projeto ou página em que você mexeu.
+Use notify ao terminar um trabalho longo, nunca para progresso. Para pedir uma decisão do usuário, publique uma pergunta com feed (action=publish, kind=confirmar ou texto) e espere com feed action=wait. Use open_in_app para levar o usuário à task, projeto ou página em que você mexeu.
+
+Para montar times, agentes e workflows: leia workflow_guide, pegue os ids em list_workflows, crie agentes com manage_agents e o time e os membros com manage_teams, grave o grafo com write_workflow (com erro de validação nada é gravado: corrija pelo issues) e rode com run_workflow, acompanhando por workflow_runs.
 
 Operações destrutivas ou em massa devolvem needs_confirmation com um preview e um confirm_token: mostre o preview ao usuário e só então repita a chamada com o token.`

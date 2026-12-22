@@ -11,6 +11,7 @@ import {
   parseStrv,
   readGnomeKeybinding,
   removeGnomeKeybinding,
+  renameGnomeKeybindings,
   shellQuote,
   writeGnomeKeybinding,
   type GsettingsRun
@@ -95,11 +96,21 @@ describe('atalho personalizado do GNOME', () => {
       binding: '<Control><Alt>space',
       command: 'ditar'
     })
-    expect(store[`${CUSTOM_SCHEMA}:${DICTATION_SLOT.path} name`]).toBe("'CrafyTask: ditado'")
+    expect(store[`${CUSTOM_SCHEMA}:${DICTATION_SLOT.path} name`]).toBe("'Pamis: ditado'")
 
     await removeGnomeKeybinding(run, DICTATION_SLOT)
     expect(parseStrv(store[`${MEDIA_KEYS_SCHEMA} custom-keybindings`])).toEqual([CRAFYTASK_PATH])
     expect(await readGnomeKeybinding(run, DICTATION_SLOT)).toBeNull()
     expect((await readGnomeKeybinding(run))?.command).toBe(command)
+  })
+
+  it('renomeia só os atalhos que já existem', async () => {
+    const { run, store } = fakeGsettings({
+      [`${MEDIA_KEYS_SCHEMA} custom-keybindings`]: `['${CRAFYTASK_PATH}']`,
+      [`${CUSTOM_SCHEMA}:${CRAFYTASK_PATH} name`]: "'CrafyTask: captura rápida'"
+    })
+    await renameGnomeKeybindings(run)
+    expect(store[`${CUSTOM_SCHEMA}:${CRAFYTASK_PATH} name`]).toBe("'Pamis: captura rápida'")
+    expect(store[`${CUSTOM_SCHEMA}:${DICTATION_SLOT.path} name`]).toBeUndefined()
   })
 })

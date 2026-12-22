@@ -47,6 +47,13 @@ export type GcalOp =
   | { kind: 'update'; event: DesiredEvent }
   | { kind: 'delete'; id: string }
 
+export const CALENDAR_NAME = 'Pamis'
+export const LEGACY_CALENDAR_NAME = 'TickTask'
+
+export function calendarRename(summary: string | undefined): string | null {
+  return summary === LEGACY_CALENDAR_NAME ? CALENDAR_NAME : null
+}
+
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/
 
 function nextDay(date: string): string {
@@ -76,8 +83,8 @@ function timed(
 
 function describeTask(task: GcalTaskInput): string {
   const footer = task.project_name
-    ? `TickTask #${task.id} · ${task.project_name}`
-    : `TickTask #${task.id}`
+    ? `${CALENDAR_NAME} #${task.id} · ${task.project_name}`
+    : `${CALENDAR_NAME} #${task.id}`
   const text = task.description?.trim()
   return text ? `${text}\n\n${footer}` : footer
 }

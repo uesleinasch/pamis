@@ -19,7 +19,12 @@ import {
   upsertDriveFile
 } from './driveFileQueries'
 import { ensureFolder, ROOT_KEY, syncTree, type DriveStore, type TreeFile } from './driveSync'
-import { connectGcal, getGoogleAccessToken, hasDrivePermission } from './googleCalendar'
+import {
+  connectGcal,
+  getGoogleAccessToken,
+  googleFetch,
+  hasDrivePermission
+} from './googleCalendar'
 import { createDriveApi, driveFileUrl, driveFolderUrl, MY_DRIVE } from './googleDriveApi'
 import { exportTaskToLocal } from './localExport'
 import {
@@ -30,7 +35,7 @@ import {
 import { getNotebook } from './notebookQueries'
 import { safeFileName } from './notebookExportPlan'
 
-const APP_FOLDER = 'CrafyTask'
+const APP_FOLDER = 'Pamis'
 const TASKS_FOLDER = 'Tarefas'
 const NOTEBOOKS_FOLDER = 'Cadernos'
 const APP_SCOPE = 'app'
@@ -50,7 +55,7 @@ const MIME_BY_EXT: Record<string, string> = {
   '.excalidraw': 'application/json'
 }
 
-const api = createDriveApi({ fetch, getAccessToken: getGoogleAccessToken })
+const api = createDriveApi({ fetch: googleFetch, getAccessToken: getGoogleAccessToken })
 const queue = createDebouncedSerialQueue(AUTO_PUSH_DELAY_MS)
 const states = new Map<string, { state: 'sending' | 'error'; error: string | null }>()
 let notify: (target: DriveEventTarget, status: DriveTargetStatus | null) => void = () => undefined
@@ -167,7 +172,7 @@ async function collectTree(dir: string, prefix = ''): Promise<TreeFile[]> {
 }
 
 async function withTempDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
-  const dir = await mkdtemp(path.join(tmpdir(), 'crafytask-drive-'))
+  const dir = await mkdtemp(path.join(tmpdir(), 'pamis-drive-'))
   try {
     return await run(dir)
   } finally {

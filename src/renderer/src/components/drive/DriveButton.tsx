@@ -18,7 +18,7 @@ function withoutPeriod(text: string): string {
 }
 
 function tooltipFor(status: DriveTargetStatus | null, auto: boolean): string {
-  if (!status || status.state === 'idle') return 'Enviar ao Google Drive, na pasta CrafyTask'
+  if (!status || status.state === 'idle') return 'Enviar ao Google Drive, na pasta Pamis'
   if (status.state === 'sending') return 'Enviando ao Google Drive…'
   if (status.state === 'error') {
     return `Não foi possível enviar ao Google Drive: ${withoutPeriod(status.error ?? 'erro desconhecido')}. Clique para tentar de novo.`

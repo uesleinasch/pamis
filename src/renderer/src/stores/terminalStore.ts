@@ -27,6 +27,7 @@ interface TerminalState extends PaneLayout {
   detach: (id: string) => void
   createSession: (owner: TerminalOwner) => Promise<boolean>
   toggleFor: (owner: TerminalOwner) => Promise<boolean>
+  showFor: (owner: TerminalOwner) => Promise<boolean>
   close: (id: string) => Promise<void>
   restart: (id: string) => Promise<void>
   customize: (id: string, patch: TerminalTabCustomization) => Promise<void>
@@ -109,7 +110,11 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
       set({ open: false, maximized: false })
       return true
     }
-    const existing = sessions.find((s) => sameOwner(s.owner, owner))
+    return get().showFor(owner)
+  },
+
+  showFor: async (owner) => {
+    const existing = get().sessions.find((s) => sameOwner(s.owner, owner))
     if (existing) {
       get().activate(existing.id)
       return true

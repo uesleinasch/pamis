@@ -29,6 +29,8 @@ import {
   TagsPill,
   type OptionalPill
 } from './propertyPills'
+import { useTaskDirConfirm } from './useTaskDirConfirm'
+import { errorMessage } from '@renderer/components/settings/settingsStatus'
 
 type OptionalKey = 'programado' | 'recorrencia' | 'tags' | 'link'
 
@@ -74,7 +76,7 @@ function WaitingForEditor({
 
 interface TaskPropertyBarProps {
   task: Task
-  update: (data: UpdateTaskInput) => Promise<void>
+  update: (data: UpdateTaskInput, options?: { confirmDir?: boolean }) => Promise<void>
 }
 
 export function TaskPropertyBar(props: TaskPropertyBarProps): React.JSX.Element {
@@ -96,6 +98,7 @@ function PropertyBar({ task, update }: TaskPropertyBarProps): React.JSX.Element 
   const navigate = useNavigate()
   const { mode } = useThemeSettings()
   const { message } = App.useApp()
+  const confirmDir = useTaskDirConfirm()
   const [projects, setProjects] = useState<Project[]>([])
   const [contexts, setContexts] = useState<Context[]>([])
   const [allTags, setAllTags] = useState<TaskTag[]>([])
@@ -122,6 +125,17 @@ function PropertyBar({ task, update }: TaskPropertyBarProps): React.JSX.Element 
     load()
     return window.api.onTasksRefresh(load)
   }, [projectId])
+
+  const saveProject = async (project_id: number | null): Promise<void> => {
+    try {
+      if (await confirmDir(task.id, { project_id }))
+        await update({ project_id }, { confirmDir: true })
+    } catch (error) {
+      message.error(
+        error instanceof Error ? errorMessage(error) : 'Não foi possível trocar o projeto'
+      )
+    }
+  }
 
   const saveMilestone = async (milestone_id: number | null): Promise<void> => {
     try {
@@ -183,7 +197,7 @@ function PropertyBar({ task, update }: TaskPropertyBarProps): React.JSX.Element 
         value={task.project_id ?? null}
         projects={projects}
         current={task.project_name ? { name: task.project_name, color: task.project_color } : null}
-        onChange={(project_id) => update({ project_id })}
+        onChange={(project_id) => void saveProject(project_id)}
         onOpen={(id) => navigate(`/project/${id}`)}
       />
       {projectId && milestones.length > 0 && (

@@ -1,4 +1,4 @@
-export const DRAWING_GUIDE = `# Como desenhar no CrafyTask (write_drawing)
+export const DRAWING_GUIDE = `# Como desenhar na Pamis (write_drawing)
 
 O desenho é uma cena do Excalidraw. Você envia elementos simplificados em "elements"; o app completa os campos, liga as setas e gera a imagem. Depois de gravar, chame read_drawing para ver o resultado e corrigir.
 

@@ -3,7 +3,7 @@ import path from 'path'
 import { UNTITLED_PAGE } from '@shared/notebookTree'
 import { notebookDb } from './database'
 import { getNotebook, getPage, getSection, listPages, listSections } from './notebookQueries'
-import { prosemirrorToMarkdown } from './notesMarkdown'
+import { prosemirrorToMarkdown } from '@shared/notesMarkdown'
 import { copyNoteAssets, markdownRef, writeDrawingFiles, yaml } from './localExport'
 import { planNotebookExport, safeFileName } from './notebookExportPlan'
 

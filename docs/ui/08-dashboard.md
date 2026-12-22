@@ -31,7 +31,7 @@ Estado atual, sem filtro (`DashboardNow.tsx`). Recarrega com o evento `tasks:ref
   someday). O cabeçalho da seção mostra o período e o projeto. Enquanto recarrega, o conteúdo fica
   a 55% de opacidade (`aria-busy`), sem skeleton.
 - **Exportar PDF** no fim da linha: `report:weeklyPDF` com o período, nome sugerido
-  `crafytask-dashboard-<início>_<fim>.pdf`; imprime a janela (`printToPDF`) e abre o arquivo.
+  `pamis-dashboard-<início>_<fim>.pdf`; imprime a janela (`printToPDF`) e abre o arquivo.
 - **Tempo focado:** número herói (48px, sans), diferença neutra para o período anterior de mesmo
   tamanho e média por dia útil. Colunas por dia (até 31 dias), semana (segunda, até 120) ou mês, na
   cor recuada, e a atual (hoje, esta semana, este mês) na cor da série. Escala do eixo em horas

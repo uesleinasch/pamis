@@ -1,0 +1,8 @@
+error: Your local changes to the following files would be overwritten by merge:
+	b.txt
+Please commit your changes or stash them before you merge.
+error: The following untracked working tree files would be overwritten by merge:
+	x.txt
+Please move or remove them before you merge.
+Aborting
+Updating fe477a7..b35592a

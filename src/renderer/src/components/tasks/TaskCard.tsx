@@ -12,6 +12,7 @@ import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { useTimeLeakThresholds } from '@renderer/lib/workflowPrefs'
 import { ContextsCell } from './ContextsCell'
 import { JiraKey } from './JiraKey'
+import { ListTeamChip } from '@renderer/components/teams/TaskTeamChip'
 import { ProjectLabel } from './ProjectLabel'
 import { TaskActions } from './TaskActions'
 import { blockedLabel, dueTone, formatDueShort, formatShortDuration } from './taskTableFormat'
@@ -213,6 +214,7 @@ export function TaskCard({
                   {formatDueShort(task.due_date, task.due_time)}
                 </Typography.Text>
               )}
+              <ListTeamChip task={task} />
               <JiraKey {...task} />
               <span style={{ ...mono, marginInlineStart: 'auto' }}>
                 {formatShortDuration(seconds)}

@@ -24,6 +24,7 @@ import {
   ProgressCard
 } from '@renderer/components/projects/ProjectSummary'
 import { ProjectMilestones } from '@renderer/components/projects/ProjectMilestones'
+import { ProjectSequence } from '@renderer/components/projects/ProjectSequence'
 import { lacksNextAction, openTasks } from '@renderer/components/projects/projectList'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { PageContainer } from '@renderer/components/shell/PageContainer'
@@ -54,7 +55,7 @@ export function ProjectDetailPage(): React.JSX.Element {
       window.api.getProject(projectId),
       window.api.listAreas(),
       window.api.listGoals(),
-      window.api.listTasks({ projectId, archived: false, status: 'all' }),
+      window.api.listTasks({ projectId, archived: false, status: 'all', sort: 'sequence' }),
       window.api.listMilestones(projectId).catch((error: unknown) => {
         console.error('Falha ao carregar os marcos:', error)
         return [] as ProjectMilestone[]
@@ -117,6 +118,7 @@ export function ProjectDetailPage(): React.JSX.Element {
       key={project.id}
       project={{ id: project.id, name: project.name }}
       milestones={milestones}
+      sequence={<ProjectSequence project={project} tasks={tasks} />}
       onChanged={load}
     />
   )

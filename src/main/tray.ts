@@ -13,10 +13,10 @@ export function createTray(actions: TrayActions): void {
   if (tray && !tray.isDestroyed()) return
 
   tray = new Tray(nativeImage.createFromPath(trayIconPath))
-  tray.setToolTip('CrafyTask')
+  tray.setToolTip('Pamis')
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Abrir CrafyTask', click: () => actions.showMainWindow() },
+      { label: 'Abrir Pamis', click: () => actions.showMainWindow() },
       { label: 'Captura rápida', click: () => actions.openQuickCapture() },
       { type: 'separator' },
       { label: 'Sair', click: () => actions.quit() }

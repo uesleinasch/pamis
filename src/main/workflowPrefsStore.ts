@@ -40,6 +40,15 @@ export function writeWorkflowPrefs(db: SqliteLike, patch: unknown): WorkflowPref
   return next
 }
 
+export function readClaudeBinaryPref(db: SqliteLike): string | null {
+  const value = readRaw(db, 'claude') as { binary?: unknown } | null
+  return typeof value?.binary === 'string' && value.binary ? value.binary : null
+}
+
+export function writeClaudeBinaryPref(db: SqliteLike, binary: string | null): void {
+  writeRaw(db, 'claude', { binary })
+}
+
 export function readAppPrefs(db: SqliteLike): AppPrefs {
   return sanitizeAppPrefs(readRaw(db, 'app'))
 }

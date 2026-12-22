@@ -1,6 +1,7 @@
 # Backup e restauração
 
-Seus dados vivem só no seu computador, em `~/.config/ticktask/`. Faça backups com frequência —
+Seus dados vivem só no seu computador, em `~/.config/pamis/` (ou em `~/.config/ticktask/`, se
+você atualizou do CrafyTask ou do TickTask; veja [Onde ficam os dados](../instalacao.md#onde-ficam-os-dados)). Faça backups com frequência —
 especialmente antes de atualizar o app.
 
 ## Fazer um backup
@@ -39,9 +40,13 @@ fez à mão, com **Fazer backup agora**, nunca são apagados.
 1. Em **Configurações → Backup**, a lista **Backups nesta pasta** mostra os snapshots do mais
    recente para o mais antigo. Clique em **Restaurar** no desejado — ou em **Restaurar de outra
    pasta…** para escolher qualquer pasta que tenha um `ticktask.db`.
-2. O app verifica a integridade do banco e mostra as contagens para você confirmar.
-3. Confirmado, o app guarda os dados atuais em `~/.config/ticktask/pre-restore-<data>/`, copia o
-   backup e reinicia. Se a cópia falhar, os dados anteriores voltam.
+2. O app verifica a integridade do banco e confere cada arquivo com o `MANIFEST.txt`. Backup com
+   arquivo faltando ou alterado é recusado, dizendo quais, e nada muda. Backup sem `MANIFEST.txt`
+   não pode ser conferido: o app pergunta se você quer restaurar mesmo assim. Se estiver tudo
+   certo, ele mostra as contagens para você confirmar.
+3. Confirmado, o app copia o backup, guarda os dados atuais em `pre-restore-<data>/`, dentro da
+   pasta de dados, e reinicia. Se a troca falhar, os dados anteriores voltam. Ficam só as três
+   pastas `pre-restore-` mais recentes.
 
 ## Sem o app
 

@@ -33,14 +33,15 @@ soma dos blocos de tempo de hoje, a mesma conta do calendário; a jornada vem de
 `colorWarningText` com "· passa da jornada". Nunca vermelho. Abaixo de `sm`, a barra cai para
 48px e o aviso vira tooltip, para o título caber.
 
-**Lista** (`List size="small"`), sem arrasto. A ordem vem do SQL de `getTasksForDate`:
+**Lista** (`Listy` com `smallListyProps`), sem arrasto. A ordem vem do SQL de `getTasksForDate`:
 
 1. com horário (`scheduled_time`), pela hora;
 2. com prazo hoje e hora (`due_time`), pela hora;
 3. o resto por `day_order` (definido pelo `plan_day` do MCP) e pela data de criação.
 
 Cada linha: nome (abre `/task/:id`) e, embaixo, a faixa `09:00–10:30` com `Clock` (só com horário,
-tooltip "Horário fixo…"), `StatusChip` e `ProjectLabel`. À direita, em mono, a hora do prazo de hoje
+tooltip "Horário fixo…"), `StatusChip`, `ProjectLabel` e o selo do time (`ListTeamChip`, ver
+[01-lista-de-tarefas.md](01-lista-de-tarefas.md)). À direita, em mono, a hora do prazo de hoje
 ou o tempo registrado (`formatShortDuration`, ao vivo quando o timer roda; "—" sem tempo).
 
 **Vazio:** "Nada planejado para hoje.", a dica de usar **Hoje** na lista de tarefas e o botão **Ir

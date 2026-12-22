@@ -22,16 +22,35 @@ linux:
   target:
     - AppImage
     - deb
-  maintainer: crafytask@github.com
+  maintainer: pamis@github.com
+  description: Tarefas e tempo no estilo GTD, local-first
   category: Utility
   icon: build/icons
   desktop:
-    Name: CrafyTask
-    Comment: Tarefas e tempo no estilo GTD
+    Name: Pamis
 appImage:
-  artifactName: crafytask-${version}.${ext}
+  artifactName: pamis-${version}.${ext}
 deb:
-  artifactName: crafytask-${version}.${ext}
+  artifactName: pamis-${version}.${ext}
+  # O name do package.json (ticktask) fica: ele define a pasta de dados ~/.config/ticktask.
+  packageName: pamis
+  fpm:
+    - --replaces=ticktask
+    - --conflicts=ticktask
+    - --provides=ticktask
+  # depends substitui a lista padrão do electron-builder: ela fica inteira, mais o ALSA, que o
+  # Electron carrega e o padrão não declara (no Ubuntu 24.04 o pacote virou libasound2t64).
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - libasound2t64 | libasound2
   # Perfil AppArmor para o sandbox do Chromium no Ubuntu 24.04+ — ver build/linux/after-install.sh
   afterInstall: build/linux/after-install.sh
   afterRemove: build/linux/after-remove.sh

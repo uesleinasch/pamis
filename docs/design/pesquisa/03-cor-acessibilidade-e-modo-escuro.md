@@ -1,6 +1,6 @@
 # Cor, acessibilidade e modo escuro
 
-Regras para montar a paleta própria do CrafyTask e o modo escuro. Os números de contraste da
+Regras para montar a paleta própria da Pamis e o modo escuro. Os números de contraste da
 seção 4 foram calculados nesta pesquisa (fórmula de luminância relativa da WCAG 2.x e conversão
 sRGB → OKLCH); confira com uma ferramenta antes de fixar os tokens.
 
@@ -20,7 +20,7 @@ A WCAG 2.2 é Recomendação W3C desde 12/12/2024 ([W3C](https://www.w3.org/TR/W
 | 2.5.8 Tamanho de alvo mínimo | AA    | Alvo ≥ **24×24 px** CSS (com exceções) ([Understanding](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)) |
 | 2.3.3 Animação por interação | AAA   | Movimento disparado por interação pode ser desligado                                                                           |
 
-**Para o CrafyTask**: meta AA em tudo. Status, prioridade e categoria sempre com **ícone ou
+**Para a Pamis**: meta AA em tudo. Status, prioridade e categoria sempre com **ícone ou
 rótulo** além da cor (1.4.1). Bordas de input e ícones de ação ≥ 3:1 (1.4.11). Botões só-ícone
 com área ≥ 24 px mesmo na densidade compacta (2.5.8). Respeitar `prefers-reduced-motion`
 (o antd aceita `token.motion: false`, ver [04-ant-design.md](04-ant-design.md)).

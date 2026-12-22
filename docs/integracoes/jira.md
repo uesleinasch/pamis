@@ -1,7 +1,7 @@
 # Jira
 
-Traz para o CrafyTask as issues do **Jira Cloud** atribuídas a você, nos boards que você escolher,
-como tarefas. A partir daí você organiza, cronometra e anota no app; o status no Jira, os campos da
+Traz para a Pamis as issues do **Jira Cloud** atribuídas a você, nos boards que você escolher,
+ou as que as suas consultas JQL devolverem, como tarefas. A partir daí você organiza, cronometra e anota no app; o status no Jira, os campos da
 issue, a descrição e (opcionalmente) o tempo gasto podem voltar para o Jira.
 
 ## Configurar
@@ -19,13 +19,17 @@ Em **Configurações → Jira**:
 
 2. **Boards** — **Carregar boards** lista os boards do site agrupados por espaço. Marque os que
    devem alimentar o app.
-3. **Importar agora** — traz as issues atribuídas a você nos boards marcados: abertas, ou
-   concluídas nos últimos 30 dias. Issue já concluída não vira tarefa nova.
+3. **Consultas JQL** — uma por linha, no mesmo card. Use para projetos que não têm board na API,
+   como os do Jira Work Management (endereço `/jira/core/...`), ou para um recorte que o board não
+   dá. Exemplo: `project = EDD AND assignee = currentUser() AND statusCategory != Done`. A consulta
+   traz exatamente o que devolver; uma que passe de 1000 issues falha e pede para restringir.
+4. **Importar agora** — traz as issues atribuídas a você nos boards marcados (abertas, ou
+   concluídas nos últimos 30 dias) e as das consultas JQL. Issue já concluída não vira tarefa nova.
 
 ## Como as tarefas importadas se comportam
 
 - **Status separados.** A tarefa tem o status GTD dela (Inbox, Próximas…) e, à parte, o **status do
-  Jira**. Mover a tarefa no CrafyTask **não** mexe no Jira. Para transicionar a issue, use o
+  Jira**. Mover a tarefa na Pamis **não** mexe no Jira. Para transicionar a issue, use o
   seletor **Jira** no card, na tabela ou no detalhe.
 - **Status inicial.** Só vale para tarefas novas. "Padrão da categoria" leva *A fazer* → Inbox,
   *Em andamento* → Executando e *Concluído* → Finalizada; você pode escolher outro status por
@@ -52,7 +56,7 @@ Em **Configurações → Jira**:
 - **Sincronizar tasks do Jira com o Notion** — desligado por padrão: tarefas do Jira só vão ao
   [Notion](notion.md) com esta opção ligada.
 - **Registrar o tempo no Jira (worklog)** — veja abaixo.
-- **Importação automática** — a cada 15 min, 30 min ou 1 h (só roda com algum board marcado).
+- **Importação automática** — a cada 15 min, 30 min ou 1 h (só roda com algum board marcado ou consulta JQL).
 
 ## Worklog
 
@@ -72,5 +76,5 @@ ou mais** (play/pause ou tempo adicionado à mão) numa tarefa vinculada vira um
 ## Limites
 
 - Só **Jira Cloud**, com e-mail + API token. Jira Server/Data Center não é suportado.
-- Só issues atribuídas a você, nos boards marcados.
+- Nos boards, só issues atribuídas a você; nas consultas JQL, o que a consulta devolver (até 1000 por consulta).
 - O token fica cifrado pelo chaveiro do sistema e **não entra no backup**.

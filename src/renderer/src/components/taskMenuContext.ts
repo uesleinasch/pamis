@@ -9,6 +9,7 @@ export interface TaskMenuData {
   milestones: ProjectMilestone[]
   selectedIds: number[]
   taskById: (id: number) => Task | undefined
+  onSendToTeam?: (ids: number[]) => void
 }
 
 export const TaskMenuDataContext = createContext<TaskMenuData>({

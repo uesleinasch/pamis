@@ -129,8 +129,8 @@ jobs:
             echo
             echo "| Pacote | Arquivo | Instalação |"
             echo "| --- | --- | --- |"
-            echo "| Debian / Ubuntu | [crafytask-${VERSION}.deb](${base}/crafytask-${VERSION}.deb) | \`sudo apt install ./crafytask-${VERSION}.deb\` |"
-            echo "| Qualquer Linux | [crafytask-${VERSION}.AppImage](${base}/crafytask-${VERSION}.AppImage) | \`chmod +x crafytask-${VERSION}.AppImage && ./crafytask-${VERSION}.AppImage\` |"
+            echo "| Debian / Ubuntu | [pamis-${VERSION}.deb](${base}/pamis-${VERSION}.deb) | \`sudo apt install ./pamis-${VERSION}.deb\` |"
+            echo "| Qualquer Linux | [pamis-${VERSION}.AppImage](${base}/pamis-${VERSION}.AppImage) | \`chmod +x pamis-${VERSION}.AppImage && ./pamis-${VERSION}.AppImage\` |"
             echo
             echo "## Alterações"
             echo

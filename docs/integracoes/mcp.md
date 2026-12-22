@@ -1,6 +1,6 @@
 # MCP (Claude Code e outros clientes)
 
-O CrafyTask tem um servidor **MCP** (*Model Context Protocol*) embutido. Com ele ligado, um
+A Pamis tem um servidor **MCP** (*Model Context Protocol*) embutido. Com ele ligado, um
 assistente como o **Claude Code** consegue listar, criar e organizar tarefas, controlar timers,
 planejar o dia, conduzir a revisão semanal e ler/escrever notas e cadernos — sempre com o seu app
 como fonte de verdade.
@@ -10,19 +10,20 @@ O servidor escuta só em `127.0.0.1` (não é acessível pela rede) e exige um t
 ## Ligar
 
 1. Em **Configurações → Servidor MCP**, ligue o interruptor. O estado muda para
-   **Rodando em 127.0.0.1:&lt;porta&gt;** (porta padrão `39237`).
+   **Rodando em 127.0.0.1:&lt;porta&gt;** (porta padrão `39237`). Se a porta estiver ocupada na abertura do app, a Pamis tenta de novo por
+   alguns segundos e, se não conseguir, avisa no Feed qual porta está em uso.
 2. Copie o **Comando para registrar no Claude Code** com o botão ao lado.
 3. Rode o comando no terminal. Ele tem esta forma:
 
     ```bash
-    claude mcp add crafytask --scope user --env ELECTRON_RUN_AS_NODE=1 -- "<executável>" "<pasta de dados>/mcp-bridge.js"
+    claude mcp add pamis --scope user --env ELECTRON_RUN_AS_NODE=1 -- "<executável>" "<pasta de dados>/mcp-bridge.js"
     ```
 
-4. Abra uma sessão nova do Claude Code e peça, por exemplo, "o que tenho no inbox do CrafyTask?".
+4. Abra uma sessão nova do Claude Code e peça, por exemplo, "o que tenho no inbox da Pamis?".
 
-!!! warning "O comando contém o token"
-    Não compartilhe o comando. **Regenerar token** invalida o atual: todo cliente registrado para
-    de funcionar até ser registrado de novo com o comando novo.
+!!! note "Regenerar o token"
+    **Regenerar token** invalida o atual. A ponte registrada pelo comando lê o token a cada chamada
+    e continua funcionando; só param os clientes configurados à mão por HTTP com o token antigo.
 
 ### Por que esse comando
 
@@ -32,28 +33,90 @@ O servidor escuta só em `127.0.0.1` (não é acessível pela rede) e exige um t
   fechado, a ponte o abre na bandeja, sem janela, e espera o servidor responder (a primeira
   chamada leva 1–3 s a mais). A ponte é recopiada para a pasta de dados a cada inicialização, então
   o caminho registrado sobrevive a atualizações do app.
-- O nome registrado é `crafytask`. Quem registrou antes com o nome antigo `ticktask` continua
-  funcionando, mas as tools aparecem como `mcp__ticktask__*`. Para trocar, remova o antigo e
-  registre de novo com o comando da tela:
+- O nome registrado é `pamis`, e as tools aparecem como `mcp__pamis__*`.
 
-    ```bash
-    claude mcp remove ticktask --scope user
-    ```
+### Migrar do nome antigo
+
+O servidor já se chamou `crafytask` e, antes, `ticktask`. Se o Claude Code ainda usa um desses
+nomes, **Configurações → Servidor MCP** mostra o aviso **O Claude Code ainda usa o nome antigo**
+com o botão **Migrar para pamis**. Ele registra `pamis` com a mesma ponte, a mesma porta e o mesmo
+token e remove o registro antigo. Abra uma sessão nova do Claude Code depois.
+
+Se a migração falhar, faça à mão no terminal e registre de novo com o comando da tela:
+
+```bash
+claude mcp remove crafytask --scope user
+```
+
+Em outros clientes MCP (Claude Desktop, Cursor etc.), troque o nome na configuração de cada um.
+Os workflows da Pamis não dependem desse registro: agentes salvos com `mcp__crafytask` passam a
+usar `mcp__pamis` sozinhos.
 
 ### Alternativa: HTTP direto
 
 Clientes que preferirem falar HTTP podem registrar assim:
 
 ```bash
-claude mcp add crafytask --scope user --transport http http://127.0.0.1:<porta>/mcp --header "Authorization: Bearer <token>"
+claude mcp add pamis --scope user --transport http http://127.0.0.1:<porta>/mcp --header "Authorization: Bearer <token>"
 ```
 
 Nesse modo o app **precisa** estar aberto quando a sessão do cliente começa.
 
+## Modo código
+
+No modo código o assistente recebe só duas ferramentas: `api_search`, que mostra a assinatura das
+demais, e `execute`, que roda um script JavaScript chamando as ferramentas da Pamis como
+`pamis.<nome>`. Um pedido que no modo normal seria uma sequência de chamadas (ler a tarefa, abrir a
+sessão, gravar o checkpoint) vira um script só, e só o resultado volta ao assistente.
+
+Vale a pena quando o contexto da sessão pesa: a lista de ferramentas some do contexto, e trabalhos
+com muitos passos gastam menos. Para uso leve, o modo normal basta.
+
+### Ligar
+
+1. Em **Configurações → Servidor MCP**, ligue **Modo código**.
+2. Abra uma sessão nova do Claude Code. Não precisa reiniciar a Pamis nem registrar de novo.
+
+Para voltar, desligue o Switch e abra outra sessão. A sessão que já está aberta continua no modo em
+que começou: a troca vale na próxima sessão do cliente.
+
+### Permissões
+
+O modo código tem dois modos de permissão, em `codeModePermission` no mesmo `mcp-config.json`:
+
+- **`perguntar`** (padrão): `execute` só lê (buscar, abrir tarefa, ler notas, ver o Feed…) e uma
+  terceira ferramenta, `execute_write`, faz tudo, inclusive criar, alterar e apagar. Libere
+  `mcp__pamis__execute` uma vez no Claude Code e deixe `mcp__pamis__execute_write` pedindo
+  aprovação: toda gravação na Pamis passa por você. Se um script de `execute` tentar gravar, ele
+  para com um erro pedindo `execute_write`.
+- **`automatico`**: só existe `execute`, que lê e grava sem pedir aprovação a cada chamada.
+
+Escolha em **Configurações → Servidor MCP**, na linha **Mudanças feitas pelo assistente** (aparece
+com o Modo código ligado): **Pedir aprovação** é `perguntar`, **Automático** é `automatico`. Vale
+na próxima sessão do cliente. A ferramenta `api_search` mostra se cada função é de leitura ou de
+escrita.
+
+!!! warning "Permissões do Claude Code"
+    No modo código, permissões salvas como `mcp__pamis__get_task` deixam de casar. As confirmações
+    da Pamis continuam nos dois modos: excluir e as outras operações com prévia sempre param o
+    script, e a confirmação é outra execução. No `automatico`, porém, quem repete a chamada com o
+    token é o assistente, sem passar por você: apagar não pede permissão. As travas de pasta do
+    sistema e de comandos git destrutivos valem nos dois modos.
+
+Os workflows da Pamis não usam o modo código: os passos continuam com as ferramentas de sempre.
+
+### HTTP direto
+
+Quem registra por HTTP escolhe o modo pela URL, sem olhar o `codeMode`:
+
+```bash
+claude mcp add pamis --scope user --transport http http://127.0.0.1:<porta>/mcp/code --header "Authorization: Bearer <token>"
+```
+
 ## O que o assistente pode fazer
 
-São 24 ferramentas. Além de `server_info` (confirma que o app está respondendo), elas se agrupam
-em: tarefas (`search_tasks`, `get_task`, `create_task`, `update_task`,
+São 45 ferramentas. Além de `server_info` (confirma que o app está respondendo), as principais se
+agrupam em: tarefas (`search_tasks`, `get_task`, `create_task`, `update_task`,
 `bulk_update_tasks`, `delete_tasks`), organização (`organize_overview`, `list_structure`,
 `manage_structure`), tempo (`timer`, `time_report`), notas e desenho (`read_notes`, `write_notes`,
 `read_drawing`), planejamento (`agenda`, `plan_day`, `weekly_review`) e cadernos
@@ -76,6 +139,8 @@ repetir a chamada com o token (válido por 5 minutos, uso único, só para aquel
   sobrevivem à conversão. Prefira `mode=append`.
 - Excluir uma tarefa pai apaga as subtarefas, sem volta depois de confirmado.
 - `read_drawing` serve o PNG gerado no último salvamento feito no app.
+- Modo código: um script roda por até 120 s (até 600 s com `timeout_seconds`), com até 50 chamadas
+  de ferramenta, sem rede, arquivos nem timers.
 
 Detalhes técnicos (ponte, transporte, guard de confirmação) em
 [Servidor MCP](../mcp-server.md).

@@ -110,7 +110,7 @@ export function ShortcutRow({
         {inactive && !recording && (
           <Tooltip title="Clique em Definir atalho para ativar.">
             <Tag
-              bordered={false}
+              variant="filled"
               color="warning"
               icon={<TriangleAlert size={12} strokeWidth={1.75} aria-hidden />}
               style={{ margin: 0 }}

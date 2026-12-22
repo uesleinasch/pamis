@@ -103,7 +103,7 @@ export function ContextsCell({ taskId, value, options }: ContextsCellProps): Rea
         style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}
       >
         {first ? (
-          <Tag bordered={false} style={{ margin: 0 }}>
+          <Tag variant="filled" style={{ margin: 0 }}>
             {label(first)}
           </Tag>
         ) : (
@@ -111,7 +111,7 @@ export function ContextsCell({ taskId, value, options }: ContextsCellProps): Rea
         )}
         {shown.length > 1 && (
           <Tag
-            bordered={false}
+            variant="filled"
             style={{
               margin: 0,
               color: token.colorPrimary,

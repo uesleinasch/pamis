@@ -54,8 +54,8 @@ o editor na tela; `Esc` volta.
 ## Notion
 
 Com a [integração com o Notion](../integracoes/notion.md) configurada, os cadernos viram uma
-hierarquia de páginas sob uma página raiz chamada **Cadernos TickTask** (o nome antigo foi mantido
-para não duplicar a raiz em quem já sincronizava). Com o auto-sync ligado, criar, renomear, editar
+hierarquia de páginas sob uma página raiz chamada **Cadernos Pamis** (quem já sincronizava tinha
+a raiz **Cadernos TickTask**, que é renomeada no lugar, sem duplicar). Com o auto-sync ligado, criar, renomear, editar
 e mover sincronizam sozinhos; o botão **Sincronizar com o Notion** da página e o ícone de
 sincronizar do caderno funcionam mesmo com o auto-sync desligado.
 

@@ -90,7 +90,9 @@ de reabertura contraditórios.
 ## ③ Filtros
 
 `components/tasks/TaskFilters.tsx`: um `Popover` sob o botão (abaixo de `md`, um `Drawer` que sobe
-de baixo). Campos, em `Select` do antd com busca onde a lista é longa:
+de baixo). Campos, em `Select` do antd com busca onde a lista é longa. As opções de projeto, tag e
+contexto (também as do "Mover para projeto") são relidas a cada `tasks:refresh`: o que o MCP cria
+com a lista aberta entra sem sair da tela.
 
 | Campo | Comportamento |
 | --- | --- |
@@ -98,20 +100,22 @@ de baixo). Campos, em `Select` do antd com busca onde a lista é longa:
 | Energia | Alta / Média / Baixa; limpar = todas (`TaskListFilters.energy`) |
 | Contexto | `ícone nome` |
 | Projeto | Inclui **"Sem projeto"** (`-1` → `'none'`) |
+| Time | Inclui **"Sem time"** (`-1` → `'none'`, filtro `teamId` em SQL); com time escolhido, a linha "Filtrando por" com a etiqueta removível do time aparece acima do conteúdo |
 | Tag | nome da tag |
 | Ordenar | por atualização (padrão), por prazo ou pela mais parada (mudança de status mais antiga primeiro) |
 | Parada há | mais de 7, 14 ou 30 dias no status atual (`tasks.status_changed_at`, filtro `staleDays` em SQL); tira as finalizadas |
 | Só com prazo vencido | `Checkbox`; abertas com prazo antes de hoje (`overdueAt` + `excludeStatus: ['finalizada']`) |
 | Só bloqueadas | `Checkbox` |
 
-No pé: `Mostrando {tasks.length} de {totalTasks}` e **Limpar filtros** (não mexe na aba nem na
+No pé: `Mostrando {total} de {totalTasks}` (`total` = quantas casam com o filtro, não só as carregadas) e **Limpar filtros** (não mexe na aba nem na
 busca). A contagem do botão soma os campos acima (`taskFilterState.ts`, testado).
 
 **Pela URL** (`listIntentFromSearch`): `?status=inbox|proximas|…`, `?context=<id>`, `?tag=<id>`,
 `?prazo=vencido`, `?categoria=urgente|prioridade|normal|time_leak`, `?energia=alto|medio|baixo`,
-`?projeto=sem`, `?parada=<dias>` e `?ordem=parada|prazo` abrem a lista já recortada e trocam a aba
+`?projeto=sem`, `?time=<id>|sem`, `?parada=<dias>` e `?ordem=parada|prazo` abrem a lista já recortada e trocam a aba
 salva (sem `status`, vai para Todas). É assim que Contextos, Tags e os indicadores de saúde
-(`HEALTH_TARGETS`) levam à lista.
+(`HEALTH_TARGETS`) levam à lista. "Ver na lista" da aba Tarefas do time e "Tarefas do time X" no
+Ctrl+K usam `?status=all&time=<id>`.
 
 ## ④ Barra de ações em massa (`components/tasks/BulkActionBar.tsx`)
 
@@ -122,9 +126,16 @@ rolável (`position: sticky; bottom: 12px`). É uma faixa flutuante (`colorBgEle
 - `{N} selecionada(s)` (anunciado por leitor de tela), **Selecionar todas (N)** quando faltam
   visíveis, **Limpar**;
 - `Select` **Marcar como…** (os 6 status; Executando desabilitado se alguma está bloqueada) e
-  `Select` **Mover para projeto…** (com busca e "Sem projeto"): aplicam ao escolher;
+  `Select` **Mover para projeto…** (com busca e "Sem projeto"): aplicam ao escolher. Mover de
+  projeto, aqui ou pelo menu de contexto, quando a pasta de alguma execução com acesso total na
+  fila mudaria, abre antes "Rodar com acesso total em outra pasta?" (`useTaskDirAsk`, prévia por
+  tarefa em `task:dirChanges`): com várias tarefas, o texto conta quantas das selecionadas têm
+  execução e cada execução leva o nome da tarefa. **Manter a pasta** não move nenhuma; **Rodar na
+  pasta nova** move todas (`task:bulkMoveToProject` com `confirmDir`);
+- **Enviar ao time…** (`SendHorizontal`, abre o modal "Enviar ao time", abaixo);
 - **Hoje** (planeja todas para hoje, ou tira do plano se todas já estão), **Arquivar** e
-  **Excluir** (`danger`, pede confirmação com `modal.confirm`: "Excluir N tarefas?").
+  **Excluir** (`danger`, pede confirmação com `modal.confirm`: "Excluir N tarefas?", que diz quantas execuções de
+  workflow ainda não encerradas são canceladas, quando há alguma).
 
 As ações vêm de `useTaskBulkActions` (`components/tasks/`), o mesmo do menu de contexto. No main,
 `task:updateStatus` e `task:bulkUpdateStatus` passam pela mesma `applyStatusChange` (bloqueio,
@@ -166,6 +177,7 @@ flutua, presa ao fundo, e só com seleção.
 `Dropdown` do antd. Abre com o botão direito numa linha ou num card e com o `⋯`. Itens: **Abrir** ·
 **Iniciar/Pausar timer** (iniciar desabilitado em tarefa bloqueada) · **Planejar para hoje / Tirar do
 plano de hoje** · **Marcar como ▸** (os 6 status com ícone na cor do status) · **Categoria ▸** ·
+**Enviar ao time…** (só na lista e no projeto) ·
 **Mover para projeto ▸** ("Sem projeto" e os projetos não arquivados) · **Jira ▸** (só em task do
 Jira; ver "Jira na lista") · **Contextos ▸** (marca e
 desmarca) · **Copiar #id** · **Arquivar** · **Excluir…** (`modal.confirm`). O valor atual de cada
@@ -204,8 +216,8 @@ A célula **Tarefa**, da esquerda para a direita: botão de expandir subtarefas 
 há subtarefas), `Lock` se bloqueada (tooltip e rótulo "Bloqueada: depende de #702 e #705", de
 `blocked_by`, até três ids e "e mais N"), ponto pulsante (`LiveDot`) se rodando, o nome (500, reticências,
 riscado se finalizada; é um link `#/task/<id>`, então recebe foco pelo Tab), `Hourglass` na cor de Aguardando com "Aguardando: {texto}" no tooltip quando há `waiting_for` (`WaitingForIcon`), `Clock` com o horário
-agendado no tooltip e no rótulo acessível, `Copy` com "Também em …" ao agrupar por contexto e
-a chave do Jira em task importada (ver "Jira na lista").
+agendado no tooltip e no rótulo acessível, `Copy` com "Também em …" ao agrupar por contexto,
+a chave do Jira em task importada (ver "Jira na lista") e o selo do time (ver "Time na lista").
 
 Clicar na linha abre a task. Botões, links, checkboxes, a célula de contextos e qualquer clique que
 venha de um popup em portal (popover, menu, diálogo) não abrem: o `onClick` da linha confere se o
@@ -250,6 +262,16 @@ independente do `StatusChip` local.
 No detalhe da tarefa, a aba Detalhes do inspetor mostra tipo, chave, status Jira (com transição) e pai
 (ver [02-detalhe-da-tarefa.md](02-detalhe-da-tarefa.md)).
 
+**Time na lista** — tarefa entregue a um time mostra o selo (`ListTeamChip` em
+`components/teams/TaskTeamChip.tsx`): ponto na cor do time, nome com reticências (96px na tabela) e
+o estado da fila com ícone; na tabela, a versão compacta (só o ícone do estado; subtarefa não leva
+selo), nos cards e em Hoje com o texto. A dica traz o nome inteiro, o estado e o detalhe ("2 de 3 ·
+workflow · cargo do membro", "Esperando a vez…"). Clicar abre a tela do time na aba Tarefas. Os dados vêm na própria
+listagem: `enrichTasks` preenche `team_badge` com uma consulta só para o lote (`taskTeamBadges` em
+`teamIntake.ts`: nome, cor e as runs do recebimento mais recente) e `badgeQueue` (`teamWork.ts`)
+deriva estado e detalhe. Com alguma tarefa de time na tela, a lista recarrega a cada
+`workflow:runEvent`, para o selo andar junto com a fila.
+
 ### Modo cards (`components/tasks/TaskCardViews.tsx` → `TaskCard`)
 
 Grade `repeat(auto-fill, minmax(min(100%, 260px), 1fr))` com 16px de espaço. Cada `TaskCard` é um
@@ -264,7 +286,7 @@ na cor primária quando selecionado:
    riscado quando finalizada.
 4. **Linha de metadados:** `StatusChip` (só na aba "Todas"), `CategoryChip` (só fora de normal),
    projeto (some ao agrupar por projeto), `ContextsCell` (some ao agrupar por contexto), prazo em
-   mono, a chave do Jira e, à direita, o tempo (`formatShortDuration`).
+   mono, o selo do time completo, a chave do Jira e, à direita, o tempo (`formatShortDuration`).
 
 Descrição, tags e limite de tempo saíram do card (ficam no detalhe). Clicar no card abre a task;
 botões, links, checkboxes e cliques vindos de popups não abrem.
@@ -298,12 +320,37 @@ apenas como leitura agrupada.
 
 ## ⑥ Carregamento incremental
 
-A consulta traz todas as tarefas do filtro, mas o DOM recebe **60 por vez**. Uma sentinela no fim da
-lista ("Carregando mais N tarefas…" em texto secundário de 12px) é observada por um
-`IntersectionObserver` com `rootMargin: 400px`; ao se aproximar, mais 60 entram.
+A consulta pede ao banco só as **30 primeiras** tarefas do filtro (`limit` em SQL, `useTasks`), e o
+total vem de `task:count`. Uma sentinela no fim da lista ("Carregando mais N tarefas…" em texto
+secundário de 12px) é observada por um `IntersectionObserver` com `rootMargin: 400px`
+(`useLoadMoreSentinel`); ao se aproximar, a consulta é refeita com mais 30. Um `tasks:refresh` relê
+o que já estava carregado, sem voltar para 30 nem mostrar o spinner; trocar aba, busca ou filtro
+volta para 30.
 
-A paginação é **desligada nos modos agrupado e Kanban** — esses renderizam a lista inteira de uma
-vez.
+Vale também para a visão agrupada: cada grupo mostra (e conta, e soma o tempo de) só as tarefas já
+carregadas, e "Selecionar todas" na barra de ações em massa seleciona as carregadas. O **Kanban**
+carrega tudo de uma vez (`useTasks(filtros, false)`): com 30, colunas inteiras ficariam vazias e a
+sentinela sob o quadro encadearia página após página. A busca também
+roda em SQL com o mesmo limite.
+
+## Modal "Enviar ao time" (`tasks/SendToTeamModal`)
+
+Abre pelo **Enviar ao time…** da barra de ações em massa e do menu da linha (o menu age sobre a
+seleção, se a linha faz parte dela). Tem:
+
+- **Time** — `Select` com busca, ponto na cor e nome.
+- **Tarefas** — a lista com `#id` e nome (reticências e dica); "já está no time" (esmaecida),
+  "bloqueada" (`Lock`, dica com o motivo) ou "sai de <time>".
+- Com time escolhido: os workflows de entrada que cada tarefa roda, em ordem (`team:intakePreview`),
+  a conta "N recebimentos × N workflows = N execuções, na ordem da seleção" e se começa agora ou
+  entra depois do que está na fila (`team:queueCounts`); sem entrada, um `Alert` diz que as tarefas
+  ficam só marcadas; se a leitura falha, "Não deu para carregar a entrada do time" com Tentar de
+  novo, e Enviar fica desabilitado até carregar. Avisos: as que já estão no time ficam como estão; as bloqueadas ficam de fora;
+  as que trocam de time cancelam a fila pendente no antigo.
+- **Enviar N tarefas** (`Ctrl+Enter`) — a única confirmação do lote. Envia uma por vez, na ordem da
+  seleção, com `task:update` (`team_id`); recusa por bloqueio (`BLOCKED_FOR_TEAM`) vira aviso com os
+  ids, outro erro para o lote. Marca o time como confirmado (`markTeamConfirmed`), mostra quantas
+  foram e limpa a seleção. Regras puras em `tasks/teamSend.ts` (testado).
 
 ## Modal "Nova tarefa" (`tasks/NewTaskModal`)
 
@@ -312,18 +359,23 @@ por `lib/newTaskRequest.ts`); não navega para a lista. Desenho no guia §7 "Nov
 
 - **Corpo:** nome num `Input` sem borda (18px, foco ao abrir) e descrição num `TextArea` sem borda.
   Embaixo, as pílulas do detalhe (`tasks/propertyPills.tsx`, as mesmas da `TaskPropertyBar`):
-  Categoria, Projeto (ativos e someday), Contextos (vazio: `Empty` com "Criar em Contextos e tags"),
-  Prazo e Energia sempre; Programado, Recorrência, Tags, Link externo e **Limite de tempo** por
+  Categoria, Projeto (ativos e someday), **Time** (opcional; `TeamPill`, "Sem time" por padrão),
+  Contextos (vazio: `Empty` com "Criar em Contextos e tags"), Prazo e Energia sempre; Programado, Recorrência, Tags, Link externo e **Limite de tempo** por
   "+ Propriedade". O limite aceita `HH:MM:SS`, `MM:SS` ou minutos, em mono; inválido fica vermelho.
+  Com time escolhido, um quadro abaixo das pílulas lista os workflows de entrada que vão rodar, em
+  ordem (`team:intakePreview`), ou diz que o time não tem entrada e a tarefa fica só marcada.
+  Escolher o time aqui já é a confirmação: o time fica marcado como confirmado (ver o bloco Time em
+  [02-detalhe-da-tarefa.md](02-detalhe-da-tarefa.md)). A captura rápida não tem time.
 - **Rascunho:** tudo fica num estado local (`tasks/newTaskDraft.ts`, puro e testado) e vai num
   `createTask` só: tags por `tagNames` (nada é criado se cancelar), hora do prazo só com data, fim
   do agendamento só com início.
-- **Rodapé:** "Criar outra em seguida" (fica ligado enquanto o app está aberto), "Vai para o Inbox",
+- **Rodapé:** "Criar outra em seguida" (fica ligado enquanto o app está aberto), "Vai para o Inbox"
+  (com time: "Vai para a fila do time", ícone `UsersRound`),
   `Ctrl` `Enter` em `KeyCombo` (a partir de `sm`), Cancelar e "Criar tarefa" (tooltip "Ctrl+Enter",
   desabilitado sem nome ou com limite ou link inválido; `loading` enquanto grava). No modal o link
   grava a cada tecla, para o `Ctrl+Enter` dentro do popover não perder o que foi digitado.
 - **Criar:** Enter no nome ou `Ctrl+Enter` em qualquer campo, com trava contra envio duplo. Sem
-  "Criar outra", fecha e navega para `/task/{id}`; com ele, mantém categoria, projeto e contextos,
+  "Criar outra", fecha e navega para `/task/{id}`; com ele, mantém categoria, projeto, time e contextos,
   limpa o resto, esconde as pílulas opcionais e volta o foco ao nome. `task:create` emite
   `tasks:refresh`, então a tela de trás se atualiza.
 

@@ -3,13 +3,14 @@ import {
   DEFAULT_CAPTURE_SHORTCUT,
   acceleratorFromEvent,
   acceleratorKeys,
-  isValidAccelerator
+  isValidAccelerator,
+  type KeyEventLike
 } from './accelerator'
 
 const event = (
   code: string,
   mods: Partial<Record<'ctrl' | 'alt' | 'shift' | 'meta', boolean>>
-) => ({
+): KeyEventLike => ({
   code,
   ctrlKey: !!mods.ctrl,
   altKey: !!mods.alt,

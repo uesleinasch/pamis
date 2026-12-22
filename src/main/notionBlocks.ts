@@ -1,3 +1,5 @@
+import { mentionText } from '@shared/mentions'
+
 // Conversor puro: dados do Editor.js -> blocos nativos do Notion.
 // Não faz I/O; pode ser testado isoladamente.
 
@@ -28,6 +30,23 @@ interface EditorJsData {
 }
 
 const NOTION_TEXT_LIMIT = 2000
+
+const NOTION_RICH_TEXT_ITEMS = 100
+
+export function plainTextToRichText(
+  text: string | null | undefined
+): Array<{ type: 'text'; text: { content: string } }> {
+  const items: Array<{ type: 'text'; text: { content: string } }> = []
+  let start = 0
+  while (text && start < text.length && items.length < NOTION_RICH_TEXT_ITEMS) {
+    let end = Math.min(start + NOTION_TEXT_LIMIT, text.length)
+    const last = text.charCodeAt(end - 1)
+    if (end < text.length && last >= 0xd800 && last <= 0xdbff) end--
+    items.push({ type: 'text', text: { content: text.slice(start, end) } })
+    start = end
+  }
+  return items
+}
 
 function defaultAnnotations(): RichText['annotations'] {
   return {
@@ -283,7 +302,7 @@ export function inlineNodesToRichText(nodes: PMNode[] | undefined): RichText[] {
       continue
     }
     if (node.type === 'mention') {
-      pushSegments(out, '@' + String(node.attrs?.label ?? ''), defaultAnnotations(), null)
+      pushSegments(out, mentionText(String(node.attrs?.label ?? '')), defaultAnnotations(), null)
       continue
     }
     if (node.type !== 'text') continue

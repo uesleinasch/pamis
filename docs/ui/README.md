@@ -1,6 +1,6 @@
-# CrafyTask — Mapa da Interface
+# Pamis — Mapa da Interface
 
-Documentação de referência da interface do CrafyTask (iniciada na v3.8.2, quando o app ainda se
+Documentação de referência da interface da Pamis (iniciada na v3.8.2, quando o app ainda se
 chamava TickTask), escrita para servir de **contexto de design**: cada tela, cada região, cada elemento interativo e o que ele faz.
 
 Este conjunto descreve **o que existe hoje**, não o que deveria existir. É a linha de base sobre a
@@ -28,6 +28,9 @@ qual uma refatoração de interface pode ser desenhada sem perder funcionalidade
 | [15-inconsistencias.md](15-inconsistencias.md) | Divergências do legado e onde cada uma foi resolvida; o que ainda está aberto |
 | [16-terminal.md](16-terminal.md) | Terminal embutido por task: painel no rodapé, grupos e divisão, atalho e ciclo de vida das sessões |
 | [17-cadernos.md](17-cadernos.md) | Rota `/notebooks` — Caderno → Seção → Página, com as abas Notas e Desenho da task |
+| [18-workflows.md](18-workflows.md) | Rotas `/workflows`, `/workflows/:id`, `/workflows/runs/:id`, `/catalog`, `/catalog/agents/:id` e `/catalog/skills/:id` — central (workflows, execuções), página Agentes e Skills, editor em canvas, agenda, execução ao vivo e estado do Claude Code |
+| [19-times.md](19-times.md) | Rotas `/teams` e `/teams/:id` — lista de times e tela do time: organograma, tarefas, entrada, fila e configuração |
+| [20-feed.md](20-feed.md) | Sino do Feed no header, o painel e a tela `/feed`: filtros, tabela por dia, lote, detalhe e a peça de resposta |
 
 ## Convenções destes documentos
 
@@ -43,7 +46,10 @@ qual uma refatoração de interface pode ser desenhada sem perder funcionalidade
 ## Documentação técnica relacionada
 
 - [`../mcp-server.md`](../mcp-server.md) — servidor MCP embutido (ferramentas, limitações)
-- [`CLAUDE.md`](https://github.com/uesleinasch/crafytask/blob/production/CLAUDE.md) — arquitetura, comandos, convenções de código
+- [ADR 0003](../adr/0003-workflows-runner.md) — como o runner dos workflows chama o Claude Code
+  (binário, pasta da execução, agentes, agenda)
+- [ADR 0006](../adr/0006-pacotes.md) — formato dos pacotes de exportar e importar
+- [`CLAUDE.md`](https://github.com/uesleinasch/pamis/blob/production/CLAUDE.md) — arquitetura, comandos, convenções de código
   (resumo em [Arquitetura](../desenvolvimento/arquitetura.md))
-- [`ui-ux/TickTask - Design System & Guia de Estilo.md`](https://github.com/uesleinasch/crafytask/blob/production/ui-ux/TickTask%20-%20Design%20System%20%26%20Guia%20de%20Estilo.md) —
+- [`ui-ux/TickTask - Design System & Guia de Estilo.md`](https://github.com/uesleinasch/pamis/blob/production/ui-ux/TickTask%20-%20Design%20System%20%26%20Guia%20de%20Estilo.md) —
   guia de estilo original, de antes do antd; a direção atual está em [docs/design](../design/index.md)

@@ -126,7 +126,7 @@ export function createDriveApi(deps: DriveApiDeps): DriveApi {
     mimeType: string,
     data: Uint8Array
   ): { contentType: string; data: Uint8Array } => {
-    const boundary = `crafytask-${randomBytes(12).toString('hex')}`
+    const boundary = `pamis-${randomBytes(12).toString('hex')}`
     return {
       contentType: `multipart/related; boundary=${boundary}`,
       data: multipartBody(metadata, mimeType, data, boundary)

@@ -10,13 +10,23 @@ describe('contagem de filtros ativos', () => {
         category: 'urgente',
         projectId: -1,
         energy: 'alto',
+        teamId: 2,
         sort: 'due_date'
       })
-    ).toBe(4)
+    ).toBe(5)
   })
 })
 
 describe('listIntentFromSearch', () => {
+  it('lê o time, ou sem time, e abre em Todas', () => {
+    expect(listIntentFromSearch('?status=all&time=4')).toEqual({
+      status: 'all',
+      filters: { ...EMPTY_TASK_FILTERS, teamId: 4 }
+    })
+    expect(listIntentFromSearch('?time=sem')?.filters.teamId).toBe(-1)
+    expect(listIntentFromSearch('?time=x')).toBeNull()
+  })
+
   it('lê contexto e tag da query e abre em Todas', () => {
     expect(listIntentFromSearch('?context=3')).toEqual({
       status: 'all',

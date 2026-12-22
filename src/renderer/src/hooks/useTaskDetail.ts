@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import type { Task, TimeEntry, UpdateTaskInput, TaskStatus } from '@shared/types'
 
 interface UseTaskDetailReturn {
@@ -6,7 +6,7 @@ interface UseTaskDetailReturn {
   timeEntries: TimeEntry[]
   loading: boolean
   refreshTask: () => Promise<void>
-  updateTask: (data: UpdateTaskInput) => Promise<void>
+  updateTask: (data: UpdateTaskInput, options?: { confirmDir?: boolean }) => Promise<void>
   updateStatus: (status: TaskStatus) => Promise<void>
   archiveTask: () => Promise<void>
   unarchiveTask: () => Promise<void>
@@ -17,30 +17,34 @@ export function useTaskDetail(taskId: number): UseTaskDetailReturn {
   const [task, setTask] = useState<Task | null>(null)
   const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([])
   const [loading, setLoading] = useState(true)
+  const requestRef = useRef(0)
 
   const refreshTask = useCallback(async () => {
+    const request = ++requestRef.current
     setLoading(true)
     try {
       const [taskResult, entriesResult] = await Promise.all([
         window.api.getTask(taskId),
         window.api.getTimeEntries(taskId)
       ])
+      if (request !== requestRef.current) return
       setTask(taskResult || null)
       setTimeEntries(entriesResult)
     } catch (error) {
       console.error('Failed to load task:', error)
     } finally {
-      setLoading(false)
+      if (request === requestRef.current) setLoading(false)
     }
   }, [taskId])
 
   useEffect(() => {
     refreshTask()
+    return window.api.onTasksRefresh(() => void refreshTask())
   }, [refreshTask])
 
   const updateTask = useCallback(
-    async (data: UpdateTaskInput): Promise<void> => {
-      await window.api.updateTask(taskId, data)
+    async (data: UpdateTaskInput, options?: { confirmDir?: boolean }): Promise<void> => {
+      await window.api.updateTask(taskId, data, options)
       await refreshTask()
     },
     [taskId, refreshTask]
