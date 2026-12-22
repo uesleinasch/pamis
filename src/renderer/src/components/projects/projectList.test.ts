@@ -9,6 +9,7 @@ import {
   lacksNextAction,
   noNextActionNotice,
   progressPercent,
+  searchedId,
   splitSequence,
   stalledNotice,
   statusCounts,
@@ -100,6 +101,30 @@ describe('lista de projetos', () => {
     expect(names({ onlyWithoutNext: true })).toEqual(['Mudança'])
     expect(names({ goalId: 7 })).toEqual(['Livro', 'Site'])
     expect(names({ goalId: null })).toHaveLength(4)
+  })
+
+  it('busca por id exato, com e sem #, dentro da aba, sem perder o número que está no texto', () => {
+    const numbered = [
+      project({ id: 1, name: 'Horta' }),
+      project({ id: 12, name: 'Site' }),
+      project({ id: 13, name: 'Doze vezes 12' }),
+      project({ id: 14, name: 'Festa', outcome: 'Mesa #12 reservada', status: 'someday' })
+    ]
+    const ids = (search: string, tab: ProjectFilters['tab'] = 'all'): number[] =>
+      visibleProjects(numbered, { ...base, search, tab }).map((p) => p.id)
+    expect(ids('12')).toEqual([12, 13, 14])
+    expect(ids(' #12 ')).toEqual([12, 14])
+    expect(ids('#12', 'active')).toEqual([12])
+    expect(ids('#12', 'done')).toEqual([])
+    expect(ids('#1')).toEqual([1, 14])
+    expect(ids('#')).toEqual([14])
+  })
+
+  it('só número inteiro, com ou sem #, vale como id', () => {
+    expect(searchedId('12')).toBe(12)
+    expect(searchedId(' #12 ')).toBe(12)
+    for (const text of ['', '#', '##12', '12a', 'site 12', '1.2'])
+      expect(searchedId(text)).toBeNull()
   })
 
   it('ordena por prazo (sem prazo no fim), progresso, recentes e nome', () => {

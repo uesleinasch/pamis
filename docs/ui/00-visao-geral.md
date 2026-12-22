@@ -211,8 +211,9 @@ atalho é do shell. Um `Modal` com campo de busca e lista navegável por setas e
 - **Ir para:** uma entrada por tela da sidebar.
 - **Tarefas:** `listTasks({ search, limit: 8 })`, com botão para iniciar o timer de quem não está
   rodando.
-- **Projetos:** `listProjects` ao abrir a paleta, filtrado pelo nome (sem acento e caixa), até 5,
-  abrindo `/project/<id>`; arquivado leva a dica "Arquivado".
+- **Projetos:** `listProjects` ao abrir a paleta, filtrado pelo nome (sem acento e caixa) ou pelo
+  número exato (`12` ou `#12`, que vem primeiro), até 5, abrindo `/project/<id>`; a dica é `#id`, ou
+  `#id · Arquivado`.
 - **Times:** para cada time, "Time <nome> · organograma", "· tarefas" e "· fila" (abrem
   `/teams/<id>` na aba) e "Tarefas do time <nome>" (abre a lista com `?status=all&time=<id>`).
 - **Execuções:** ao abrir a paleta, as execuções ativas e, até completar 5, as mais recentes

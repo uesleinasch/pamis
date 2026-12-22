@@ -84,13 +84,20 @@ export interface ProjectFilters {
   sort: ProjectSort
 }
 
+export function searchedId(search: string): number | null {
+  const id = /^#?(\d+)$/.exec(search.trim())?.[1]
+  return id ? Number(id) : null
+}
+
 export function visibleProjects(projects: Project[], filters: ProjectFilters): Project[] {
   const needle = filters.search.trim().toLocaleLowerCase('pt-BR')
+  const id = searchedId(filters.search)
   return projects
     .filter((p) => filters.tab === 'all' || p.status === filters.tab)
     .filter(
       (p) =>
         !needle ||
+        p.id === id ||
         [p.name, p.outcome, p.description, p.area_name]
           .filter(Boolean)
           .join(' ')

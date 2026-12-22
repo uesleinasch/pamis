@@ -300,7 +300,7 @@ só porque roda de CDN; os nomes lucide de cada lugar estão nas tabelas acima e
 | Configurações         | Geral `Settings` · Aparência `Palette` · Fluxo de trabalho `Workflow` · Feed `Bell` · Terminal `SquareTerminal` · Arquivos `FolderTree` · Backup `DatabaseBackup` · Notion `BookOpen` · Google `Cloud` (conectar `LogIn`, permitida `Check`, desconectar `LogOut`, ressincronizar `RefreshCw`, salvar credenciais `Save`) · Jira `Plug` · Servidor MCP `Cable` (Pedir aprovação `ShieldCheck`, Automático `Zap`, aviso das travas `Lock`) · Ditado (Handy) `Mic` (instalar e atualizar `Download`, procurar atualização `RefreshCw`, abrir o Handy `ExternalLink`) · Sobre `Info` |
 | Passos da revisão     | `collect` `Download` · `inbox` `Inbox` · `mind` `Brain` · `next` `CircleArrowRight` · `past` `History` · `upcoming` `CalendarDays` · `waiting` `Hourglass` · `projects` `FolderKanban` · `someday` `Lightbulb` · `creative` `Rocket`           |
 | Menu da tarefa e ações em massa | Abrir `FileText` · timer `Play`/`Pause` · hoje `CalendarDays` · marcar como `CircleCheck` · categoria `Flag` · projeto `Folder` · marco `Milestone` (só na lista do projeto) · contextos `MapPin` · copiar `Copy` · Jira `Plug` · abrir no Jira `ExternalLink` · campos do Jira `SlidersHorizontal` · arquivar `Archive` · excluir `Trash2` |
-| Projetos              | abas pelo status (`LayoutGrid` em Todos, `FolderOpen` ativo, `Lightbulb` someday, `CircleCheck` concluído, `Archive` arquivado) · busca `Search` · Cards `LayoutGrid` · Tabela `Table2` · novo `Plus` · mais `Ellipsis` · resultado desejado `Target` · próxima ação `CircleArrowRight` · sem próxima ação `TriangleAlert` · área `TrendingUp` · meta `Trophy` · prazo `CalendarDays` · sequência `ListOrdered` (arrastar `GripVertical`, subir `ChevronUp`, descer `ChevronDown`, tirar `X`, adicionar `Plus`, abrir os passos `ChevronRight`/`ChevronDown`) · marcos `Milestone` (Início `Rocket`, Desenvolvimento `Milestone`, Fim `FlagTriangleRight`, concluir `Check`, concluído `CircleCheck`, reabrir `Undo2`) · abrir `FolderOpen` · marcar como `CircleCheck` · excluir `Trash2` · terminal `SquareTerminal` |
+| Projetos              | abas pelo status (`LayoutGrid` em Todos, `FolderOpen` ativo, `Lightbulb` someday, `CircleCheck` concluído, `Archive` arquivado) · busca `Search` · Cards `LayoutGrid` · Tabela `Table2` · novo `Plus` · mais `Ellipsis` · resultado desejado `Target` · próxima ação `CircleArrowRight` · sem próxima ação `TriangleAlert` · área `TrendingUp` · meta `Trophy` · prazo `CalendarDays` · sequência `ListOrdered` (arrastar `GripVertical`, subir `ChevronUp`, descer `ChevronDown`, tirar `X`, adicionar `Plus`, abrir os passos `ChevronRight`/`ChevronDown`) · marcos `Milestone` (Início `Rocket`, Desenvolvimento `Milestone`, Fim `FlagTriangleRight`, concluir `Check`, concluído `CircleCheck`, reabrir `Undo2`) · abrir `FolderOpen` · marcar como `CircleCheck` · copiar `Copy` · excluir `Trash2` · terminal `SquareTerminal` |
 | Horizontes            | chips `H0`…`H5` (texto, sem ícone) · Adicionar `Plus` · timer `Play`/`Pause` · mais `Ellipsis` · filtrar `Filter` · ver projetos `Folder` · editar `Pencil` · mover `ArrowLeftRight` · concluir `Check`/`CircleCheck` · concluídas `CircleCheck` · reabrir `Undo2` · excluir `Trash2` · projetos da meta `Folder` |
 | Contextos e tags      | abas `MapPin`/`Tags` · busca `Search` · Cards `LayoutGrid` · Tabela `Table2` · novo `Plus` · mais `Ellipsis` · Ver tarefas `ListTodo` · editar `Pencil` · mesclar `Merge` · excluir `Trash2` |
 | Arquivo               | busca `Search` · abrir `FileText` · desarquivar `ArchiveRestore` · excluir de vez `Trash2` · limpar o arquivo `Eraser` · mais `Ellipsis` · grupo por mês `CalendarDays` · grupo sem projeto `Folder` |
@@ -402,7 +402,8 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
 - **Menu de aparência:** o grupo Tema (Seguir o sistema, Claro, Escuro, com o atual marcado) e a
   troca de densidade (confortável ou compacta). O ícone do botão segue o tema escolhido. As mesmas
   opções ficam em Configurações → Aparência.
-- **Paleta de comandos (`Ctrl+K`):** navegar, buscar tasks, projetos (abre o projeto) e páginas,
+- **Paleta de comandos (`Ctrl+K`):** navegar, buscar tasks, projetos (abre o projeto; por nome ou
+  pelo número, que vem primeiro; `#id` à direita) e páginas,
   abrir as execuções de workflow ativas e recentes, iniciar timer, mudar tema e densidade.
   Componente próprio sobre `Modal` + `Input` e uma lista própria (`role="listbox"`, um `option`
   por resultado); o antd não tem um.
@@ -625,7 +626,7 @@ giram em torno disso.
 
 - Abas de status com contador (Todos, Ativos, Someday, Concluídos, Arquivados); `Select` abaixo de
   `md`.
-- Barra: busca (nome, resultado desejado, descrição e área), ordenar (prazo, progresso, mais
+- Barra: busca (nome, resultado desejado, descrição, área e o número exato, `12` ou `#12`), ordenar (prazo, progresso, mais
   recentes, nome), Cards/Tabela, agrupar por área de foco (liga a lista aos Horizontes) e "Novo
   projeto".
 - Aviso GTD: "N projetos ativos estão sem próxima ação", com "Mostrar só esses" (filtro). É o que a
@@ -636,14 +637,15 @@ giram em torno disso.
 - Projetos de uma meta (`?meta=<id>`, vindo de Horizontes): abre na aba Todos, com um aviso
   informativo "Projetos que servem a "{meta}"" e "Mostrar todos". Sem nenhum, o vazio oferece "Criar
   projeto para esta meta" (já com a meta e a área dela).
-- **Card:** cor, nome, menu `⋯`; resultado desejado; progresso `feitas/total`; próxima ação (ou chip
+- **Card:** cor, `#id` em mono secundário 12px e menu `⋯`; nome na linha de baixo, com reticências
+  (id, status e nome não cabem juntos num card de 260px); resultado desejado; progresso `feitas/total`; próxima ação (ou chip
   "Sem próxima ação"); área e prazo. Status só aparece na aba Todos.
-- **Tabela:** Projeto (cor + nome, resultado no tooltip do ícone de alvo) · Status (só em Todos) ·
+- **Tabela:** ID (72px, mono secundário 12px, como nas tarefas) · Projeto (cor + nome, resultado no tooltip do ícone de alvo) · Status (só em Todos) ·
   Área (`lg+`, some ao agrupar por área) · Próxima ação · Progresso (barra curta na mesma linha) ·
   Prazo (`md+`, âmbar a 7 dias, vermelho vencido) · Tempo (`xl+`) · `⋯`. Uma linha por projeto,
   mesma regra de altura constante da tabela de tarefas.
 - Menu de contexto (botão direito e `⋯`): Abrir · Marcar como ▸ · Área de foco ▸ · Meta ▸ (metas
-  agrupadas por H3/H4/H5, mais "Sem meta") · Excluir… (avisa que as tarefas ficam sem projeto).
+  agrupadas por H3/H4/H5, mais "Sem meta") · Copiar #id · Excluir… (avisa que as tarefas ficam sem projeto).
 - **Novo projeto:** `Modal` com Nome, Resultado desejado (com a pergunta "Como fica o mundo quando o
   projeto estiver pronto?"), Descrição, Área de foco, Meta (`Select` agrupado por H3/H4/H5, com a
   pergunta "A que meta, visão ou propósito este projeto serve?") e Cor (as dez de `USER_COLORS`).
@@ -652,8 +654,9 @@ giram em torno disso.
 **Detalhe (`/project/:id`)** usa o mesmo esqueleto do detalhe da task, com as tarefas no lugar das
 notas:
 
-- **Cabeçalho:** voltar para Projetos / área; status do projeto; cor + nome e descrição editáveis;
-  terminal (se houver diretório) e `⋯` (copiar nome, arquivar/reativar, excluir).
+- **Cabeçalho:** voltar para Projetos / área; status do projeto e `Tag` `#id` em mono ("Copiar
+  número": clique, Enter ou Espaço), como na tarefa; cor + nome e descrição editáveis; terminal (se
+  houver diretório) e `⋯` (copiar #id, copiar nome, arquivar/reativar, excluir).
 - **Pílulas:** Área de foco (editável aqui: resolve E2; link para Horizontes), Meta (`Trophy`; o
   mesmo `Select` agrupado do "Novo projeto" e link para Horizontes; o nome longo corta com
   reticências), Prazo (com dias

@@ -11,15 +11,17 @@ opcionalmente, uma área de foco.
 # Lista de projetos — `/projects`
 
 `ProjectsPage.tsx` · `components/projects/` (`ProjectCard.tsx`, `ProjectTable.tsx`,
-`ProjectCells.tsx`, `NewProjectModal.tsx`, `useProjectMenu.tsx` e `projectList.ts`, puro e testado).
+`ProjectCells.tsx`, `NewProjectModal.tsx`, `useProjectMenu.tsx`, `useCopyProjectId.ts` e
+`projectList.ts`, puro e testado).
 Dados: `project:list` (todos os status de uma vez) e `area:list`; relê em `tasks:refresh`.
 
 ## Abas e barra
 
 - **Abas de status** (`Tabs`; `Select` abaixo de `md`): Todos, Ativos (padrão), Someday, Concluídos e
   Arquivados, cada uma com o ícone e a cor do status e o contador em mono (`ProjectTabLabel`).
-- **Barra:** busca em nome, resultado desejado, descrição e área (começa com `?q=` da URL, que
-  Horizontes usa em "Ver projetos da área"); ordenar (prazo, sem prazo no fim;
+- **Barra:** busca em nome, resultado desejado, descrição e área, ou pelo número exato, `12` ou `#12`
+  (`searchedId`), sempre dentro da aba aberta (começa com `?q=` da URL, que Horizontes usa em "Ver
+  projetos da área"); ordenar (prazo, sem prazo no fim;
   progresso; mais recentes; nome; mais parados primeiro, pela `last_activity_at`); **Cards / Tabela** (`Segmented`, só a partir de `md`: abaixo
   disso é sempre Cards); agrupar por área de foco; **Novo projeto** (primário).
 - Visão, ordem e agrupamento ficam em `localStorage` (`ticktask:projectListViewMode`, o valor antigo
@@ -58,17 +60,17 @@ e **Mostrar todos**.
 ## Card
 
 Grade automática (mínimo 260px). `Card` pequeno e clicável; o nome é o link (é ele que o teclado
-alcança): ponto da cor, nome,
-status (só na aba Todos) e `⋯`; resultado desejado com `Target`; progresso `feitas/total` com barra
-curta; próxima ação (`CircleArrowRight` na cor de Próximas) ou o chip âmbar "Sem próxima ação";
-área (ou "Sem área") e prazo com `CalendarDays`. A cor do projeto é só o ponto, nunca fundo nem
-borda.
+alcança). Na primeira linha, ponto da cor, `#id` em mono 12px secundário, status (só na aba Todos) e
+`⋯`; na de baixo, o nome, com reticências e o nome inteiro no `title`. Depois, resultado desejado
+com `Target`; progresso `feitas/total` com barra curta; próxima ação (`CircleArrowRight` na cor de
+Próximas) ou o chip âmbar "Sem próxima ação"; área (ou "Sem área") e prazo com `CalendarDays`. A cor
+do projeto é só o ponto, nunca fundo nem borda.
 
 ## Tabela
 
-Uma linha por projeto: Projeto (ponto, nome como link e `Target` com o resultado no tooltip) ·
-Status (só em Todos) · Área (`lg+`, some ao agrupar) · Próxima ação · Progresso · Prazo (`md+`) ·
-Tempo (`xl+`, soma do tempo das tarefas) · `⋯`.
+Uma linha por projeto: ID (72px, `#id` em mono 12px secundário) · Projeto (ponto, nome como link e
+`Target` com o resultado no tooltip) · Status (só em Todos) · Área (`lg+`, some ao agrupar) · Próxima
+ação · Progresso · Prazo (`md+`) · Tempo (`xl+`, soma do tempo das tarefas) · `⋯`.
 
 Prazo em mono `DD/MM` com tooltip ("Faltam 3 dias", "Vence hoje", "Venceu há 2 dias"); num projeto
 ativo fica âmbar a 7 dias ou menos e vermelho quando venceu.
@@ -83,8 +85,8 @@ acima da grade, na Tabela uma linha de grupo.
 
 Botão direito no card ou na linha, e o `⋯`: **Abrir** · **Marcar como ▸** (os quatro status, com ✓
 no atual) · **Área de foco ▸** (as áreas e "Sem área") · **Meta ▸** (as metas agrupadas por H3, H4
-e H5, mais "Sem meta") · **Excluir…**, que pede confirmação e avisa
-que as tarefas não são apagadas: ficam sem projeto (`ON DELETE SET NULL`).
+e H5, mais "Sem meta") · **Copiar #id** (como no cabeçalho do detalhe) · **Excluir…**, que
+pede confirmação e avisa que as tarefas não são apagadas: ficam sem projeto (`ON DELETE SET NULL`).
 
 ## Vazio
 
@@ -121,10 +123,13 @@ em `components/tasks/TaskListView.tsx`, o mesmo miolo da lista de tarefas. Dados
 
 - **Voltar:** "← Projetos" e, com área, "/ {área}" como link para `/horizons`.
 - **Status:** `Select` pequeno com ícone e cor de cada status.
+- **Número:** `#id` em `Tag` mono ao lado do status, com a dica "Copiar número". Clique, Enter ou
+  Espaço copiam o número sem `#` e mostram "#12 copiado"; se falhar, "Não foi possível copiar o
+  número" (`useCopyProjectId`).
 - **Nome** (ponto da cor + `Input` sem borda, grava ao sair ou com Enter; vazio volta ao anterior)
   e **descrição** (`TextArea` sem borda, grava ao sair).
-- **`⋯`:** Copiar nome · Arquivar / Reativar · Excluir projeto… (confirma e avisa que as tarefas
-  ficam sem projeto; depois volta para `/projects`).
+- **`⋯`:** Copiar #id · Copiar nome · Arquivar / Reativar · Excluir projeto… (confirma e avisa
+  que as tarefas ficam sem projeto; depois volta para `/projects`).
 - **Terminal** (`SquareTerminal`, à esquerda do `⋯`): só com diretório de trabalho; tooltip "Terminal
   em {diretório}". Abre a sessão do projeto no painel do terminal, ou foca a que já existe; com ela em
   foco, esconde o painel. Ver [16-terminal.md](16-terminal.md).
