@@ -418,6 +418,7 @@ Chaves em `localStorage`, quase todas via `usePersistedState`:
 | `ticktask:projects-by-area` | `false` | Agrupar Projetos por área |
 | `ticktask:review-active` | — | Id da revisão semanal aberta (em `sessionStorage`) |
 | `ticktask.notebooks.notebook` / `.section` / `.page` / `.tab` | — | Último caderno, seção, página e aba abertos |
+| `pamis:filesTreeWidth` | `280` | Largura em px da árvore na aba Arquivos da tarefa, a mesma para todas as tarefas |
 | `settings.section` | `'geral'` | Seção aberta em Configurações |
 | `terminal.shell` / `terminal.autoTimer` / `terminal.height` | — / `true` / 280 | Shell, timer no primeiro comando e altura do painel |
 
@@ -426,4 +427,4 @@ As chaves antigas da lista (`ticktask:taskListViewMode`, `taskListGrouping`, `ta
 (`legacyListPrefs` em `lib/taskListView.ts`).
 
 Note a inconsistência de nomenclatura: a maioria usa `ticktask:`, os cadernos usam `ticktask.`, e
-Configurações e terminal não têm prefixo.
+Configurações e terminal não têm prefixo. Chave nova usa `pamis:`.
