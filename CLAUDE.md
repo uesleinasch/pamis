@@ -23,8 +23,8 @@ CrafyTask e, antes disso, TickTask.
   (`currentMcpTool` em `claudeArgs.ts`).
 - **Pacote `pamis`**: `deb.packageName`, com `Replaces`/`Conflicts`/`Provides: ticktask` em
   `deb.fpm` (instalar o `pamis` remove o `ticktask`); arquivos `pamis-<versão>.*`; desktop entry
-  `Name=Pamis` (`desktop.Name`; o `Comment` vem de `linux.description`, que vence o
-  `desktop.Comment`, e é dela que o GNOME tira o remetente das notificações). O perfil AppArmor é
+  `Name=Pamis` (`desktop.entry.Name`; o `Comment` vem de `linux.description`, que vence o
+  `desktop.entry.Comment`, e é dela que o GNOME tira o remetente das notificações). O perfil AppArmor é
   `/etc/apparmor.d/pamis`: o `ticktask` substituído fica em estado `rc`, e o `postrm` dele apaga
   `/etc/apparmor.d/ticktask` num purge.
 - **Logo**: só texto (`PamisLogo`, "P" com a sidebar recolhida), na fonte **Denk One**
