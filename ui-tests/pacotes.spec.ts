@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { setupPamis, type Json } from './app'
+import { motionDone, setupPamis, type Json } from './app'
 import { at, ecoGraph, edge, seedAgent, seedSkill, seedTeam, seedWorkflow } from './seeds'
 
 // Agente instalado no Claude Code e nunca usado na Pamis: não tem registro no banco.
@@ -326,6 +326,7 @@ test.describe('exportar', () => {
     await headMenu().click()
     const item = page.getByRole('menuitem', { name: 'Exportar…' })
     await expect(item).toHaveAttribute('aria-disabled', 'true')
+    await motionDone(page)
     await item.getByText('Exportar…').hover()
     await expect(
       page.getByRole('tooltip', { name: 'Resolva antes o aviso de mudança fora desta tela.' })
@@ -342,6 +343,7 @@ test.describe('exportar', () => {
     await rowMenu('auditor').click()
     const item = page.getByRole('menuitem', { name: 'Exportar…' })
     await expect(item).toHaveAttribute('aria-disabled', 'true')
+    await motionDone(page)
     await item.getByText('Exportar…').hover()
     await expect(page.getByRole('tooltip', { name: hint })).toBeVisible()
     await page.keyboard.press('Escape')
