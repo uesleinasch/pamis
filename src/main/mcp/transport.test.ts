@@ -247,7 +247,9 @@ describe('confirmação entre requisições', () => {
     await initialize()
     await initialize()
 
-    const [primeira, segunda] = createMcpServer.mock.calls.map((args) => args[1] as ConfirmStore | undefined)
+    const [primeira, segunda] = createMcpServer.mock.calls.map(
+      (args) => args[1] as ConfirmStore | undefined
+    )
     const operation = { kind: 'delete_tasks', payload: { ids: [1, 2] } }
     const token = primeira!.issue(operation)
     expect(segunda!.consume(token, operation)).toEqual({ ok: true })

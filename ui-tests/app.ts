@@ -202,7 +202,7 @@ export function setupPamis(
       const exited = new Promise((done) => proc.once('exit', done))
       proc.kill('SIGKILL')
       await exited
-      throw new Error(`O app não fechou sozinho em 15 s e foi morto: ${error}`)
+      throw new Error(`O app não fechou sozinho em 15 s e foi morto: ${error}`, { cause: error })
     }
   }
 

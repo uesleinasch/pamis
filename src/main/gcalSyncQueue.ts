@@ -14,7 +14,7 @@ export function createKeyedQueue(
     }
 
     const loop = (async (): Promise<void> => {
-      let lastError: unknown = null
+      let lastError: unknown
       try {
         do {
           dirty.delete(key)

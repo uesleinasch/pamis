@@ -836,7 +836,7 @@ async function changeCaptureShortcut(accelerator: unknown): Promise<AppPrefsStat
       await writeGnomeKeybinding(runGsettings, accelerator, quickCaptureCommand())
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error)
-      throw new Error(`Não foi possível definir o atalho no sistema: ${detail}`)
+      throw new Error(`Não foi possível definir o atalho no sistema: ${detail}`, { cause: error })
     }
   } else if (accelerator !== captureShortcut) {
     const previous = captureShortcut

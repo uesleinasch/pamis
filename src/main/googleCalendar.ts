@@ -163,11 +163,7 @@ async function getAccessToken(forceRefresh: boolean): Promise<string> {
     throw new Error('O Google não está conectado.')
   }
   try {
-    const refreshed = await refreshAccessToken(
-      googleFetch,
-      { ...oauth, refreshToken },
-      Date.now()
-    )
+    const refreshed = await refreshAccessToken(googleFetch, { ...oauth, refreshToken }, Date.now())
     accessToken = { token: refreshed.accessToken, expiresAt: refreshed.expiresAt }
     return refreshed.accessToken
   } catch (error) {

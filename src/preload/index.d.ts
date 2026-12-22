@@ -555,7 +555,10 @@ interface API {
   terminalResize: (id: string, cols: number, rows: number) => Promise<void>
   terminalDispose: (id: string) => Promise<void>
   terminalList: () => Promise<TerminalSession[]>
-  terminalCustomize: (id: string, patch: TerminalTabCustomization) => Promise<TerminalSession | null>
+  terminalCustomize: (
+    id: string,
+    patch: TerminalTabCustomization
+  ) => Promise<TerminalSession | null>
   terminalGetBuffer: (id: string) => Promise<TerminalBuffer | null>
   terminalPickDirectory: (taskId: number) => Promise<string | null>
   terminalPickProjectDirectory: (projectId: number) => Promise<string | null>

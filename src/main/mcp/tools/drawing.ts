@@ -141,7 +141,7 @@ export function registerDrawingTools(server: McpServer, ctx: ToolContext): void 
         if (!consumed.ok) return fail(consumed.code, consumed.message)
       }
 
-      let elementCount = 0
+      let elementCount: number
       for (let attempt = 1; ; attempt++) {
         const rendered = await renderDrawing({
           skeleton: elements,
