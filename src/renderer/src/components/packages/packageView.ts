@@ -197,7 +197,11 @@ export function successText(root: PackageItem, { created, reused }: ImportResult
 
 export type PackageStage = 'preview' | 'save' | 'open' | 'import'
 
-const EXPORT_TITLES = { claude_missing: 'Falta um arquivo do Claude Code' }
+const EXPORT_TITLES = {
+  claude_missing: 'Falta um arquivo do Claude Code',
+  too_large: 'O pacote ficou grande demais',
+  invalid: 'Este pacote não poderia ser importado'
+}
 const FAILURE_TITLES: Record<PackageStage, Partial<Record<PackageError, string>>> = {
   preview: { ...EXPORT_TITLES, io: 'Não deu para juntar os itens do arquivo' },
   save: { ...EXPORT_TITLES, io: 'Não deu para salvar o arquivo' },

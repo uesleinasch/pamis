@@ -129,6 +129,18 @@ describe('package:export', () => {
     expect(existsSync(gone)).toBe(false)
   })
 
+  it('texto acima do limite é recusado já na prévia e não abre o diálogo', async () => {
+    const id = createSkill(h.db as SqliteLike, { name: 'enorme', body: 'a'.repeat(100_001) }).id
+    for (const channel of ['package:preview', 'package:export']) {
+      expect(await invoke(channel, { kind: 'skill', id })).toMatchObject({
+        ok: false,
+        reason: 'too_large',
+        message: expect.stringContaining('da skill enorme')
+      })
+    }
+    expect(h.showSaveDialog).not.toHaveBeenCalled()
+  })
+
   it('item que sumiu é recusado sem abrir o diálogo', async () => {
     expect(await invoke('package:export', { kind: 'skill', id: 404 })).toMatchObject({
       ok: false,

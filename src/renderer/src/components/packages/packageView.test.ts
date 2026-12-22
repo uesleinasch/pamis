@@ -193,6 +193,14 @@ describe('erros', () => {
       keepsPreview: false,
       retry: true
     })
+    expect(failureView('preview', 'too_large', 'team')).toEqual({
+      title: 'O pacote ficou grande demais',
+      keepsPreview: false,
+      retry: true
+    })
+    expect(failureView('preview', 'invalid', 'team').title).toBe(
+      'Este pacote não poderia ser importado'
+    )
     expect(failureView('save', 'io', 'team')).toEqual({
       title: 'Não deu para salvar o arquivo',
       keepsPreview: true,

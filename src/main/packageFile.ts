@@ -102,7 +102,7 @@ const packageSkill = CREATE_SKILL.omit({ team_id: true, source: true, external_n
   .required()
   .extend({ ref: PACKAGE_REF, team })
 
-const FILE = z.object({
+export const PACKAGE_SCHEMA = z.object({
   format: z.literal(PACKAGE_FORMAT),
   version: z.literal(PACKAGE_VERSION),
   app_version: z.string().max(100),
@@ -224,7 +224,7 @@ export function parsePackage(bytes: Uint8Array): PackageResult<PackageFile> {
   const header = HEADER.safeParse(raw)
   if (!header.success) return openFailure('invalid')
   if (header.data.version > PACKAGE_VERSION) return openFailure('newer_version')
-  const parsed = FILE.safeParse(raw)
+  const parsed = PACKAGE_SCHEMA.safeParse(raw)
   if (!parsed.success || droppedField(raw, parsed.data)) return openFailure('invalid')
   const file: PackageFile = parsed.data
   return hasBrokenReference(file) ? openFailure('invalid') : { ok: true, data: file }

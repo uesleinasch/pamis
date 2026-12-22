@@ -9,10 +9,14 @@ import type {
 } from '@shared/types'
 import {
   PACKAGE_EXTENSION,
+  PACKAGE_FORMAT,
+  PACKAGE_MAX_BYTES,
+  PACKAGE_VERSION,
   type ExportPreview,
   type PackageAgent,
   type PackageContent,
   type PackageFailure,
+  type PackageFile,
   type PackageItem,
   type PackageKind,
   type PackageMember,
@@ -28,6 +32,7 @@ import {
 import { stripFrontmatter } from '@shared/catalogMarkdown'
 import { resolveModel } from '@shared/workflowGraph'
 import { parseFrontmatter, parseToolList, type DiscoveryFs } from './claudeDiscovery'
+import { PACKAGE_SCHEMA, parsePackage } from './packageFile'
 import type { SqliteLike } from './tagQueries'
 import { listEntryWorkflows, listMembers, listTeams } from './teamQueries'
 import { listAgents, listSkills, listWorkflows } from './workflowQueries'
@@ -400,6 +405,64 @@ export function buildPackage(
   const items = packageItems(content)
   const root = items.find((i) => i.ref === content.root)!
   return { ok: true, data: { content, preview: { root, items, notices } } }
+}
+
+const OWNERS = {
+  teams: 'do time',
+  workflows: 'do workflow',
+  agents: 'do agente',
+  skills: 'da skill'
+}
+
+function notImportable(file: PackageFile): PackageFailure {
+  const issue = PACKAGE_SCHEMA.safeParse(file).error?.issues[0]
+  const [list, index] = issue?.path ?? []
+  const owner = OWNERS[list as keyof typeof OWNERS]
+  const item = owner && file[list as keyof typeof OWNERS][index as number]
+  if (!issue || !item) {
+    return {
+      ok: false,
+      reason: 'invalid',
+      message:
+        'Um dos itens tem um erro que impede a importação. Confira os itens e tente outra vez.'
+    }
+  }
+  if (issue.code === 'too_big' && issue.origin === 'string') {
+    return {
+      ok: false,
+      reason: 'too_large',
+      message: `Um texto ${owner} ${item.name} passa de ${issue.maximum.toLocaleString('pt-BR')} caracteres. Encurte o texto e tente outra vez.`
+    }
+  }
+  return {
+    ok: false,
+    reason: 'invalid',
+    message: `Um campo ${owner} ${item.name} impede a importação. Confira os campos e tente outra vez.`
+  }
+}
+
+/** O arquivo pronto para gravar, já aprovado pela mesma leitura da importação. */
+export function packageBytes(
+  content: PackageContent,
+  app_version: string
+): PackageResult<Uint8Array> {
+  const file: PackageFile = {
+    format: PACKAGE_FORMAT,
+    version: PACKAGE_VERSION,
+    app_version,
+    exported_at: new Date().toISOString(),
+    ...content
+  }
+  const bytes = Buffer.from(`${JSON.stringify(file, null, 2)}\n`)
+  if (!parsePackage(bytes).ok) return notImportable(file)
+  if (bytes.length > PACKAGE_MAX_BYTES) {
+    return {
+      ok: false,
+      reason: 'too_large',
+      message: 'Com tudo o que vai junto, o arquivo passa de 10 MB. Exporte um item menor.'
+    }
+  }
+  return { ok: true, data: bytes }
 }
 
 /** Time não tem descrição no banco: o resumo faz o papel dela. */

@@ -1,9 +1,10 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { WorkflowGraph, WorkflowNode } from '@shared/types'
-import type { PackageKind, PackageNotice } from '@shared/packageTypes'
+import type { PackageKind, PackageNotice, PackageResult } from '@shared/packageTypes'
 import { discoverClaude, parseToolList, type DiscoveryFs } from './claudeDiscovery'
-import { buildPackage, packageFileName, type BuiltPackage } from './packageExport'
+import { buildPackage, packageBytes, packageFileName, type BuiltPackage } from './packageExport'
+import { parsePackage } from './packageFile'
 import { createMember, createTeam, ensureTeamSchema, setEntryWorkflows } from './teamQueries'
 import { createAgent, createSkill, createWorkflow, ensureWorkflowSchema } from './workflowQueries'
 import type { SqliteLike } from './tagQueries'
@@ -566,6 +567,76 @@ describe('agente e skill do Claude Code', () => {
       reason: 'claude_missing',
       message:
         'A skill sumida não está mais no Claude Code, então o texto dela não pode ir no pacote. Instale de novo ou troque a skill, e tente outra vez.'
+    })
+  })
+})
+
+describe('todo pacote exportado pode ser importado', () => {
+  const bytesOf = (kind: PackageKind, id: number): PackageResult<Uint8Array> =>
+    packageBytes(built(kind, id).content, '1.0.0')
+  const LIMIT = 100_000
+
+  it('no limite sai; o texto do Claude Code acima dele é recusado e diz o item', () => {
+    const file = '/home/ana/.claude/agents/revisor.md'
+    const write = (size: number): void => {
+      claudeFiles[file] = `---\nname: revisor\n---\n${'a'.repeat(size)}`
+    }
+    write(LIMIT)
+    const id = createAgent(db, {
+      name: 'revisor',
+      source: 'claude',
+      external_name: 'revisor'
+    }).id
+    const ok = bytesOf('agent', id)
+    expect(ok.ok && parsePackage(ok.data).ok).toBe(true)
+    write(LIMIT + 1)
+    expect(bytesOf('agent', id)).toEqual({
+      ok: false,
+      reason: 'too_large',
+      message:
+        'Um texto do agente revisor passa de 100.000 caracteres. Encurte o texto e tente outra vez.'
+    })
+  })
+
+  it('diz a skill que vai junto, não a raiz', () => {
+    const skill = createSkill(db, { name: 'enorme', body: 'a'.repeat(LIMIT + 1) }).id
+    const id = createAgent(db, { name: 'Dev', skill_ids: [skill] }).id
+    expect(bytesOf('agent', id)).toMatchObject({
+      reason: 'too_large',
+      message: expect.stringContaining('Um texto da skill enorme passa')
+    })
+  })
+
+  it('o arquivo inteiro acima de 10 MB é recusado', () => {
+    const skill_ids = Array.from(
+      { length: 106 },
+      (_, i) => createSkill(db, { name: `s${i}`, body: 'a'.repeat(LIMIT) }).id
+    )
+    const id = createAgent(db, { name: 'Dev', skill_ids }).id
+    expect(bytesOf('agent', id)).toEqual({
+      ok: false,
+      reason: 'too_large',
+      message: 'Com tudo o que vai junto, o arquivo passa de 10 MB. Exporte um item menor.'
+    })
+  })
+
+  it('outro campo que a importação recusa também barra e diz o item', () => {
+    const id = createTeam(db, { name: 'Squad', color: 'azul' }).id
+    expect(bytesOf('team', id)).toEqual({
+      ok: false,
+      reason: 'invalid',
+      message: 'Um campo do time Squad impede a importação. Confira os campos e tente outra vez.'
+    })
+  })
+
+  it('ligação que a importação recusa barra sem culpar um item', () => {
+    const id = createSkill(db, { name: 'tdd' }).id
+    const { content } = built('skill', id)
+    expect(packageBytes({ ...content, root: 'skill-9' }, '1.0.0')).toEqual({
+      ok: false,
+      reason: 'invalid',
+      message:
+        'Um dos itens tem um erro que impede a importação. Confira os itens e tente outra vez.'
     })
   })
 })

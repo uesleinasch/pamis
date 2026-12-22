@@ -4,9 +4,7 @@ import { dirname } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { z } from 'zod'
 import {
-  PACKAGE_FORMAT,
   PACKAGE_KINDS,
-  PACKAGE_VERSION,
   type ExportedPackage,
   type ExportPreview,
   type ImportPreview,
@@ -17,7 +15,7 @@ import {
 } from '@shared/packageTypes'
 import { diskFs, discoverInstalledClaude } from './claudeDiscovery'
 import { workflowDb } from './database'
-import { buildPackage, packageFileName, type BuiltPackage } from './packageExport'
+import { buildPackage, packageBytes, packageFileName } from './packageExport'
 import { PACKAGE_REF, readPackage } from './packageFile'
 import { importFailure, importPackage, previewImport } from './packageImport'
 import { listClaudeProjectDirs } from './workflowQueries'
@@ -43,10 +41,13 @@ interface OpenedPackage {
 
 let opened: OpenedPackage | null = null
 
-function build(target: unknown): PackageResult<BuiltPackage> {
+function build(target: unknown): PackageResult<{ preview: ExportPreview; bytes: Uint8Array }> {
   const db = workflowDb()
   const found = discoverInstalledClaude(listClaudeProjectDirs(db))
-  return buildPackage(db, { found, fs: diskFs }, parseInput(TARGET, target))
+  const built = buildPackage(db, { found, fs: diskFs }, parseInput(TARGET, target))
+  if (!built.ok) return built
+  const bytes = packageBytes(built.data.content, app.getVersion())
+  return bytes.ok ? { ok: true, data: { preview: built.data.preview, bytes: bytes.data } } : bytes
 }
 
 function previewPackage(target: unknown): PackageResult<ExportPreview> {
@@ -60,7 +61,7 @@ async function exportPackage(
 ): Promise<PackageResult<ExportedPackage | null>> {
   const built = build(target)
   if (!built.ok) return built
-  const { content, preview } = built.data
+  const { preview, bytes } = built.data
   const options: Electron.SaveDialogOptions = {
     title: 'Salvar pacote',
     defaultPath: packageFileName(preview.root.name),
@@ -71,15 +72,8 @@ async function exportPackage(
     : await dialog.showSaveDialog(options)
   if (chosen.canceled || !chosen.filePath) return { ok: true, data: null }
 
-  const file: PackageFile = {
-    format: PACKAGE_FORMAT,
-    version: PACKAGE_VERSION,
-    app_version: app.getVersion(),
-    exported_at: new Date().toISOString(),
-    ...content
-  }
   try {
-    await writeFile(chosen.filePath, `${JSON.stringify(file, null, 2)}\n`, 'utf8')
+    await writeFile(chosen.filePath, bytes)
   } catch (error) {
     console.error('[pacotes] falha ao gravar o arquivo:', error)
     const denied = ['EACCES', 'EPERM', 'EROFS'].includes(
