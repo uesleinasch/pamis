@@ -111,7 +111,7 @@ antes de uma prévia, e nada entra com permissão sem a pessoa marcar.
 
 Ids do banco, pasta de trabalho, projeto, execuções, custos, datas dos itens, última vez da agenda e as regras
 de "Sempre permitir" (as que têm `origin`: trazem comandos e caminhos da máquina). A regra de
-ferramenta **escrita à mão** sai, no workflow e no agente.
+ferramenta **escrita à mão** sai, no workflow e no agente, com aviso na prévia de exportação.
 
 ### Claude Code como cópia
 
@@ -127,6 +127,12 @@ O que se perde:
 
 A prévia de exportação avisa nos dois primeiros casos e quando o texto vem de um plugin, para
 conferir a licença.
+
+### Todo pacote exportado pode ser importado
+
+`packageBytes` monta o arquivo e o passa pela mesma leitura da importação (`parsePackage` e o teto de
+10 MB), já na prévia. Texto acima do limite, como o de um arquivo do Claude Code com mais de 100 mil
+caracteres, recusa a exportação e diz de qual item é. O que é gravado são os bytes conferidos.
 
 ### Entrada hostil
 
@@ -187,9 +193,8 @@ perguntar. A prévia de importação avisa quando uma skill tem comando assim.
 - **Limite que resta:** num passo com acesso total, o comando embutido que não é destrutivo ainda
   roda sozinho quando a skill carrega. No Claude Code anterior ao 2.1.332 o hook não existe, e nem o
   destrutivo é barrado. Em passo restrito, o Claude Code não carrega a skill se o comando não está liberado.
-- Os limites do pacote (tempo, teto de gasto, delegações) entram como estão, sem aviso na prévia.
-- Texto de arquivo do Claude Code com mais de 100 mil caracteres é exportado, mas a importação
-  recusa o pacote.
+- Os limites do pacote entram como estão. A prévia avisa, com os valores, quando o gasto ou a
+  delegação é diferente do padrão da Pamis; o tempo por passo entra sem aviso.
 - Exportar e importar só existem na tela. O servidor MCP não tem ferramenta para isso.
 
 Rever esta decisão se pedirem vários itens num pacote, atualização por cima ou anexos. Para fechar o

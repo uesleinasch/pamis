@@ -211,6 +211,8 @@ Título "Exportar time", "Exportar workflow", "Exportar agente" ou "Exportar ski
 | Falha ao salvar | a prévia, com "Não deu para salvar o arquivo" no topo | Cancelar, Salvar arquivo… |
 | Item excluído | "Este time não existe mais" (ou workflow, agente, "Esta skill…") | Fechar |
 | Arquivo do Claude Code sumiu | "Falta um arquivo do Claude Code", com o nome do item | Fechar, Tentar de novo |
+| Texto ou arquivo acima do limite | "O pacote ficou grande demais", com o item ou o teto de 10 MB | Fechar, Tentar de novo |
+| Pacote que a importação recusaria | "Este pacote não poderia ser importado", com o item quando dá para saber | Fechar, Tentar de novo |
 | Outra falha | "Não deu para juntar os itens do arquivo" ou "Algo deu errado com o pacote" | Fechar, Tentar de novo |
 
 A prévia tem, nesta ordem:
@@ -219,8 +221,8 @@ A prévia tem, nesta ordem:
    workflows, 8 agentes e 16 skills." ou "Vai só esta skill.").
 2. O aviso "Revise o texto antes de publicar", sempre presente.
 3. Os avisos do pacote, com as mensagens iguais juntas e os nomes embaixo: copiado do Claude Code,
-   outros arquivos da skill que não vão, texto de plugin de terceiros, disparo retirado e passo sem
-   ligação.
+   outros arquivos da skill que não vão, texto de plugin de terceiros, disparo retirado, passo sem
+   ligação e ferramentas liberadas que vão no arquivo.
 4. "O que vai junto", por tipo e com contagem. Item com aviso leva `TriangleAlert`, com a mensagem na
    dica. Em time e workflow, uma linha diz o que não vai.
 
@@ -255,8 +257,8 @@ A prévia tem, nesta ordem:
    "diferente do seu", e a escolha **Usar o que já existe** / **Criar outro**. Igual começa em usar;
    diferente, em criar. Item em "usar" sai do bloco de permissões. Sem nenhum pedido sobrando, o bloco
    some e a caixa volta desmarcada.
-4. Avisos: a agenda que entra desligada é o primeiro; depois o desenho com erro e a skill com comando
-   que roda sozinho.
+4. Avisos: a agenda que entra desligada é o primeiro; depois o desenho com erro, a skill com comando
+   que roda sozinho e os limites de gasto ou de delegação diferentes do padrão, com os valores.
 5. O resto, por tipo: "O que entra como novo" (com repetidos) ou "O que entra junto".
 
 Ao terminar, abre o item importado, e a `message` conta o que entrou por 6 s: "Time Squad Full-stack

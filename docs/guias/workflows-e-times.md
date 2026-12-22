@@ -134,8 +134,8 @@ está em uso na Pamis, ponha-o num time ou workflow antes de exportar.
 
     - senhas, tokens e chaves;
     - nomes de clientes e de pessoas;
-    - caminhos do seu computador. Olhe também as ferramentas que você escreveu à mão no agente e em
-      Opções do workflow → Permissões: elas vão no arquivo e não aparecem na prévia.
+    - caminhos do seu computador. Se a prévia disser que um item leva ferramentas liberadas, olhe as
+      do agente e as de Opções do workflow → Permissões.
 
     Se a prévia disser que o texto é de um plugin, confira se a licença dele deixa publicar.
 
@@ -163,7 +163,8 @@ está em uso na Pamis, ponha-o num time ou workflow antes de exportar.
     - Leia primeiro a skill com o aviso "Tem comando no texto que roda sozinho quando um agente usa a
       skill". Num passo com acesso total, esse comando roda sem perguntar. A Pamis só barra os
       destrutivos, como `rm -r`, e para isso o Claude Code precisa ser o 2.1.332 ou mais novo.
-    - Confira os limites de tempo, de gasto e de delegação: eles vêm como estão no pacote.
+    - Confira os limites de tempo, de gasto e de delegação: eles vêm como estão no pacote. A prévia
+      avisa quando o gasto ou a delegação é diferente do padrão da Pamis.
 
 ### Quando o arquivo não entra
 
@@ -175,6 +176,9 @@ está em uso na Pamis, ponha-o num time ou workflow antes de exportar.
 | A prévia venceu | Escolha o arquivo de novo |
 
 Em todos os casos, nada é gravado.
+
+Ao exportar, "O pacote ficou grande demais" diz qual item encurtar: cada texto vai até 100 mil
+caracteres, e o arquivo, até 10 MB.
 
 ## Excluir
 

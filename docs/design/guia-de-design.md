@@ -1584,11 +1584,12 @@ Concluída e Só marcada.
   referência nem token.
   **Exportar:** `Alert` de aviso "Revise o texto antes de publicar", sempre presente, e os avisos do
   pacote agrupados por mensagem, com os nomes embaixo (copiado do Claude Code, texto de plugin de
-  terceiros, disparo retirado); na lista, o item com aviso leva `TriangleAlert` com a mensagem na
+  terceiros, disparo retirado, ferramentas liberadas); na lista, o item com aviso leva `TriangleAlert` com a mensagem na
   dica. O primário é "Salvar arquivo…"; salvo, o modal fecha e a `message` diz o caminho.
   **Importar:** enquanto o arquivo não vem, o modal mostra "Escolha o arquivo do pacote. A prévia
   aparece aqui." com `Skeleton`; cancelar a escolha fecha. A prévia tem, nesta ordem: permissões,
-  nomes repetidos, avisos (a agenda que entra desligada é o primeiro) e o que entra. **Permissões**
+  nomes repetidos, avisos (a agenda que entra desligada é o primeiro; limites de gasto ou de
+  delegação fora do padrão vêm com os valores) e o que entra. **Permissões**
   só aparecem se o pacote pede: `Alert` `ShieldAlert` com quem pede acesso total e o que isso faz,
   as ferramentas em mono por item (recolhidas a partir de quatro itens) e **um** `Checkbox`, "Manter
   estas permissões", desmarcado, com a frase de apoio que muda com ele. Marcado, o primário vira
@@ -1603,7 +1604,8 @@ Concluída e Só marcada.
   workflows, 8 agentes e 15 skills. 1 item seu foi reaproveitado.".
   **Do código, fora do mockup:** "Não exportei: há mudança sem salvar nesta tela. Confira e tente de
   novo." (`message` de aviso, quando a edição pendente não gravou), "Não deu para juntar os itens do
-  arquivo" (título do erro sem motivo próprio ao abrir a prévia de exportação), "Algo deu errado com o
+  arquivo" (título do erro sem motivo próprio ao abrir a prévia de exportação), "O pacote ficou
+  grande demais" e "Este pacote não poderia ser importado" (títulos da exportação recusada), "Algo deu errado com o
   pacote" (título de qualquer outro erro) e "O resto entrou: …" (o item do pacote já existia e foi
   reaproveitado, mas outros entraram). **Diferença do desenho:** ao salvar e ao importar, o X continua
   visível e fica desligado; no protótipo ele some.
