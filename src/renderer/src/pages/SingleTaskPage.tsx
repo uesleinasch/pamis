@@ -270,6 +270,10 @@ export function SingleTaskPage(): React.JSX.Element {
     }
   }, [taskId, message])
 
+  const flushNotes = useCallback(async (): Promise<void> => {
+    await notesEditorRef.current?.flushSave()
+  }, [])
+
   const handleExportLocalChoose = useCallback(async (): Promise<void> => {
     if (exportingLocal) return
     setExportingLocal(true)
@@ -453,6 +457,8 @@ export function SingleTaskPage(): React.JSX.Element {
       onFocusChange={setFocus}
       notesActions={
         <NotesActions
+          taskId={task.id}
+          beforeDriveSend={flushNotes}
           localExportPath={localExportPath}
           exportingLocal={exportingLocal}
           onExportLocal={handleExportLocalChoose}

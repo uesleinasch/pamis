@@ -32,7 +32,8 @@ Altura total (`.ct-nb` em `main.css`): as colunas rolam por dentro, a página n�
 | Páginas            | `notebooks/PageTree.tsx`     | `Tree` com linhas-guia, subpáginas recolhíveis e arrastar; card de 280px, ou `Drawer` abaixo de `md`                          |
 | Editor             | `notebooks/PageEditor.tsx`   | Título (autosave 500 ms), datas e o `TaskWorkspace` da tarefa (abas, ações, Modo foco) com dono `{ kind: 'page' }`            |
 
-Menu do caderno: Sincronizar com o Notion, Exportar em Markdown, Editar, Mover para cima/baixo,
+Menu do caderno: Sincronizar com o Notion, Exportar em Markdown, Enviar ao Google Drive, Editar,
+Mover para cima/baixo,
 Excluir. Menu da seção: Editar, Mover para a esquerda/direita, Excluir. Criar e editar caderno ou
 seção usa `NameColorDialog` (nome e a paleta `USER_COLORS`; uma cor antiga fora dela continua
 oferecida). Caderno novo já vem com a seção **Geral**. Vazios mostram `Empty` com o próximo passo.
@@ -147,6 +148,12 @@ Limitações:
 - **Caderno**: **Exportar em Markdown** no menu `⋯` do caderno → escolher uma pasta. Cria `<caderno>/` com uma pasta por
   seção, um `.md` por página e as subpáginas numa pasta com o nome da página mãe; imagens de todas
   as páginas num `assets/` comum. Nomes repetidos ganham " (2)". Regras em `notebookExportPlan.ts`.
+- **Google Drive**: na página, o botão Google Drive (`DriveButton`, ao lado do Notion) envia só
+  aquela página; no menu `⋯` do caderno, **Enviar ao Google Drive** envia o caderno inteiro
+  ("Enviando o caderno ao Google Drive…" e depois "N páginas enviadas para …" com "Abrir no
+  Drive"). Os dois usam a mesma árvore do export do caderno, em `Pamis/Cadernos/<caderno>/`,
+  com o `assets/` comum, e atualizam os mesmos arquivos. Só o caderno inteiro manda para a lixeira
+  do Drive o que saiu do caderno. Página não atualiza sozinha: envia quando clicada.
 
 ## MCP
 

@@ -23,6 +23,10 @@ import type {
   PackageTarget
 } from '@shared/packageTypes'
 import type {
+  DriveEventTarget,
+  DriveNotebookResult,
+  DriveTarget,
+  DriveTargetStatus,
   FeedCounts,
   FeedItem,
   FeedListFilters,
@@ -464,6 +468,14 @@ interface API {
   gcalSaveCredentials: (clientId: string, clientSecret: string) => Promise<GcalStatus>
   gcalConnect: (permission?: GooglePermission, mode?: GoogleClientMode) => Promise<GcalStatus>
   gcalDisconnect: () => Promise<GcalStatus>
+  driveStatus: (target: DriveTarget) => Promise<DriveTargetStatus>
+  driveSend: (target: DriveTarget) => Promise<DriveTargetStatus>
+  driveUnlink: (target: DriveTarget) => Promise<DriveTargetStatus>
+  driveSendNotebook: (notebookId: number) => Promise<DriveNotebookResult>
+  driveRootUrl: () => Promise<string>
+  onDriveStatus: (
+    callback: (target: DriveEventTarget, status: DriveTargetStatus | null) => void
+  ) => () => void
   gcalSetAutoSync: (enabled: boolean) => Promise<GcalStatus>
   gcalSetTaskSync: (taskId: number, enabled: boolean) => Promise<void>
   gcalSyncTask: (taskId: number) => Promise<void>

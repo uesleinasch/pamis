@@ -1757,6 +1757,25 @@
       "validado": "2026-11-26"
     },
     {
+      "id": "F7.26",
+      "fase": "F7",
+      "titulo": "Enviar ao Google Drive nas notas da task, na página e no menu do caderno",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/{components/editor/NotesActions.tsx,components/notebooks/PageEditor.tsx,pages/NotebooksPage.tsx,components/drive/DriveButton.tsx}",
+        "padroes": ["<DriveButton", "Enviar ao Google Drive", "Atualiza a cada salvamento", "Parar de atualizar", "CloudAlert"]
+      }
+    },
+    {
+      "id": "F7.27",
+      "fase": "F7",
+      "titulo": "Envio ao Google Drive conferido (task vinculada, página, caderno, sem permissão, falha)",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-22"
+    },
+    {
       "id": "F7.3",
       "fase": "F7",
       "titulo": "Cadernos, dashboard, terminal e configurações conferidos",
@@ -3123,7 +3142,7 @@
       "check": {
         "tipo": "manual"
       },
-      "validado": "2026-12-17"
+      "validado": "2026-12-22"
     },
     {
       "id": "N.1",

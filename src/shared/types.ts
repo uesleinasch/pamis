@@ -388,6 +388,29 @@ export type GoogleClientMode = 'builtin' | 'custom'
 export type GooglePermission = 'calendar' | 'drive'
 export type GooglePermissions = Record<GooglePermission, boolean>
 
+export interface DriveTarget {
+  kind: 'task' | 'page'
+  id: number
+}
+
+export type DriveEventTarget = DriveTarget | { kind: 'notebook'; id: number }
+
+export type DriveSyncState = 'idle' | 'sending' | 'linked' | 'error'
+
+export interface DriveTargetStatus {
+  state: DriveSyncState
+  linked: boolean
+  path: string | null
+  url: string | null
+  error: string | null
+}
+
+export interface DriveNotebookResult {
+  pages: number
+  path: string
+  url: string
+}
+
 export interface GcalStatus {
   clientId: string
   hasClientSecret: boolean

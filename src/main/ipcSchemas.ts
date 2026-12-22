@@ -19,6 +19,7 @@ const energy = z.enum(['alto', 'medio', 'baixo'])
 const projectStatus = z.enum(['active', 'someday', 'done', 'archived'])
 const milestoneKind = z.enum(['inicio', 'desenvolvimento', 'fim'])
 const horizon = z.union([z.literal(3), z.literal(4), z.literal(5)])
+const driveTarget = z.object({ kind: z.enum(['task', 'page']), id })
 const reviewStep = z.enum([
   'collect',
   'inbox',
@@ -302,6 +303,11 @@ export const IPC_ARGS: Record<string, z.ZodTuple> = {
   'gcal:setTaskSync': z.tuple([id, flag]),
   'gcal:syncTask': z.tuple([id]),
   'gcal:syncAll': none,
+  'drive:status': z.tuple([driveTarget]),
+  'drive:send': z.tuple([driveTarget]),
+  'drive:unlink': z.tuple([z.object({ kind: z.literal('task'), id })]),
+  'drive:sendNotebook': z.tuple([id]),
+  'drive:rootUrl': none,
 
   'area:create': z.tuple([loose({ name, description: opt(text), icon: opt(short) })]),
   'area:get': z.tuple([id]),

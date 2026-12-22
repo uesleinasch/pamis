@@ -78,6 +78,7 @@ import {
   type ContextUsageRow
 } from './contextQueries'
 import { ensureNotebookSchema } from './notebookQueries'
+import { ensureDriveSchema } from './driveFileQueries'
 import { ensureWorkflowSchema } from './workflowQueries'
 import { taskTeamBadges } from './teamIntake'
 import { ensureTeamSchema } from './teamQueries'
@@ -468,6 +469,7 @@ export function initDatabase(): string[] {
   ensureReviewSchema(tagDb())
   ensurePrefsSchema(tagDb())
   ensureMilestoneSchema(tagDb())
+  ensureDriveSchema(tagDb())
   ensureSequenceSchema(tagDb())
   ensureWorkflowSchema(tagDb())
   ensureTeamSchema(tagDb())

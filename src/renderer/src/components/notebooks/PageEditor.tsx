@@ -19,6 +19,7 @@ import { usePersistedState } from '@renderer/hooks/usePersistedState'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { UNTITLED_PAGE } from './notebookUi'
 import { inlineEditStyle } from '@renderer/lib/inlineEdit'
+import { DriveButton } from '@renderer/components/drive/DriveButton'
 
 export interface PageEditorHandle {
   flush: () => Promise<void>
@@ -205,6 +206,7 @@ export const PageEditor = forwardRef<PageEditorHandle, PageEditorProps>(function
           onClick={() => void handleSync()}
         />
       </Tooltip>
+      <DriveButton target={{ kind: 'page', id: pageId }} what="Página" beforeSend={flush} />
     </Flex>
   )
 

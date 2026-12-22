@@ -217,7 +217,7 @@ header, and the extra height can be scrolled by a programmatic `scrollIntoView` 
 ## Database
 
 - File: `app.getPath('userData')/ticktask.db` (em dev, `ticktask-dev/` — ver **Commands**). Opened with `journal_mode = WAL` and `foreign_keys = ON`. `initDatabase()` runs at startup.
-- 32 tables: `tasks`, `time_entries`, `tags`, `task_tags`, `projects`, `contexts`, `task_contexts`, `weekly_reviews`, `task_dependencies`, `areas`, `goals`, `time_blocks`, `note_assets`, `notebooks`, `notebook_sections`, `notebook_pages`, `task_status_events`, `task_history`, `app_prefs`, `project_milestones`, plus Workflows e Times (`workflowQueries.ts`, `teamQueries.ts`): `agents`, `agent_skills`, `agent_skill_links`, `workflows`, `workflow_runs`, `workflow_run_steps`, `agent_teams`, `team_members`, `team_member_workflows`, `team_member_agents`, `team_entry_workflows`, e o Feed (`feedQueries.ts`): `feed_items`.
+- 33 tables: `tasks`, `time_entries`, `tags`, `task_tags`, `projects`, `contexts`, `task_contexts`, `weekly_reviews`, `task_dependencies`, `areas`, `goals`, `time_blocks`, `note_assets`, `notebooks`, `notebook_sections`, `notebook_pages`, `task_status_events`, `task_history`, `app_prefs`, `project_milestones`, `drive_files`, plus Workflows e Times (`workflowQueries.ts`, `teamQueries.ts`): `agents`, `agent_skills`, `agent_skill_links`, `workflows`, `workflow_runs`, `workflow_run_steps`, `agent_teams`, `team_members`, `team_member_workflows`, `team_member_agents`, `team_entry_workflows`, e o Feed (`feedQueries.ts`): `feed_items`.
 - **Migrations are imperative, inline in `initDatabase()`** — `CREATE TABLE IF NOT EXISTS` plus `ALTER TABLE`s through `alter()` (`runMigration` in `schemaMigration.ts`: only "duplicate column" is silent; any other failure is logged and returned by `initDatabase()`, and the boot posts it to the Feed). The schema version is `PRAGMA user_version` (`SCHEMA_VERSION`; bump it with every new migration): a newer database opened by an older app also goes to the Feed. Changing a `CHECK` constraint requires the create-new-table-and-copy dance (see `migrateTasksTableForSomedayStatus` in `src/main/database.ts`, used to widen the task `status` CHECK). There is no migration framework — follow the existing pattern.
 - **Boot protegido.** If `initDatabase()` throws, `recoverFromDatabaseFailure` (`databaseFailure.ts`,
   texts in the pure `bootGuard.ts`) shows a native dialog with the reason and "Restaurar backup…"
@@ -527,6 +527,29 @@ os ids com `filterGcalSyncedIds` antes de apagar** e chamam `pushToGoogle` depoi
 fica em `pendingDeletes` (`gcal-config.json`, `queueGcalDeletes`) até um sync dela dar certo:
 `retryGcalDeletes` tenta de novo na abertura, a cada `pushToGoogle`, ao conectar e no "Sincronizar
 tudo". Handlers de time block também sincronizam. No MCP, use `afterCalendarChange(ids)`.
+
+## Google Drive
+
+Envio de notas (task, página, caderno inteiro) à pasta **Pamis** do Drive, com o escopo
+`drive.file` do mesmo login do Google (`getGoogleAccessToken`/`hasDrivePermission` em
+`googleCalendar.ts`). O pacote é o do export local: `googleDrive.ts` (lado Electron) exporta numa
+pasta temporária com `exportTaskToLocal`, `exportPageInNotebookTree` ou `exportNotebookToDir` e
+sobe a árvore. `googleDriveApi.ts` (REST, `fetch` injetado) e `driveSync.ts` (garante pastas, sobe
+só o que mudou por md5, recria o que foi para a lixeira, `prune` manda para a lixeira o que saiu)
+são puros e testados. A tabela `drive_files` (`driveFileQueries.ts`: `scope`
+`app`/`task:<id>`/`notebook:<id>`, `rel_path`, `drive_id`, `md5`) é o vínculo; triggers a limpam
+quando a task ou o caderno é apagado, e `ensureDriveSchema` roda no fim de `initDatabase()`.
+
+- Task vinculada = linha raiz em `task:<id>`. `scheduleDriveTaskPush` (em `autoSyncTask`,
+  `task:updateNotes` e `drawing:save`) reenvia com debounce numa fila única
+  (`debouncedSerialQueue.ts`): em paralelo, duas tasks criariam a pasta Pamis duas vezes.
+- Só o clique na tela (`interactive`) abre o navegador para pedir a permissão; o reenvio
+  automático e o MCP falham com aviso. Estado de cada botão pelo evento `drive:status`.
+- Reenvio automático que falha publica no Feed (`tellSyncError('Google')`, um por hora); sem a
+  permissão, só o botão mostra a falha. `flushDrivePushes` roda no `before-quit`, antes do
+  `drainSyncs`. Tempo limite: 30 s nas chamadas, 5 min no envio de arquivo (`UPLOAD_TIMEOUT_MS`).
+- IPC `drive:status`/`send`/`unlink`/`sendNotebook`/`rootUrl`; MCP `integrations` com
+  `export_task` + `destination: drive`, `export_page` e `export_notebook`.
 
 ## Jira
 

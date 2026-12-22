@@ -139,7 +139,7 @@ montados por baixo (`display: none`) para não perder edição em curso.
   `tasks:refresh`, então o que o MCP grava aparece sozinho. Horas saem de `formatHistoryTime`
   (`lib/taskHistoryView.ts`), que lê o `created_at` do banco como UTC.
 
-As duas ações (`NotesActions`) são botões `text` com tooltip, também na barra do modo foco:
+As três ações (`NotesActions`) são botões `text` com tooltip, também na barra do modo foco:
 
 - **Salvar em arquivo local** (`Save`) — na primeira vez abre o seletor de arquivo e grava a nota
   como Markdown com frontmatter YAML + imagens copiadas; depois cada auto-save (de nota ou desenho)
@@ -148,6 +148,15 @@ As duas ações (`NotesActions`) são botões `text` com tooltip, também na bar
 - **Salvar e sincronizar com o Notion** (`RefreshCw`, gira enquanto sincroniza) — força o save e
   empurra a nota para o Notion. Além disso, a cada **60
   segundos** a página sincroniza sozinha se houver alteração pendente e o Notion estiver configurado.
+- **Google Drive** (`components/drive/DriveButton.tsx`) — o primeiro clique salva as notas e envia
+  o mesmo pacote do arquivo local para `Pamis/Tarefas/#id Nome/` no Drive (sem conta ou sem a
+  permissão do Drive, abre o navegador para permitir antes, com o aviso "Conclua no navegador que
+  acabou de abrir."). A task fica vinculada: o main reenvia a cada salvamento de nota ou desenho e
+  a cada mudança da task (`scheduleDriveTaskPush`, 3 s de espera, fila única). Ícones: `CloudUpload`
+  (nunca enviada), carregando (enviando), `CloudCheck` (vinculada; clique abre Abrir no Google
+  Drive · Enviar agora · Parar de atualizar) e `CloudAlert` em `colorWarning` (falha; tooltip com o
+  motivo, clique tenta de novo). O estado chega pelo evento `drive:status`. Parar de atualizar não
+  apaga o que está no Drive.
 
 ### Aba Arquivos — `TaskFilesPanel`
 

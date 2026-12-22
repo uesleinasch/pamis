@@ -91,6 +91,10 @@ export function exportSummary(): string {
   return 'Markdown local regravado'
 }
 
+export function driveExportSummary(): string {
+  return 'Enviada ao Google Drive'
+}
+
 export function subtasksCreatedSummary(subtasks: { id: number; name: string }[]): string {
   if (subtasks.length === 1) {
     return `Subtarefa criada: #${subtasks[0].id} ${shortName(subtasks[0].name)}`

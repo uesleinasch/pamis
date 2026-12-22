@@ -169,7 +169,8 @@ Telas em [19-times.md](19-times.md).
 | `slash/SlashCommand` + `SlashMenu` | menu do `/` com 11 comandos; navegação por ↑↓ e Enter; máximo de 12 itens visíveis |
 | `mention/mentionConfig` + `MentionList` | menções `@` a tarefas, páginas de caderno, projetos e contextos, agrupadas, com a origem embaixo de cada item (`searchMentions` em `main/mentionQueries.ts`) |
 | `TableContextMenu` | menu de botão direito: 10 operações de tabela dentro dela, "Inserir tabela" fora |
-| `NotesActions` | botões "Salvar local" e "Salvar e sincronizar" |
+| `NotesActions` | botões "Salvar local", "Salvar e sincronizar" e o `DriveButton` |
+| `DriveButton` (`components/drive/`) | envia a nota da task ou a página ao Google Drive e mostra o estado do envio |
 | `FocusOverlay` | modo foco do `TaskWorkspace` (tarefa e página de caderno): camada fixa sobre o shell com barra de 48px (sair, nome, cronômetro e iniciar/pausar só na tarefa, Notas/Desenho, ações da nota); `Esc` sai |
 | `TaskDrawingEditor` | Excalidraw em `pt-BR`; auto-save com debounce de 800ms; grava JSON + PNG derivado |
 | `imageUpload` | seleção/colagem de imagem → `notesAssets` → `ticktask-asset://` |

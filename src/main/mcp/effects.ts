@@ -1,6 +1,13 @@
 import type { BrowserWindow } from 'electron'
 import type { DrawingRenderPayload, DrawingRenderResult } from '@shared/drawingRender'
-import type { FeedItem, PublishFeedInput, TaskStatus } from '@shared/types'
+import type {
+  DriveNotebookResult,
+  DriveTarget,
+  DriveTargetStatus,
+  FeedItem,
+  PublishFeedInput,
+  TaskStatus
+} from '@shared/types'
 
 export interface IntegrationActions {
   setGcalSync: (taskId: number, enabled: boolean) => Promise<void>
@@ -10,6 +17,8 @@ export interface IntegrationActions {
   jiraTransition: (taskId: number, transitionId: string) => Promise<void>
   createBackup: () => Promise<unknown>
   exportTask: (taskId: number) => Promise<boolean>
+  sendToDrive: (target: DriveTarget) => Promise<DriveTargetStatus>
+  sendNotebookToDrive: (notebookId: number) => Promise<DriveNotebookResult>
 }
 
 interface WriteEffectDeps {

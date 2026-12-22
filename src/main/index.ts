@@ -212,6 +212,16 @@ import {
   syncTaskToGoogle
 } from './googleCalendar'
 import {
+  driveRootUrl,
+  flushDrivePushes,
+  getDriveStatus,
+  onDriveStatus,
+  scheduleDriveTaskPush,
+  sendNotebookToDrive,
+  sendToDrive,
+  unlinkTaskFromDrive
+} from './googleDrive'
+import {
   disconnectJira,
   getJiraIssueFields,
   getJiraStatus,
@@ -244,6 +254,7 @@ import { drainSyncs, trackSync } from './syncDrain'
 import { bootNotices, runGuarded } from './bootGuard'
 import { recoverFromDatabaseFailure } from './databaseFailure'
 import type {
+  DriveTarget,
   JiraCredentialsInput,
   JiraFieldInput,
   JiraImportResult,
@@ -508,8 +519,11 @@ function autoSyncTask(taskId: number): Promise<void> {
   autoSyncToGoogle(taskId)
   scheduleJiraDescriptionPush(taskId)
   scheduleJiraWorklogPush(taskId)
+  scheduleDriveTaskPush(taskId)
   return trackSync(autoSyncToNotion(taskId))
 }
+
+onDriveStatus((target, status) => mainWindow?.webContents.send('drive:status', target, status))
 
 onJiraBackgroundError((error) => {
   console.error('[jira] erro na sincronização em segundo plano:', error)
@@ -1207,11 +1221,13 @@ function setupIpcHandlers(): void {
   handle('task:updateNotes', (_, id: number, notes: string | null) => {
     updateTaskNotes(id, notes)
     scheduleJiraDescriptionPush(id)
+    scheduleDriveTaskPush(id)
   })
   handle(
     'drawing:save',
     async (_, taskId: number, drawing: string | null, preview: Uint8Array | null) => {
       await saveOwnerDrawing({ kind: 'task', id: taskId }, { drawing, preview })
+      scheduleDriveTaskPush(taskId)
     }
   )
   handle('drawing:renderResult', (_, requestId: string, result: DrawingRenderResult) =>
@@ -1713,6 +1729,13 @@ function setupIpcHandlers(): void {
     )
   )
   handle('gcal:disconnect', () => disconnectGcal())
+  handle('drive:status', (_, target: DriveTarget) => getDriveStatus(target))
+  handle('drive:send', (_, target: DriveTarget) => sendToDrive(target, { interactive: true }))
+  handle('drive:unlink', (_, target: DriveTarget) => unlinkTaskFromDrive(target.id))
+  handle('drive:sendNotebook', (_, notebookId: number) =>
+    sendNotebookToDrive(notebookId, { interactive: true })
+  )
+  handle('drive:rootUrl', () => driveRootUrl())
   handle('gcal:setAutoSync', (_, enabled: boolean) => setGcalAutoSync(enabled))
   handle('gcal:setTaskSync', (_, taskId: number, enabled: boolean) => setGcalSync(taskId, enabled))
   handle('gcal:syncTask', (_, taskId: number) => runGoogleSync(taskId))
@@ -1966,7 +1989,9 @@ app.whenReady().then(async () => {
       jiraTransitions: (taskId) => listJiraTransitions(taskId),
       jiraTransition: transitionJira,
       createBackup: () => createBackup(),
-      exportTask: exportTaskLocal
+      exportTask: exportTaskLocal,
+      sendToDrive: (target) => sendToDrive(target, { interactive: false }),
+      sendNotebookToDrive: (id) => sendNotebookToDrive(id, { interactive: false })
     },
     syncTagChange: (ids) => resyncTasksInNotion(ids),
     syncCalendar: (ids) => pushToGoogle(ids),
@@ -2181,6 +2206,7 @@ app.on('before-quit', (event) => {
     .then(() => {
       flushJiraDescriptionPushes()
       flushNotebookSync()
+      flushDrivePushes()
       return drainSyncs(QUIT_SYNC_WAIT_MS)
     })
     .then((drained) => {

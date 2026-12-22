@@ -48,7 +48,7 @@ interface StoredConfig {
 const configPath = (): string => path.join(app.getPath('userData'), 'gcal-config.json')
 
 let accessToken: { token: string; expiresAt: number } | null = null
-const googleFetch = e2eFetch('PAMIS_E2E_GOOGLE_URL')
+export const googleFetch = e2eFetch('PAMIS_E2E_GOOGLE_URL')
 
 function readConfig(): StoredConfig {
   return readJsonConfig<StoredConfig>(configPath())
@@ -173,6 +173,13 @@ async function getAccessToken(forceRefresh: boolean): Promise<string> {
     }
     throw error
   }
+}
+
+export const getGoogleAccessToken = getAccessToken
+
+export function hasDrivePermission(): boolean {
+  const config = readConfig()
+  return isConnected(config) && grantedPermissions(config.scopes).drive
 }
 
 const api = createCalendarApi({ fetch: googleFetch, getAccessToken })

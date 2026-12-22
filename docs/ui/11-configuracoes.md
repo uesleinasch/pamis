@@ -227,7 +227,9 @@ O app traz o próprio cliente OAuth, embutido no build da release a partir dos s
   **Desconectar** (`Popconfirm`: as tarefas já enviadas ficam na agenda).
 - **Permissões** (conectado) — Agenda e Google Drive, cada uma com `Tag` "Permitida/Permitido"
   (`Check`) ou **Permitir**, que pede só aquele escopo com `include_granted_scopes`. Se a pessoa
-  desmarca a permissão no Google, a tela avisa.
+  desmarca a permissão no Google, a tela avisa. Com o Drive permitido, a descrição diz que as notas
+  vão para a pasta Pamis e **Abrir pasta** (`ExternalLink`) abre a pasta no navegador
+  (`drive:rootUrl`, que cria a pasta se ela não existe).
 - **Agenda Pamis** (conectado e com a agenda permitida) — `Switch` de auto-sync e
   **Ressincronizar**.
 - `Collapse` **Avançado: usar um cliente OAuth próprio** — o `SetupGuide` (`settings.gcal.steps`)
