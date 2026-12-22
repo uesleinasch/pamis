@@ -222,7 +222,7 @@ A prévia tem, nesta ordem:
 2. O aviso "Revise o texto antes de publicar", sempre presente.
 3. Os avisos do pacote, com as mensagens iguais juntas e os nomes embaixo: copiado do Claude Code,
    outros arquivos da skill que não vão, texto de plugin de terceiros, disparo retirado, passo sem
-   ligação e ferramentas liberadas que vão no arquivo.
+   ligação e ferramenta com comando ou caminho (`Bash(npm test)`), com a regra escrita.
 4. "O que vai junto", por tipo e com contagem. Item com aviso leva `TriangleAlert`, com a mensagem na
    dica. Em time e workflow, uma linha diz o que não vai.
 

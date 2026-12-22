@@ -306,7 +306,7 @@ describe('exportar um workflow', () => {
     })
   })
 
-  it('ferramenta liberada em workflow ou agente vira aviso; só a de "Sempre permitir", não', () => {
+  it('ferramenta com comando ou caminho vira aviso; nome puro e "Sempre permitir", não', () => {
     const agent = createAgent(db, { name: 'Dev', allowed_tools: ['Bash(ls /home/ana)'] }).id
     const plain = createAgent(db, { name: 'QA' }).id
     const origin = { run_id: 7, feed_item_id: 9, at: '2026-12-01' }
@@ -316,15 +316,20 @@ describe('exportar um workflow', () => {
         allowed_tools,
         graph: graphOf({ agent_id: agent }, { agent_id: plain })
       }).id
-    const message =
-      'Leva ferramentas liberadas. Confira se alguma tem comando ou caminho do seu computador.'
-    expect(built('workflow', workflow([{ rule: 'Read' }])).preview.notices).toEqual([
-      { ref: 'workflow-1', message },
-      { ref: 'agent-1', message }
+    const notice = (ref: string, rules: string): { ref: string; message: string } => ({
+      ref,
+      message: `Ferramentas com comando ou caminho: ${rules}. Confira antes de publicar.`
+    })
+    const fromAgent = notice('agent-1', 'Bash(ls /home/ana)')
+    const rules = [{ rule: 'Read' }, { rule: 'Bash(npm test)' }, { rule: 'Edit(/srv/**)' }]
+    expect(built('workflow', workflow(rules)).preview.notices).toEqual([
+      notice('workflow-1', 'Bash(npm test), Edit(/srv/**)'),
+      fromAgent
     ])
-    expect(built('workflow', workflow([{ rule: 'Read', origin }])).preview.notices).toEqual([
-      { ref: 'agent-1', message }
-    ])
+    expect(built('workflow', workflow([{ rule: 'Read' }])).preview.notices).toEqual([fromAgent])
+    expect(
+      built('workflow', workflow([{ rule: 'Bash(npm test)', origin }])).preview.notices
+    ).toEqual([fromAgent])
   })
 
   it('nó que aponta para item apagado sai sem a referência, com um aviso por workflow', () => {
@@ -401,8 +406,7 @@ describe('exportar um time', () => {
     expect(content.workflows[0].team).toBe('team-1')
     expect(preview.items.find((i) => i.name === 'Squad QA')?.description).toBe('1 membro')
     expect(messages(preview.notices)).toEqual([
-      'O time Squad QA não leva os disparos destes workflows, que ficaram fora do pacote: Auditoria interna.',
-      'Leva ferramentas liberadas. Confira se alguma tem comando ou caminho do seu computador.'
+      'O time Squad QA não leva os disparos destes workflows, que ficaram fora do pacote: Auditoria interna.'
     ])
   })
 
@@ -528,8 +532,7 @@ describe('agente e skill do Claude Code', () => {
       },
       {
         ref: 'agent-1',
-        message:
-          'Leva ferramentas liberadas. Confira se alguma tem comando ou caminho do seu computador.'
+        message: 'Ferramentas com comando ou caminho: Bash(git diff:*). Confira antes de publicar.'
       }
     ])
     expect([...keysOf(content)]).not.toContain('source')

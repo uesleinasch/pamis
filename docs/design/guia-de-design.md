@@ -1584,8 +1584,8 @@ Concluída e Só marcada.
   referência nem token.
   **Exportar:** `Alert` de aviso "Revise o texto antes de publicar", sempre presente, e os avisos do
   pacote agrupados por mensagem, com os nomes embaixo (copiado do Claude Code, texto de plugin de
-  terceiros, disparo retirado, ferramentas liberadas); na lista, o item com aviso leva `TriangleAlert` com a mensagem na
-  dica. O primário é "Salvar arquivo…"; salvo, o modal fecha e a `message` diz o caminho.
+  terceiros, disparo retirado, ferramenta com comando ou caminho); na lista, o item com aviso leva
+  `TriangleAlert` com a mensagem na dica. O primário é "Salvar arquivo…"; salvo, o modal fecha e a `message` diz o caminho.
   **Importar:** enquanto o arquivo não vem, o modal mostra "Escolha o arquivo do pacote. A prévia
   aparece aqui." com `Skeleton`; cancelar a escolha fecha. A prévia tem, nesta ordem: permissões,
   nomes repetidos, avisos (a agenda que entra desligada é o primeiro; limites de gasto ou de

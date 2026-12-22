@@ -57,8 +57,6 @@ interface ClaudeCopy {
   notices: string[]
 }
 
-const TOOLS_NOTICE =
-  'Leva ferramentas liberadas. Confira se alguma tem comando ou caminho do seu computador.'
 const LOST_LINK =
   'Um passo usa agente, membro ou skill que não existe mais. Ele vai sem essa ligação.'
 
@@ -406,7 +404,13 @@ export function buildPackage(
     skills: mapRefs(refs.skill, toSkill)
   }
   for (const { ref, allowed_tools } of [...content.workflows, ...content.agents]) {
-    if (allowed_tools.length > 0) notices.push({ ref, message: TOOLS_NOTICE })
+    const detailed = allowed_tools.filter((rule) => rule.includes('('))
+    if (detailed.length > 0) {
+      notices.push({
+        ref,
+        message: `Ferramentas com comando ou caminho: ${detailed.join(', ')}. Confira antes de publicar.`
+      })
+    }
   }
   const items = packageItems(content)
   const root = items.find((i) => i.ref === content.root)!

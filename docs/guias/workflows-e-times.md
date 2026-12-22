@@ -134,8 +134,8 @@ está em uso na Pamis, ponha-o num time ou workflow antes de exportar.
 
     - senhas, tokens e chaves;
     - nomes de clientes e de pessoas;
-    - caminhos do seu computador. Se a prévia disser que um item leva ferramentas liberadas, olhe as
-      do agente e as de Opções do workflow → Permissões.
+    - caminhos do seu computador. A prévia mostra as ferramentas com comando ou caminho; mude no
+      agente ou em Opções do workflow → Permissões.
 
     Se a prévia disser que o texto é de um plugin, confira se a licença dele deixa publicar.
 
@@ -177,8 +177,8 @@ está em uso na Pamis, ponha-o num time ou workflow antes de exportar.
 
 Em todos os casos, nada é gravado.
 
-Ao exportar, "O pacote ficou grande demais" diz qual item encurtar: cada texto vai até 100 mil
-caracteres, e o arquivo, até 10 MB.
+Ao exportar, "O pacote ficou grande demais" tem dois casos: um texto com mais de 100 mil caracteres
+(a mensagem diz de qual item) ou o arquivo inteiro com mais de 10 MB (exporte um item menor).
 
 ## Excluir
 

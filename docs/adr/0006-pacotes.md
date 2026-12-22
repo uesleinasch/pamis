@@ -111,7 +111,8 @@ antes de uma prévia, e nada entra com permissão sem a pessoa marcar.
 
 Ids do banco, pasta de trabalho, projeto, execuções, custos, datas dos itens, última vez da agenda e as regras
 de "Sempre permitir" (as que têm `origin`: trazem comandos e caminhos da máquina). A regra de
-ferramenta **escrita à mão** sai, no workflow e no agente, com aviso na prévia de exportação.
+ferramenta **escrita à mão** sai, no workflow e no agente, e a prévia de exportação
+mostra as que têm comando ou caminho.
 
 ### Claude Code como cópia
 
