@@ -1772,7 +1772,8 @@
       "titulo": "Envio ao Google Drive conferido (task vinculada, página, caderno, sem permissão, falha)",
       "check": {
         "tipo": "manual"
-      }
+      },
+      "validado": "2026-12-22"
     },
     {
       "id": "F7.3",
@@ -3141,7 +3142,7 @@
       "check": {
         "tipo": "manual"
       },
-      "validado": "2026-12-17"
+      "validado": "2026-12-22"
     },
     {
       "id": "N.1",
