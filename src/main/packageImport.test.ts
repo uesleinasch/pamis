@@ -337,7 +337,31 @@ describe('prévia', () => {
       { ref: refOf('Líder'), rules: ['Read', 'Bash(git diff:*)'] }
     ])
     expect(preview.schedules).toEqual([refOf('Demanda')])
-    expect(preview.notices).toEqual([])
+    expect(preview.notices).toEqual([
+      {
+        ref: refOf('Squad'),
+        message:
+          'Limites diferentes do padrão da Pamis: US$ 12,50 por execução, 20 delegações por execução, 4 níveis de delegação. Confira antes de rodar.'
+      },
+      {
+        ref: refOf('Demanda'),
+        message:
+          'Limites diferentes do padrão da Pamis: US$ 2,00 por passo. Confira antes de rodar.'
+      }
+    ])
+  })
+
+  it('limite no padrão não gera aviso, e só o que mudou aparece', () => {
+    const noticesOf = (limits: Partial<Parameters<typeof createTeam>[1]>): string[] => {
+      const db = emptyDb()
+      const { id } = createTeam(db, { name: 'Squad', ...limits })
+      const { notices } = previewImport(emptyDb(), parsed(exported(db, 'team', id)))
+      return notices.map((n) => n.message)
+    }
+    expect(noticesOf({})).toEqual([])
+    expect(noticesOf({ max_delegation_depth: 1 })).toEqual([
+      'Limites diferentes do padrão da Pamis: 1 nível de delegação. Confira antes de rodar.'
+    ])
   })
 
   it('grafo com erro entra com aviso', () => {

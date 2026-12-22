@@ -10,16 +10,18 @@ import type {
   PackageNotice,
   PackageRef,
   PackageResult,
-  PackageSkill
+  PackageSkill,
+  PackageTeam
 } from '@shared/packageTypes'
 import { normalizeAllowedTools } from '@shared/allowedTools'
+import { TEAM_DEFAULT_LIMITS } from '@shared/teamTree'
 import {
   effectiveRunSettings,
   FULL_ACCESS,
   hasBlockingIssues,
   validateWorkflowGraph
 } from '@shared/workflowGraph'
-import { packageItems } from './packageExport'
+import { packageItems, plural } from './packageExport'
 import { workflowGraph } from './packageFile'
 import type { SqliteLike } from './tagQueries'
 import {
@@ -127,6 +129,25 @@ function findMatches(db: SqliteLike, file: PackageFile): Matches {
 
 // ===================== PRÉVIA =====================
 
+const usd = (value: number): string => `US$ ${value.toFixed(2).replace('.', ',')}`
+
+const limitsNotice = (limits: string): string =>
+  `Limites diferentes do padrão da Pamis: ${limits}. Confira antes de rodar.`
+
+function teamLimits(team: PackageTeam): string {
+  const changed = (key: keyof typeof TEAM_DEFAULT_LIMITS): boolean =>
+    team[key] !== TEAM_DEFAULT_LIMITS[key]
+  return [
+    changed('run_budget_usd') && `${usd(team.run_budget_usd)} por execução`,
+    changed('max_delegations_per_run') &&
+      `${plural(team.max_delegations_per_run, 'delegação', 'delegações')} por execução`,
+    changed('max_delegation_depth') &&
+      `${plural(team.max_delegation_depth, 'nível', 'níveis')} de delegação`
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 function importNotices(file: PackageFile): PackageNotice[] {
   const ids = new Map(
     [...file.teams.flatMap((t) => t.members), ...file.agents, ...file.skills].map((item, i) => [
@@ -149,7 +170,16 @@ function importNotices(file: PackageFile): PackageNotice[] {
     ...broken.map(({ ref }) => ({ ref, message: GRAPH_NOTICE })),
     ...file.skills
       .filter((s) => INJECTED_COMMAND.test(s.body))
-      .map(({ ref }) => ({ ref, message: COMMAND_NOTICE }))
+      .map(({ ref }) => ({ ref, message: COMMAND_NOTICE })),
+    ...file.teams.flatMap((t) => {
+      const limits = teamLimits(t)
+      return limits ? [{ ref: t.ref, message: limitsNotice(limits) }] : []
+    }),
+    ...file.workflows.flatMap(({ ref, step_budget_usd }) =>
+      step_budget_usd === null
+        ? []
+        : [{ ref, message: limitsNotice(`${usd(step_budget_usd)} por passo`) }]
+    )
   ]
 }
 
