@@ -741,6 +741,8 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   depois de outros hooks o reescreverem (o `rtk` do usuário escapa dela); o `ask` de um hook vence o
   `allow` dos outros e o bypass. `askPermission` publica o item sem `permission_rule`, então o Feed
   esconde "Sempre permitir" e nada vai para `allowed_tools` nem para `resumeGrants`: pede toda vez.
+  O mesmo guarda vai em `PreSkillShellCommand` (Claude Code 2.1.332+): o comando embutido no corpo de
+  uma skill roda ao carregá-la sem passar pelo `PreToolUse`, e ali o `ask` bloqueia sem perguntar.
   A regra do "Sempre permitir" de Bash é o comando exato (`permissionRule`: `Bash(<comando>)`,
   nunca prefixo; `*` do comando fica na regra como o curinga do Claude Code).
 - **Poda de 7 dias.** `prune()` roda ao iniciar o runner e a cada 24 h: apaga execuções encerradas
@@ -817,6 +819,19 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `askUserRefusal` se o membro da execução não está no modo) → `askFromStep` (confirmar ou
   texto) e devolve a resposta (`askUserReply`, `askUser.ts`, puro). `memberIdentity` ganha
   `ITERATIVE_INSTRUCTION`: perguntar só quando não der para decidir sozinho.
+- **Pacotes.** Exportar e importar um time, workflow, agente ou skill num `.pamis.json` com tudo o que
+  ele usa; formato e regras em `docs/adr/0006-pacotes.md`, telas em `docs/ui/18-workflows.md`. Puros e
+  testados: `shared/packageTypes.ts` (arquivo e canais), `main/packageExport.ts` (monta),
+  `packageFile.ts` (lê e valida o arquivo hostil), `packageImport.ts` (prévia e gravação numa
+  transação). `packageIpc.ts` é o lado Electron: `package:preview`, `package:export`, `package:open`,
+  `package:import`; o renderer nunca manda caminho, só o `token` do pacote aberto. Renderer:
+  `components/packages/` e `usePackages`. Regras: referências internas no lugar de ids; grava na ordem
+  do arquivo (a ida e volta depende disso); item existente nunca muda; sem `keep_permissions`, nada
+  entra com acesso total nem ferramenta; agenda entra desligada; pasta, projeto e regra com `origin`
+  não saem. **Campo novo em time, workflow, agente ou skill precisa entrar em `packageTypes.ts`,
+  `packageExport.ts`, `packageImport.ts` e no schema de `packageFile.ts`** (que deriva do
+  `workflowSchemas.ts` e recusa campo desconhecido ou faltando), com `PACKAGE_VERSION` maior se já
+  houve release com pacotes e a versão antiga ainda lida.
 
 ## Feed
 

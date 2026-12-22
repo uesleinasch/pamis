@@ -337,6 +337,7 @@ import {
 } from './terminal'
 import { registerNotebookIpc } from './notebookIpc'
 import { registerWorkflowIpc } from './workflowIpc'
+import { registerPackageIpc } from './packageIpc'
 import {
   assertTaskDirConfirmed,
   assignTaskToTeam,
@@ -1147,6 +1148,7 @@ function setupIpcHandlers(): void {
   registerTerminalIpc(() => mainWindow)
   registerNotebookIpc(() => mainWindow)
   registerWorkflowIpc()
+  registerPackageIpc()
   // Window controls
   handle('window:minimize', () => mainWindow?.minimize())
   handle('window:maximize', () => {

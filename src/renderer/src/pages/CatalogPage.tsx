@@ -29,9 +29,11 @@ import { PageContainer } from '@renderer/components/shell/PageContainer'
 import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
 import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
 import { useAgents } from '@renderer/hooks/useAgents'
+import { usePackages } from '@renderer/hooks/usePackages'
 import { useSkillsLoad } from '@renderer/hooks/useSkills'
 import { useTeams } from '@renderer/hooks/useTeams'
 import { useClaudeDiscovery } from '@renderer/hooks/useWorkflows'
+import { ImportPackageButton, PackageModals } from '@renderer/components/packages/PackageModals'
 import { TeamLabel } from '@renderer/components/teams/TeamLabel'
 import { AgentTable, SkillTable } from '@renderer/components/workflow/CatalogTables'
 import { CountTag } from '@renderer/components/workflow/CountTag'
@@ -83,6 +85,7 @@ export function CatalogPage(): React.JSX.Element {
   const skills = skillsLoad.data ?? null
   const discovery = useClaudeDiscovery()
   const catalogDelete = useCatalogDelete()
+  const packages = usePackages()
 
   const agentList = agents ?? []
   const skillList = skills ?? []
@@ -153,27 +156,29 @@ export function CatalogPage(): React.JSX.Element {
           { value: 'claude', icon: <Lock {...ICON} />, label: 'Claude Code' }
         ]}
       />
-      <div style={{ flex: 1 }} />
-      <Tooltip
-        title={`Procura ${agentsTab ? 'agentes' : 'skills'} em ~/.claude, nas pastas dos projetos e nos plugins`}
-      >
-        <Button
-          icon={<RefreshCw {...ICON} />}
-          loading={discovery.searching}
-          aria-label="Procurar no Claude Code"
-          onClick={() => void searchClaude(tab)}
+      <Flex gap={8} style={{ marginInlineStart: 'auto' }}>
+        <Tooltip
+          title={`Procura ${agentsTab ? 'agentes' : 'skills'} em ~/.claude, nas pastas dos projetos e nos plugins`}
         >
-          {screens.lg ? 'Procurar no Claude Code' : null}
+          <Button
+            icon={<RefreshCw {...ICON} />}
+            loading={discovery.searching}
+            aria-label="Procurar no Claude Code"
+            onClick={() => void searchClaude(tab)}
+          >
+            {screens.lg ? 'Procurar no Claude Code' : null}
+          </Button>
+        </Tooltip>
+        <ImportPackageButton packages={packages} compact={!screens.lg} />
+        <Button
+          type="primary"
+          icon={<Plus {...ICON} />}
+          aria-label={newLabel}
+          onClick={() => openNew(tab)}
+        >
+          {screens.sm ? newLabel : null}
         </Button>
-      </Tooltip>
-      <Button
-        type="primary"
-        icon={<Plus {...ICON} />}
-        aria-label={newLabel}
-        onClick={() => openNew(tab)}
-      >
-        {screens.sm ? newLabel : null}
-      </Button>
+      </Flex>
     </Flex>
   )
 
@@ -199,6 +204,7 @@ export function CatalogPage(): React.JSX.Element {
         skills={skillList}
         usage={usage}
         onOpen={(route) => void navigate(route)}
+        onExport={(id) => void packages.startExport({ kind: 'agent', id })}
         onDelete={(agent) => catalogDelete.deleteAgent(agent, usage.get(agent.id))}
       />
     ) : (
@@ -212,6 +218,7 @@ export function CatalogPage(): React.JSX.Element {
         skills={skillList}
         agents={agentList}
         onOpen={(route) => void navigate(route)}
+        onExport={(id) => void packages.startExport({ kind: 'skill', id })}
         onDelete={(skill) => catalogDelete.deleteSkill(skill, agentList)}
       />
     ) : (
@@ -303,6 +310,7 @@ export function CatalogPage(): React.JSX.Element {
         )}
         {narrow && content}
       </PageContainer>
+      <PackageModals packages={packages} />
     </div>
   )
 }

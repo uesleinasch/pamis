@@ -108,6 +108,18 @@ Telas em [18-workflows.md](18-workflows.md). A lógica pura fica nos `.ts` ao la
 | `RunStepList`, `RunStepDetail` | execução | passos, abas Log ao vivo/Prompt/Saída, "Copiar comando" com `cd <pasta> &&` |
 | `useEditHistory` (`editHistory.ts`), `useSaveState` | editor e organograma | desfazer/refazer (50 versões); estado do salvamento automático |
 
+## `components/packages/` — Pacotes
+
+Modais e botões de exportar e importar, descritos em
+[18-workflows.md](18-workflows.md#exportar-e-importar-pacotes-componentspackages).
+
+| Componente | Onde aparece | Notas |
+| --- | --- | --- |
+| `PackageModals` (`ExportPackageModal`, `ImportPackageModal`), `usePackages` | Workflows, Times, Agentes e Skills, e a tela de cada item | um par de modais por página; regras puras em `packageView.ts` |
+| `ImportPackageButton` | barra e vazio das listas | `compact` deixa só o ícone, com dica |
+| `exportMenuItem` | `⋯` dos quatro tipos | item desligado com o motivo na dica |
+| `PackageParts` (`PackageBody`, `PackageRoot`, `PackageNotices`, `PackageItems`, `PackageErrorAlert`) | dentro dos dois modais | miolo que rola, avisos agrupados, lista por tipo |
+
 ## `components/teams/` — Times
 
 Telas em [19-times.md](19-times.md).

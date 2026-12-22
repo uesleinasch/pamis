@@ -41,7 +41,7 @@ export interface OrgEditor {
   canUndo: boolean
   canRedo: boolean
   pick: (issue: OrgIssue) => void
-  persist: () => Promise<void>
+  persist: () => Promise<boolean>
   savedId: (id: number) => number
   dirty: () => boolean
   conflict: boolean
@@ -153,8 +153,9 @@ export function useOrgEditor(
   const persist = useCallback(
     () =>
       serial(async () => {
+        if (!dirty.current) return true
         const draft = latest.current && savableDraft(latest.current)
-        if (!dirty.current || !draft || !canSave(draft) || conflictOpen()) return
+        if (!draft || !canSave(draft) || conflictOpen()) return false
         dirty.current = false
         const ok = await track(
           window.api
@@ -170,6 +171,7 @@ export function useOrgEditor(
             .listMembers(teamId)
             .then(savedBase)
             .catch((error) => console.error('Falha ao reler o organograma salvo:', error))
+        return ok
       }),
     [serial, savedBase, conflictOpen, teamId, track]
   )

@@ -3343,3 +3343,125 @@ button.ct-teamchip:focus-visible {
   color: var(--ant-color-text-secondary);
   overflow-wrap: anywhere;
 }
+
+.ct-pkg {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-height: max(220px, calc(100vh - 230px));
+  margin: 0 -24px;
+  padding: 4px 24px 16px;
+  overflow-y: auto;
+  background:
+    linear-gradient(var(--ant-color-bg-elevated) 0 0) bottom / 100% 1px no-repeat local,
+    linear-gradient(var(--ant-color-border-secondary) 0 0) bottom / 100% 1px no-repeat scroll;
+}
+
+.ct-pkg > * {
+  flex: none;
+  min-width: 0;
+}
+
+.ct-pkg:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: -2px;
+}
+
+.ct-pkg-root {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ct-pkg-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  outline: none;
+}
+
+.ct-pkg-sub {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ct-pkg-notices,
+.ct-pkg-items,
+.ct-pkg-repeat,
+.ct-pkg-tools {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ct-pkg-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ct-pkg-notices li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.ct-pkg-notices li > svg {
+  margin-top: 3px;
+}
+
+.ct-pkg-items li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0 16px;
+  align-items: baseline;
+  padding: 5px 0;
+}
+
+.ct-pkg-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ct-pkg-repeat li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.ct-pkg-repeat li + li {
+  border-top: 1px solid var(--ant-color-border-secondary);
+}
+
+.ct-pkg-tools li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 2px 12px;
+  padding: 4px 0;
+}
+
+.ct-pkg-tools .ct-wf-mono {
+  line-height: 1.7;
+}
+
+@media (max-width: 600px) {
+  .ct-pkg-items li,
+  .ct-pkg-tools li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ct-pkg-repeat li > :last-child {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

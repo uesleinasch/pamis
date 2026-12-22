@@ -37,6 +37,10 @@
         "src/main/claudeArgs.ts",
         "src/main/claudeDiscovery.ts",
         "src/main/delegationRules.ts",
+        "src/main/packageExport.ts",
+        "src/main/packageFile.ts",
+        "src/main/packageImport.ts",
+        "src/main/packageIpc.ts",
         "src/main/permissionPrompt.ts",
         "src/main/askUser.ts",
         "src/main/commandGuardHook.ts",
@@ -53,7 +57,8 @@
         "src/shared/teamTree.ts",
         "src/shared/claudeStream.ts",
         "src/shared/claudeAgents.ts",
-        "src/shared/allowedTools.ts"
+        "src/shared/allowedTools.ts",
+        "src/shared/packageTypes.ts"
       ]
     },
     {
@@ -127,6 +132,8 @@
       "paths": [
         "src/renderer/src/components/workflow/",
         "src/renderer/src/components/teams/",
+        "src/renderer/src/components/packages/",
+        "src/renderer/src/hooks/usePackages.tsx",
         "src/renderer/src/components/feed/",
         "src/renderer/src/pages/Workflow",
         "src/renderer/src/pages/Team",

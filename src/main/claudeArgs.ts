@@ -204,12 +204,11 @@ export const commandGuardCommand = (execPath: string, script: string): string =>
 
 // O hook vê o comando antes de outros hooks o reescreverem (ex.: rtk), e o "ask" dele vence o
 // "allow" deles e o --dangerously-skip-permissions; sem --permission-prompt-tool vira negação.
+// O comando embutido no corpo de uma skill não passa pelo PreToolUse, só pelo PreSkillShellCommand
+// (Claude Code 2.1.332+; antes disso ele roda sem guarda). Ali o "ask" bloqueia, sem perguntar.
 export function commandGuardSettings(command: string): string {
-  return JSON.stringify({
-    hooks: {
-      PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command, onFailure: 'block' }] }]
-    }
-  })
+  const guard = [{ matcher: 'Bash', hooks: [{ type: 'command', command, onFailure: 'block' }] }]
+  return JSON.stringify({ hooks: { PreToolUse: guard, PreSkillShellCommand: guard } })
 }
 
 export function stepMcpConfig(opts: { url: string; token: string; timeoutMs: number }): string {

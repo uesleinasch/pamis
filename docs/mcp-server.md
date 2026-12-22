@@ -398,6 +398,10 @@ entra em `sh -c`/`eval`.
 - O `ask` vai ao `ask_permission` e vira item `permissao` no Feed, que só o usuário responde. Sem o
   MCP ligado não há quem responda, e o Claude Code nega. Script quebrado recusa o comando
   (`onFailure: "block"`).
+- O mesmo guarda vai no hook `PreSkillShellCommand`, para o comando embutido no corpo de uma skill
+  (exclamação e crase), que o Claude Code roda ao carregar a skill sem passar pelo `PreToolUse`. Ali o
+  `ask` bloqueia sem perguntar, e a skill carrega sem a saída do comando. Precisa do Claude Code
+  2.1.332 ou mais novo: antes disso o comando embutido roda sem guarda.
 - Por que hook e não regra `ask`/`deny`: no Claude Code 2.1.346 a regra casa o comando depois de
   outros hooks o reescreverem (ex.: o `rtk hook claude` troca `git push` por `rtk git push`, e a
   regra deixa de casar), e flags fora de ordem escapam. O hook vê o comando original, e o `ask`
@@ -638,6 +642,8 @@ quando uma fatia passa do limite mais a folga (`cpuGraceMs`).
   chamada nesse caso paga o tempo de inicialização do app (~1–3 s).
 - O app agora vive na bandeja: fechar a janela não encerra o processo, então o servidor continua
   de pé. Encerrar de verdade é pelo item "Sair" no ícone da bandeja.
+- Exportar e importar pacotes de time, workflow, agente e skill só existe na tela: não há tool para
+  isso ([ADR 0006](adr/0006-pacotes.md)).
 - `search_tasks` não retorna subtarefas — use `get_task` para o detalhe de uma task específica.
 - `git_branch`, `pr_url` e a sessão do cliente são o que o agente informa: o app não roda `git` nem
   confere se a branch ou o PR existem. São colunas locais: não vão ao Notion nem ao Jira.
