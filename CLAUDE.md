@@ -545,6 +545,9 @@ quando a task ou o caderno é apagado, e `ensureDriveSchema` roda no fim de `ini
   (`debouncedSerialQueue.ts`): em paralelo, duas tasks criariam a pasta Pamis duas vezes.
 - Só o clique na tela (`interactive`) abre o navegador para pedir a permissão; o reenvio
   automático e o MCP falham com aviso. Estado de cada botão pelo evento `drive:status`.
+- Reenvio automático que falha publica no Feed (`tellSyncError('Google')`, um por hora); sem a
+  permissão, só o botão mostra a falha. `flushDrivePushes` roda no `before-quit`, antes do
+  `drainSyncs`. Tempo limite: 30 s nas chamadas, 5 min no envio de arquivo (`UPLOAD_TIMEOUT_MS`).
 - IPC `drive:status`/`send`/`unlink`/`sendNotebook`/`rootUrl`; MCP `integrations` com
   `export_task` + `destination: drive`, `export_page` e `export_notebook`.
 

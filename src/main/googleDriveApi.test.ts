@@ -66,4 +66,21 @@ describe('createDriveApi', () => {
   it('erro vira GoogleApiError com a mensagem do Google', async () => {
     const { api } = setup([respond(403, { error: { message: 'Sem permissão' } })])
     await expect(api.createFolder('a', 'root')).rejects.toThrow('Sem permissão')
-  })})
+  })
+  it('servidor que aceita e não responde falha em vez de segurar a fila', async () => {
+    const fetch = vi.fn(
+      (_url: string, init?: RequestInit): Promise<Response> =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+        })
+    )
+    const api = createDriveApi({
+      fetch,
+      getAccessToken: async () => 't',
+      sleep: async () => undefined,
+      timeoutMs: 20
+    })
+    await expect(api.getFile('x')).rejects.toThrow()
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+})

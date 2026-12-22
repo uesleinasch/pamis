@@ -213,6 +213,7 @@ import {
 } from './googleCalendar'
 import {
   driveRootUrl,
+  flushDrivePushes,
   getDriveStatus,
   onDriveStatus,
   scheduleDriveTaskPush,
@@ -2205,6 +2206,7 @@ app.on('before-quit', (event) => {
     .then(() => {
       flushJiraDescriptionPushes()
       flushNotebookSync()
+      flushDrivePushes()
       return drainSyncs(QUIT_SYNC_WAIT_MS)
     })
     .then((drained) => {

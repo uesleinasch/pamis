@@ -19,6 +19,7 @@ import {
   upsertDriveFile
 } from './driveFileQueries'
 import { ensureFolder, ROOT_KEY, syncTree, type DriveStore, type TreeFile } from './driveSync'
+import { tellSyncError } from './feedService'
 import {
   connectGcal,
   getGoogleAccessToken,
@@ -267,10 +268,15 @@ export function scheduleDriveTaskPush(taskId: number): void {
   }
   queue.schedule(targetKey(target), async () => {
     if (!isTaskLinkedToDrive(taskId)) return
-    await executeTarget(target).catch((error) =>
+    await executeTarget(target).catch((error) => {
       console.error(`[drive] falha ao enviar a tarefa ${taskId}:`, error)
-    )
+      tellSyncError('Google', error instanceof Error ? error.message : String(error))
+    })
   })
+}
+
+export function flushDrivePushes(): void {
+  queue.flush()
 }
 
 export async function unlinkTaskFromDrive(taskId: number): Promise<DriveTargetStatus> {

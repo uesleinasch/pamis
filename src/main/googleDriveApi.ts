@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto'
-import { GoogleApiError } from './googleCalendarApi'
+import { GoogleApiError, REQUEST_TIMEOUT_MS } from './googleCalendarApi'
 import type { FetchFn } from './googleOAuth'
 
 const API_URL = 'https://www.googleapis.com/drive/v3'
 const UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3'
 const FILE_FIELDS = 'id,name,trashed'
 const RETRY_DELAY_MS = 1000
+export const UPLOAD_TIMEOUT_MS = 5 * 60_000
 
 export const FOLDER_MIME = 'application/vnd.google-apps.folder'
 export const MY_DRIVE = 'root'
@@ -20,6 +21,7 @@ export interface DriveApiDeps {
   fetch: FetchFn
   getAccessToken: (forceRefresh: boolean) => Promise<string>
   sleep?: (ms: number) => Promise<void>
+  timeoutMs?: number
 }
 
 export interface DriveApi {
@@ -85,7 +87,10 @@ export function createDriveApi(deps: DriveApiDeps): DriveApi {
             Authorization: `Bearer ${token}`,
             ...(body ? { 'Content-Type': body.contentType } : {})
           },
-          body: body?.data as BodyInit | undefined
+          body: body?.data as BodyInit | undefined,
+          signal: AbortSignal.timeout(
+            deps.timeoutMs ?? (url.startsWith(UPLOAD_URL) ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS)
+          )
         })
       } catch (error) {
         if (retried) throw error
