@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { setupPamis } from './app'
@@ -169,7 +169,8 @@ test('o botão do cabeçalho leva ao dono do terminal focado: a task ou o projet
   await expect(goTo('o projeto')).toBeVisible()
   await expect(goTo('a task')).toHaveCount(0)
   await pamis.goto('/today', 'Hoje')
-  await goTo('o projeto').click()
+  await goTo('o projeto').focus()
+  await pamis.page.keyboard.press('Enter')
   await expectScreen(`/project/${projectId}`, 'Projeto')
 
   await items().first().click()
@@ -198,6 +199,39 @@ test('em tela cheia o botão restaura o painel e, já na tela do dono, mantém a
   await goTo('a task').click()
   await expect(fullscreen).toBeVisible()
   await expectScreen(`/task/${taskId}`, 'Tarefa')
+})
+
+test('com diagrama não salvo, o botão pede confirmação: Ficar mantém o rascunho, Descartar leva ao dono', async () => {
+  const { page } = pamis
+  writeFileSync(join(dir, 'fluxo.mmd'), 'graph TD\n  A --> B\n')
+  const otherId = await createTask(pamis, 'Desenhar o fluxo', { working_dir: dir })
+  await pamis.goto(`/task/${otherId}`, 'Tarefa')
+  await page.getByRole('tab', { name: /^Arquivos/ }).click()
+  await page.getByRole('tree').getByText('fluxo.mmd', { exact: true }).click()
+  await page.getByText('Código', { exact: true }).click()
+  const code = page.getByRole('textbox', { name: /Código de fluxo\.mmd/ })
+  const draft = 'graph TD\n  A --> C\n'
+  await code.fill(draft)
+  await expect(page.getByText('Não salvo')).toBeVisible()
+
+  const dialog = page.getByRole('dialog', { name: 'Sair sem salvar o diagrama?' })
+  await panel()
+    .getByRole('button', { name: /^Tela cheia/ })
+    .click()
+  await goTo('a task').click()
+  await dialog.getByRole('button', { name: 'Ficar' }).click()
+  await expect(dialog).toBeHidden()
+  await expectScreen(`/task/${otherId}`, 'Tarefa')
+  await expect(code).toHaveValue(draft)
+  await expect(page.getByText('Não salvo')).toBeVisible()
+
+  await panel()
+    .getByRole('button', { name: /^Tela cheia/ })
+    .click()
+  await goTo('a task').click()
+  await dialog.getByRole('button', { name: 'Descartar' }).click()
+  await expectScreen(`/task/${taskId}`, 'Tarefa')
+  expect(readFileSync(join(dir, 'fluxo.mmd'), 'utf8')).toBe('graph TD\n  A --> B\n')
 })
 
 test('em 400px a barra não estoura, nem com Reiniciar', async () => {

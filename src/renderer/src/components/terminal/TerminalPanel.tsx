@@ -4,7 +4,8 @@ import { App, Button, ConfigProvider, Input, Modal, Tooltip, theme, type InputRe
 import {
   ChevronDown,
   Columns2,
-  CornerUpLeft,
+  FolderKanban,
+  ListTodo,
   Maximize2,
   Minimize2,
   Minus,
@@ -408,7 +409,7 @@ function TerminalPanelBody(): React.JSX.Element | null {
         )}
         <BarButton
           title={active.owner.kind === 'project' ? 'Ir para o projeto' : 'Ir para a task'}
-          icon={icon(CornerUpLeft)}
+          icon={icon(active.owner.kind === 'project' ? FolderKanban : ListTodo)}
           onClick={goToOwner}
         />
         <div
