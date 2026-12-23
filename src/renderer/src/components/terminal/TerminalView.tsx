@@ -5,7 +5,7 @@ import '@xterm/xterm/css/xterm.css'
 import type { TerminalSession } from '@shared/types'
 import { App, Button } from 'antd'
 import { TERMINAL } from '@renderer/theme/semantic'
-import { FONT_FAMILY_CODE } from '@renderer/theme/tokens'
+import { FONT_FAMILY_TERMINAL } from '@renderer/theme/tokens'
 import { readTerminalAutoTimer } from '@renderer/lib/terminalPrefs'
 import { useTimerStore } from '@renderer/stores/timerStore'
 import { SHIFT_ENTER_SEQUENCE, isShiftEnter, terminalShortcut } from './terminalKeys'
@@ -75,7 +75,7 @@ export function TerminalView({
     const id = session.id
     const terminal = new Terminal({
       theme: TERMINAL.xterm,
-      fontFamily: FONT_FAMILY_CODE,
+      fontFamily: FONT_FAMILY_TERMINAL,
       fontSize: fontSizeRef.current,
       lineHeight: 1.2,
       cursorBlink: true,
@@ -99,6 +99,7 @@ export function TerminalView({
 
     let disposed = false
     let replayedSeq: number | null = null
+    let queuedExit: number | null = null
     const queued: Array<{ chunk: string; seq: number }> = []
 
     const offData = window.api.onTerminalData((sessionId, chunk, seq) => {
@@ -107,18 +108,22 @@ export function TerminalView({
       else if (seq > replayedSeq) terminal.write(chunk)
     })
     const offExit = window.api.onTerminalExit((sessionId, exitCode) => {
-      if (sessionId === id) terminal.write(exitMessage(exitCode))
+      if (sessionId !== id) return
+      if (replayedSeq === null) queuedExit = exitCode
+      else terminal.write(exitMessage(exitCode))
     })
 
-    void window.api.terminalGetBuffer(id).then((buffer) => {
+    const fontsReady = document.fonts
+      .load(`${fontSizeRef.current}px ${FONT_FAMILY_TERMINAL}`, 'W\ue0b0')
+      .catch(() => undefined)
+    void Promise.all([window.api.terminalGetBuffer(id), fontsReady]).then(([buffer]) => {
       if (disposed) return
       replayedSeq = buffer?.seq ?? 0
       if (buffer?.data) terminal.write(buffer.data)
       for (const item of queued) if (item.seq > replayedSeq) terminal.write(item.chunk)
       queued.length = 0
-      if (sessionRef.current.exitCode !== null) {
-        terminal.write(exitMessage(sessionRef.current.exitCode))
-      }
+      const exitCode = queuedExit ?? sessionRef.current.exitCode
+      if (exitCode !== null) terminal.write(exitMessage(exitCode))
     })
 
     const input = terminal.onData((data) => {
