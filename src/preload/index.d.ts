@@ -572,6 +572,7 @@ interface API {
     patch: TerminalTabCustomization
   ) => Promise<TerminalSession | null>
   terminalGetBuffer: (id: string) => Promise<TerminalBuffer | null>
+  terminalOpenDirectory: (id: string) => Promise<string>
   terminalPickDirectory: (taskId: number) => Promise<string | null>
   terminalPickProjectDirectory: (projectId: number) => Promise<string | null>
   terminalSetTaskWorkspace: (

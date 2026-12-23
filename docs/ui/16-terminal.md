@@ -54,7 +54,7 @@ confirmação de encerrar, um `Modal`.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐ ← alça (arrastar)
-│ ▣ ● Front (1)                      ☰  [−] 130% [+]  +  ◫  ×  ⤢  ⌄ │
+│ ▣ ● Front (1)                   ☰  ▤  [−] 130% [+]  +  ◫  ×  ⤢  ⌄ │
 ├───────────────────────────────┬──────────────────────┬───────────────┤
 │ ~/repo $ npm run dev          │ ~/repo $ _           │ ┌ Front (1)   │
 │ ...                           │                      │ └ Front (2)   │
@@ -76,6 +76,11 @@ main) são puras, em `stores/terminalPanes.ts` (testadas).
 - **Ir para a task** (`ListTodo`) / **Ir para o projeto** (`FolderKanban`), antes do tamanho da fonte: abre a tela
   do dono do terminal focado (`/task/:id` ou `/project/:id`), com o terminal ainda aberto. Em tela
   cheia, restaura o painel. Já na tela do dono, não navega: a rota e a query ficam como estão.
+- **Abrir o diretório de trabalho** (`FolderOpen`), logo depois: abre no gerenciador de arquivos a pasta em
+  que o terminal focado foi aberto (o tooltip mostra o caminho), não a pasta atual depois de um `cd`.
+  Vale também com o processo encerrado. O renderer manda só o id da sessão (`terminal:openDirectory`);
+  pasta apagada ou trocada por arquivo vira notificação de erro e nada abre. Falha do próprio
+  gerenciador de arquivos não gera aviso: no Linux, a promessa do `shell.openPath` nunca resolve.
 - **Tamanho da fonte** (`− 100% +`, num grupo com moldura, para não confundir com o `+` de novo
   terminal ao lado): muda de 10 em 10, de 70% a 200%, e vale para todos os terminais. 100% são 13px. Clicar no número volta a 100%; no limite, o botão
   desliga e o foco, se estava nele, passa para o número. Fica em `pamis:terminalZoom` (`clampTerminalZoom` em `lib/terminalPrefs.ts`, testada).
@@ -92,7 +97,9 @@ main) são puras, em `stores/terminalPanes.ts` (testadas).
   e **Ícone ▸** (um dos 12 do catálogo `shared/terminalTab.ts`). O main só aceita hex de 6 dígitos
   e ícone do catálogo (`normalizeTabColor`/`normalizeTabIcon`, testados). Ponto na cor de destaque = processo
   em foreground diferente do shell (consulta a cada 2s com o painel aberto). Riscado = processo
-  encerrado; aí aparece **Reiniciar**, que troca a sessão no mesmo lugar do grupo.
+  encerrado; aí aparece **Reiniciar**, que troca a sessão no mesmo lugar do grupo. No cabeçalho, em
+  janela estreita (abaixo de 576px), ele fica só com o ícone e os botões ficam sem espaço entre si, para sobrar largura ao nome.
+  O nome completo aparece no `title`, junto da dica de renomear.
 - Grupo dividido: cada painel tem um cabeçalho fino com ícone e nome (borda na cor de destaque no focado).
   Clicar num painel foca o terminal. As divisórias arrastam; cada painel fica com pelo menos 10% do
   grupo. As proporções valem enquanto o app está aberto.
