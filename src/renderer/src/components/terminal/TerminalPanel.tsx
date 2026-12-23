@@ -5,6 +5,7 @@ import {
   Columns2,
   Maximize2,
   Minimize2,
+  Minus,
   Plus,
   RotateCcw,
   SquareTerminal,
@@ -12,7 +13,14 @@ import {
 } from 'lucide-react'
 import type { TerminalSession } from '@shared/types'
 import { usePersistedState } from '@renderer/hooks/usePersistedState'
-import { TERMINAL_HEIGHT_KEY } from '@renderer/lib/terminalPrefs'
+import {
+  TERMINAL_HEIGHT_KEY,
+  TERMINAL_ZOOM_KEY,
+  TERMINAL_ZOOM_MAX,
+  TERMINAL_ZOOM_MIN,
+  TERMINAL_ZOOM_STEP,
+  clampTerminalZoom
+} from '@renderer/lib/terminalPrefs'
 import { sameOwner, useTerminalStore } from '@renderer/stores/terminalStore'
 import { groupOf } from '@renderer/stores/terminalPanes'
 import { buildTheme } from '@renderer/theme/buildTheme'
@@ -30,6 +38,7 @@ import {
 import { registerTerminalNotifier } from './terminalNotices'
 
 const MIN_HEIGHT = 120
+const BASE_FONT_SIZE = 13
 const MIN_PANE_SHARE = 0.1
 const BUSY_POLL_MS = 2000
 const TERMINAL_CSS_VAR_KEY = 'ct-term-theme'
@@ -147,15 +156,24 @@ function connectorFor(index: number, size: number): string {
 function BarButton({
   title,
   icon,
+  disabled,
   onClick
 }: {
   title: string
   icon: React.ReactNode
+  disabled?: boolean
   onClick: () => void
 }): React.JSX.Element {
   return (
     <Tooltip title={title}>
-      <Button type="text" size="small" aria-label={title} icon={icon} onClick={onClick} />
+      <Button
+        type="text"
+        size="small"
+        aria-label={title}
+        icon={icon}
+        disabled={disabled}
+        onClick={onClick}
+      />
     </Tooltip>
   )
 }
@@ -185,6 +203,9 @@ function TerminalPanelBody(): React.JSX.Element | null {
   const [weights, setWeights] = useState<Record<string, number>>({})
   const panesRef = useRef<HTMLDivElement>(null)
   const [height, setHeight] = usePersistedState(TERMINAL_HEIGHT_KEY, 280)
+  const [storedZoom, setStoredZoom] = usePersistedState(TERMINAL_ZOOM_KEY, 100)
+  const zoom = clampTerminalZoom(storedZoom)
+  const setZoom = (value: number): void => setStoredZoom(clampTerminalZoom(value))
   const [dragHeight, setDragHeight] = useState<number | null>(null)
   const [pendingClose, setPendingClose] = useState<TerminalSession | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -369,6 +390,37 @@ function TerminalPanelBody(): React.JSX.Element | null {
             Reiniciar
           </Button>
         )}
+        <div role="group" aria-label="Tamanho da fonte" style={{ display: 'flex', flex: 'none' }}>
+          <BarButton
+            title="Diminuir a fonte"
+            icon={icon(Minus)}
+            disabled={zoom === TERMINAL_ZOOM_MIN}
+            onClick={() => setZoom(zoom - TERMINAL_ZOOM_STEP)}
+          />
+          <Tooltip title="Voltar a 100%">
+            <Button
+              type="text"
+              size="small"
+              aria-live="polite"
+              style={{
+                minWidth: 44,
+                padding: '0 4px',
+                fontFamily: token.fontFamilyCode,
+                fontSize: 12,
+                fontVariantNumeric: 'tabular-nums'
+              }}
+              onClick={() => setZoom(100)}
+            >
+              {zoom}%
+            </Button>
+          </Tooltip>
+          <BarButton
+            title="Aumentar a fonte"
+            icon={icon(Plus)}
+            disabled={zoom === TERMINAL_ZOOM_MAX}
+            onClick={() => setZoom(zoom + TERMINAL_ZOOM_STEP)}
+          />
+        </div>
         <BarButton
           title={
             active.owner.kind === 'project'
@@ -449,6 +501,7 @@ function TerminalPanelBody(): React.JSX.Element | null {
                       session={session}
                       visible={open && index !== -1}
                       focused={focused}
+                      fontSize={(BASE_FONT_SIZE * zoom) / 100}
                     />
                   </RegionBoundary>
                 </div>
