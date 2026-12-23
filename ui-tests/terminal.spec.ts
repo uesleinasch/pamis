@@ -353,9 +353,9 @@ async function expectGlyphs(): Promise<void> {
       .filter({ hasText: `${GLYPHS.join('')}|` })
   ).toBeVisible()
   for (const glyph of GLYPHS)
-    expect(await drawnFont(glyph)).toEqual([
-      { familyName: expect.stringMatching(/^Symbols Nerd Font\b/), isCustomFont: true }
-    ])
+    await expect
+      .poll(() => drawnFont(glyph).catch(() => []))
+      .toEqual([{ familyName: expect.stringMatching(/^Symbols Nerd Font\b/), isCustomFont: true }])
   const { cols } = await ptySize()
   const cell =
     (await panes()
