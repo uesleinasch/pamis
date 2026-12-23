@@ -249,6 +249,10 @@ Geist e Geist Mono entram por `@fontsource-variable/*` (o app é offline e a CSP
 remota). Isso também corrige `--font-sans`/`--font-mono`, que hoje apontam para variáveis que não
 existem. Token antd: `fontFamily` (Geist) e `fontFamilyCode` (Geist Mono), `fontSize: 14`.
 
+Exceção ao `@fontsource`: a Symbols Nerd Font (`assets/fonts/`, `@font-face` em `main.css`), usada só
+no terminal (`FONT_FAMILY_TERMINAL`), para os ícones que prompt, nvim e outros programas imprimem.
+Ícone da interface continua sendo lucide (§6).
+
 A "vitrine" é a tela Identidade visual do protótipo (`IdentityPage`), que mostra tokens, chips e
 tipografia juntos. Ela existe só no protótipo: nenhuma fase a constrói no app.
 

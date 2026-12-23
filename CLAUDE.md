@@ -1030,6 +1030,8 @@ Defined in `electron.vite.config.ts` and the tsconfigs:
   `ui-ux/TickTask - Design System & Guia de Estilo.md` is the pre-antd intent, superseded by
   `docs/design/`.
   Fonts are Geist and Geist Mono from `@fontsource-variable/*` (`--font-sans`/`--font-mono`).
+  The exception is Symbols Nerd Font (`assets/fonts/`, `@font-face` in `main.css`, licenses in
+  `resources/licenses/nerd-fonts.txt`), used only by the terminal through `FONT_FAMILY_TERMINAL`.
   `main.css` declares `@layer theme, base, antd, components, utilities` and `main.tsx` wraps the app
   in `StyleProvider layer`, so antd styles sit in their own layer above Tailwind's preflight.
 - New colors live in `src/renderer/src/theme/`: `tokens.ts` (palette + antd seed tokens) and
