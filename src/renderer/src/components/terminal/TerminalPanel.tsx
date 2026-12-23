@@ -354,7 +354,7 @@ function TerminalPanelBody(): React.JSX.Element | null {
       <TabTitleInput initial={labelOf(session)} onDone={(value) => finishRename(session, value)} />
     ) : (
       <span
-        title="Clique duas vezes para renomear"
+        title={`${labelOf(session)} (clique duas vezes para renomear)`}
         onDoubleClick={(event) => {
           event.stopPropagation()
           setEditingId(`${where}:${session.id}`)
@@ -394,7 +394,7 @@ function TerminalPanelBody(): React.JSX.Element | null {
           className="ct-term-resize"
         />
       )}
-      <div className="ct-term-bar">
+      <div className="ct-term-bar" style={narrow ? { gap: 0 } : undefined}>
         <TerminalSessionMenu
           session={active}
           canDetach={canDetach(active.id)}

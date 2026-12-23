@@ -31,9 +31,9 @@ async function stubOpenPath(): Promise<() => Promise<string[]>> {
   await pamis.app.evaluate(({ shell }) => {
     const opened: string[] = []
     Object.assign(globalThis, { __openedPaths: opened })
-    shell.openPath = async (path) => {
+    shell.openPath = (path) => {
       opened.push(path)
-      return ''
+      return new Promise(() => undefined)
     }
   })
   return () =>
@@ -286,8 +286,13 @@ test('em 400px a barra não estoura, nem com Reiniciar', async () => {
     await expect(openDir()).toBeVisible()
     await expectBarFits()
     await expect(bar().getByRole('button', { name: 'Reiniciar' })).toHaveText('')
-    const name = await bar().locator('.ct-ellipsis').boundingBox()
-    expect(name?.width).toBeGreaterThanOrEqual(40)
+    const label = bar().locator('.ct-ellipsis')
+    await expect(label).toHaveAttribute(
+      'title',
+      /^Subir o servidor.* \(clique duas vezes para renomear\)$/
+    )
+    const name = await label.boundingBox()
+    expect(name?.width).toBeGreaterThanOrEqual(76)
   } finally {
     await pamis.setSize(1440, 900)
   }
