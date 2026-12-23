@@ -882,6 +882,8 @@ const api = {
   ): Promise<TerminalSession | null> => ipcRenderer.invoke('terminal:customize', id, patch),
   terminalGetBuffer: (id: string): Promise<TerminalBuffer | null> =>
     ipcRenderer.invoke('terminal:getBuffer', id),
+  terminalOpenDirectory: (id: string): Promise<string> =>
+    ipcRenderer.invoke('terminal:openDirectory', id),
   terminalPickDirectory: (taskId: number): Promise<string | null> =>
     ipcRenderer.invoke('terminal:pickDirectory', taskId),
   terminalPickProjectDirectory: (projectId: number): Promise<string | null> =>

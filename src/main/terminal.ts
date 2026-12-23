@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron'
+import { BrowserWindow, dialog, ipcMain, shell as electronShell } from 'electron'
 import { accessSync, constants, statSync } from 'fs'
 import type { TerminalCreateResult, TerminalOwner, TerminalTabCustomization } from '@shared/types'
 import { effectiveWorkingDir } from '@shared/workingDir'
@@ -15,6 +15,10 @@ function isDirectory(path: string): boolean {
   } catch {
     return false
   }
+}
+
+function badDirMessage(path: string): string {
+  return `O diretório não existe ou não é uma pasta: ${path}`
 }
 
 function isExecutable(path: string): boolean {
@@ -109,7 +113,7 @@ export function registerTerminalIpc(getWindow: () => BrowserWindow | null): void
         return {
           ok: false,
           reason: 'bad-dir',
-          error: `O diretório não existe ou não é uma pasta: ${cwd}`
+          error: badDirMessage(cwd)
         }
       }
       const terminals = await getManager(getWindow)
@@ -156,6 +160,13 @@ export function registerTerminalIpc(getWindow: () => BrowserWindow | null): void
     manager ? manager.customize(id, patch) : null
   )
   ipcMain.handle('terminal:getBuffer', (_, id: string) => manager?.getBuffer(id) ?? null)
+  ipcMain.handle('terminal:openDirectory', async (_, id: string): Promise<string> => {
+    const session = manager?.list().find((s) => s.id === id)
+    if (!session) return 'Terminal não encontrado.'
+    if (!isDirectory(session.cwd)) return badDirMessage(session.cwd)
+    const error = await electronShell.openPath(session.cwd)
+    return error && `Não foi possível abrir o diretório: ${error}`
+  })
   const pickDirectory = async (
     title: string,
     defaultPath: string | null
