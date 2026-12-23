@@ -162,7 +162,7 @@ function BarButton({
   title: string
   icon: React.ReactNode
   disabled?: boolean
-  onClick: () => void
+  onClick: (event: React.MouseEvent<HTMLElement>) => void
 }): React.JSX.Element {
   return (
     <Tooltip title={title}>
@@ -205,7 +205,13 @@ function TerminalPanelBody(): React.JSX.Element | null {
   const [height, setHeight] = usePersistedState(TERMINAL_HEIGHT_KEY, 280)
   const [storedZoom, setStoredZoom] = usePersistedState(TERMINAL_ZOOM_KEY, 100)
   const zoom = clampTerminalZoom(storedZoom)
-  const setZoom = (value: number): void => setStoredZoom(clampTerminalZoom(value))
+  const zoomResetRef = useRef<HTMLButtonElement>(null)
+  const stepZoom = (event: React.MouseEvent<HTMLElement>, step: number): void => {
+    const next = clampTerminalZoom(zoom + step)
+    setStoredZoom(next)
+    const atLimit = next === TERMINAL_ZOOM_MIN || next === TERMINAL_ZOOM_MAX
+    if (atLimit && document.activeElement === event.currentTarget) zoomResetRef.current?.focus()
+  }
   const [dragHeight, setDragHeight] = useState<number | null>(null)
   const [pendingClose, setPendingClose] = useState<TerminalSession | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -390,17 +396,28 @@ function TerminalPanelBody(): React.JSX.Element | null {
             Reiniciar
           </Button>
         )}
-        <div role="group" aria-label="Tamanho da fonte" style={{ display: 'flex', flex: 'none' }}>
+        <div
+          role="group"
+          aria-label="Tamanho da fonte"
+          style={{
+            display: 'flex',
+            flex: 'none',
+            border: '1px solid var(--ct-term-border)',
+            borderRadius: token.borderRadiusSM
+          }}
+        >
           <BarButton
             title="Diminuir a fonte"
             icon={icon(Minus)}
             disabled={zoom === TERMINAL_ZOOM_MIN}
-            onClick={() => setZoom(zoom - TERMINAL_ZOOM_STEP)}
+            onClick={(event) => stepZoom(event, -TERMINAL_ZOOM_STEP)}
           />
           <Tooltip title="Voltar a 100%">
             <Button
               type="text"
               size="small"
+              ref={zoomResetRef}
+              aria-label={`Tamanho da fonte ${zoom}%, voltar a 100%`}
               aria-live="polite"
               style={{
                 minWidth: 44,
@@ -409,7 +426,7 @@ function TerminalPanelBody(): React.JSX.Element | null {
                 fontSize: 12,
                 fontVariantNumeric: 'tabular-nums'
               }}
-              onClick={() => setZoom(100)}
+              onClick={() => setStoredZoom(100)}
             >
               {zoom}%
             </Button>
@@ -418,7 +435,7 @@ function TerminalPanelBody(): React.JSX.Element | null {
             title="Aumentar a fonte"
             icon={icon(Plus)}
             disabled={zoom === TERMINAL_ZOOM_MAX}
-            onClick={() => setZoom(zoom + TERMINAL_ZOOM_STEP)}
+            onClick={(event) => stepZoom(event, TERMINAL_ZOOM_STEP)}
           />
         </div>
         <BarButton
