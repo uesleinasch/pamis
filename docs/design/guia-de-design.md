@@ -251,6 +251,7 @@ existem. Token antd: `fontFamily` (Geist) e `fontFamilyCode` (Geist Mono), `font
 
 Exceção ao `@fontsource`: a Symbols Nerd Font (`assets/fonts/`, `@font-face` em `main.css`), usada só
 no terminal (`FONT_FAMILY_TERMINAL`), para os ícones que prompt, nvim e outros programas imprimem.
+A MesloLGS NF vem depois dela como reserva, se estiver instalada na máquina.
 Ícone da interface continua sendo lucide (§6).
 
 A "vitrine" é a tela Identidade visual do protótipo (`IdentityPage`), que mostra tokens, chips e

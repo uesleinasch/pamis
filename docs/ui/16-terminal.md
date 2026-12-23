@@ -53,8 +53,10 @@ de `main.css` leem essas cores por variáveis CSS postas no `<section>`. Fonte d
 de prompt, nvim e afins (área privada do Unicode), com a MesloLGS NF instalada como reserva. A view
 só escreve o buffer inicial depois de carregar as duas (`document.fonts.load`), porque o xterm guarda
 a largura de cada glifo na primeira medição; se a carga falhar, o terminal abre do mesmo jeito. Cada
-ícone ocupa uma célula, então um desenho mais largo passa por cima da célula seguinte. O menu do botão direito é um `Dropdown` do antd (`trigger: contextMenu`) e a
-confirmação de encerrar, um `Modal`.
+ícone ocupa uma célula, então um desenho mais largo passa por cima da célula seguinte.
+
+O menu do botão direito é um `Dropdown` do antd (`trigger: contextMenu`) e a confirmação de encerrar,
+um `Modal`.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐ ← alça (arrastar)
