@@ -306,3 +306,80 @@ test('reabrir o app mantém o tamanho escolhido', async () => {
   await expect(percent()).toHaveText('120%')
   await expect.poll(fontSizes).toEqual(['15.6px'])
 })
+
+const GLYPHS = ['\u{e0b0}', '\u{f024b}']
+
+async function drawnFont(glyph: string): Promise<{ familyName: string; isCustomFont: boolean }[]> {
+  const cdp = await pamis.page.context().newCDPSession(pamis.page)
+  try {
+    await cdp.send('DOM.enable')
+    await cdp.send('CSS.enable')
+    await cdp.send('DOM.getDocument')
+    const { result } = await cdp.send('Runtime.evaluate', {
+      expression: `[...document.querySelectorAll('.xterm-rows span')].find(
+        (el) => el.checkVisibility() && el.textContent.includes(${JSON.stringify(glyph)}))`
+    })
+    const { nodeId } = await cdp.send('DOM.requestNode', { objectId: result.objectId! })
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
+    return fonts.map(({ familyName, isCustomFont }) => ({ familyName, isCustomFont }))
+  } finally {
+    await cdp.detach()
+  }
+}
+
+const barOffset = (line: string): Promise<number> =>
+  panes()
+    .locator('.xterm-rows > div')
+    .filter({ hasText: new RegExp(`^${line}\\|\\s*$`, 'u') })
+    .evaluate((row) => {
+      const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
+      while (walker.nextNode()) {
+        const at = walker.currentNode.textContent!.indexOf('|')
+        if (at < 0) continue
+        const range = document.createRange()
+        range.setStart(walker.currentNode, at)
+        range.setEnd(walker.currentNode, at + 1)
+        return range.getBoundingClientRect().left - row.getBoundingClientRect().left
+      }
+      throw new Error('a linha não tem a barra')
+    })
+
+async function expectGlyphs(): Promise<void> {
+  await expect(
+    panes()
+      .locator('.xterm-rows > div')
+      .filter({ hasText: `${GLYPHS.join('')}|` })
+  ).toBeVisible()
+  for (const glyph of GLYPHS)
+    expect(await drawnFont(glyph)).toEqual([
+      { familyName: expect.stringMatching(/^Symbols Nerd Font\b/), isCustomFont: true }
+    ])
+  const { cols } = await ptySize()
+  const cell =
+    (await panes()
+      .locator('.xterm-screen')
+      .evaluate((el) => el.clientWidth)) / cols
+  expect(Math.abs((await barOffset('WW')) - 2 * cell)).toBeLessThan(0.5)
+  expect(Math.abs((await barOffset(GLYPHS.join(''))) - 2 * cell)).toBeLessThan(0.5)
+}
+
+test('os ícones Nerd Font saem da fonte empacotada, em uma célula cada, também com zoom e ao recarregar', async () => {
+  await pamis.goto(`/task/${taskId}`, 'Tarefa')
+  await newGroup()
+  await run(String.raw`clear; printf 'WW|\n\356\202\260\363\260\211\213|\n'`)
+  await expectGlyphs()
+  expect(
+    await pamis.page.evaluate(() =>
+      [...document.fonts].filter((f) => f.family.includes('Symbols')).map((f) => f.status)
+    )
+  ).toEqual(['loaded'])
+
+  await press(bigger(), 5, '150%')
+  await expectGlyphs()
+
+  await pamis.page.reload()
+  await openTerminal()
+  await items().last().click()
+  await expect(percent()).toHaveText('150%')
+  await expectGlyphs()
+})
