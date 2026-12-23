@@ -50,13 +50,21 @@ interface TerminalViewProps {
   session: TerminalSession
   visible: boolean
   focused: boolean
+  fontSize: number
 }
 
-export function TerminalView({ session, visible, focused }: TerminalViewProps): React.JSX.Element {
+export function TerminalView({
+  session,
+  visible,
+  focused,
+  fontSize
+}: TerminalViewProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null)
   const terminalRef = useRef<{ terminal: Terminal; refit: () => void } | null>(null)
   const sessionRef = useRef(session)
   sessionRef.current = session
+  const fontSizeRef = useRef(fontSize)
+  fontSizeRef.current = fontSize
   const { notification } = App.useApp()
   const notificationRef = useRef(notification)
   notificationRef.current = notification
@@ -68,7 +76,7 @@ export function TerminalView({ session, visible, focused }: TerminalViewProps): 
     const terminal = new Terminal({
       theme: TERMINAL.xterm,
       fontFamily: FONT_FAMILY_CODE,
-      fontSize: 13,
+      fontSize: fontSizeRef.current,
       lineHeight: 1.2,
       cursorBlink: true,
       scrollback: 5000,
@@ -141,6 +149,13 @@ export function TerminalView({ session, visible, focused }: TerminalViewProps): 
       terminal.dispose()
     }
   }, [session.id])
+
+  useEffect(() => {
+    const current = terminalRef.current
+    if (!current) return
+    current.terminal.options.fontSize = fontSize
+    current.refit()
+  }, [fontSize])
 
   useEffect(() => {
     const current = terminalRef.current
