@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { App, Button, ConfigProvider, Input, Modal, Tooltip, theme, type InputRef } from 'antd'
 import {
   ChevronDown,
   Columns2,
+  CornerUpLeft,
   Maximize2,
   Minimize2,
   Minus,
@@ -195,6 +197,8 @@ export function TerminalPanel(): React.JSX.Element | null {
 
 function TerminalPanelBody(): React.JSX.Element | null {
   const { token } = theme.useToken()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
   const sessions = useTerminalStore((s) => s.sessions)
   const groups = useTerminalStore((s) => s.groups)
   const activeId = useTerminalStore((s) => s.activeId)
@@ -271,6 +275,12 @@ function TerminalPanelBody(): React.JSX.Element | null {
       setPendingClose(fresh)
       setConfirmOpen(true)
     } else await useTerminalStore.getState().close(session.id)
+  }
+
+  const goToOwner = (): void => {
+    const route = `/${active.owner.kind}/${active.owner.id}`
+    if (maximized) useTerminalStore.getState().toggleMaximized()
+    if (pathname !== route) void navigate(route)
   }
 
   const weightOf = (id: string): number => weights[id] ?? 1
@@ -396,6 +406,11 @@ function TerminalPanelBody(): React.JSX.Element | null {
             Reiniciar
           </Button>
         )}
+        <BarButton
+          title={active.owner.kind === 'project' ? 'Ir para o projeto' : 'Ir para a task'}
+          icon={icon(CornerUpLeft)}
+          onClick={goToOwner}
+        />
         <div
           role="group"
           aria-label="Tamanho da fonte"

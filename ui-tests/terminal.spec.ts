@@ -18,6 +18,8 @@ const percent = (): Locator =>
 const panes = (): Locator => panel().locator('.xterm').filter({ visible: true })
 const items = (): Locator =>
   panel().getByRole('navigation', { name: 'Terminais abertos' }).locator('.ct-term-item-main')
+const goTo = (owner: 'a task' | 'o projeto'): Locator =>
+  bar().getByRole('button', { name: `Ir para ${owner}`, exact: true })
 const fontSizes = (): Promise<string[]> =>
   panes()
     .locator('.xterm-rows')
@@ -62,6 +64,14 @@ async function press(button: Locator, times: number, expected: string): Promise<
   await button.focus()
   for (let i = 0; i < times; i++) await pamis.page.keyboard.press('Enter')
   await expect(percent()).toHaveText(expected)
+}
+
+async function expectScreen(route: string, title: string): Promise<void> {
+  const { page } = pamis
+  await expect(page.locator('main[data-route]')).toHaveAttribute('data-route', route)
+  await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible()
+  await expect(panel()).toBeVisible()
+  await expect(panes().first()).toBeVisible()
 }
 
 async function expectBarFits(): Promise<void> {
@@ -142,6 +152,54 @@ test('em 70% e em 200% o botão desliga e o foco passa para o número', async ()
   await expect(percent()).toBeFocused()
 })
 
+test('o botão do cabeçalho leva ao dono do terminal focado: a task ou o projeto', async () => {
+  await pamis.goto('/today', 'Hoje')
+  await goTo('a task').click()
+  await expectScreen(`/task/${taskId}`, 'Tarefa')
+
+  const created = await pamis.mcp('manage_structure', {
+    entity: 'project',
+    action: 'create',
+    name: 'Servidores',
+    fields: { working_dir: dir }
+  })
+  const projectId = created.created.id as number
+  await pamis.goto(`/project/${projectId}`, 'Projeto')
+  await pamis.page.getByRole('button', { name: 'Terminal', exact: true }).click()
+  await expect(goTo('o projeto')).toBeVisible()
+  await expect(goTo('a task')).toHaveCount(0)
+  await pamis.goto('/today', 'Hoje')
+  await goTo('o projeto').click()
+  await expectScreen(`/project/${projectId}`, 'Projeto')
+
+  await items().first().click()
+  await expect(goTo('o projeto')).toHaveCount(0)
+  await goTo('a task').click()
+  await expectScreen(`/task/${taskId}`, 'Tarefa')
+})
+
+test('em tela cheia o botão restaura o painel e, já na tela do dono, mantém a rota e a query', async () => {
+  const { page } = pamis
+  const fullscreen = panel().getByRole('button', { name: /^Tela cheia/ })
+  const restore = panel().getByRole('button', { name: /^Restaurar/ })
+  const route = `/task/${taskId}?origem=teste`
+  await pamis.goto(route, 'Tarefa')
+  const entries = await page.evaluate(() => history.length)
+  await fullscreen.click()
+  await expect(restore).toBeVisible()
+  await goTo('a task').click()
+  await expect(fullscreen).toBeVisible()
+  await expectScreen(route, 'Tarefa')
+  expect(await page.evaluate(() => history.length)).toBe(entries)
+
+  await pamis.goto('/today', 'Hoje')
+  await fullscreen.click()
+  await expect(restore).toBeVisible()
+  await goTo('a task').click()
+  await expect(fullscreen).toBeVisible()
+  await expectScreen(`/task/${taskId}`, 'Tarefa')
+})
+
 test('em 400px a barra não estoura, nem com Reiniciar', async () => {
   await pamis.setSize(400, 700)
   try {
@@ -150,6 +208,7 @@ test('em 400px a barra não estoura, nem com Reiniciar', async () => {
     await newGroup()
     await run('exit')
     await expect(bar().getByRole('button', { name: 'Reiniciar' })).toBeVisible()
+    await expect(goTo('a task')).toBeVisible()
     await expectBarFits()
   } finally {
     await pamis.setSize(1440, 900)
