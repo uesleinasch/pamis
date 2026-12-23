@@ -1,10 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { App, Button, ConfigProvider, Input, Modal, Tooltip, theme, type InputRef } from 'antd'
+import {
+  App,
+  Button,
+  ConfigProvider,
+  Grid,
+  Input,
+  Modal,
+  Tooltip,
+  theme,
+  type InputRef
+} from 'antd'
 import {
   ChevronDown,
   Columns2,
   FolderKanban,
+  FolderOpen,
   ListTodo,
   Maximize2,
   Minimize2,
@@ -38,7 +49,7 @@ import {
   TERMINAL_SHORTCUT_LABEL,
   terminalShortcut
 } from './terminalKeys'
-import { registerTerminalNotifier } from './terminalNotices'
+import { registerTerminalNotifier, terminalNotice } from './terminalNotices'
 
 const MIN_HEIGHT = 120
 const BASE_FONT_SIZE = 13
@@ -158,17 +169,19 @@ function connectorFor(index: number, size: number): string {
 
 function BarButton({
   title,
+  tooltip = title,
   icon,
   disabled,
   onClick
 }: {
   title: string
+  tooltip?: string
   icon: React.ReactNode
   disabled?: boolean
   onClick: (event: React.MouseEvent<HTMLElement>) => void
 }): React.JSX.Element {
   return (
-    <Tooltip title={title}>
+    <Tooltip title={tooltip}>
       <Button
         type="text"
         size="small"
@@ -198,6 +211,7 @@ export function TerminalPanel(): React.JSX.Element | null {
 
 function TerminalPanelBody(): React.JSX.Element | null {
   const { token } = theme.useToken()
+  const narrow = Grid.useBreakpoint().sm === false
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const sessions = useTerminalStore((s) => s.sessions)
@@ -282,6 +296,11 @@ function TerminalPanelBody(): React.JSX.Element | null {
     const route = `/${active.owner.kind}/${active.owner.id}`
     if (maximized) useTerminalStore.getState().toggleMaximized()
     if (pathname !== route) void navigate(route)
+  }
+
+  const openDirectory = async (): Promise<void> => {
+    const error = await window.api.terminalOpenDirectory(active.id)
+    if (error) terminalNotice('error', error)
   }
 
   const weightOf = (id: string): number => weights[id] ?? 1
@@ -397,20 +416,29 @@ function TerminalPanelBody(): React.JSX.Element | null {
           </div>
         </TerminalSessionMenu>
         {!split && active.exitCode !== null && (
-          <Button
-            type="text"
-            size="small"
-            icon={icon(RotateCcw, 12)}
-            style={{ color: token.colorPrimary }}
-            onClick={() => void useTerminalStore.getState().restart(active.id)}
-          >
-            Reiniciar
-          </Button>
+          <Tooltip title={narrow ? 'Reiniciar' : null}>
+            <Button
+              type="text"
+              size="small"
+              aria-label="Reiniciar"
+              icon={icon(RotateCcw, 12)}
+              style={{ color: token.colorPrimary }}
+              onClick={() => void useTerminalStore.getState().restart(active.id)}
+            >
+              {narrow ? null : 'Reiniciar'}
+            </Button>
+          </Tooltip>
         )}
         <BarButton
           title={active.owner.kind === 'project' ? 'Ir para o projeto' : 'Ir para a task'}
           icon={icon(active.owner.kind === 'project' ? FolderKanban : ListTodo)}
           onClick={goToOwner}
+        />
+        <BarButton
+          title="Abrir o diretório de trabalho"
+          tooltip={`Abrir o diretório de trabalho: ${active.cwd}`}
+          icon={icon(FolderOpen)}
+          onClick={() => void openDirectory()}
         />
         <div
           role="group"

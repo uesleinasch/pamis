@@ -20,10 +20,25 @@ const items = (): Locator =>
   panel().getByRole('navigation', { name: 'Terminais abertos' }).locator('.ct-term-item-main')
 const goTo = (owner: 'a task' | 'o projeto'): Locator =>
   bar().getByRole('button', { name: `Ir para ${owner}`, exact: true })
+const openDir = (): Locator =>
+  bar().getByRole('button', { name: 'Abrir o diretório de trabalho', exact: true })
 const fontSizes = (): Promise<string[]> =>
   panes()
     .locator('.xterm-rows')
     .evaluateAll((els) => els.map((el) => getComputedStyle(el).fontSize))
+
+async function stubOpenPath(): Promise<() => Promise<string[]>> {
+  await pamis.app.evaluate(({ shell }) => {
+    const opened: string[] = []
+    Object.assign(globalThis, { __openedPaths: opened })
+    shell.openPath = async (path) => {
+      opened.push(path)
+      return ''
+    }
+  })
+  return () =>
+    pamis.app.evaluate(() => (globalThis as unknown as { __openedPaths: string[] }).__openedPaths)
+}
 
 async function openTerminal(): Promise<void> {
   await pamis.goto(`/task/${taskId}`, 'Tarefa')
@@ -234,6 +249,31 @@ test('com diagrama não salvo, o botão pede confirmação: Ficar mantém o rasc
   expect(readFileSync(join(dir, 'fluxo.mmd'), 'utf8')).toBe('graph TD\n  A --> B\n')
 })
 
+test('o botão da pasta abre o diretório do terminal focado e avisa quando ele foi apagado', async () => {
+  const opened = await stubOpenPath()
+  const gone = join(pamis.dir, 'apagada')
+  mkdirSync(gone)
+  const goneId = await createTask(pamis, 'Limpar a pasta', { working_dir: gone })
+  await pamis.goto(`/task/${goneId}`, 'Tarefa')
+  await pamis.page.getByRole('button', { name: 'Terminal', exact: true }).click()
+  await expect(bar()).toContainText('Limpar a pasta')
+  await openDir().hover()
+  await expect(pamis.page.getByRole('tooltip')).toContainText(gone)
+  await openDir().click()
+  await expect.poll(opened).toEqual([gone])
+
+  rmSync(gone, { recursive: true })
+  await openDir().click()
+  await expect(
+    pamis.page.getByText(`O diretório não existe ou não é uma pasta: ${gone}`)
+  ).toBeVisible()
+  expect(await opened()).toEqual([gone])
+
+  await items().first().click()
+  await openDir().click()
+  await expect.poll(opened).toEqual([gone, dir])
+})
+
 test('em 400px a barra não estoura, nem com Reiniciar', async () => {
   await pamis.setSize(400, 700)
   try {
@@ -243,10 +283,15 @@ test('em 400px a barra não estoura, nem com Reiniciar', async () => {
     await run('exit')
     await expect(bar().getByRole('button', { name: 'Reiniciar' })).toBeVisible()
     await expect(goTo('a task')).toBeVisible()
+    await expect(openDir()).toBeVisible()
     await expectBarFits()
+    await expect(bar().getByRole('button', { name: 'Reiniciar' })).toHaveText('')
+    const name = await bar().locator('.ct-ellipsis').boundingBox()
+    expect(name?.width).toBeGreaterThanOrEqual(40)
   } finally {
     await pamis.setSize(1440, 900)
   }
+  await expect(bar().getByRole('button', { name: 'Reiniciar' })).toHaveText('Reiniciar')
 })
 
 test('reabrir o app mantém o tamanho escolhido', async () => {
