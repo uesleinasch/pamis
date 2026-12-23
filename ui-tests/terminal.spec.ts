@@ -258,7 +258,9 @@ test('o botão da pasta abre o diretório do terminal focado e avisa quando ele 
   await pamis.page.getByRole('button', { name: 'Terminal', exact: true }).click()
   await expect(bar()).toContainText('Limpar a pasta')
   await openDir().hover()
-  await expect(pamis.page.getByRole('tooltip')).toContainText(gone)
+  await expect(
+    pamis.page.getByRole('tooltip', { name: `Abrir o diretório de trabalho: ${gone}`, exact: true })
+  ).toBeVisible()
   await openDir().click()
   await expect.poll(opened).toEqual([gone])
 
