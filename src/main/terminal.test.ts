@@ -45,7 +45,7 @@ beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), 'pamis-terminal-'))
   h.cwd = join(root, 'projeto')
   mkdirSync(h.cwd)
-  h.openPath.mockReset().mockResolvedValue('')
+  h.openPath.mockReset().mockReturnValue(new Promise(() => undefined))
   const created = (await invoke(
     'terminal:create',
     { kind: 'task', id: 1 },
@@ -87,10 +87,5 @@ describe('terminal:openDirectory', () => {
     for (const bad of ['t1-999', h.cwd, '/', '', undefined, null, 1, [id], { id }])
       expect(await openDirectory(bad)).toBe('Terminal não encontrado.')
     expect(h.openPath).not.toHaveBeenCalled()
-  })
-
-  it('repassa o erro do sistema', async () => {
-    h.openPath.mockResolvedValue('Failed to open path')
-    expect(await openDirectory(id)).toBe('Não foi possível abrir o diretório: Failed to open path')
   })
 })

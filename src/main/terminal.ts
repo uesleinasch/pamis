@@ -160,12 +160,15 @@ export function registerTerminalIpc(getWindow: () => BrowserWindow | null): void
     manager ? manager.customize(id, patch) : null
   )
   ipcMain.handle('terminal:getBuffer', (_, id: string) => manager?.getBuffer(id) ?? null)
-  ipcMain.handle('terminal:openDirectory', async (_, id: string): Promise<string> => {
+  ipcMain.handle('terminal:openDirectory', (_, id: string): string => {
     const session = manager?.list().find((s) => s.id === id)
     if (!session) return 'Terminal não encontrado.'
     if (!isDirectory(session.cwd)) return badDirMessage(session.cwd)
-    const error = await electronShell.openPath(session.cwd)
-    return error && `Não foi possível abrir o diretório: ${error}`
+    // Sem await: no Linux a promessa do openPath nunca resolve e prenderia o IPC.
+    electronShell
+      .openPath(session.cwd)
+      .catch((error) => console.error('[terminal] openPath falhou:', error))
+    return ''
   })
   const pickDirectory = async (
     title: string,
