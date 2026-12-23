@@ -1650,7 +1650,8 @@ Concluída e Só marcada.
 - O terminal embutido é escuro nos dois temas, com paleta fixa tirada dos tokens escuros: fundo
   `#15141D` (`sider`), texto e cursor `#ECEAF6` (`text`), metadado `#8C89A1` (`text3`) e sucesso
   `#4CD69A` (`success`). Ela mora em `theme/semantic.ts` como `TERMINAL` (F7-c).
-  O cabeçalho tem o tamanho da fonte (`− 100% +`, 70 a 200%), com o número em Geist Mono tabular.
+  O cabeçalho tem o tamanho da fonte (`− 100% +`, 70 a 200%) num grupo com moldura de 1px (borda do
+  terminal, `borderRadiusSM`), que o separa do `+` de novo terminal; o número em Geist Mono tabular.
 - O padrão é seguir o sistema. O seletor fica no menu de aparência do header, em Configurações →
   Aparência e na paleta de comandos. Ele ficou escondido até a F7-d3, enquanto havia tela sem
   tokens escuros.

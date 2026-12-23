@@ -73,9 +73,9 @@ main) são puras, em `stores/terminalPanes.ts` (testadas).
   **Restaurar nome** no mesmo menu também. O nome padrão é o da task ou do projeto; várias sessões do mesmo dono
   ganham `(n)`. O nome vive na sessão, no main (`terminal:customize`, até 60 caracteres), sobrevive à
   navegação e ao **Reiniciar**, e morre com a sessão.
-- **Tamanho da fonte** (`− 100% +`, antes do `+` de novo terminal): muda de 10 em 10, de 70% a 200%, e
-  vale para todos os terminais. 100% são 13px. Clicar no número volta a 100%; no limite, o botão
-  desliga. Fica em `pamis:terminalZoom` (`clampTerminalZoom` em `lib/terminalPrefs.ts`, testada).
+- **Tamanho da fonte** (`− 100% +`, num grupo com moldura, para não confundir com o `+` de novo
+  terminal ao lado): muda de 10 em 10, de 70% a 200%, e vale para todos os terminais. 100% são 13px. Clicar no número volta a 100%; no limite, o botão
+  desliga e o foco, se estava nele, passa para o número. Fica em `pamis:terminalZoom` (`clampTerminalZoom` em `lib/terminalPrefs.ts`, testada).
 - Outros botões do cabeçalho: `+` abre outro terminal do dono focado (task ou projeto) num **grupo novo**; **Dividir**
   (`Columns2`) abre um terminal novo **no grupo focado**, à direita do focado; `×` encerra o
   terminal focado — pede confirmação se há processo rodando. Encerrar **não** desvincula o diretório
