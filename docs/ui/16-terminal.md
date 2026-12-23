@@ -54,7 +54,7 @@ confirmação de encerrar, um `Modal`.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐ ← alça (arrastar)
-│ ▣ ● Front (1)                         [−] 130% [+]  +  ◫  ×  ⤢  ⌄ │
+│ ▣ ● Front (1)                      ↰  [−] 130% [+]  +  ◫  ×  ⤢  ⌄ │
 ├───────────────────────────────┬──────────────────────┬───────────────┤
 │ ~/repo $ npm run dev          │ ~/repo $ _           │ ┌ Front (1)   │
 │ ...                           │                      │ └ Front (2)   │
@@ -73,6 +73,9 @@ main) são puras, em `stores/terminalPanes.ts` (testadas).
   **Restaurar nome** no mesmo menu também. O nome padrão é o da task ou do projeto; várias sessões do mesmo dono
   ganham `(n)`. O nome vive na sessão, no main (`terminal:customize`, até 60 caracteres), sobrevive à
   navegação e ao **Reiniciar**, e morre com a sessão.
+- **Ir para a task** / **Ir para o projeto** (`CornerUpLeft`, antes do tamanho da fonte): abre a tela
+  do dono do terminal focado (`/task/:id` ou `/project/:id`), com o terminal ainda aberto. Em tela
+  cheia, restaura o painel. Já na tela do dono, não navega: a rota e a query ficam como estão.
 - **Tamanho da fonte** (`− 100% +`, num grupo com moldura, para não confundir com o `+` de novo
   terminal ao lado): muda de 10 em 10, de 70% a 200%, e vale para todos os terminais. 100% são 13px. Clicar no número volta a 100%; no limite, o botão
   desliga e o foco, se estava nele, passa para o número. Fica em `pamis:terminalZoom` (`clampTerminalZoom` em `lib/terminalPrefs.ts`, testada).
