@@ -249,6 +249,11 @@ Geist e Geist Mono entram por `@fontsource-variable/*` (o app é offline e a CSP
 remota). Isso também corrige `--font-sans`/`--font-mono`, que hoje apontam para variáveis que não
 existem. Token antd: `fontFamily` (Geist) e `fontFamilyCode` (Geist Mono), `fontSize: 14`.
 
+Exceção ao `@fontsource`: a Symbols Nerd Font (`assets/fonts/`, `@font-face` em `main.css`), usada só
+no terminal (`FONT_FAMILY_TERMINAL`), para os ícones que prompt, nvim e outros programas imprimem.
+A MesloLGS NF vem depois dela como reserva, se estiver instalada na máquina.
+Ícone da interface continua sendo lucide (§6).
+
 A "vitrine" é a tela Identidade visual do protótipo (`IdentityPage`), que mostra tokens, chips e
 tipografia juntos. Ela existe só no protótipo: nenhuma fase a constrói no app.
 
@@ -293,24 +298,25 @@ só porque roda de CDN; os nomes lucide de cada lugar estão nas tabelas acima e
 
 | Lugar                 | Item → ícone (lucide)                                                                                                                                                                                                                          |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Detalhe da task       | Finalizar `Check` · terminal `SquareTerminal` · campos do Jira `SlidersHorizontal` · painel `PanelRightOpen`/`PanelRightClose` · mais `Ellipsis` · zerar tempo `RotateCcw` · desarquivar `ArchiveRestore` · modo foco `Expand`/`Shrink` · Notas `FileText` · Desenho `PenTool` · Histórico `History` · Arquivos `FolderTree` · Git `GitBranch` · bloqueada `Lock` · pílulas: aguardando `Hourglass`, projeto vazio `Folder`, contextos vazios `MapPin`, prazo `Flag`, programado `CalendarClock`, recorrência `Repeat`, tags `Tags`, link `Link` (abrir no navegador `ExternalLink`), + Propriedade `Plus` · editar sessão `Pencil`, excluir sessão `Trash2` · seções do inspetor: sessões `History`, ajustes `PencilLine`, Jira `Plug`, Google Calendar `Calendar`, Ambiente `SquareTerminal`, Subtarefas `ListChecks`, Tarefa pai `CornerLeftUp`, Depende de `Lock`, Issues filhas `ListTree` |
+| Detalhe da task       | Finalizar `Check` · terminal `SquareTerminal` · campos do Jira `SlidersHorizontal` · painel `PanelRightOpen`/`PanelRightClose` · mais `Ellipsis` · zerar tempo `RotateCcw` · desarquivar `ArchiveRestore` · modo foco `Expand`/`Shrink` · Notas `FileText` · Desenho `PenTool` · Histórico `History` · Arquivos `FolderTree` · Git `GitBranch` · Google Drive: enviar `CloudUpload`, vinculado `CloudCheck`, falha `CloudAlert`, abrir `ExternalLink`, parar de atualizar `CloudOff` · bloqueada `Lock` · pílulas: aguardando `Hourglass`, projeto vazio `Folder`, contextos vazios `MapPin`, prazo `Flag`, programado `CalendarClock`, recorrência `Repeat`, tags `Tags`, link `Link` (abrir no navegador `ExternalLink`), + Propriedade `Plus` · editar sessão `Pencil`, excluir sessão `Trash2` · seções do inspetor: sessões `History`, ajustes `PencilLine`, Jira `Plug`, Google Calendar `Calendar`, Ambiente `SquareTerminal`, Subtarefas `ListChecks`, Tarefa pai `CornerLeftUp`, Depende de `Lock`, Issues filhas `ListTree` |
 | Abas do inspetor      | Tempo `Timer` · Detalhes `FileText` · Relações `Network`                                                                                                                                                                                       |
 | `HealthCard`          | em dia `CircleCheck` · Inbox `Inbox` · sem próxima ação `CircleArrowRight` · projetos parados `CirclePause` · aguardando `Hourglass` · próximas paradas `Clock` · prazos vencidos `CalendarX` · revisão `ClipboardCheck` · someday `Lightbulb` |
-| Janelas auxiliares    | Captura `Inbox` · Fechar `X` · Capturado `CircleCheck` · Pausar `Pause` · Abrir Pamis `Maximize2` |
-| Configurações         | Geral `Settings` · Aparência `Palette` · Fluxo de trabalho `Workflow` · Feed `Bell` · Terminal `SquareTerminal` · Arquivos `FolderTree` · Backup `DatabaseBackup` · Notion `BookOpen` · Google `Cloud` (conectar `LogIn`, permitida `Check`, desconectar `LogOut`, ressincronizar `RefreshCw`, salvar credenciais `Save`) · Jira `Plug` · Servidor MCP `Cable` · Ditado (Handy) `Mic` (instalar e atualizar `Download`, procurar atualização `RefreshCw`, abrir o Handy `ExternalLink`) · Sobre `Info` |
+| Janelas auxiliares    | Captura `Inbox` · Fechar `X` · Capturado `CircleCheck` · Rascunho `PencilLine` · Pausar `Pause` · Abrir Pamis `Maximize2` |
+| Configurações         | Geral `Settings` · Aparência `Palette` · Fluxo de trabalho `Workflow` · Feed `Bell` · Terminal `SquareTerminal` · Arquivos `FolderTree` · Backup `DatabaseBackup` · Notion `BookOpen` · Google `Cloud` (conectar `LogIn`, permitida `Check`, desconectar `LogOut`, ressincronizar `RefreshCw`, salvar credenciais `Save`, abrir a pasta do Drive `ExternalLink`) · Jira `Plug` · Servidor MCP `Cable` (Pedir aprovação `ShieldCheck`, Automático `Zap`, aviso das travas `Lock`) · Ditado (Handy) `Mic` (instalar e atualizar `Download`, procurar atualização `RefreshCw`, abrir o Handy `ExternalLink`) · Sobre `Info` |
 | Passos da revisão     | `collect` `Download` · `inbox` `Inbox` · `mind` `Brain` · `next` `CircleArrowRight` · `past` `History` · `upcoming` `CalendarDays` · `waiting` `Hourglass` · `projects` `FolderKanban` · `someday` `Lightbulb` · `creative` `Rocket`           |
 | Menu da tarefa e ações em massa | Abrir `FileText` · timer `Play`/`Pause` · hoje `CalendarDays` · marcar como `CircleCheck` · categoria `Flag` · projeto `Folder` · marco `Milestone` (só na lista do projeto) · contextos `MapPin` · copiar `Copy` · Jira `Plug` · abrir no Jira `ExternalLink` · campos do Jira `SlidersHorizontal` · arquivar `Archive` · excluir `Trash2` |
-| Projetos              | abas pelo status (`LayoutGrid` em Todos, `FolderOpen` ativo, `Lightbulb` someday, `CircleCheck` concluído, `Archive` arquivado) · busca `Search` · Cards `LayoutGrid` · Tabela `Table2` · novo `Plus` · mais `Ellipsis` · resultado desejado `Target` · próxima ação `CircleArrowRight` · sem próxima ação `TriangleAlert` · área `TrendingUp` · meta `Trophy` · prazo `CalendarDays` · marcos `Milestone` (Início `Rocket`, Desenvolvimento `Milestone`, Fim `FlagTriangleRight`, concluir `Check`, concluído `CircleCheck`, reabrir `Undo2`) · abrir `FolderOpen` · marcar como `CircleCheck` · excluir `Trash2` · terminal `SquareTerminal` |
+| Projetos              | abas pelo status (`LayoutGrid` em Todos, `FolderOpen` ativo, `Lightbulb` someday, `CircleCheck` concluído, `Archive` arquivado) · busca `Search` · Cards `LayoutGrid` · Tabela `Table2` · novo `Plus` · mais `Ellipsis` · resultado desejado `Target` · próxima ação `CircleArrowRight` · sem próxima ação `TriangleAlert` · área `TrendingUp` · meta `Trophy` · prazo `CalendarDays` · sequência `ListOrdered` (arrastar `GripVertical`, subir `ChevronUp`, descer `ChevronDown`, tirar `X`, adicionar `Plus`, abrir os passos `ChevronRight`/`ChevronDown`) · marcos `Milestone` (Início `Rocket`, Desenvolvimento `Milestone`, Fim `FlagTriangleRight`, concluir `Check`, concluído `CircleCheck`, reabrir `Undo2`) · abrir `FolderOpen` · marcar como `CircleCheck` · copiar `Copy` · excluir `Trash2` · terminal `SquareTerminal` |
 | Horizontes            | chips `H0`…`H5` (texto, sem ícone) · Adicionar `Plus` · timer `Play`/`Pause` · mais `Ellipsis` · filtrar `Filter` · ver projetos `Folder` · editar `Pencil` · mover `ArrowLeftRight` · concluir `Check`/`CircleCheck` · concluídas `CircleCheck` · reabrir `Undo2` · excluir `Trash2` · projetos da meta `Folder` |
 | Contextos e tags      | abas `MapPin`/`Tags` · busca `Search` · Cards `LayoutGrid` · Tabela `Table2` · novo `Plus` · mais `Ellipsis` · Ver tarefas `ListTodo` · editar `Pencil` · mesclar `Merge` · excluir `Trash2` |
 | Arquivo               | busca `Search` · abrir `FileText` · desarquivar `ArchiveRestore` · excluir de vez `Trash2` · limpar o arquivo `Eraser` · mais `Ellipsis` · grupo por mês `CalendarDays` · grupo sem projeto `Folder` |
 | Legenda do calendário | urgente `Flame` · prioridade `Flag` · time leak `Clock` · no Google `CalendarSync`                                                                                                                                                             |
-| Cadernos              | caderno `BookOpen` · busca `Search` · novo `Plus` · mais `Ellipsis` · sincronizar `RefreshCw` · exportar `Download` · editar `Pencil` · mover `ArrowUp`/`ArrowDown` (abas: `ArrowLeft`/`ArrowRight`) · mover para a seção `ArrowLeftRight` · nova subpágina `FilePlus2` · promover `IndentDecrease` · tornar subpágina `IndentIncrease` · excluir `Trash2` · Páginas (abaixo de `md`) `ListTree` · Notas `FileText` · Desenho `PenTool` · modo foco `Expand`/`Shrink` |
+| Cadernos              | caderno `BookOpen` · busca `Search` · novo `Plus` · mais `Ellipsis` · sincronizar `RefreshCw` · exportar `Download` · enviar ao Google Drive `CloudUpload` · editar `Pencil` · mover `ArrowUp`/`ArrowDown` (abas: `ArrowLeft`/`ArrowRight`) · mover para a seção `ArrowLeftRight` · nova subpágina `FilePlus2` · promover `IndentDecrease` · tornar subpágina `IndentIncrease` · excluir `Trash2` · Páginas (abaixo de `md`) `ListTree` · Notas `FileText` · Desenho `PenTool` · modo foco `Expand`/`Shrink` |
 | Dashboard             | Agora `Gauge` · tarefas abertas `ListTodo` · No período `CalendarRange` · Exportar PDF `FileDown` · alternar gráfico e tabela `ChartColumn`/`Table2` · Tempo focado `Timer` · concluídas `CircleCheck` · sessões `Zap` · média por sessão `History` · para onde foi o tempo `FolderOpen` (área `TrendingUp`) · tarefas com mais tempo `ListOrdered` · categoria `Flag` · energia `Zap` · quando você foca `Clock` · constância `CalendarDays` · diferença `ArrowUp`/`ArrowDown`/`Minus` |
 | Aparência             | Seguir o sistema `Monitor` · Claro `Sun` · Escuro `Moon` · densidade `Rows4` (ir para compacta) / `Rows3` (ir para confortável) |
 | Nova tarefa           | Inbox `Inbox` · Limite de tempo `Timer` · Propriedade `Plus` · Link externo `Link` · as demais pílulas usam os ícones do detalhe |
-| Workflows e Times     | o mapa completo (lugar, item, ícone) está no protótipo `#wf-icones`. Nós: Início `Rocket` · Agente `Bot` · Membro `UserRound` · Instrução `MessageSquareText` · Condição `Split` (Sim `Check`, Não `X`, por IA `Sparkles`, regra `ListFilter`) · Pergunta `MessageCircleQuestion` (confirmar ou negar `SquareCheck`, texto `TextCursorInput`, prazo `Bell`, aviso do painel `BellRing`) · Fim `FlagTriangleRight` · laço `Repeat`. Execução: Aguardando você `MessageCircleQuestion` · pedido de permissão `ShieldQuestion` · Abrir no Feed `Bell`. Central: Workflows `Waypoints` · Agentes `Bot` · Skills `Puzzle` · Execuções `History` · Claude Code só leitura `Lock`. Times: líder `Crown` · Organograma `Network` · Entrada `ArrowDownToLine` · Fila `ListOrdered` · Configuração `Settings2` · Tarefas `ListTodo` · delega `Forward` · não delega `CircleSlash` · agente de apoio `BotMessageSquare` (recusado `BotOff`) · Modo iterativo `MessageCircleQuestion`. Tarefa: Rodar workflow `Play` · Enviar ao time `SendHorizontal` · selo do time `UsersRound` |
+| Workflows e Times     | o mapa completo (lugar, item, ícone) está no protótipo `#wf-icones`. Nós: Início `Rocket` · Agente `Bot` · Membro `UserRound` · Instrução `MessageSquareText` · Condição `Split` (Sim `Check`, Não `X`, por IA `Sparkles`, regra `ListFilter`) · Pergunta `MessageCircleQuestion` (confirmar ou negar `SquareCheck`, texto `TextCursorInput`, prazo `Bell`, aviso do painel `BellRing`) · Fim `FlagTriangleRight` · laço `Repeat`. Execução: Aguardando você `MessageCircleQuestion` · pedido de permissão `ShieldQuestion` · Abrir no Feed `Bell`. Central: Workflows `Waypoints` · Agentes `Bot` · Skills `Puzzle` · Execuções `History` · Claude Code só leitura `Lock`. Times: líder `Crown` · Organograma `Network` · Entrada `ArrowDownToLine` · Fila `ListOrdered` · Configuração `Settings2` · Tarefas `ListTodo` · delega `Forward` · não delega `CircleSlash` · agente de apoio `BotMessageSquare` (recusado `BotOff`) · Modo iterativo `MessageCircleQuestion`. Tarefa: Rodar workflow `Play` · Enviar ao time `SendHorizontal` · selo do time `UsersRound`. Pacotes: Exportar… e Salvar arquivo… `Download` · Importar `Upload` · Escolher arquivo… `FolderOpen` · pede permissões `ShieldAlert` · nomes repetidos `Copy` · agenda desligada `CalendarClock` · aviso ao exportar `TriangleAlert`, ao importar `Info` |
 | Arquivos e Git da task | Arquivos: novo arquivo `FilePlus` · nova pasta `FolderPlus` · atualizar `RefreshCw` · pasta `Folder`/`FolderOpen` · Markdown `FileText` · Mermaid `Workflow` · texto `FileCode` · binário `File` · mais `Ellipsis` · renomear `Pencil` · mostrar na pasta `FolderOpen` · excluir `Trash2` · salvar `Save` · voltar à lista `ArrowLeft` · diagrama `ArrowRight` entre colunas. Git: branch `GitBranch` · a enviar `ArrowUp` · a receber `ArrowDown` · Fetch `RefreshCw` · Pull `ArrowDown` · Push `ArrowUp` · Publish Branch `Upload` · Commit `Check` · Stage e Stage All `Plus` · Unstage e Unstage All `Minus` · Abrir terminal `SquareTerminal` · Escolher pasta `FolderOpen` · arquivo em conflito `TriangleAlert` (14px, `warning`) · aviso de lista cortada `TriangleAlert` · Tentar de novo `RotateCcw` |
+| Terminal (cabeçalho)  | Ir para a task `ListTodo` · Ir para o projeto `FolderKanban` (os mesmos da sidebar) · Abrir o diretório de trabalho `FolderOpen` · Reiniciar `RotateCcw` (só o ícone abaixo de 576px) |
 | Feed                  | sino `Bell` · origens: Workflow `Waypoints`, Time `UsersRound`, Prazo `CalendarClock`, Integrações `RefreshCw`, MCP `Cable`, Sistema `Monitor` · pergunta `MessageCircleQuestion` · permissão `ShieldQuestion` · estados: não lido `Mail`, lido `MailOpen`, respondida `CircleCheck`, expirada `Hourglass` · marcar como lido `MailOpen` / não lido `Mail` · marcar todas `CheckCheck` · apagar `Trash2` · configurar `Settings2` · Abrir o Feed `ArrowRight` · Confirmar `Check` · Negar `X` · Permitir `ShieldCheck` · Responder `Send` · grupo por dia `CalendarDays` · contexto `Link` |
 | Menção `@`            | tarefa: ícone do status (`Inbox`, `Hourglass`, `CircleArrowRight`, `CirclePlay`, `CircleCheck`, `Lightbulb`) na cor dele · página de caderno `FileText` · projeto `Folder` na cor do projeto · contexto: o emoji · Mais N resultados `Ellipsis` |
 | Calendário            | painel A agendar `PanelLeftOpen`/`PanelLeftClose` · gaveta `ListTodo` · alça `GripVertical` · reservar `Plus` · repetir `Copy` · abrir `FileText` · timer `Play` · excluir `Trash2` · tarefa com horário `Calendar` |
@@ -402,7 +408,8 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
 - **Menu de aparência:** o grupo Tema (Seguir o sistema, Claro, Escuro, com o atual marcado) e a
   troca de densidade (confortável ou compacta). O ícone do botão segue o tema escolhido. As mesmas
   opções ficam em Configurações → Aparência.
-- **Paleta de comandos (`Ctrl+K`):** navegar, buscar tasks, projetos (abre o projeto) e páginas,
+- **Paleta de comandos (`Ctrl+K`):** navegar, buscar tasks, projetos (abre o projeto; por nome ou
+  pelo número, que vem primeiro; `#id` à direita) e páginas,
   abrir as execuções de workflow ativas e recentes, iniciar timer, mudar tema e densidade.
   Componente próprio sobre `Modal` + `Input` e uma lista própria (`role="listbox"`, um `option`
   por resultado); o antd não tem um.
@@ -412,10 +419,15 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
   continua funcionando. Seus dados estão salvos no banco local.", botões "Tentar de novo" e "Copiar
   detalhes". Erros assíncronos (IPC) chegam ao boundary por `useErrorBoundary().showBoundary`
   (`react-error-boundary`); `createRoot` registra `onCaughtError`/`onUncaughtError`; o main trata
-  `render-process-gone` e `unresponsive`. Detalhes em
+  `render-process-gone` e `unresponsive`. Quando a recarga desiste (quatro quedas em um minuto),
+  o main publica um aviso de erro no Feed e, nas janelas principal e do timer, abre o diálogo
+  nativo "… parou e não foi recarregada." com Recarregar e Agora não. O painel do terminal tem o
+  seu boundary. Rota desconhecida mostra o `Result` 404 "Esta tela não existe" com "Ir para
+  Tarefas", no padrão do "Time não encontrado". Detalhes em
   [resiliência](pesquisa/05-resiliencia-e-responsividade.md).
 - **Falha de carga dentro da tela:** quando só um bloco não carrega (o time da tarefa, a entrada
-  do time no envio, a execução, o workflow no editor, o arquivo do Claude Code no agente e na skill), ele mostra `LoadErrorAlert` (`Alert` de
+  do time no envio, a execução, o workflow no editor, o arquivo do Claude Code no agente e na skill, as execuções da central, as
+  skills do catálogo), ele mostra `LoadErrorAlert` (`Alert` de
   aviso com `TriangleAlert`, "Não deu para carregar …", a mensagem do erro e "Tentar de novo"), sem
   derrubar a rota; "Tentar de novo" volta ao `Spin` enquanto tenta. Recarga por evento que falha
   mantém o dado na tela e avisa por `message` (um aviso por vez, sem empilhar): "Não deu para
@@ -456,16 +468,16 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
   | Cabeçalho, linhas 3–4 | Nome e descrição editáveis no lugar                                                                                                                                                                                                                                                                                                                                  |
   | Barra de propriedades | Pílulas que abrem um `Popover` de edição: Aguardando (primeira, só com status Aguardando ou com texto salvo: "Aguardando: Revisor externo" na cor de Aguardando, vazia "Aguardando quem?"), Categoria, Projeto (+ "Abrir projeto →"), Contextos, Prazo (data + hora, cor de vencido/hoje), Energia (clicar no ativo limpa). Programado (data + início/fim), Recorrência, Tags e Link externo aparecem quando têm valor; vazias, entram por "+ Propriedade"                                                             |
   | Aviso                 | `Alert` de bloqueio com "Ver dependências", que abre o inspetor em Relações                                                                                                                                                                                                                                                                                          |
-  | Área de trabalho      | Abas Notas, Desenho, Histórico, Arquivos e Git, botão de modo foco (só em Notas e Desenho) e, só na aba Notas, as ações da nota: Salvar em arquivo local (`Save`; depois da primeira exportação o nome do arquivo aparece em mono a partir de `lg` e o tooltip diz que ele é reexportado a cada salvamento) e Salvar e sincronizar com o Notion (`RefreshCw`, gira enquanto sincroniza) |
+  | Área de trabalho      | Abas Notas, Desenho, Histórico, Arquivos e Git, botão de modo foco (só em Notas e Desenho) e, só na aba Notas, as ações da nota: Salvar em arquivo local (`Save`; depois da primeira exportação o nome do arquivo aparece em mono a partir de `lg` e o tooltip diz que ele é reexportado a cada salvamento) e Salvar e sincronizar com o Notion (`RefreshCw`, gira enquanto sincroniza), e **Google Drive** (ver "Enviar ao Google Drive" abaixo da tabela) |
   | Histórico (só task)   | Terceira aba da área de trabalho (`History`), sem ações de nota e sem modo foco. No topo, o cartão **Onde parei** (`Flag`): o último checkpoint da task, com resumo, Feito e Falta. Depois os filtros (`Segmented` Tudo · Checkpoints · Movimentações), o `Switch` Subtarefas (só em task com subtarefa) e o botão **Anotar** (`Pencil`), que abre o editor da anotação no molde do comentário do Jira: caixa com borda e, no topo, uma barra fixa (`role="toolbar"`, fundo `colorBgLayout`) com o estilo do bloco num `Select` sem borda (Texto normal, Título 1–3, Citação, Bloco de código), negrito `Bold`, itálico `Italic`, tachado `Strikethrough`, código `Code`, lista `List`, lista numerada `ListOrdered`, lista de tarefas `ListChecks`, link `Link`, imagem `Image` e menção `AtSign`, separados em grupos; abaixo, o texto (Tiptap, mesmo `/` e `@` das notas, 96–320px com rolagem; imagem também entra colando ou arrastando, guardada como as imagens das notas da task). Embaixo, a dica "Ctrl+Enter grava · / blocos · @ menciona · cole imagens" e Cancelar e Gravar; `Esc` cancela. A lista é um `Timeline` do antd, do mais novo para o mais antigo: movimentação mostra os chips de status de origem e destino com `ArrowRight` (ou "Criada em"), no ponto o ícone do status de destino; checkpoint (`Flag`), operação (`Zap`) e anotação (`MessageSquare`) mostram rótulo, origem (`Bot` Claude ou `User` Você), texto (a anotação escrita no app aparece formatada, em 14px; o texto gravado pelo MCP segue simples) e, no checkpoint, Feito e Falta. Hora e nome da subtarefa em `colorTextSecondary`, hora em Geist Mono. Largura de leitura de 76ch. Em task arquivada o botão Anotar some. Sem nenhuma entrada, `Empty` simples com "Ainda não há histórico"; com filtro sem resultado, "Nada no histórico com este filtro". Página de caderno não tem esta aba. |
-  | Arquivos (só task)    | Quarta aba (`FolderTree`, mockup #1050, protótipo `#arquivos`), sem ações de nota e sem modo foco; some quando Configurações → Arquivos está desligado. Mestre-detalhe: à esquerda (280px, borda à direita) a barra com a pasta de trabalho efetiva em mono com reticências e os botões de ícone Novo arquivo `FilePlus`, Nova pasta `FolderPlus` e Atualizar `RefreshCw`; abaixo, o `Tree` do antd (mesma árvore de Cadernos: `blockNode`, `showLine`) com pastas antes dos arquivos, em ordem alfabética, ícone `Folder`/`FolderOpen`, `FileText` (Markdown), `Workflow` (Mermaid), `FileCode` (texto) ou `File` (binário), nome com reticências e tooltip, e o `⋯` (`Ellipsis`) que aparece no hover/foco. A árvore é lida por pasta: ao abrir a aba vem só a raiz, e cada pasta lê o conteúdo quando é aberta, com o ícone de carregando do `Tree` no nó enquanto lê (`loadData`). Só `.git` fica oculto; dotfiles (`.env`, `.github`) e `node_modules` aparecem como qualquer item. Pasta com mais de 2000 itens mostra os 2000 primeiros e, no fim, a linha "Mostrando os primeiros 2000 itens." (12px, `colorTextSecondary`, não se seleciona). Pasta sem permissão de leitura abre com um único filho nesse estilo: "Sem permissão para ler esta pasta.". Link simbólico é folha com o ícone `File` e nunca expande, mesmo apontando para pasta; renomear e excluir agem só no link (Excluir link…, 'Excluir o link "<nome>"?', "Só o link sai da pasta de trabalho; o destino continua onde está. Não dá para desfazer." e depois "Link excluído."). O mesmo menu abre com o botão direito: Novo arquivo aqui e Nova pasta aqui (só pasta), Renomear (`Pencil`, atalho F2 no arquivo selecionado), Mostrar na pasta (`FolderOpen`, só arquivo) e Excluir arquivo… ou Excluir pasta… (`Trash2`, perigo). Criar e renomear usam um `Input` pequeno no lugar do nó: Enter grava, Esc cancela e o campo fica aberto até um dos dois (clicar fora não grava nem cancela); nome com `/` mostra "O nome não pode ter /.", nome `.`, `..`, `.git` ou com mais de 255 bytes "Esse nome não pode ser usado." e nome repetido na mesma pasta "Já existe um item com esse nome.", em `error` abaixo do campo, sem fechar. Criar, renomear ou excluir numa pasta sem permissão de escrita dá a `message` de erro "Sem permissão para mudar esta pasta." e nada muda (o campo fica aberto). Excluir abre a confirmação do §11 ('Excluir o arquivo "<nome>"?' ou 'Excluir a pasta "<nome>"?', Excluir em perigo e Cancelar; pasta diz quantos itens vão junto, contando até 5000: acima disso, "A pasta e mais de 5000 itens dentro dela saem da pasta de trabalho."; sempre "Não dá para desfazer.", porque a exclusão é definitiva, sem lixeira; arquivo com rascunho não salvo pede só essa confirmação), e depois a `message` "Arquivo excluído." ou "Pasta excluída.". À direita, o arquivo aberto: barra com nome (peso 500) e pasta em `colorTextSecondary`, as duas com reticências, e os controles do tipo. Markdown: `Segmented` **Formatado** (largura de leitura das notas; link abre no navegador por `app:openExternal`, só `http(s)`; imagem (`![texto](caminho)`) e frontmatter YAML saem como texto, sem carregar nada) e **Raw**, só leitura. Mermaid (`.mmd`): **Diagrama** e **Código**; o diagrama é desenhado pelo Mermaid real, com o tema `neutral` no claro e `dark` no escuro e a fonte do app (o protótipo só aproxima, com caixas); `.mmd` vazio, como o recém-criado, abre em Código, sem `Alert`, e a vista Diagrama mostra o `Empty` "Diagrama vazio. Escreva em Código.". Só ele edita, com `Tag` "Não salvo" e **Salvar** (`Save`, Ctrl+S; tooltip "Salvar (Ctrl+S)", ou "Nada para salvar" desligado sem mudança; depois a `message` "Arquivo salvo."). Sair da tarefa com o diagrama não salvo pergunta "Sair sem salvar o diagrama?" (Descartar em perigo, Ficar com o foco); trocar de aba dentro da tarefa não perde o rascunho; fechar o app com o diagrama não salvo não pergunta nem bloqueia. Se o arquivo mudar no disco enquanto há mudança não salva, o mesmo `Alert` `warning` do editor de agente e de skill avisa que ele mudou fora desta tela, com "Manter as minhas" (primário) e "Carregar a versão nova" (texto). Salvar com o arquivo mudado no disco não sobrescreve: o save é recusado e aparece esse mesmo aviso. Manter as minhas fecha o aviso e o Salvar seguinte grava a sua versão; Carregar a versão nova descarta o rascunho. Arquivo aberto apagado ou renomeado fora da Pamis: sem rascunho, a árvore relê e o lado direito mostra o caminho na barra e o `Empty` "Este arquivo não existe mais."; com rascunho do `.mmd`, o mesmo aviso de mudança, e Manter as minhas faz o Salvar recriar o arquivo (Carregar a versão nova cai no `Empty`). Com erro de sintaxe, `Alert` `error` "O diagrama tem um erro na linha N." e o diagrama continua mostrando a última versão sem erro; erro sem número de linha (tipo de diagrama desconhecido, por exemplo) diz "O diagrama tem um erro." com a primeira linha da mensagem do Mermaid em mono na descrição. Outro texto: Raw em mono, só leitura, com rolagem horizontal. Binário, grande demais ou link simbólico: `Empty` "Não dá para mostrar este arquivo aqui.", o motivo em 12px `colorTextSecondary` ("Arquivo binário.", "Arquivo maior que 1 MB." ou "Link simbólico para" e o alvo em mono) e **Mostrar na pasta**. O limite de 1 MB vale para ler e para gravar. Ligar ou desligar a aba em Configurações dá a `message` "A aba Arquivos voltou às tarefas." ou "A aba Arquivos saiu das tarefas.". Sem arquivo aberto: "Escolha um arquivo para abrir."; pasta vazia: "Nenhum arquivo nesta pasta."; tarefa sem pasta: "Esta tarefa não tem pasta de trabalho." com **Escolher pasta** (`FolderOpen`); pasta que não existe mais: "A pasta de trabalho não existe mais." com o caminho em mono e **Escolher pasta**, como no Git; erro ao ler a raiz: "Não deu para ler a pasta de trabalho." com **Tentar de novo** (`RotateCcw`). Tarefa arquivada: a aba funciona igual, sem trava, como o Git. |
+  | Arquivos (só task)    | Quarta aba (`FolderTree`, mockup #1050, protótipo `#arquivos`), sem ações de nota e sem modo foco; some quando Configurações → Arquivos está desligado. Mestre-detalhe: à esquerda (280px por padrão, com a divisória no lugar da borda à direita) a barra com a pasta de trabalho efetiva em mono com reticências e os botões de ícone Novo arquivo `FilePlus`, Nova pasta `FolderPlus` e Atualizar `RefreshCw`; abaixo, o `Tree` do antd (mesma árvore de Cadernos: `blockNode`, `showLine`) com pastas antes dos arquivos, em ordem alfabética, ícone `Folder`/`FolderOpen`, `FileText` (Markdown), `Workflow` (Mermaid), `FileCode` (texto) ou `File` (binário), nome com reticências e tooltip, e o `⋯` (`Ellipsis`) que aparece no hover/foco. A árvore é lida por pasta: ao abrir a aba vem só a raiz, e cada pasta lê o conteúdo quando é aberta, com o ícone de carregando do `Tree` no nó enquanto lê (`loadData`). Só `.git` fica oculto; dotfiles (`.env`, `.github`) e `node_modules` aparecem como qualquer item. Pasta com mais de 2000 itens mostra os 2000 primeiros e, no fim, a linha "Mostrando os primeiros 2000 itens." (12px, `colorTextSecondary`, não se seleciona). Pasta sem permissão de leitura abre com um único filho nesse estilo: "Sem permissão para ler esta pasta.". Link simbólico é folha com o ícone `File` e nunca expande, mesmo apontando para pasta; renomear e excluir agem só no link (Excluir link…, 'Excluir o link "<nome>"?', "Só o link sai da pasta de trabalho; o destino continua onde está. Não dá para desfazer." e depois "Link excluído."). O mesmo menu abre com o botão direito: Novo arquivo aqui e Nova pasta aqui (só pasta), Renomear (`Pencil`, atalho F2 no arquivo selecionado), Mostrar na pasta (`FolderOpen`, só arquivo) e Excluir arquivo… ou Excluir pasta… (`Trash2`, perigo). Criar e renomear usam um `Input` pequeno no lugar do nó: Enter grava, Esc cancela e o campo fica aberto até um dos dois (clicar fora não grava nem cancela); nome com `/` mostra "O nome não pode ter /.", nome `.`, `..`, `.git` ou com mais de 255 bytes "Esse nome não pode ser usado." e nome repetido na mesma pasta "Já existe um item com esse nome.", em `error` abaixo do campo, sem fechar. Criar, renomear ou excluir numa pasta sem permissão de escrita dá a `message` de erro "Sem permissão para mudar esta pasta." e nada muda (o campo fica aberto). Excluir abre a confirmação do §11 ('Excluir o arquivo "<nome>"?' ou 'Excluir a pasta "<nome>"?', Excluir em perigo e Cancelar; pasta diz quantos itens vão junto, contando até 5000: acima disso, "A pasta e mais de 5000 itens dentro dela saem da pasta de trabalho."; sempre "Não dá para desfazer.", porque a exclusão é definitiva, sem lixeira; arquivo com rascunho não salvo pede só essa confirmação), e depois a `message` "Arquivo excluído." ou "Pasta excluída.". A divisória entre a árvore e o arquivo é uma barra de 4px em `colorBorderSecondary`, `colorPrimary` no hover e no arraste, com 8px de área de pegar e a dica "Arraste para mudar a largura. Clique duas vezes para voltar ao padrão.". Arrastar muda a largura da árvore entre 200px e 600px, sem deixar o arquivo com menos de 360px; duplo clique volta a 280px; com foco, as setas esquerda e direita mudam 16px (`role="separator"`, nome acessível "Largura da lista de arquivos"). A largura escolhida é uma só para todas as tarefas e fica salva; painel que encolhe ajusta só a exibição. À direita, o arquivo aberto: barra com nome (peso 500) e pasta em `colorTextSecondary`, as duas com reticências, e os controles do tipo. Markdown: `Segmented` **Formatado** (largura de leitura das notas; link abre no navegador por `app:openExternal`, só `http(s)`; imagem (`![texto](caminho)`) e frontmatter YAML saem como texto, sem carregar nada) e **Raw**, só leitura. Mermaid (`.mmd`): **Diagrama** e **Código**; o diagrama é desenhado pelo Mermaid real, com o tema `neutral` no claro e `dark` no escuro e a fonte do app (o protótipo só aproxima, com caixas); `.mmd` vazio, como o recém-criado, abre em Código, sem `Alert`, e a vista Diagrama mostra o `Empty` "Diagrama vazio. Escreva em Código.". Só ele edita, com `Tag` "Não salvo" e **Salvar** (`Save`, Ctrl+S; tooltip "Salvar (Ctrl+S)", ou "Nada para salvar" desligado sem mudança; depois a `message` "Arquivo salvo."). Sair da tarefa com o diagrama não salvo pergunta "Sair sem salvar o diagrama?" (Descartar em perigo, Ficar com o foco); trocar de aba dentro da tarefa não perde o rascunho; fechar o app com o diagrama não salvo não pergunta nem bloqueia. Se o arquivo mudar no disco enquanto há mudança não salva, o mesmo `Alert` `warning` do editor de agente e de skill avisa que ele mudou fora desta tela, com "Manter as minhas" (primário) e "Carregar a versão nova" (texto). Salvar com o arquivo mudado no disco não sobrescreve: o save é recusado e aparece esse mesmo aviso. Manter as minhas fecha o aviso e o Salvar seguinte grava a sua versão; Carregar a versão nova descarta o rascunho. Arquivo aberto apagado ou renomeado fora da Pamis: sem rascunho, a árvore relê e o lado direito mostra o caminho na barra e o `Empty` "Este arquivo não existe mais."; com rascunho do `.mmd`, o mesmo aviso de mudança, e Manter as minhas faz o Salvar recriar o arquivo (Carregar a versão nova cai no `Empty`). Com erro de sintaxe, `Alert` `error` "O diagrama tem um erro na linha N." e o diagrama continua mostrando a última versão sem erro; erro sem número de linha (tipo de diagrama desconhecido, por exemplo) diz "O diagrama tem um erro." com a primeira linha da mensagem do Mermaid em mono na descrição. Outro texto: Raw em mono, só leitura, com rolagem horizontal. Binário, grande demais ou link simbólico: `Empty` "Não dá para mostrar este arquivo aqui.", o motivo em 12px `colorTextSecondary` ("Arquivo binário.", "Arquivo maior que 1 MB." ou "Link simbólico para" e o alvo em mono) e **Mostrar na pasta**. O limite de 1 MB vale para ler e para gravar. Ligar ou desligar a aba em Configurações dá a `message` "A aba Arquivos voltou às tarefas." ou "A aba Arquivos saiu das tarefas.". Sem arquivo aberto: "Escolha um arquivo para abrir."; pasta vazia: "Nenhum arquivo nesta pasta."; tarefa sem pasta: "Esta tarefa não tem pasta de trabalho." com **Escolher pasta** (`FolderOpen`); pasta que não existe mais: "A pasta de trabalho não existe mais." com o caminho em mono e **Escolher pasta**, como no Git; erro ao ler a raiz: "Não deu para ler a pasta de trabalho." com **Tentar de novo** (`RotateCcw`). Tarefa arquivada: a aba funciona igual, sem trava, como o Git. |
   | Git (só task)         | Última aba (`GitBranch`, mockup #1050, protótipo `#git`), sem ações de nota e sem modo foco; o rótulo leva o número de arquivos alterados em mono `colorTextSecondary`. Segue o Source Control do VS Code, com os termos git em inglês e as frases em português. Mestre-detalhe: à esquerda (280px) a barra com `GitBranch`, a branch em mono com reticências, `ArrowUp`/`ArrowDown` com os commits a enviar e a receber (tooltip "2 commits para enviar, 0 para receber") e os botões pequenos de sincronizar, nenhum primário (o primário é o Commit). A barra se ajusta à própria largura (container query, não à janela): estreita (menos de 480px, o caso da coluna de 280px), a branch e os contadores ficam na primeira linha, alinhados ao centro, e os botões na segunda, em colunas de largura igual que ocupam a linha inteira (um botão só, como Publish Branch, ocupa tudo); larga, tudo numa linha, a branch cresce e os botões ficam à direita no tamanho natural. Rótulo de botão que não cabe trunca com reticências. Os botões: **Fetch** (`RefreshCw`, que gira enquanto busca; relê as alterações da pasta e busca no remoto, sem botão Atualizar à parte; tooltip "Último fetch há 3 min", ou "Nenhum fetch ainda"; feito, `message` "Fetch feito: 3 commits para receber." ou "Fetch feito: nada de novo no remoto."), **Pull** (`ArrowDown`; tooltip "Receber 3 commits", ou "Buscar e receber o que houver no remoto" com ↓0; sempre ligado com remoto; busca antes e só avança a branch, sem merge nem rebase; `loading` enquanto recebe, depois `message` "Pull feito: 3 commits recebidos." ou "Nada para receber: a branch já está em dia.") e **Push** (`ArrowUp`; tooltip "Enviar 2 commits"; `loading` enquanto envia, depois `message` "Push feito: 2 commits enviados."; desligado com tooltip "Nada para enviar" sem commit a enviar). As alterações da pasta são relidas sozinhas ao abrir a aba, ao focar a janela e depois de cada operação; ao abrir a aba, se o último fetch tem mais de 5 minutos, o app faz um fetch sem aviso (o ícone não gira e a falha fica quieta). Enquanto uma operação roda, os outros botões da barra ficam desligados. A barra fica parada; abaixo dela, o aviso, a caixa de commit e os grupos rolam juntos, para o aviso comprido nunca passar da altura do painel. Branch ainda não publicada (o repositório tem remoto, a branch não) troca o Push por **Publish Branch** (`Upload`; feito, `message` "Branch publicada.") e esconde o Pull e o ↑/↓; o Fetch fica. Abaixo, a caixa de commit: `TextArea` de 1 a 4 linhas "Mensagem do commit (Ctrl+Enter confirma)" e **Commit** primário na largura toda (`Check`), desligado com tooltip ("Nada em Staged Changes para o commit." ou "Escreva a mensagem do commit."); feito, `message` "Commit a1b2c3d criado." (hash em mono) e o ↑ sobe. Commit recusado pela verificação do repositório: `Alert` `error` fechável "O commit foi recusado." abaixo da caixa, com o que fazer em uma frase (a mensagem e as alterações ficam), **Abrir terminal** e o `Collapse` "Detalhes" com a saída do git. Outro erro do git no commit: o mesmo `Alert`, "O commit falhou." e "O git devolveu um erro. Veja os Detalhes; a mensagem e as alterações continuam aqui.". Commit com o repositório ocupado por outro processo do git: só a `message` de erro "O commit não foi feito. Outro processo do git está usando este repositório. Espere terminar e tente de novo.". Depois os grupos **Staged Changes** (com **Unstage All**, `Minus`; some vazio) e **Changes** (com **Stage All**, `Plus`), cada um com o total em mono. Linha do arquivo (28px): nome e pasta (a pasta encolhe primeiro e corta com reticências; o nome corta por último), **Stage**/**Unstage** (`Plus`/`Minus`, só no hover ou foco, sempre visível em tela de toque), `+N` em `success` e `−N` em `error` em mono e a letra **M**, **A**, **D**, **U** ou **R** em mono com tooltip "Modified", "Added", "Deleted", "Untracked" ou "Renamed" (no renomeado, "Renamed de <caminho antigo>"); arquivo não rastreado vira **A** ao entrar em Staged Changes e volta a **U** ao sair; arquivo apagado tem o nome riscado; arquivo com parte preparada aparece nos dois grupos, e cada linha abre o diff do seu grupo; a linha aberta usa `primarySoft`. Arquivo em conflito (fica em Changes): `TriangleAlert` de 14px em `warning` antes da letra, com tooltip "Em conflito: resolva pelo terminal"; a letra diz "Modified, em conflito" e o Stage "Stage (marca o conflito como resolvido)"; depois do Stage o arquivo sai do conflito. Com mais de 2000 arquivos alterados, um `Alert` `warning` não fechável no topo da área que rola: "A lista mostra só os primeiros 2000 arquivos alterados. Veja o resto pelo terminal.". Stage ou Unstage que falha: `message` de erro "Não deu para mudar Staged Changes." e nada muda na lista. À direita, o diff do arquivo escolhido: barra com nome e pasta, a letra e **Stage**/**Unstage**; corpo unificado em Geist Mono 12px, com as duas colunas de número (`colorTextSecondary`), a coluna do sinal e o cabeçalho `@@` em `colorBgLayout`; linha adicionada com fundo `success` a 10% sobre `surface` e `+` em `success`, removida com fundo `error` a 10% e `−` em `error` (exceção do §14); rola na horizontal dentro do painel, sem quebrar linha. Arquivo em conflito: a barra do diff ganha uma linha própria, abaixo, com `TriangleAlert` em `warning` e "Em conflito. O diff mostra o arquivo com as duas versões marcadas.", e o Stage com o mesmo tooltip da lista. Arquivo sem quebra de linha no fim (na versão nova ou na antiga): logo depois da linha sem quebra, uma linha sem número nem sinal, em `colorTextSecondary`, "Sem quebra de linha no fim do arquivo". Diff grande demais: o corpo mostra o começo e um rodapé fixo, fora da rolagem, com borda em cima e 12px em `colorTextSecondary`, "Diff cortado: o arquivo é grande demais para mostrar inteiro."; arquivo novo grande demais vem sem nenhuma linha, e no lugar do corpo fica o `Empty` "Arquivo grande demais: não dá para mostrar o diff aqui." (o protótipo não mostra). Sem arquivo escolhido: "Escolha um arquivo para ver o diff." ("Sem diff para mostrar." sem alterações). Arquivo binário: "Arquivo binário: não dá para mostrar o diff aqui." Sem alterações: "Nenhuma alteração." e o Commit desligado. Push, pull ou fetch que não deu certo: um só `Alert` `error` fechável entre a barra e a caixa de commit (sem `message` repetindo; uma falha nova troca o aviso, Pull ou Push feito o fecha e Fetch feito fecha o do fetch), com o título, o que fazer em uma frase, **Abrir terminal** (`SquareTerminal`) e o `Collapse` "Detalhes" com a saída do git em mono. Branch divergida (commits a enviar e a receber ao mesmo tempo): "O push foi recusado." no push e "O pull não foi feito." no pull (o app nem tenta), os dois com "Esta branch e o remoto seguiram caminhos diferentes: 3 commits para receber e 1 para enviar. Junte os dois pelo terminal e tente de novo." e sem botão Pull; depois do push recusado o app faz um fetch, e o ↓ mostra o que chegou. Alterações locais que o pull mudaria: "O pull não foi feito.", "Estes arquivos têm alterações aqui e também mudaram no remoto. Faça o commit delas ou resolva pelo terminal e tente de novo." e até 3 caminhos (nome e pasta, com reticências) mais "e mais N". Sem conexão: "O pull falhou.", "O fetch falhou." ou "O push falhou." com "Não deu para falar com o remoto. Confira a conexão e tente de novo." e só os Detalhes. Login: "O push precisa de login. Faça o primeiro push pelo terminal." e "O pull precisa de login. Faça o primeiro acesso pelo terminal." (o mesmo no fetch): o app roda o git sem pergunta interativa. Push recusado pelo remoto por outro motivo (branch protegida, regra do servidor): "O push foi recusado." e "O remoto não aceitou o push. Veja os Detalhes e resolva pelo terminal.", com **Abrir terminal**. Repositório ocupado por outro processo do git: "O pull não foi feito." (o mesmo com fetch, push e publish) e "Outro processo do git está usando este repositório. Espere terminar e tente de novo.", só com os Detalhes. Outro erro do git: "O fetch falhou." (pull, push, publish) e "O git devolveu um erro. Veja os Detalhes.", com **Abrir terminal**. Publish Branch sem remoto para onde publicar: "O publish não foi feito." e, com mais de um remoto e nenhum chamado origin, "Há mais de um remoto e nenhum se chama origin. Publique a branch pelo terminal." (com **Abrir terminal**); sem nenhum remoto, "Este repositório não tem remoto." (o protótipo não mostra: lá o Push fica desligado antes). Pull que falha não muda nada na pasta. Sem branch (HEAD solto): a barra mostra o hash curto em mono e "HEAD solto" em `colorTextSecondary`; ↑/↓ viram "–" em `colorTextTertiary` e Pull e Push ficam desligados, todos com o tooltip "Sem branch (HEAD solto): use o terminal.". Repositório sem nenhum remoto: o mesmo, com "Este repositório não tem remoto."; o Fetch continua ligado, com tooltip "Reler a pasta", só relê a pasta e avisa com a `message` "Pasta relida. Este repositório não tem remoto.". Fetch sem upstream com mais de um remoto e nenhum origin não busca nada: só relê a pasta e avisa com a `message` "Pasta relida. Há mais de um remoto e nenhum se chama origin: faça o fetch pelo terminal.". Git ausente no computador: `Empty` "O git não foi encontrado neste computador." no lugar da aba, sem botão. Pasta de trabalho apagada ou movida: `Empty` "A pasta de trabalho não existe mais.", o caminho em mono e **Escolher pasta** (`FolderOpen`). Erro ao ler o git da pasta: `Empty` "Não deu para ler o git desta pasta." com **Tentar de novo** (`RotateCcw`). Pasta que não é repositório: `Empty` com "Esta pasta não é um repositório git.", o caminho em mono e **Abrir terminal** (a tela não cria repositório). Tarefa sem pasta: o mesmo `Empty` da aba Arquivos. Fora do escopo: descartar alteração, pull com merge ou rebase, git init e estado git na árvore de Arquivos. |
   | Inspetor · Tempo      | Barra do limite (`success` → `warning` 80% → `error` 100%), Total e Sessões, lista de sessões (em andamento no topo; encerradas com editar início/fim e excluir), Ajustes de tempo (adicionar, ajustar total, limite, remover limite)                                                                                                                                |
   | Inspetor · Detalhes   | Jira (issue, status com transição, pai, Campos do Jira) · Google Calendar (switch, ressincronizar) · Ambiente (diretório herdado/alterar/voltar a herdar, comando, abrir terminal)                                                                                                                                                                                   |
-  | Inspetor · Relações   | Subtarefas (aviso de pai bloqueado, progresso, checkbox + nome que navega, nova inline); numa subtarefa, no lugar dela, **Tarefa pai** (`CornerLeftUp`: `#id`, nome que navega com reticências e o mesmo tooltip do cabeçalho, chip de status) · Depende de (verde/laranja, remover, adicionar com busca) · Issues filhas no Jira. A aba mostra cadeado se bloqueada e `feitas/total`                                                                                                                                       |
+  | Inspetor · Relações   | Subtarefas (aviso de pai bloqueado, progresso; cada linha é um passo numerado na ordem de execução: alça `GripVertical`, número em mono, checkbox, nome que navega com reticências, Subir/Descer; a nova entra no fim, inline); numa subtarefa, no lugar dela, **Tarefa pai** (`CornerLeftUp`: `#id`, nome que navega com reticências e o mesmo tooltip do cabeçalho, chip de status; abaixo, o `Select` com busca "Trocar a tarefa pai…", igual ao de Depende de: lista as tarefas abertas que não são subtarefa, com o chip de status, e escolher move na hora, com a `message` "Tarefa pai trocada"; a subtarefa entra no fim da ordem da nova pai e a recusa vira `message` de erro com o motivo) · Depende de (verde/laranja, remover, adicionar com busca) · Issues filhas no Jira. A aba mostra cadeado se bloqueada e `feitas/total`                                                                                                                                       |
 
-  **Arquivos e Git abaixo de 720px de largura do painel:** o mestre-detalhe vira lista → detalhe.
-  A lista ocupa a largura toda; abrir um arquivo troca a lista pelo arquivo, com o botão de texto
+  **Arquivos e Git abaixo de 720px de largura do painel:** o mestre-detalhe vira lista → detalhe,
+  sem a divisória de Arquivos. A lista ocupa a largura toda; abrir um arquivo troca a lista pelo arquivo, com o botão de texto
   "Alterações" ou "Arquivos" (`ArrowLeft`) na barra para voltar. A largura medida é a do painel, não
   a da janela: com o inspetor aberto, o painel estreita antes da tela. Nenhum texto passa da borda:
   caminho, branch e nome de arquivo cortam com reticências (o texto todo vai no `title` nativo, como no protótipo: são listas de até 2000 itens, e um `Tooltip` do antd por linha pesa; decisão do usuário na #1054), e a barra
@@ -510,6 +522,25 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
   `aria-activedescendant` apontando para a opção ativa); só a lista é `listbox`, cada grupo é
   `group` com `aria-labelledby` no nome do grupo e cada linha é `option` com `id`, fora do Tab
   (`tabIndex -1`); o rodapé fica fora do `listbox`.
+
+  **Enviar ao Google Drive** é um botão só, nas ações da nota (task e página de caderno) e no `⋯`
+  do caderno. O pacote é o mesmo do export local (Markdown com frontmatter, `assets/`, PNG e
+  `.excalidraw` do desenho), dentro da pasta **Pamis** que o app cria: `Tarefas/#id Nome/` para
+  task e `Cadernos/<caderno>/<seção>/<página>.md` para caderno, a mesma árvore do export local de
+  caderno. Sem conta Google ou sem a permissão do Drive, o clique pede a permissão e envia, sem
+  explicar o mecanismo. Estados do botão (`Button` `type="text"`, sempre com tooltip):
+
+  | Estado        | Ícone                          | Tooltip / ação                                                                                                                                              |
+  | ------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Nunca enviado | `CloudUpload`                  | "Enviar ao Google Drive, na pasta Pamis"; clique envia                                                                                                  |
+  | Enviando      | `loading`                      | "Enviando ao Google Drive…", também enquanto a permissão é pedida no navegador; o `loading` impede um segundo envio                                              |
+  | Vinculado     | `CloudCheck`                   | "No Google Drive em <caminho>. Atualiza a cada salvamento." (na página, só a primeira frase); clique abre o menu Abrir no Google Drive · Enviar agora · Parar de atualizar (só task) |
+  | Falha         | `CloudAlert` em `colorWarning` | "Não foi possível enviar ao Google Drive: <motivo>. Clique para tentar de novo."                                                                            |
+
+  Task vinculada reenvia a cada mudança da task, das notas ou do desenho, como o arquivo local; página e
+  caderno enviam quando clicados e atualizam os mesmos arquivos. Parar de atualizar não apaga o que
+  já está no Drive. Sucesso vira `message` com "Abrir no Drive"; caderno mostra "Enviando o
+  caderno ao Google Drive…" e depois "N páginas enviadas para Pamis/Cadernos/<caderno>".
 
   O cronômetro grande da coluna central sai: o tempo fica no bloco do cabeçalho (sempre visível),
   na pílula do header do shell e no modo foco. O cronômetro fica em `text3` parado, `text` rodando
@@ -620,7 +651,7 @@ giram em torno disso.
 
 - Abas de status com contador (Todos, Ativos, Someday, Concluídos, Arquivados); `Select` abaixo de
   `md`.
-- Barra: busca (nome, resultado desejado, descrição e área), ordenar (prazo, progresso, mais
+- Barra: busca (nome, resultado desejado, descrição, área e o número exato, `12` ou `#12`), ordenar (prazo, progresso, mais
   recentes, nome), Cards/Tabela, agrupar por área de foco (liga a lista aos Horizontes) e "Novo
   projeto".
 - Aviso GTD: "N projetos ativos estão sem próxima ação", com "Mostrar só esses" (filtro). É o que a
@@ -631,14 +662,15 @@ giram em torno disso.
 - Projetos de uma meta (`?meta=<id>`, vindo de Horizontes): abre na aba Todos, com um aviso
   informativo "Projetos que servem a "{meta}"" e "Mostrar todos". Sem nenhum, o vazio oferece "Criar
   projeto para esta meta" (já com a meta e a área dela).
-- **Card:** cor, nome, menu `⋯`; resultado desejado; progresso `feitas/total`; próxima ação (ou chip
+- **Card:** cor, `#id` em mono secundário 12px e menu `⋯`; nome na linha de baixo, com reticências
+  (id, status e nome não cabem juntos num card de 260px); resultado desejado; progresso `feitas/total`; próxima ação (ou chip
   "Sem próxima ação"); área e prazo. Status só aparece na aba Todos.
-- **Tabela:** Projeto (cor + nome, resultado no tooltip do ícone de alvo) · Status (só em Todos) ·
+- **Tabela:** ID (72px, mono secundário 12px, como nas tarefas) · Projeto (cor + nome, resultado no tooltip do ícone de alvo) · Status (só em Todos) ·
   Área (`lg+`, some ao agrupar por área) · Próxima ação · Progresso (barra curta na mesma linha) ·
   Prazo (`md+`, âmbar a 7 dias, vermelho vencido) · Tempo (`xl+`) · `⋯`. Uma linha por projeto,
   mesma regra de altura constante da tabela de tarefas.
 - Menu de contexto (botão direito e `⋯`): Abrir · Marcar como ▸ · Área de foco ▸ · Meta ▸ (metas
-  agrupadas por H3/H4/H5, mais "Sem meta") · Excluir… (avisa que as tarefas ficam sem projeto).
+  agrupadas por H3/H4/H5, mais "Sem meta") · Copiar #id · Excluir… (avisa que as tarefas ficam sem projeto).
 - **Novo projeto:** `Modal` com Nome, Resultado desejado (com a pergunta "Como fica o mundo quando o
   projeto estiver pronto?"), Descrição, Área de foco, Meta (`Select` agrupado por H3/H4/H5, com a
   pergunta "A que meta, visão ou propósito este projeto serve?") e Cor (as dez de `USER_COLORS`).
@@ -647,8 +679,9 @@ giram em torno disso.
 **Detalhe (`/project/:id`)** usa o mesmo esqueleto do detalhe da task, com as tarefas no lugar das
 notas:
 
-- **Cabeçalho:** voltar para Projetos / área; status do projeto; cor + nome e descrição editáveis;
-  terminal (se houver diretório) e `⋯` (copiar nome, arquivar/reativar, excluir).
+- **Cabeçalho:** voltar para Projetos / área; status do projeto e `Tag` `#id` em mono ("Copiar
+  número": clique, Enter ou Espaço), como na tarefa; cor + nome e descrição editáveis; terminal (se
+  houver diretório) e `⋯` (copiar #id, copiar nome, arquivar/reativar, excluir).
 - **Pílulas:** Área de foco (editável aqui: resolve E2; link para Horizontes), Meta (`Trophy`; o
   mesmo `Select` agrupado do "Novo projeto" e link para Horizontes; o nome longo corta com
   reticências), Prazo (com dias
@@ -667,8 +700,24 @@ notas:
   vista sem rolar a página até o fim. O quadro também anda para o lado com `Shift` + rolagem e
   arrastando o fundo (fora dos cards; cursor de mão), e com as setas quando está em foco — em
   tela pequena ninguém depende da barra lá embaixo. A dica do projeto cita os dois atalhos.
+- **Sequência** (`ListOrdered`, quarta opção do seletor de visão, só no projeto; `#sequencia` no
+  protótipo): a ordem em que as tarefas abertas do projeto devem ser feitas. Sem abas de status,
+  busca, filtros nem agrupamento: filtrar esconderia passos. Cada tarefa é uma linha com alça,
+  número em mono, `#id` e nome (reticências), chip de status, "Bloqueada" com cadeado, barra
+  "feitas/total" das subtarefas, **Subir**/**Descer** e **Tirar da sequência**. A ordem muda
+  arrastando, pelos botões ou pelo teclado na alça. O épico abre e mostra as subtarefas numeradas
+  na ordem delas, com os mesmos controles (a mesma ordem da aba Relações). A próxima ação tem borda
+  e fundo primários e o rótulo "Próxima ação" com ícone. Abaixo, **Fora da sequência** lista as
+  outras tarefas abertas, com **Adicionar** (entra no fim) e **Adicionar todas no fim**. Entrar na
+  sequência é opcional: tarefa nova nasce fora. Tarefa finalizada sai da lista e as outras sobem;
+  reaberta, volta ao lugar. Subtarefa sempre tem número e o mantém depois de finalizada.
+- **De onde sai a próxima ação:** a escolhida à mão, enquanto estiver aberta; senão, a primeira da
+  sequência que dá para fazer (pula bloqueada, Aguardando e Someday); senão, a de Próximas mexida por
+  último. Assim, terminar uma tarefa já traz a seguinte.
 - **Coluna lateral (`xl+`):** Próxima ação (nome, status, contextos, Iniciar, trocar por outra
-  tarefa), Resultado desejado (editável) e Progresso (barra, abertas, bloqueadas, tempo total,
+  tarefa; em épico, "Passo n/total" com a primeira subtarefa que dá para fazer, e é ela que o Iniciar
+  liga; "Depois" com as duas seguintes da sequência; escolhida à mão com sequência pronta mostra
+  "Escolhida fora da sequência." e **Seguir a sequência**), Resultado desejado (editável) e Progresso (barra, abertas, bloqueadas, tempo total,
   prazo). Entre `md` e `lg` os três cards ficam em linha acima das tarefas, e Marcos numa linha
   inteira abaixo deles; abaixo de `md`, abas Tarefas e Resumo.
 - **Marcos** (`Milestone`; card logo abaixo da Próxima ação, com "feitos/total" em mono no título e
@@ -765,7 +814,8 @@ Mesmo esqueleto das outras telas, com navegação própria porque são muitas se
   Google" (primário; abre o navegador, entra na conta e libera a agenda). Conectado, o card **Conta
   Google** mostra o e-mail e "Desconectar" (confirma e diz que as tarefas já enviadas ficam na
   agenda), e o card **Permissões** lista Agenda e Google Drive, cada uma com `Tag` "Permitida" ou o
-  botão "Permitir" (pede só aquela permissão). Tirar uma permissão é desconectar. Com a agenda
+  botão "Permitir" (pede só aquela permissão). Com o Drive permitido, a linha diz que as notas vão para a pasta
+  Pamis e traz "Abrir pasta" (`ExternalLink`). Tirar uma permissão é desconectar. Com a agenda
   permitida, o card **Agenda Pamis** traz "Sincronizar automaticamente" (`Switch`) e
   "Ressincronizar". O guia antigo, com
   cliente próprio, fica num `Collapse` "Avançado: usar um cliente OAuth próprio"; a tela não explica
@@ -774,7 +824,24 @@ Mesmo esqueleto das outras telas, com navegação própria porque são muitas se
   acontece e o que não acontece.
 - **Servidor MCP:** o card Servidor traz o `Switch` e a linha "Nome do servidor" com a `Tag` mono
   `pamis`; o comando de registro usa `pamis` e registra a ponte stdio local (não leva o token: a
-  ponte lê porta e token a cada chamada, então regenerar o token não derruba o registro). Quando o
+  ponte lê porta e token a cada chamada, então regenerar o token não derruba o registro). Entre as
+  duas, a linha **Modo código** (`Switch`, desligado por padrão) com a ajuda "O assistente junta
+  várias operações da Pamis num passo só. Vale na próxima sessão do cliente."
+  Mudar mostra `message` "Modo código ligado/desligado. Vale na próxima sessão do cliente."; não
+  há botão de reconectar nem texto sobre a rota. Ligado, logo abaixo vem a linha **Mudanças feitas
+  pelo assistente** (ajuda "O que o assistente pode fazer sem perguntar. Vale na próxima sessão do
+  cliente."), com duas opções no padrão de cartão de escolha das Permissões do workflow
+  (`radiogroup`, uma por linha): **Pedir aprovação (padrão)** (ícone `ShieldCheck`, "O assistente
+  consulta à vontade e pede a sua aprovação antes de criar, mudar ou apagar algo.") e
+  **Automático** (ícone `Zap`, "O assistente consulta e muda o que precisar, sem pedir a cada
+  vez."). Embaixo, em texto secundário com o ícone `Lock`: "Nos dois modos, a Pamis não aceita
+  pasta do sistema como pasta de trabalho, e os workflows pedem a sua permissão antes de apagar
+  pastas ou mexer no histórico do git." Trocar mostra `message` "Pedir aprovação para mudanças.
+  Vale na próxima sessão do cliente." ou "Automático. Vale na próxima sessão do cliente.". Grava
+  `codeModePermission` (`perguntar` | `automatico`). A tela não fala em `execute`, ferramentas nem
+  permissões salvas: diz só o efeito. Com o Modo código desligado, a linha some (a escolha só vale
+  nele; o padrão já é o seguro, e ligar o modo mostra a linha na hora). Esta linha substitui o
+  `Alert` "Permissões salvas por ferramenta não valem neste modo" do primeiro desenho. Quando o
   app encontra o registro antigo (`crafytask` ou `ticktask`) no Claude Code, a seção abre com um `Alert` `info` "O Claude Code ainda usa o nome
   antigo", que explica que migrar regrava o registro como `pamis` com a mesma porta e o mesmo token,
   pede para trocar o nome nos outros clientes MCP e traz o primário "Migrar para pamis". Migrado,
@@ -813,7 +880,8 @@ Variante de altura total (§5), em colunas que ocupam a altura da área, sem rol
 - **Coluna de cadernos** (248px, a partir de `lg`): busca nas páginas no topo (`AutoComplete` com
   título, caderno › seção e um trecho; o título que bate vem primeiro), `Menu` com os cadernos
   (ícone `BookOpen` na cor do caderno) e "Novo caderno" no pé. Cada caderno tem `⋯` no hover e o
-  mesmo menu no botão direito: Sincronizar com o Notion, Exportar em Markdown, Editar, Mover para
+  mesmo menu no botão direito: Sincronizar com o Notion, Exportar em Markdown, Enviar ao Google
+  Drive, Editar, Mover para
   cima, Mover para baixo, Excluir. Arrastar o caderno também reordena. Abaixo de `lg` a coluna vira
   uma barra: `Select` do caderno (com "Novo caderno" no fim da lista), `⋯` e a busca.
 - **Seções** em `Tabs` `editable-card` acima das páginas e do editor: ponto na cor da seção e nome,
@@ -832,7 +900,8 @@ Variante de altura total (§5), em colunas que ocupam a altura da área, sem rol
   editada" em mono, abas Notas e Desenho, ações das notas e **Modo foco**, o mesmo da tarefa sem o
   timer. O Modo foco substitui os antigos Maximizar e Zen da página. As ações diferem da tarefa:
   a página **exporta uma vez**, pelo diálogo de salvar `.md` (`Download`), em vez de manter um
-  arquivo atualizado a cada salvamento; ao lado, Salvar e sincronizar com o Notion.
+  arquivo atualizado a cada salvamento; ao lado, Salvar e sincronizar com o Notion e Google Drive,
+  que na página também só envia quando clicado.
 - **Cor** de caderno e seção na paleta fixa de dez (§3.2), no mesmo modal de nome e cor
   ("Novo caderno", "Editar caderno", "Nova seção", "Editar seção"). Cada amostra tem nome
   ("Cor azul"), não o hex.
@@ -1005,8 +1074,8 @@ as ações para resolver ali mesmo (E5).
     Horizontes.
 - **Fechar a revisão:** resumo (Inbox no começo → agora, coletados, processados, projetos com
   próxima ação nova, cobranças, tarefas tiradas das listas), duração e os passos sem marcar.
-  Dá para concluir com passos pulados: a confirmação diz que eles ficam registrados como pulados
-  ("uma revisão parcial vale mais que nenhuma"). O histórico guarda passos feitos e pulados.
+  Dá para concluir com passos sem marcar: só passo pendente pede confirmação, que diz que ele fica
+  registrado como pulado ("uma revisão parcial vale mais que nenhuma"). O histórico guarda passos feitos e pulados.
 - **Retomar:** a revisão em andamento fica no banco. Sair da tela ("Abrir a tela" ou a sidebar) e
   voltar cai de novo no passo em que estava. Pausada, ou ao abrir o app de novo, a entrada mostra um
   `Alert` "Revisão em andamento · N de 10 · próximo: …" com "Retomar" (primário) e "Descartar"
@@ -1103,6 +1172,11 @@ janela não tem sobra em volta do cartão para desenhá-la; a borda separa do qu
   Inbox" e o texto em cinza (`role="status"`), e fecha sozinha em 1,2 s. Erro mantém o texto no
   campo e troca as teclas do rodapé por "Não foi possível capturar. Tente de novo." em `error`
   (`role="alert"`), sem mudar a altura. Perder o foco ou `Esc` fecha. Cria só o nome, no Inbox.
+  **Rascunho** (mockup #1268, aprovado): fechar sem capturar (perder o foco, `Esc` ou o
+  app fechar) guarda o texto; ao reabrir, ele volta no campo com o cursor no fim, e o rodapé troca
+  as teclas por `PencilLine` + "Rascunho guardado" (`role="status"` só no texto) e o link
+  "Descartar" (alvo de 24px), sem mudar a altura. Capturar ou Descartar apagam o rascunho; campo vazio não guarda nada. O texto não some
+  porque a janela perdeu o foco: a captura é rápida, não descartável.
 - **Timer flutuante** (300px, canto superior direito, aparece ao minimizar ou fechar a janela
   principal com timer rodando): uma linha de 44px por timer, até 5 (depois rola), com o ponto ao
   vivo (`LiveDot`), o nome (um botão sem moldura, focável, que abre a tarefa na janela principal),
@@ -1146,7 +1220,8 @@ no app ou pedindo a um cliente MCP): Confirmar ou negar com Confirmar (primário
 vermelho); Texto com `TextArea` (2 a 6 linhas, até 2.000 caracteres), "Ctrl+Enter envia" e
 Responder (`Send`, desligado vazio); Permissão de ferramenta com a ferramenta e a entrada num bloco
 mono com quebra em qualquer ponto, o `Checkbox` "Sempre permitir <regra> neste workflow" e Permitir
-(primário, `ShieldCheck`) e Negar. Respondida, vira a linha `CircleCheck` "Você respondeu
+(primário, `ShieldCheck`) e Negar; pedido sem regra (comando git ou rm destrutivo, que pede a cada
+vez) vem sem o `Checkbox`, e a dica diz isso. Respondida, vira a linha `CircleCheck` "Você respondeu
 <resposta> às 16:25"; expirada, `Hourglass` com o motivo. Responder marca como lido e avisa por
 `message` que a execução segue.
 
@@ -1230,7 +1305,8 @@ Concluída e Só marcada.
   Skills" (`Bot`, leva o time escolhido). Workflows em Cards ou Tabela (padrão Tabela, preferência
   persistida): nome, time, gatilho, última execução, execuções em 7 dias, "Rodar" e `⋯` (Abrir,
   Rodar…, Duplicar, Excluir…); o selo "Entrada do time" marca os workflows que rodam ao receber
-  tarefa. O estado do Claude Code fica
+  tarefa. Na aba Execuções, `#id`, Workflow e o chip de Estado abrem a execução (o chip com
+  "Abrir execução #N", como na coluna Última execução). O estado do Claude Code fica
   num popover (binário, versão, login, MCP) e vira `Alert` só quando impede ou vai impedir: não
   encontrado (comando de instalação para copiar, Como instalar, Procurar o binário…, Procurar de
   novo; a tela não explica onde o app procura), login acabando (Copiar comando) e MCP desligado
@@ -1257,7 +1333,9 @@ Concluída e Só marcada.
   e quero rodar com acesso total") antes de liberar o primário. Se o time do workflow não carrega,
   um `Alert` de erro "Não foi possível carregar o time deste workflow" ("Sem ele não dá para saber
   a permissão herdada. Feche e abra de novo.") fica acima do aviso de acesso total e o primário não
-  libera.
+  libera. Rodar abre a página da execução sem mensagem (a navegação é a confirmação); só a que entra
+  na fila avisa por `message.info` ("Execução #N na fila: … já tem uma em andamento") e leva à aba
+  Execuções.
 - **Canvas** (editor, execução e organograma são o mesmo componente, em modo editar ou ler e na
   horizontal ou vertical): fundo `bg` com pontos de 1px a cada 16px em `borderStrong` a 50%, borda
   `border` e raio 12; controles de zoom, ajustar, Organizar (`AlignHorizontalDistributeCenter`, ou
@@ -1307,6 +1385,11 @@ Concluída e Só marcada.
   Travar ou só leitura escondem a alça e travam o campo Destino junto com o canvas, com a dica
   "Edição travada: destrave o canvas para mudar o destino."; o organograma não religa por aqui (trocar o chefe é ligar
   outro).
+  Ligar pelo teclado: o painel do nó (menos o Fim) tem o campo **Ligar a**, um por saída ("Sim:
+  ligar a" e "Não: ligar a" no nó com ramos), com as mesmas opções e recusas do Destino e a dica
+  "Ou arraste da alça de saída até outro nó."; travado junto com o canvas, a dica vira "Edição
+  travada: destrave o canvas para ligar.". O Início tem uma alça de entrada invisível, que só
+  aparece em vermelho quando uma ligação chega até ela; soltar ali diz "Nada liga no Início.".
   Arrastar um nó que faz parte da seleção (Ctrl+A ou o resultado de Duplicar e Colar) leva a
   seleção inteira. Ctrl+C copia a seleção (os nós, menos o Início, e as ligações entre eles; "Nó
   copiado" ou "N nós copiados") e Ctrl+V cola 48px abaixo e à direita, selecionando o que colou;
@@ -1344,6 +1427,12 @@ Concluída e Só marcada.
   ainda não foram salvas. Se sair agora, elas se perdem e fica a versão nova." e lembra de escolher
   Manter as minhas no aviso; Ficar fecha o modal e Descartar sai. Vale nas quatro telas do aviso
   (mockup P05 #1125).
+  As notas da tarefa e da página de caderno usam o mesmo `Alert`, acima do editor, com o texto
+  "Esta nota (Esta página) mudou fora daqui e você tem mudanças não salvas." e o botão de texto
+  **Recarregar** no lugar de "Carregar a versão nova" (decisão do usuário, épico #1244); sem
+  edição pendente, o editor recarrega sozinho. Sair com o aviso aberto abre o mesmo
+  "Sair sem salvar?", com "Esta nota (Esta página) mudou fora daqui…". O desenho usa o mesmo
+  aviso, acima do Excalidraw, com "Este desenho (O desenho desta página) mudou fora daqui…".
   Workflow apagado mostra no centro o `Empty` "Este workflow não existe mais." com o botão
   Workflows; execução apagada, "Esta execução não existe mais. Execuções terminadas ficam 7 dias."
   com Execuções; time apagado, o `Result` 404 "Time não encontrado" com Ir para Times. Com vários nós selecionados (Ctrl+A), as propriedades mostram "N nós
@@ -1391,7 +1480,10 @@ Concluída e Só marcada.
   passos (lista com estado, duração e custo; delegações em árvore sob o nó Membro, com "Delegado
   por" e a recusa com o motivo) e o passo aberto: log ao vivo em mono, prompt com as variáveis
   trocadas, saída, sessão (com "Abrir no terminal" e Copiar comando). Cabeçalho com estado, início,
-  duração, custo, sessões, Cancelar e Rodar de novo; com acesso total (do workflow ou herdado do
+  duração, custo, sessões, Auto mode (Switch pequeno com rótulo, só com a execução ativa: aprova
+  os pedidos de permissão e responde Sim às confirmações da execução e das sub-execuções; comando
+  destrutivo e pergunta de texto continuam esperando; a regra vai na dica, aberta também pelo
+  foco), Cancelar e Rodar de novo; com acesso total (do workflow ou herdado do
   time), Rodar de novo confirma antes com "Rodar de novo com acesso total?" (Voltar e Rodar com
   acesso total, mockup Q02 #1142). Pausada no limite do laço oferece Voltas a
   mais, Seguir pela outra saída e Encerrar. **Aguardando você** (mockup #1162): um nó Pergunta, um
@@ -1498,6 +1590,53 @@ Concluída e Só marcada.
   fila andando = Executando, execução pausada = Aguardando, tudo concluído = Próximas, para revisar.
 - **StatusBar:** as execuções ativas (`Waypoints`, "N rodando · N pausada · N aguardando você · N na fila") levam à
   aba Execuções; o item Workflows da sidebar conta as pausadas e as que aguardam sua resposta.
+- **Exportar e importar pacotes** (mockup #1380, épico #1378; protótipo: `⋯` → Exportar… e o botão
+  Importar, ou os atalhos `#exportar-pacote` e `#importar-pacote`, com o estado no fim, como
+  `#importar-pacote-repetidos`): um time, workflow, agente ou skill vira um arquivo, com tudo o que
+  usa, e entra em outra Pamis depois de uma prévia.
+  **Onde:** Exportar… (`Download`) fica no `⋯` da lista e do cabeçalho dos quatro tipos, antes do
+  divisor do Excluir; o editor de workflow ganha o `⋯` depois de Rodar (os dois quebram de linha
+  juntos, e o rótulo de Salvar só aparece a partir de `xxl`) e o agente e a skill do Claude Code
+  ganham o `⋯` só com ele. Item do Claude Code ainda sem uso mostra Exportar… desligado, com a dica
+  "Ponha em uso num time ou workflow antes de exportar."; com o aviso "mudou fora desta tela" aberto,
+  também, com "Resolva antes o aviso de mudança fora desta tela.". Importar (`Upload`) é botão padrão
+  à esquerda do primário de Times, Workflows e das duas abas de Agentes e Skills (só ícone, com dica,
+  abaixo de `sm`; no catálogo, abaixo de `lg`), e aparece no vazio de Times e Workflows. Os três
+  abrem o mesmo modal e aceitam qualquer tipo.
+  **Os dois modais:** `Modal` de 600px (exportar) e 640px (importar), a 48px do topo. Título, rodapé e
+  botões ficam parados; só o miolo rola, com uma linha `border` acima do rodapé enquanto há mais
+  abaixo. O miolo abre com o item (ícone, nome inteiro, tipo e descrição) e a contagem do que vem
+  junto, porque a lista pode estar fora da vista. Decisão e risco vêm antes da lista. A lista é por
+  tipo (`SectionHeader` com contagem), uma linha por item com nome e descrição em reticências; abaixo
+  de 600px a descrição desce. Um só bloco colorido por modal, fora o erro. A tela não fala de JSON,
+  referência nem token.
+  **Exportar:** `Alert` de aviso "Revise o texto antes de publicar", sempre presente, e os avisos do
+  pacote agrupados por mensagem, com os nomes embaixo (copiado do Claude Code, texto de plugin de
+  terceiros, disparo retirado, ferramenta com comando ou caminho); na lista, o item com aviso leva
+  `TriangleAlert` com a mensagem na dica. O primário é "Salvar arquivo…"; salvo, o modal fecha e a `message` diz o caminho.
+  **Importar:** enquanto o arquivo não vem, o modal mostra "Escolha o arquivo do pacote. A prévia
+  aparece aqui." com `Skeleton`; cancelar a escolha fecha. A prévia tem, nesta ordem: permissões,
+  nomes repetidos, avisos (a agenda que entra desligada é o primeiro; limites de gasto ou de
+  delegação fora do padrão vêm com os valores) e o que entra. **Permissões**
+  só aparecem se o pacote pede: `Alert` `ShieldAlert` com quem pede acesso total e o que isso faz,
+  as ferramentas em mono por item (recolhidas a partir de quatro itens) e **um** `Checkbox`, "Manter
+  estas permissões", desmarcado, com a frase de apoio que muda com ele. Marcado, o primário vira
+  "Importar com permissões". Item trocado para "Usar o que já existe" sai desse bloco. **Nomes que
+  você já tem:** uma linha por agente ou skill repetido, com "igual ao seu" ou "diferente do seu" e o
+  `Segmented` Usar o que já existe / Criar outro (igual começa em usar, diferente em criar); o que
+  está ali não repete na lista de baixo.
+  **Importando:** primário em `loading`, tudo desligado e o modal não fecha. **Erro:** `Alert` de
+  erro com o que houve e o que fazer; o que dá para repetir na hora (falha ao salvar ou ao gravar)
+  mantém a prévia e as escolhas, o resto troca o miolo pelo erro com "Escolher arquivo…" ou "Tentar de
+  novo". **Sucesso:** abre o item importado, com a `message` "Time Squad Full-stack importado, com 2
+  workflows, 8 agentes e 15 skills. 1 item seu foi reaproveitado.".
+  **Do código, fora do mockup:** "Não exportei: há mudança sem salvar nesta tela. Confira e tente de
+  novo." (`message` de aviso, quando a edição pendente não gravou), "Não deu para juntar os itens do
+  arquivo" (título do erro sem motivo próprio ao abrir a prévia de exportação), "O pacote ficou
+  grande demais" e "Este pacote não poderia ser importado" (títulos da exportação recusada), "Algo deu errado com o
+  pacote" (título de qualquer outro erro) e "O resto entrou: …" (o item do pacote já existia e foi
+  reaproveitado, mas outros entraram). **Diferença do desenho:** ao salvar e ao importar, o X continua
+  visível e fica desligado; no protótipo ele some.
 - **Texto nunca vaza:** nome de workflow, agente, skill, time, membro, cargo e título de nó cortam
   com reticências e mostram o texto inteiro no tooltip, em card, chip, célula, nó e item de paleta
   (onde o `title` do protótipo é a dica de arrastar, o código mostra o nome inteiro). O protótipo
@@ -1517,6 +1656,8 @@ Concluída e Só marcada.
 - O terminal embutido é escuro nos dois temas, com paleta fixa tirada dos tokens escuros: fundo
   `#15141D` (`sider`), texto e cursor `#ECEAF6` (`text`), metadado `#8C89A1` (`text3`) e sucesso
   `#4CD69A` (`success`). Ela mora em `theme/semantic.ts` como `TERMINAL` (F7-c).
+  O cabeçalho tem o tamanho da fonte (`− 100% +`, 70 a 200%) num grupo com moldura de 1px (borda do
+  terminal, `borderRadiusSM`), que o separa do `+` de novo terminal; o número em Geist Mono tabular.
 - O padrão é seguir o sistema. O seletor fica no menu de aparência do header, em Configurações →
   Aparência e na paleta de comandos. Ele ficou escondido até a F7-d3, enquanto havia tela sem
   tokens escuros.

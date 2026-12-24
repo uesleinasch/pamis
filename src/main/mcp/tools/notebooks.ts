@@ -27,7 +27,7 @@ import {
 import {
   afterNotebookStructureChange,
   afterPageMoved,
-  autoSyncNotebook,
+  afterPageContentChange,
   removeNotebookNode
 } from '../../notebookService'
 import { readDrawingPreview } from '../../drawingAssets'
@@ -203,7 +203,7 @@ export function registerNotebookTools(server: McpServer, ctx: ToolContext): void
         const replaced = replaceSection(parsed.doc, heading, incoming.content)
         if (!replaced.ok) return sectionFailure(replaced.code, heading, replaced.headings)
         updatePageNotes(db, page_id, JSON.stringify(replaced.doc))
-        autoSyncNotebook({ kind: 'page', id: page_id })
+        afterPageContentChange(page_id)
         return ok({
           page_id,
           mode: effectiveMode,
@@ -240,7 +240,7 @@ export function registerNotebookTools(server: McpServer, ctx: ToolContext): void
           ? { type: 'doc', content: [...parsed.doc.content, ...incoming.content] }
           : incoming
       updatePageNotes(db, page_id, JSON.stringify(next))
-      autoSyncNotebook({ kind: 'page', id: page_id })
+      afterPageContentChange(page_id)
       return ok({ page_id, mode: effectiveMode, blocks: next.content.length })
     }
   )

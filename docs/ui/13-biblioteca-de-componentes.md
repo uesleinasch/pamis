@@ -108,6 +108,18 @@ Telas em [18-workflows.md](18-workflows.md). A lógica pura fica nos `.ts` ao la
 | `RunStepList`, `RunStepDetail` | execução | passos, abas Log ao vivo/Prompt/Saída, "Copiar comando" com `cd <pasta> &&` |
 | `useEditHistory` (`editHistory.ts`), `useSaveState` | editor e organograma | desfazer/refazer (50 versões); estado do salvamento automático |
 
+## `components/packages/` — Pacotes
+
+Modais e botões de exportar e importar, descritos em
+[18-workflows.md](18-workflows.md#exportar-e-importar-pacotes-componentspackages).
+
+| Componente | Onde aparece | Notas |
+| --- | --- | --- |
+| `PackageModals` (`ExportPackageModal`, `ImportPackageModal`), `usePackages` | Workflows, Times, Agentes e Skills, e a tela de cada item | um par de modais por página; regras puras em `packageView.ts` |
+| `ImportPackageButton` | barra e vazio das listas | `compact` deixa só o ícone, com dica |
+| `exportMenuItem` | `⋯` dos quatro tipos | item desligado com o motivo na dica |
+| `PackageParts` (`PackageBody`, `PackageRoot`, `PackageNotices`, `PackageItems`, `PackageErrorAlert`) | dentro dos dois modais | miolo que rola, avisos agrupados, lista por tipo |
+
 ## `components/teams/` — Times
 
 Telas em [19-times.md](19-times.md).
@@ -126,7 +138,9 @@ Telas em [19-times.md](19-times.md).
 
 | Componente | Para que serve | Onde é usado |
 | --- | --- | --- |
-| `SortableGroups` (`components/`) | grupos reordenáveis por arraste | cards agrupados e Kanban |
+| `SortableGroups` (`components/`) | itens reordenáveis por arraste e teclado | cards agrupados, Kanban e `SequenceList` |
+| `tasks/SequenceList` | lista numerada com alça e Subir/Descer, que mostra a ordem nova antes de gravar | Sequência do projeto, subtarefas na aba Relações |
+| `projects/ProjectSequence` | visão Sequência do projeto | detalhe do projeto |
 | `color/ColorSwatches` | seletor de cor de `USER_COLORS` (`radiogroup`, cor anunciada pelo nome; a cor atual fora da paleta vira mais uma opção) | rótulo, projeto (criar e cabeçalho), caderno e seção |
 | `health/HealthCard`, `HealthGrid` | indicador de saúde clicável que abre a lista filtrada | dashboard (Agora) e entrada da revisão |
 | `dashboard/ChartCard`, `HBarList` | cartão de gráfico com "Ver como tabela" e vazio; barras horizontais em HTML com `CHART_COLORS` | dashboard |
@@ -155,7 +169,8 @@ Telas em [19-times.md](19-times.md).
 | `slash/SlashCommand` + `SlashMenu` | menu do `/` com 11 comandos; navegação por ↑↓ e Enter; máximo de 12 itens visíveis |
 | `mention/mentionConfig` + `MentionList` | menções `@` a tarefas, páginas de caderno, projetos e contextos, agrupadas, com a origem embaixo de cada item (`searchMentions` em `main/mentionQueries.ts`) |
 | `TableContextMenu` | menu de botão direito: 10 operações de tabela dentro dela, "Inserir tabela" fora |
-| `NotesActions` | botões "Salvar local" e "Salvar e sincronizar" |
+| `NotesActions` | botões "Salvar local", "Salvar e sincronizar" e o `DriveButton` |
+| `DriveButton` (`components/drive/`) | envia a nota da task ou a página ao Google Drive e mostra o estado do envio |
 | `FocusOverlay` | modo foco do `TaskWorkspace` (tarefa e página de caderno): camada fixa sobre o shell com barra de 48px (sair, nome, cronômetro e iniciar/pausar só na tarefa, Notas/Desenho, ações da nota); `Esc` sai |
 | `TaskDrawingEditor` | Excalidraw em `pt-BR`; auto-save com debounce de 800ms; grava JSON + PNG derivado |
 | `imageUpload` | seleção/colagem de imagem → `notesAssets` → `ticktask-asset://` |

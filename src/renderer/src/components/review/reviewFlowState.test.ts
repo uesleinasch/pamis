@@ -16,6 +16,7 @@ import {
   stepNumber,
   summaryRows,
   systemRows,
+  notDoneSteps,
   unmarkedSteps,
   unmarkedText
 } from './reviewFlowState'
@@ -72,11 +73,13 @@ describe('navegação entre passos', () => {
 })
 
 describe('progresso e fechamento', () => {
-  it('conta marcados e lista o que não foi feito', () => {
-    const r = review({ steps: { collect: 'done', inbox: 'skipped' } })
-    expect(markedCount(r)).toBe(2)
-    expect(unmarkedSteps(r)).toHaveLength(9)
-    expect(unmarkedSteps(r)[0]).toBe('inbox')
+  it('confirmar é só para pendente; o aviso lista os pulados e depois os pendentes', () => {
+    const r = review({ steps: { collect: 'done', mind: 'skipped', inbox: 'skipped' } })
+    expect(markedCount(r)).toBe(3)
+    expect(unmarkedSteps(r)).toHaveLength(7)
+    expect(unmarkedSteps(r)[0]).toBe('next')
+    expect(notDoneSteps(r).slice(0, 3)).toEqual(['inbox', 'mind', 'next'])
+    expect(notDoneSteps(r)).toHaveLength(9)
     expect(unmarkedText(['inbox', 'mind'])).toBe(
       '2 passos sem marcar: processar o inbox, esvaziar a cabeça.'
     )

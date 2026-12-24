@@ -125,7 +125,7 @@ export function FeedAnswer({ item, size }: FeedAnswerProps): React.JSX.Element |
   }
 
   if (item.kind === 'permissao') {
-    const rule = item.permission_rule ?? item.permission_tool
+    const rule = item.permission_rule
     return (
       <div onClick={stop} style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
         {item.permission_tool && (
@@ -136,22 +136,22 @@ export function FeedAnswer({ item, size }: FeedAnswerProps): React.JSX.Element |
             )}
           </div>
         )}
-        <Checkbox checked={always} onChange={(e) => setAlways(e.target.checked)}>
-          <span style={{ overflowWrap: 'anywhere', fontSize: 13 }}>
-            Sempre permitir{' '}
-            {rule && (
+        {rule && (
+          <Checkbox checked={always} onChange={(e) => setAlways(e.target.checked)}>
+            <span style={{ overflowWrap: 'anywhere', fontSize: 13 }}>
+              Sempre permitir{' '}
               <span style={{ fontFamily: token.fontFamilyCode, fontSize: 12 }}>{rule} </span>
-            )}
-            neste workflow
-          </span>
-        </Checkbox>
+              neste workflow
+            </span>
+          </Checkbox>
+        )}
         <Flex gap={8} wrap="wrap">
           <Button
             size={size}
             type="primary"
             icon={icon(ShieldCheck)}
             loading={sending}
-            onClick={() => void send(always ? 'sempre' : 'permitir')}
+            onClick={() => void send(always && rule ? 'sempre' : 'permitir')}
           >
             Permitir
           </Button>

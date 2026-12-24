@@ -56,6 +56,7 @@ export interface ClaudeStepInput {
   pluginDir?: string | null
   // Só com o MCP no ar: sem a tool, o Claude Code sai com erro.
   permissionPrompt?: boolean
+  commandGuard?: string | null
   session?: StepSession | null
   budget?: { stepUsd?: number | null; runRemainingUsd?: number | null }
 }
@@ -180,8 +181,9 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
         .map(currentMcpTool)
     ])
     args.push('--permission-mode', 'default', '--allowedTools', ...allowed)
-    if (input.permissionPrompt) args.push('--permission-prompt-tool', PERMISSION_PROMPT_TOOL)
   }
+  if (input.permissionPrompt) args.push('--permission-prompt-tool', PERMISSION_PROMPT_TOOL)
+  if (input.commandGuard) args.push('--settings', commandGuardSettings(input.commandGuard))
 
   const disallowed = [
     ...(delegate ? [] : [DELEGATE_TOOL]),
@@ -193,6 +195,20 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   if (budget !== null) args.push('--max-budget-usd', String(budget))
 
   return args
+}
+
+const singleQuote = (text: string): string => `'${text.replace(/'/g, `'\\''`)}'`
+
+export const commandGuardCommand = (execPath: string, script: string): string =>
+  `ELECTRON_RUN_AS_NODE=1 ${singleQuote(execPath)} ${singleQuote(script)}`
+
+// O hook vê o comando antes de outros hooks o reescreverem (ex.: rtk), e o "ask" dele vence o
+// "allow" deles e o --dangerously-skip-permissions; sem --permission-prompt-tool vira negação.
+// O comando embutido no corpo de uma skill não passa pelo PreToolUse, só pelo PreSkillShellCommand
+// (Claude Code 2.1.332+; antes disso ele roda sem guarda). Ali o "ask" bloqueia, sem perguntar.
+export function commandGuardSettings(command: string): string {
+  const guard = [{ matcher: 'Bash', hooks: [{ type: 'command', command, onFailure: 'block' }] }]
+  return JSON.stringify({ hooks: { PreToolUse: guard, PreSkillShellCommand: guard } })
 }
 
 export function stepMcpConfig(opts: { url: string; token: string; timeoutMs: number }): string {

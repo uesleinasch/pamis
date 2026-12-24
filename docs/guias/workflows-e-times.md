@@ -103,6 +103,83 @@ Uma ligação que volta a um nó anterior passando por uma Condição vira **la�
   `.claude` de um projeto só existe quando o passo roda na pasta desse projeto; fora dela o passo
   falha com o motivo.
 
+## Exportar e importar
+
+Um time, workflow, agente ou skill vira um arquivo `.pamis.json`, com tudo o que ele usa. Quem
+recebe o arquivo importa na Pamis dele. Cada arquivo leva um item e o que vem junto.
+
+### Exportar
+
+1. Abra o `⋯` do item, na lista ou na tela dele, e escolha **Exportar…**.
+2. Confira a prévia: o que vai junto e os avisos.
+3. Clique em **Salvar arquivo…** e escolha a pasta.
+
+| Ao exportar | Vai junto |
+| --- | --- |
+| **Skill** | só ela |
+| **Agente** | as skills vinculadas |
+| **Workflow** | os agentes e as skills dos nós; com nó Membro, também o time, só com o organograma |
+| **Time** | organograma, agentes, skills, entrada, os workflows do time e os que os membros disparam |
+
+Não vão: pasta de trabalho, projeto, execuções e o que você liberou em "Sempre permitir".
+
+Agente e skill do Claude Code vão como **cópia do texto**. Quem importa recebe um item da Pamis, sem
+o limite de ferramentas do agente original e sem os outros arquivos da skill. Se o item ainda não
+está em uso na Pamis, ponha-o num time ou workflow antes de exportar.
+
+!!! warning "Antes de publicar"
+
+    Os textos vão como estão escritos. A Pamis não procura segredo por você. Leia instruções, prompts
+    e skills, e tire:
+
+    - senhas, tokens e chaves;
+    - nomes de clientes e de pessoas;
+    - caminhos do seu computador. A prévia mostra as ferramentas com comando ou caminho; mude no
+      agente ou em Opções do workflow → Permissões.
+
+    Se a prévia disser que o texto é de um plugin, confira se a licença dele deixa publicar.
+
+### Importar
+
+1. Clique em **Importar** em Times, Workflows ou Agentes e Skills. Os três aceitam qualquer pacote.
+2. Escolha o arquivo e leia a prévia. Até aqui nada foi gravado.
+3. Decida sobre as permissões e os nomes repetidos, e clique em **Importar**. A Pamis abre o item.
+
+- **Permissões**: se o pacote pede acesso total ou ferramentas liberadas, a prévia mostra quem pede.
+  Com **Manter estas permissões** desmarcada, tudo entra restrito e você libera depois. Marcada, o
+  botão vira **Importar com permissões**.
+- **Nomes que você já tem**: em agente ou skill repetido, escolha **Usar o que já existe** ou **Criar
+  outro**, que entra com um número no nome (`revisor-2`). O que é seu não muda. Time e workflow
+  sempre entram como novos.
+- **Agenda**: entra desligada. Ligue no workflow quando quiser.
+- **Pasta**: não vem no pacote. Escolha a do time ou do workflow antes de rodar.
+
+!!! danger "Antes de importar da internet"
+
+    Um pacote diz a um agente o que fazer no seu computador. Importar não roda nada; rodar, sim.
+
+    - Só marque **Manter estas permissões** se você confia em quem fez.
+    - Leia as instruções, os prompts e as skills antes da primeira execução.
+    - Leia primeiro a skill com o aviso "Tem comando no texto que roda sozinho quando um agente usa a
+      skill". Num passo com acesso total, esse comando roda sem perguntar. A Pamis só barra os
+      destrutivos, como `rm -r`, e para isso o Claude Code precisa ser o 2.1.332 ou mais novo.
+    - Confira os limites de tempo, de gasto e de delegação: eles vêm como estão no pacote. A prévia
+      avisa quando o gasto ou a delegação é diferente do padrão da Pamis.
+
+### Quando o arquivo não entra
+
+| Mensagem | O que fazer |
+| --- | --- |
+| Este arquivo não pode ser importado | Baixe de novo, ou peça outro a quem publicou. Arquivo editado à mão também cai aqui |
+| Este pacote é de uma Pamis mais nova | Atualize a Pamis |
+| O arquivo passa de 10 MB | Confira se é o arquivo certo |
+| A prévia venceu | Escolha o arquivo de novo |
+
+Em todos os casos, nada é gravado.
+
+Ao exportar, "O pacote ficou grande demais" tem dois casos: um texto com mais de 100 mil caracteres
+(a mensagem diz de qual item) ou o arquivo inteiro com mais de 10 MB (exporte um item menor).
+
 ## Excluir
 
 - Workflow com execução ativa não é excluído; ao excluir, o histórico de execuções sai junto e as
@@ -116,8 +193,14 @@ Uma ligação que volta a um nó anterior passando por uma Condição vira **la�
 Um assistente conectado ao [servidor MCP](../integracoes/mcp.md) monta e roda tudo isso:
 `list_workflows`, `workflow_guide`, `write_workflow`, `manage_agents`, `manage_teams`,
 `run_workflow` e `workflow_runs`. Lista em [Ferramentas MCP](../comandos/ferramentas-mcp.md#workflows-e-times).
+Exportar e importar pacotes só pela tela.
 
 ## Dados e privacidade
 
 Workflows, times e execuções ficam só no banco local. Não vão ao Notion, ao Jira nem ao Google.
+Ao rodar, o texto do passo vai à Anthropic pelo Claude Code, com o seu login.
+
+O pacote exportado é um arquivo comum, sem cifra, salvo na pasta que você escolher: quem o tiver lê
+todo o texto. A Pamis não envia nem publica o arquivo.
+
 Cada passo fala com o app por um token MCP próprio, que vale só enquanto o passo roda.

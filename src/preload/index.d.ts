@@ -14,6 +14,19 @@ import type {
   FilesWriteResult
 } from '@shared/filesTypes'
 import type {
+  ExportedPackage,
+  ExportPreview,
+  ImportInput,
+  ImportPreview,
+  ImportResult,
+  PackageResult,
+  PackageTarget
+} from '@shared/packageTypes'
+import type {
+  DriveEventTarget,
+  DriveNotebookResult,
+  DriveTarget,
+  DriveTargetStatus,
   FeedCounts,
   FeedItem,
   FeedListFilters,
@@ -72,6 +85,7 @@ import type {
   ContextWithUsage,
   UpdateTagInput,
   McpMigrationResult,
+  CodeModePermission,
   McpStatus,
   HandyStatus,
   HandyUpdateInfo,
@@ -220,12 +234,17 @@ interface API {
   getWorkflowRun: (id: number) => Promise<WorkflowRunDetail>
   getWorkflowRunLog: (runId: number, stepId: number) => Promise<string | null>
   cancelWorkflowRun: (id: number) => Promise<void>
+  setWorkflowRunAutoMode: (id: number, on: boolean) => Promise<void>
   resumeWorkflowRunLoop: (id: number, action: ResumeAction) => Promise<void>
   getClaudeStatus: () => Promise<ClaudeStatus>
   pickClaudeBinary: () => Promise<ClaudeStatus | null>
   discoverClaude: () => Promise<ClaudeDiscovery>
   readClaudeItem: (path: string) => Promise<string>
   showClaudeItem: (path: string) => Promise<void>
+  previewPackage: (target: PackageTarget) => Promise<PackageResult<ExportPreview>>
+  exportPackage: (target: PackageTarget) => Promise<PackageResult<ExportedPackage | null>>
+  openPackage: () => Promise<PackageResult<ImportPreview | null>>
+  importPackage: (input: ImportInput) => Promise<PackageResult<ImportResult>>
   onWorkflowsRefresh: (callback: () => void) => () => void
   onWorkflowRunEvent: (callback: (event: WorkflowRunEvent) => void) => () => void
 
@@ -272,7 +291,6 @@ interface API {
   bulkSetArchived: (ids: number[], archived: boolean) => Promise<void>
   startTask: (id: number) => Promise<void>
   stopTask: (id: number) => Promise<void>
-  updateTimer: (id: number, seconds: number) => Promise<void>
   resetTask: (id: number) => Promise<void>
   addManualTime: (id: number, seconds: number) => Promise<void>
   setTotalTime: (id: number, seconds: number) => Promise<void>
@@ -390,6 +408,8 @@ interface API {
 
   // FASE 2: Subtarefas
   listSubtasks: (parentId: number) => Promise<Task[]>
+  reorderSubtasks: (parentId: number, taskIds: number[]) => Promise<void>
+  setProjectSequence: (projectId: number, taskIds: number[]) => Promise<void>
   createSubtask: (data: { name: string; parent_task_id: number }) => Promise<Task>
 
   // FASE 2: Dependências
@@ -441,10 +461,21 @@ interface API {
   onJiraSync: (
     callback: (status: 'syncing' | 'success' | 'error', detail?: string) => void
   ) => () => void
+  onNotionSync: (
+    callback: (status: 'syncing' | 'success' | 'error', detail?: string) => void
+  ) => () => void
   gcalGetStatus: () => Promise<GcalStatus>
   gcalSaveCredentials: (clientId: string, clientSecret: string) => Promise<GcalStatus>
   gcalConnect: (permission?: GooglePermission, mode?: GoogleClientMode) => Promise<GcalStatus>
   gcalDisconnect: () => Promise<GcalStatus>
+  driveStatus: (target: DriveTarget) => Promise<DriveTargetStatus>
+  driveSend: (target: DriveTarget) => Promise<DriveTargetStatus>
+  driveUnlink: (target: DriveTarget) => Promise<DriveTargetStatus>
+  driveSendNotebook: (notebookId: number) => Promise<DriveNotebookResult>
+  driveRootUrl: () => Promise<string>
+  onDriveStatus: (
+    callback: (target: DriveEventTarget, status: DriveTargetStatus | null) => void
+  ) => () => void
   gcalSetAutoSync: (enabled: boolean) => Promise<GcalStatus>
   gcalSetTaskSync: (taskId: number, enabled: boolean) => Promise<void>
   gcalSyncTask: (taskId: number) => Promise<void>
@@ -481,14 +512,6 @@ interface API {
   updateGoal: (id: number, data: UpdateGoalInput) => Promise<void>
   deleteGoal: (id: number) => Promise<void>
 
-  // Sync notification events
-  onSyncStart?: (callback: (event: unknown, taskName?: string) => void) => void
-  offSyncStart?: (callback: (event: unknown, taskName?: string) => void) => void
-  onSyncSuccess?: (callback: (event: unknown, taskName?: string) => void) => void
-  offSyncSuccess?: (callback: (event: unknown, taskName?: string) => void) => void
-  onSyncError?: (callback: (event: unknown, error?: string) => void) => void
-  offSyncError?: (callback: (event: unknown, error?: string) => void) => void
-
   // Inicialização
   appGetVersion: () => Promise<string>
   appGetAutostart: () => Promise<boolean>
@@ -508,6 +531,7 @@ interface API {
   ) => () => void
   sendDrawingRenderResult: (requestId: string, result: DrawingRenderResult) => Promise<void>
   onRendererRecovered: (callback: () => void) => () => void
+  onFlushBeforeQuit: (flush: () => Promise<void>) => () => void
   onNavigate: (callback: (path: string) => void) => () => void
 
   // Backup
@@ -521,6 +545,8 @@ interface API {
   // MCP Server
   mcpGetStatus: () => Promise<McpStatus>
   mcpSetEnabled: (enabled: boolean) => Promise<McpStatus>
+  mcpSetCodeMode: (codeMode: boolean) => Promise<McpStatus>
+  mcpSetCodeModePermission: (permission: CodeModePermission) => Promise<McpStatus>
   mcpRegenerateToken: () => Promise<McpStatus>
   mcpLegacyRegistration: () => Promise<string[]>
   mcpMigrateRegistration: () => Promise<McpMigrationResult>
@@ -541,8 +567,12 @@ interface API {
   terminalResize: (id: string, cols: number, rows: number) => Promise<void>
   terminalDispose: (id: string) => Promise<void>
   terminalList: () => Promise<TerminalSession[]>
-  terminalCustomize: (id: string, patch: TerminalTabCustomization) => Promise<TerminalSession | null>
+  terminalCustomize: (
+    id: string,
+    patch: TerminalTabCustomization
+  ) => Promise<TerminalSession | null>
   terminalGetBuffer: (id: string) => Promise<TerminalBuffer | null>
+  terminalOpenDirectory: (id: string) => Promise<string>
   terminalPickDirectory: (taskId: number) => Promise<string | null>
   terminalPickProjectDirectory: (projectId: number) => Promise<string | null>
   terminalSetTaskWorkspace: (

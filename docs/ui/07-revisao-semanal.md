@@ -128,9 +128,10 @@ A partir de `xxl`, coluna de 300px ao lado do card; antes disso, embaixo dele.
 ### 5. Fechar a revisão
 
 Resumo (Inbox começo → agora, coletados, processados, projetos com próxima ação nova, cobranças,
-tiradas das listas), um `Alert` com os passos sem marcar e a duração. **Concluir revisão**: com
-passos sem marcar, confirma ("Eles ficam registrados como pulados. Tudo bem: uma revisão parcial
-vale mais que nenhuma."); depois volta à entrada com a revisão no histórico.
+tiradas das listas), um `Alert` com os passos sem marcar (os pulados e depois os pendentes) e a
+duração. **Concluir revisão**: só com passo pendente, confirma ("Eles ficam registrados como
+pulados. Tudo bem: uma revisão parcial vale mais que nenhuma."); depois volta à entrada com a
+revisão no histórico.
 
 ---
 

@@ -42,6 +42,7 @@ import {
   buildClaudeArgs,
   canDelegate,
   closedAgentList,
+  commandGuardCommand,
   oversizedAgentsJson,
   stepIdentity,
   stepMcpConfig,
@@ -49,6 +50,8 @@ import {
   type ClaudeStepInput,
   type StepSession
 } from './claudeArgs'
+import commandGuardHookPath from './commandGuardHook?modulePath'
+import { dangerousCommand } from './dangerousCommand'
 import { createClaudeStreamParser, type ClaudeStreamEvent } from '@shared/claudeStream'
 import { discoverInstalledClaude } from './claudeDiscovery'
 import { addTaskHistory, getTask, workflowDb } from './database'
@@ -64,14 +67,17 @@ import { stepTokens, type StepIdentity } from './mcp/auth'
 import { readMcpConfig } from './mcp/store'
 import { broadcastRefresh, changeTaskStatus } from './mcp/effects'
 import {
+  answerFeed,
   expireDueQuestions,
   expireQuestions,
   getFeedItem,
+  listFeed,
   onFeedAnswered,
   publishFeed,
   tellFeed
 } from './feedService'
-import { sqlTime } from './feedQueries'
+import { FEED_MAX_LIMIT, sqlTime } from './feedQueries'
+import { autoModeAnswer } from '@shared/feed'
 import { waitForAnswer } from './mcp/tools/feed'
 import { isMcpRunning } from './mcp/transport'
 import {
@@ -91,7 +97,6 @@ import {
   questionOutcome,
   resumeRun,
   startRun,
-  stepReplyPrompt,
   subRunReplyPrompt,
   type EngineReply,
   type MemberSession,
@@ -110,12 +115,12 @@ import {
   isPermissionGranted,
   permissionDecision,
   permissionInputText,
-  permissionReplyPrompt,
   permissionRule,
   type PermissionDecision,
   type ToolInput
 } from './permissionPrompt'
 import {
+  closeFailedNotice,
   findClaudeBinary,
   guardLaunch,
   onAbort,
@@ -124,26 +129,29 @@ import {
   orphanStepGroups,
   questionFeedText,
   readRunDirs,
+  runDirRefusal,
   runWorkingDir,
   resumeRefusal,
   runsToStart,
   skillPluginDir,
+  stepLeftovers,
+  runSettingsFor,
   skillPluginFiles,
   stepSkills,
   withSupportSkills
 } from './workflowRunPlan'
 import { readClaudeBinaryPref } from './workflowPrefsStore'
+import { holdWait, parksAtEnd, QUESTION_EXPIRED, releaseWait, replyOf } from './stepWaiting'
 
 const KILL_GRACE_MS = 5000
 const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000
-// Teto do "timeout" do MCP no passo de membro: delegate_to_member e run_workflow esperam o filho.
-const MEMBER_TOOL_TIMEOUT_MS = 6 * 60 * 60 * 1000
+// Teto do "timeout" do MCP no passo: delegate_to_member, run_workflow e ask_permission esperam alguém.
+const PEOPLE_TOOL_TIMEOUT_MS = 6 * 60 * 60 * 1000
 const PROGRESS_INTERVAL_MS = 30_000
 const LOGIN_SHELL_TIMEOUT_MS = 5000
 const NO_DELEGATION: DelegationLimits = { max_delegation_depth: 0, max_delegations_per_run: 0 }
 const SUB_STEP_WAITING =
   'O passo da sub-execução parou esperando resposta: só o passo de uma execução de topo retoma.'
-const QUESTION_EXPIRED = 'O prazo da pergunta venceu sem resposta.'
 const STEP_ENDED = 'O passo que perguntou terminou.'
 const RUN_ENDED: Record<'ok' | 'falhou' | 'cancelada', string> = {
   ok: 'A execução terminou.',
@@ -163,6 +171,8 @@ interface StepTree {
   touched: Record<number, MemberSession>
   holds: Map<number, () => () => void>
   busy: Set<number>
+  /** Esperas abertas por passo: o passo só sai de aguardando quando a última acaba. */
+  waits: Map<number, Set<string>>
   delegates: Set<number>
   signal: AbortSignal
   /** O passo do grafo e o estado do motor ao começá-lo: base para retomar por --resume. */
@@ -175,6 +185,7 @@ interface LiveRun {
   paused: { state: EngineState; opts: StepOptions } | null
   ctx: RunContext
   tree: StepTree | null
+  cancelReason?: string
 }
 
 interface SubRunOptions {
@@ -238,7 +249,12 @@ const live = new Map<number, LiveRun>()
 const subCalls = new Map<number, () => void>()
 // Passo pai → sub-execução que terminou antes de a run dele gravar o aguardando.
 const pendingDelivery = new Map<number, number>()
+// Passo do grafo → respostas que chegaram com o processo vivo e a chamada que as esperava já caída.
+const queuedReplies = new Map<number, { item: FeedItem; reply: EngineReply }[]>()
+// Pergunta com a chamada do passo aberta → se a resposta chegou enquanto ela esperava.
+const openAsks = new Map<number, boolean>()
 let stopping = false
+const SHUTDOWN_WAIT_MS = 3_000
 let released = false
 let pruneTimer: ReturnType<typeof setInterval> | null = null
 
@@ -329,6 +345,12 @@ function killGroup(child: ChildProcess, signal: NodeJS.Signals): void {
   }
 }
 
+/** O que o passo deixou em segundo plano não sobrevive ao fim dele. */
+function endGroup(child: ChildProcess): void {
+  killGroup(child, 'SIGTERM')
+  setTimeout(() => killGroup(child, 'SIGKILL'), KILL_GRACE_MS).unref()
+}
+
 function writeSkillPlugin(ctx: RunContext, l: StepLaunch): string | null {
   const skills = stepSkills(
     wq.listSkills(workflowDb()),
@@ -347,23 +369,36 @@ function writeSkillPlugin(ctx: RunContext, l: StepLaunch): string | null {
   return dir
 }
 
-export function workflowGraphError(graph: WorkflowGraph, teamId: number | null): string | null {
+export function workflowGraphError(
+  graph: WorkflowGraph,
+  teamId: number | null,
+  memberIds?: number[]
+): string | null {
   const db = workflowDb()
   const issue = validateWorkflowGraph(graph, {
     teamId,
     agentIds: visibleAgentIds(wq.listAgents(db), teamId),
-    memberIds: teamId == null ? [] : listMembers(db, teamId).map((m) => m.id)
+    memberIds: memberIds ?? (teamId == null ? [] : listMembers(db, teamId).map((m) => m.id))
   }).find((i) => i.level === 'erro')
   return issue?.message ?? null
 }
 
 function prepare(run: WorkflowRun, sub?: SubRunOptions): RunContext {
   const db = workflowDb()
-  const workflow = wq.getWorkflow(db, run.workflow_id)
-  if (!workflow) throw new Error('Workflow não encontrado.')
-  const team = run.team_id != null ? (getTeam(db, run.team_id) ?? null) : null
-  const members = team ? listMembers(db, team.id) : []
-  const issue = workflowGraphError(run.graph_snapshot, team?.id ?? null)
+  const current = wq.getWorkflow(db, run.workflow_id)
+  if (!current) throw new Error('Workflow não encontrado.')
+  const saved = wq.readRunSettings(db, run.id)
+  const liveTeam = run.team_id != null ? (getTeam(db, run.team_id) ?? null) : null
+  const { workflow, team, members } = runSettingsFor(saved, {
+    workflow: current,
+    team: liveTeam,
+    members: liveTeam ? listMembers(db, liveTeam.id) : []
+  })
+  const issue = workflowGraphError(
+    run.graph_snapshot,
+    team?.id ?? null,
+    members.map((m) => m.id)
+  )
   if (issue) throw new Error(`O workflow tem erro e não roda: ${issue}`)
   if (run.graph_snapshot.nodes.some((n) => n.type === 'membro') && !isMcpRunning()) {
     throw new Error('Workflow com nó Membro precisa do servidor MCP ligado (Configurações → MCP).')
@@ -374,10 +409,13 @@ function prepare(run: WorkflowRun, sub?: SubRunOptions): RunContext {
       'Não achei o Claude Code. Instale-o ou aponte o binário na central de Workflows.'
     )
   }
-  const cwd = runWorkingDir(
-    readRunDirs(db, { ...workflow, team_id: team?.id ?? null }, run.task_id),
-    homedir()
-  )
+  let cwd = saved ? run.working_dir : null
+  if (!cwd) {
+    const dirs = readRunDirs(db, { ...workflow, team_id: team?.id ?? null }, run.task_id)
+    const refusal = runDirRefusal(dirs, homedir(), effectiveRunSettings(workflow, team).fullAccess)
+    if (refusal) throw new Error(refusal)
+    cwd = runWorkingDir(dirs, homedir())
+  }
   if (!existsSync(cwd)) throw new Error(`A pasta de trabalho não existe: ${cwd}`)
   return {
     run,
@@ -438,7 +476,7 @@ function spawnClaude(
       for (const ev of events) {
         if (ev.type === 'init') {
           sessionId = ev.sessionId
-          wq.updateRunStep(workflowDb(), stepId, { claude_session_id: sessionId })
+          if (!stopping) wq.updateRunStep(workflowDb(), stepId, { claude_session_id: sessionId })
         } else if (ev.type === 'text') onText(ev.text)
         else if (ev.type === 'login_error') loginError = ev.message
         else if (ev.type === 'result') result = ev
@@ -469,6 +507,7 @@ function spawnClaude(
       if (settled) return
       settled = true
       stopListening()
+      endGroup(child)
       entry.procs.delete(child)
       handle(parser.end())
       if (stepLogs.get(stepId) === log) stepLogs.delete(stepId)
@@ -520,8 +559,7 @@ async function startStep(
   const mcpConfigPath = join(dir, `${l.step.id}.mcp.json`)
   const agentsPath = join(dir, `${l.step.id}.agents.json`)
   const timeoutMs = l.timeoutSeconds * 1000
-  const waitsForPeople = !!l.member || !effectiveRunSettings(workflow, team).fullAccess
-  const toolTimeoutMs = waitsForPeople ? Math.max(timeoutMs, MEMBER_TOOL_TIMEOUT_MS) : timeoutMs
+  const toolTimeoutMs = Math.max(timeoutMs, PEOPLE_TOOL_TIMEOUT_MS)
   const grant = resumeGrants.get(l.step.id)
   resumeGrants.delete(l.step.id)
   const mcpUp = isMcpRunning()
@@ -553,6 +591,7 @@ async function startStep(
     },
     team,
     permissionPrompt: mcpUp,
+    commandGuard: commandGuardCommand(process.execPath, commandGuardHookPath),
     session: l.session,
     budget: { stepUsd: workflow.step_budget_usd, runRemainingUsd: l.budgetUsd }
   }
@@ -597,6 +636,7 @@ async function startStep(
     stepTokens.revoke(token)
     rmSync(mcpConfigPath, { force: true })
     rmSync(agentsPath, { force: true })
+    rmSync(skillPluginDir(runsDir(), run.id, l.step.id), { recursive: true, force: true })
   }
 }
 
@@ -660,6 +700,7 @@ async function runStep(
     touched: {},
     holds: new Map([[step.id, req.hold]]),
     busy: new Set(),
+    waits: new Map(),
     delegates: new Set(),
     signal: req.signal,
     root: { stepId: step.id, state: req.state, nodeId: node.id, iteration: req.iteration }
@@ -681,8 +722,15 @@ async function runStep(
     })
     if (stopping) return result
     const cancelled = entry.controller.signal.aborted
-    if (!cancelled && wq.getRunStep(db, step.id)?.status === 'aguardando') {
+    if (
+      parksAtEnd({
+        cancelled,
+        stepStatus: wq.getRunStep(db, step.id)?.status,
+        queuedReply: queuedReplies.has(step.id)
+      })
+    ) {
       wq.updateRunStep(db, step.id, {
+        status: 'aguardando',
         claude_session_id: result.sessionId,
         cost_usd: result.costUsd
       })
@@ -694,6 +742,7 @@ async function runStep(
         waitingStepId: step.id
       }
     }
+    queuedReplies.delete(step.id)
     const error = result.ok
       ? null
       : cancelled
@@ -981,7 +1030,7 @@ export async function runMemberWorkflow(
   const me = ctx.members.find((m) => m.id === caller.memberId) ?? null
   const refusal = subRunRefusal(me?.workflow_ids ?? null, workflowId, ctx.team ?? NO_DELEGATION, {
     depth: caller.depth,
-    delegations: 0,
+    delegations: wq.countDelegations(db, ctx.run.id),
     remainingUsd: remainingUsd(tree),
     busy: tree.busy.has(caller.stepId)
   })
@@ -1012,12 +1061,10 @@ export async function runMemberWorkflow(
   try {
     await execute(sub.id, { baseDepth: caller.depth + 1, budgetUsd: remainingUsd(tree) })
     if (wq.getRun(db, sub.id)?.status === 'aguardando') {
-      parked = holdStepWaiting(ctx, tree, caller.stepId)
+      parked = holdStepWaiting(ctx, tree, caller.stepId, `run:${sub.id}`)
       await ended
     }
     if (stopping) throw new Error('O app está fechando.')
-    const paused = wq.getRun(db, sub.id)
-    if (paused?.status === 'pausada') close(sub.id, 'cancelada', subRunPaused(paused))
     const end = wq.getRun(db, sub.id) ?? sub
     const result = {
       run_id: end.id,
@@ -1033,7 +1080,7 @@ export async function runMemberWorkflow(
         deliverToParent(sub.id)
         return result
       }
-      releaseStepWaiting(ctx, caller.stepId, parked)
+      releaseStepWaiting(ctx, tree, caller.stepId, `run:${sub.id}`, parked)
     }
     addChildCost(ctx, tree, end.cost_usd)
     return result
@@ -1045,14 +1092,10 @@ export async function runMemberWorkflow(
   }
 }
 
-const subRunPaused = (run: Pick<WorkflowRun, 'pause_reason'>): string =>
-  `A sub-execução parou: ${run.pause_reason ?? 'laço no limite'}`
-
-/** Sub-execução encerrada ou pausada: acorda o run_workflow que a espera ou entrega ao passo pai. */
+/** Sub-execução encerrada: acorda o run_workflow que a espera ou entrega ao passo pai. */
 function subRunEnded(run: WorkflowRun): void {
   const call = subCalls.get(run.id)
   if (call) return call()
-  if (run.status === 'pausada') return close(run.id, 'cancelada', subRunPaused(run))
   deliverToParent(run.id)
 }
 
@@ -1081,6 +1124,10 @@ function deliverToParent(subId: number): void {
 }
 
 function deliverPending(stepId: number): void {
+  const replies = queuedReplies.get(stepId)
+  const next = replies?.shift()
+  if (!replies?.length) queuedReplies.delete(stepId)
+  if (next) return resumeWaiting(next.item, next.reply)
   const subId = pendingDelivery.get(stepId)
   if (subId === undefined) return
   pendingDelivery.delete(stepId)
@@ -1174,7 +1221,7 @@ function afterChange(runId: number, status: WorkflowRunStatus, detail: string | 
     })
   }
   intakeChanged(runId)
-  if (run?.parent_step_id != null && (ended || status === 'pausada')) subRunEnded(run)
+  if (run?.parent_step_id != null && ended) subRunEnded(run)
   pump()
 }
 
@@ -1198,6 +1245,15 @@ function close(runId: number, status: 'falhou' | 'cancelada', error: string | nu
   afterChange(runId, status, error)
 }
 
+function advanceFailed(entry: LiveRun, err: unknown): void {
+  console.error('[workflows] falha ao encerrar a run:', err)
+  const runId = entry.ctx.run.id
+  if (live.get(runId) === entry) live.delete(runId)
+  if (stopping) return
+  tellFeed(closeFailedNotice(entry.ctx, message(err)))
+  pump()
+}
+
 async function advance(
   runId: number,
   entry: LiveRun,
@@ -1212,6 +1268,16 @@ async function advance(
     return
   }
   if (stopping) return
+  if (state.status === 'cancelada' && entry.cancelReason) {
+    state = { ...state, error: entry.cancelReason }
+  }
+  if (state.status === 'pausada' && entry.ctx.sub) {
+    state = {
+      ...state,
+      status: 'cancelada',
+      error: `A sub-execução parou: ${state.pauseReason ?? 'laço no limite'}`
+    }
+  }
   if (state.status === 'aguardando' && entry.ctx.sub && state.waiting?.kind !== 'pergunta') {
     close(runId, 'cancelada', SUB_STEP_WAITING)
     return
@@ -1243,6 +1309,41 @@ async function advance(
   afterChange(runId, state.status, state.status === 'pausada' ? state.pauseReason : state.error)
   const waitingStep = state.status === 'aguardando' ? state.waiting?.step_id : null
   if (waitingStep != null) deliverPending(waitingStep)
+  if (state.status === 'aguardando' && state.waiting?.kind === 'pergunta') autoAnswerOpen(runId)
+}
+
+const answeredByAutoMode = (
+  runId: number,
+  question: Pick<FeedItem, 'kind' | 'permission_rule'>
+): boolean => autoModeAnswer(question) !== null && wq.runAutoMode(workflowDb(), runId)
+
+/** Com o auto mode da árvore ligado, responde as perguntas abertas dela pelo mesmo caminho do Feed. */
+function autoAnswerOpen(runId: number): void {
+  const db = workflowDb()
+  if (!wq.runAutoMode(db, runId)) return
+  const open = listFeed({
+    run_ids: wq.runTreeIds(db, runId),
+    state: 'aguardando',
+    limit: FEED_MAX_LIMIT
+  })
+  for (const item of open) {
+    const answer = autoModeAnswer(item)
+    if (!answer) continue
+    try {
+      answerFeed(item.id, answer)
+    } catch (err) {
+      console.error('[workflows] auto mode não respondeu a pergunta:', err)
+    }
+  }
+}
+
+export function setAutoMode(runId: number, on: boolean): void {
+  const db = workflowDb()
+  const run = wq.getRun(db, runId)
+  if (!run) throw new Error('Execução não encontrada.')
+  wq.setRunAutoMode(db, runId, on)
+  if (on) autoAnswerOpen(runId)
+  emit({ run_id: runId, status: wq.getRun(db, runId)?.status ?? run.status })
 }
 
 /** Nó Pergunta: grava o passo em aguardando e publica a pergunta no Feed. */
@@ -1260,20 +1361,24 @@ function recordWaiting(ctx: RunContext, state: EngineState): EngineState {
   })
   wq.updateRunStep(db, step.id, { status: 'aguardando' })
   const minutes = node?.deadline_minutes
-  publishFeed({
-    origin: 'workflow',
-    kind: node?.ask === 'texto' ? 'texto' : 'confirmar',
-    ...questionFeedText(w.question ?? ''),
-    expires_at: minutes ? sqlTime(new Date(Date.now() + minutes * 60_000)) : null,
-    workflow_id: ctx.workflow.id,
-    run_id: ctx.run.id,
-    step_id: step.id,
-    node_id: w.node_id,
-    step_label: node?.title?.trim() || 'Pergunta',
-    task_id: ctx.run.task_id ?? null,
-    team_id: ctx.team?.id ?? null,
-    route: runRoute(ctx.run.id)
-  })
+  const kind = node?.ask === 'texto' ? 'texto' : 'confirmar'
+  publishFeed(
+    {
+      origin: 'workflow',
+      kind,
+      ...questionFeedText(w.question ?? ''),
+      expires_at: minutes ? sqlTime(new Date(Date.now() + minutes * 60_000)) : null,
+      workflow_id: ctx.workflow.id,
+      run_id: ctx.run.id,
+      step_id: step.id,
+      node_id: w.node_id,
+      step_label: node?.title?.trim() || 'Pergunta',
+      task_id: ctx.run.task_id ?? null,
+      team_id: ctx.team?.id ?? null,
+      route: runRoute(ctx.run.id)
+    },
+    { silent: answeredByAutoMode(ctx.run.id, { kind, permission_rule: null }) }
+  )
   return { ...state, waiting: { ...w, step_id: step.id } }
 }
 
@@ -1307,13 +1412,26 @@ function waitingState(runId: number): SavedState | null {
   return state
 }
 
-/** Run em aguardando sem processo vivo: a resposta (ou o prazo vencido) a faz seguir. */
+/**
+ * Run em aguardando sem processo vivo: a resposta (ou o prazo vencido) a faz seguir. Com o processo
+ * vivo e a chamada que esperava a pergunta já caída, a resposta fica para o fim do processo.
+ */
 function resumeWaiting(item: FeedItem, reply: EngineReply): void {
   const db = workflowDb()
   const runId = item.run_id
+  if (runId != null && live.has(runId)) return queueReply(item, reply)
   const state = runId == null ? null : waitingState(runId)
   if (runId == null || !state?.waiting || state.waiting.step_id !== item.step_id) return
   const stepId = state.waiting.step_id
+  if (
+    item.kind === 'permissao' &&
+    stepId != null &&
+    item.permission_rule &&
+    item.answer !== null &&
+    isPermissionGranted(item.answer)
+  ) {
+    resumeGrants.set(stepId, item.permission_rule)
+  }
   const node = state.graph.nodes.find((n) => n.id === state.waiting?.node_id)
   if (state.waiting.kind === 'pergunta' && stepId != null && node) {
     const outcome = questionOutcome(node, reply)
@@ -1330,6 +1448,20 @@ function resumeWaiting(item: FeedItem, reply: EngineReply): void {
     writeStepNote(runId, stepId, replyNote(item, { session: state.waiting.session_id }))
   }
   continueRun(runId, state, reply)
+}
+
+/** Guarda a resposta da pergunta cuja chamada caiu e solta a espera dela no passo vivo. */
+function queueReply(item: FeedItem, reply: EngineReply): void {
+  const entry = item.run_id == null ? undefined : live.get(item.run_id)
+  const tree = entry?.tree
+  const stepId = item.step_id
+  if (openAsks.has(item.id)) {
+    openAsks.set(item.id, true)
+    return
+  }
+  if (!entry || !tree || entry.ctx.sub || stepId !== tree.root.stepId) return
+  queuedReplies.set(stepId, [...(queuedReplies.get(stepId) ?? []), { item, reply }])
+  releaseStepWaiting(entry.ctx, tree, stepId, `feed:${item.id}`, true)
 }
 
 function continueRun(runId: number, state: SavedState, reply: EngineReply): void {
@@ -1353,7 +1485,7 @@ function continueRun(runId: number, state: SavedState, reply: EngineReply): void
   emit({ run_id: runId, status: 'rodando' })
   intakeChanged(runId)
   advance(runId, entry, engineOptions(ctx, entry), (o) => answerRun(state, reply, o)).catch((err) =>
-    console.error('[workflows] falha ao encerrar a run:', err)
+    advanceFailed(entry, err)
   )
 }
 
@@ -1392,28 +1524,14 @@ function questionAnswered(item: FeedItem): void {
       console.error('[workflows] falha ao gravar a regra no workflow:', err)
     }
   }
-  if (
-    permission &&
-    !live.has(item.run_id) &&
-    item.step_id != null &&
-    item.permission_rule &&
-    isPermissionGranted(item.answer)
-  ) {
-    resumeGrants.set(item.step_id, item.permission_rule)
-  }
-  resumeWaiting(item, {
-    answer: item.answer,
-    prompt: permission
-      ? permissionReplyPrompt(item)
-      : stepReplyPrompt([item.title, item.body].filter(Boolean).join('\n'), item.answer)
-  })
+  resumeWaiting(item, replyOf(item))
 }
 
 /** Varredura de minuto: perguntas com prazo vencido expiram e as runs delas seguem (ou falham). */
 export function sweepQuestionDeadlines(): void {
   if (!released) return
   for (const item of expireDueQuestions(QUESTION_EXPIRED)) {
-    if (item.run_id != null) resumeWaiting(item, { expired: QUESTION_EXPIRED })
+    if (item.run_id != null) resumeWaiting(item, replyOf(item))
   }
 }
 
@@ -1448,15 +1566,20 @@ export async function askPermission(
   opts: ChildCallOptions
 ): Promise<PermissionDecision> {
   const { entry } = liveTree(caller)
+  const destructive = tool === 'Bash' ? dangerousCommand(String(input.command ?? '')) : null
   const item = await askFromStep(
     caller,
     {
       kind: 'permissao',
       title: `${stepLabel(entry.ctx, caller) ?? 'O passo'} quer usar ${tool}`,
-      body: `O passo pediu uma ferramenta fora da lista do workflow ${entry.ctx.workflow.name}, que roda com permissão restrita.`,
+      body: destructive
+        ? `O comando tem ${destructive}, que apaga ou reescreve dados: no workflow ${entry.ctx.workflow.name} ele só roda com a sua permissão, pedida a cada vez.`
+        : effectiveRunSettings(entry.ctx.workflow, entry.ctx.team).fullAccess
+          ? `O passo pediu uma ação que o Claude Code não libera nem com a permissão total do workflow ${entry.ctx.workflow.name}.`
+          : `O passo pediu uma ferramenta fora da lista do workflow ${entry.ctx.workflow.name}, que roda com permissão restrita.`,
       permission_tool: tool,
       permission_input: permissionInputText(input),
-      permission_rule: permissionRule(tool, input)
+      permission_rule: destructive ? null : permissionRule(tool, input)
     },
     opts
   )
@@ -1490,27 +1613,36 @@ export async function askFromStep(
   const step = wq.getRunStep(db, caller.stepId)
   const member = ctx.members.find((m) => m.id === caller.memberId)
   const label = stepLabel(ctx, caller)
-  const item = publishFeed({
-    origin: member ? 'time' : 'workflow',
-    ...question,
-    workflow_id: ctx.workflow.id,
-    run_id: ctx.run.id,
-    step_id: caller.stepId,
-    node_id: step?.node_id ?? null,
-    step_label: label,
-    task_id: ctx.run.task_id ?? null,
-    team_id: ctx.team?.id ?? null,
-    member_id: caller.memberId,
-    route: runRoute(ctx.run.id)
+  const silent = answeredByAutoMode(ctx.run.id, {
+    kind: question.kind,
+    permission_rule: question.permission_rule ?? null
   })
+  const item = publishFeed(
+    {
+      origin: member ? 'time' : 'workflow',
+      ...question,
+      workflow_id: ctx.workflow.id,
+      run_id: ctx.run.id,
+      step_id: caller.stepId,
+      node_id: step?.node_id ?? null,
+      step_label: label,
+      task_id: ctx.run.task_id ?? null,
+      team_id: ctx.team?.id ?? null,
+      member_id: caller.memberId,
+      route: runRoute(ctx.run.id)
+    },
+    { silent }
+  )
   if (!item) throw new Error('A pergunta não chegou ao Feed.')
   writeStepNote(
     ctx.run.id,
     caller.stepId,
     askedNote(question, label, new Date(), ctx.workflow.step_timeout_seconds)
   )
-  const resumable = holdStepWaiting(ctx, tree, caller.stepId)
+  const resumable = holdStepWaiting(ctx, tree, caller.stepId, `feed:${item.id}`)
   const done = waitForChild(tree, caller.stepId, opts, 'Aguardando a resposta no Feed.')
+  openAsks.set(item.id, false)
+  autoAnswerOpen(ctx.run.id)
   try {
     const stillLive = (): boolean => live.get(ctx.run.id) === entry && entry.tree === tree
     const answered = await waitForAnswer(
@@ -1518,11 +1650,18 @@ export async function askFromStep(
       Number.POSITIVE_INFINITY,
       { signal: AbortSignal.any([tree.signal, opts.signal]), onProgress: () => {} }
     )
-    if (!answered || answered.ask_state === 'aguardando' || !stillLive()) return null
+    const missed = openAsks.get(item.id)
+    openAsks.delete(item.id)
+    if (!answered || answered.ask_state === 'aguardando' || !stillLive() || opts.signal.aborted) {
+      const now = missed ? getFeedItem(item.id) : null
+      if (now && now.ask_state !== 'aguardando') resumeWaiting(now, replyOf(now))
+      return null
+    }
     writeStepNote(ctx.run.id, caller.stepId, replyNote(answered))
-    releaseStepWaiting(ctx, caller.stepId, resumable)
+    releaseStepWaiting(ctx, tree, caller.stepId, `feed:${item.id}`, resumable)
     return answered
   } finally {
+    openAsks.delete(item.id)
     done()
   }
 }
@@ -1532,10 +1671,11 @@ export async function askFromStep(
  * aguardando e, se for o passo do grafo de uma run de topo, a run também, com o estado do motor
  * para retomar por --resume caso o processo acabe antes. Devolve se o passo retoma assim.
  */
-function holdStepWaiting(ctx: RunContext, tree: StepTree, stepId: number): boolean {
+function holdStepWaiting(ctx: RunContext, tree: StepTree, stepId: number, key: string): boolean {
   const db = workflowDb()
-  wq.updateRunStep(db, stepId, { status: 'aguardando' })
   const resumable = !ctx.sub && stepId === tree.root.stepId
+  if (!holdWait(tree.waits, stepId, key)) return resumable
+  wq.updateRunStep(db, stepId, { status: 'aguardando' })
   if (resumable) {
     const session = wq.getRunStep(db, stepId)?.claude_session_id ?? null
     wq.updateRun(db, ctx.run.id, { status: 'aguardando' })
@@ -1561,7 +1701,17 @@ function holdStepWaiting(ctx: RunContext, tree: StepTree, stepId: number): boole
   return resumable
 }
 
-function releaseStepWaiting(ctx: RunContext, stepId: number, resumable: boolean): void {
+function releaseStepWaiting(
+  ctx: RunContext,
+  tree: StepTree,
+  stepId: number,
+  key: string,
+  resumable: boolean
+): void {
+  if (!releaseWait(tree.waits, stepId, key)) {
+    emit({ run_id: ctx.run.id, status: resumable ? 'aguardando' : 'rodando', step_id: stepId })
+    return
+  }
   const db = workflowDb()
   // O processo pode ter acabado antes e o passo já ter o status final.
   if (wq.getRunStep(db, stepId)?.status !== 'aguardando') return
@@ -1600,12 +1750,17 @@ async function execute(runId: number, sub?: SubRunOptions): Promise<void> {
     tree: null
   }
   live.set(runId, entry)
+  wq.saveRunSettings(workflowDb(), runId, {
+    workflow: ctx.workflow,
+    team: ctx.team,
+    members: ctx.members
+  })
   wq.updateRun(workflowDb(), runId, { status: 'rodando', working_dir: ctx.cwd })
   emit({ run_id: runId, status: 'rodando' })
   intakeChanged(runId)
   await advance(runId, entry, engineOptions(ctx, entry), (opts) =>
     driveRun(startRun(run.graph_snapshot), opts)
-  ).catch((err) => console.error('[workflows] falha ao encerrar a run:', err))
+  ).catch((err) => advanceFailed(entry, err))
 }
 
 function pump(): void {
@@ -1620,12 +1775,31 @@ function startQueued(): void {
   for (const id of runsToStart(runs)) void execute(id)
 }
 
+/** Token, --mcp-config, agentes e plugin de passos que não acabaram pelo caminho normal. */
+function removeStepFiles(): void {
+  try {
+    const names = existsSync(runsDir()) ? readdirSync(runsDir()) : []
+    for (const name of names.filter((n) => /^\d+$/.test(n))) {
+      const dir = join(runsDir(), name)
+      for (const file of stepLeftovers(readdirSync(dir))) {
+        rmSync(join(dir, file), { recursive: true, force: true })
+      }
+    }
+  } catch (err) {
+    console.error('[workflows] falha ao limpar os arquivos dos passos:', err)
+  }
+}
+
 function prune(): void {
   try {
     const db = workflowDb()
     const { run_ids } = wq.prunableRuns(db, runsDir())
     for (const id of run_ids) rmSync(join(runsDir(), String(id)), { recursive: true, force: true })
     wq.deleteRuns(db, run_ids)
+    const names = existsSync(runsDir()) ? readdirSync(runsDir()) : []
+    for (const name of wq.orphanRunDirs(db, names)) {
+      rmSync(join(runsDir(), name), { recursive: true, force: true })
+    }
   } catch (err) {
     console.error('[workflows] falha na poda das runs:', err)
   }
@@ -1656,27 +1830,16 @@ export function queueChanged(runIds: number[]): void {
   pump()
 }
 
-export function cancelRun(runId: number): void {
+export function cancelRun(runId: number, reason: string | null = null): void {
   const run = wq.getRun(workflowDb(), runId)
   if (!run) throw new Error('Execução não encontrada.')
   const entry = live.get(runId)
   if ((run.status === 'rodando' || run.status === 'aguardando') && entry && !entry.paused) {
+    if (reason) entry.cancelReason = reason
     entry.controller.abort()
     return
   }
-  if (wq.ACTIVE_RUN_STATUSES.includes(run.status)) close(runId, 'cancelada', null)
-}
-
-/** Runs já canceladas no banco por quem chama, e as rodando, que param pelo sinal. */
-export function stopRuns(cancelled: number[], running: number[]): void {
-  for (const id of cancelled) {
-    live.get(id)?.controller.abort()
-    live.delete(id)
-    settleQuestions(id, 'cancelada')
-    subCalls.get(id)?.()
-  }
-  for (const id of running) live.get(id)?.controller.abort()
-  queueChanged(cancelled)
+  if (wq.ACTIVE_RUN_STATUSES.includes(run.status)) close(runId, 'cancelada', reason)
 }
 
 export function resumeLoop(runId: number, action: ResumeAction): void {
@@ -1695,7 +1858,7 @@ export function resumeLoop(runId: number, action: ResumeAction): void {
   emit({ run_id: runId, status: 'rodando' })
   intakeChanged(runId)
   advance(runId, entry, opts, (o) => resumeRun(state, action, o)).catch((err) =>
-    console.error('[workflows] falha ao encerrar a run:', err)
+    advanceFailed(entry, err)
   )
 }
 
@@ -1744,6 +1907,7 @@ function closeInterrupted(status: 'falhou' | 'cancelada'): void {
 export function initWorkflowRunner(mcpSettled: Promise<void>): void {
   onFeedAnswered(questionAnswered)
   killOrphanSteps()
+  removeStepFiles()
   rmSync(join(app.getPath('userData'), 'workflow-plugin'), { recursive: true, force: true })
   closeInterrupted('falhou')
   prune()
@@ -1760,14 +1924,31 @@ export function initWorkflowRunner(mcpSettled: Promise<void>): void {
   })
 }
 
-/** Na saída e antes de restaurar backup: a fila fica para a próxima abertura. */
-export function shutdownWorkflowRunner(): void {
+/**
+ * Na saída e antes de restaurar backup: a fila fica para a próxima abertura. Resolve quando os
+ * processos mortos fecharam (o fim deles ainda grava no banco), com teto de SHUTDOWN_WAIT_MS.
+ */
+export function shutdownWorkflowRunner(): Promise<void> {
   stopping = true
   if (pruneTimer) clearInterval(pruneTimer)
+  const closed: Promise<void>[] = []
   for (const entry of live.values()) {
     entry.controller.abort()
-    for (const child of entry.procs) killGroup(child, 'SIGKILL')
+    for (const child of entry.procs) {
+      closed.push(new Promise((done) => child.once('close', () => done())))
+      killGroup(child, 'SIGKILL')
+    }
   }
   live.clear()
+  removeStepFiles()
   closeInterrupted('cancelada')
+  return new Promise((done) => {
+    const timer = setTimeout(done, SHUTDOWN_WAIT_MS)
+    void Promise.all(closed).then(() =>
+      setImmediate(() => {
+        clearTimeout(timer)
+        done()
+      })
+    )
+  })
 }

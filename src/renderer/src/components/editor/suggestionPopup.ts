@@ -1,5 +1,6 @@
 import { createRoot, type Root } from 'react-dom/client'
 import { createElement, type ComponentType } from 'react'
+import { flushSync } from 'react-dom'
 import type { SuggestionProps, SuggestionKeyDownProps } from '@tiptap/suggestion'
 import { placePopup } from './popupPlacement'
 
@@ -33,13 +34,18 @@ export function createSuggestionRenderer<T, S = T>(
 
     const render = (props: SuggestionProps<T, S>): void => {
       if (!root || !el) return
-      root.render(
-        createElement(Component, {
-          ...props,
-          registerKeyHandler: (fn) => {
-            keyHandler = fn
-          }
-        })
+      const target = root
+      // síncrono: a tecla chega pelo ProseMirror, fora do React, e tem de achar a lista que está na
+      // tela com o handler dela, não a da busca anterior
+      flushSync(() =>
+        target.render(
+          createElement(Component, {
+            ...props,
+            registerKeyHandler: (fn) => {
+              keyHandler = fn
+            }
+          })
+        )
       )
       position(props.clientRect?.() ?? null)
     }

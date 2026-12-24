@@ -94,6 +94,11 @@ nav:
       - Fluxo git: desenvolvimento/fluxo-git.md
   - Releases:
       - releases/index.md
+      - v4.6.0: releases/v4.6.0.md
+      - v4.5.0: releases/v4.5.0.md
+      - v4.4.0: releases/v4.4.0.md
+      - v4.3.0: releases/v4.3.0.md
+      - v4.2.1: releases/v4.2.1.md
       - v4.2.0: releases/v4.2.0.md
       - v4.1.0: releases/v4.1.0.md
       - v4.0.1: releases/v4.0.1.md
@@ -152,3 +157,5 @@ nav:
           - 0002 — Ant Design na interface: adr/0002-ant-design.md
           - 0003 — Runner dos workflows: adr/0003-workflows-runner.md
           - 0004 — Agentes de apoio do membro: adr/0004-agentes-de-apoio.md
+          - 0005 — Modo código no MCP: adr/0005-code-mode-mcp.md
+          - 0006 — Pacotes: adr/0006-pacotes.md

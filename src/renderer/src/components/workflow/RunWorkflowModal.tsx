@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   Alert,
   Button,
@@ -13,6 +13,7 @@ import {
   Typography,
   theme
 } from 'antd'
+import type { TextAreaRef } from 'antd/es/input/TextArea'
 import { Play, ShieldAlert, ShieldCheck } from 'lucide-react'
 import type {
   TaskListItem,
@@ -51,6 +52,8 @@ export function RunWorkflowModal({
   onRun
 }: RunWorkflowModalProps): React.JSX.Element {
   const { token } = theme.useToken()
+  const inputId = useId()
+  const inputRef = useRef<TextAreaRef>(null)
   const [input, setInput] = useState('')
   const [taskId, setTaskId] = useState<number | null>(null)
   const [ack, setAck] = useState(false)
@@ -153,6 +156,7 @@ export function RunWorkflowModal({
       title={workflow ? `Rodar ${workflow.name}` : undefined}
       width={560}
       destroyOnHidden
+      afterOpenChange={(open) => open && inputRef.current?.focus()}
       footer={
         <Flex justify="end" gap={8} align="center">
           <Button onClick={onClose}>Cancelar</Button>
@@ -182,10 +186,13 @@ export function RunWorkflowModal({
           <Form layout="vertical" component="div">
             <Form.Item
               label="Entrada"
+              htmlFor={inputId}
               extra="Chega ao primeiro passo como {{entrada}}. Opcional."
               style={{ marginBottom: 14 }}
             >
               <Input.TextArea
+                id={inputId}
+                ref={inputRef}
                 autoFocus
                 autoSize={{ minRows: 2, maxRows: 6 }}
                 value={input}

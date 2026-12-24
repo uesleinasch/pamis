@@ -17,6 +17,7 @@ import {
 import type { Agent, Team } from '@shared/types'
 import type { HandleSides } from '@renderer/components/workflow/WfCanvas'
 import { Row } from '@renderer/components/workflow/WfNode'
+import { nodeLabelId } from '@renderer/components/workflow/workflowEditor'
 import { reportsOf, type OrgDraft, type OrgIssue } from './orgChart'
 
 const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const
@@ -59,6 +60,7 @@ export function OrgNodeCard({
   return (
     <div
       className={`ct-wf-node${selected ? ' sel' : ''}${error ? ' error' : ''}`}
+      id={nodeLabelId(String(member.id))}
       aria-label={`${leader ? 'Líder' : 'Membro'}: ${title}${support ? ` · ${plural(support, 'agente de apoio', 'agentes de apoio')}` : ''}${state}`}
     >
       {!(leader && view.leaderIds.length === 1) && <Handle type="target" position={sides.target} />}

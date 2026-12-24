@@ -7,8 +7,9 @@ Os dados vêm de `useTeams` (`team:list`, relido em `workflows:refresh` e nos ev
 ## Lista (`/teams`)
 
 - Frase curta do que é um time, Cards/Tabela (`ticktask:teams-view`, padrão Cards; abaixo de `md`
-  só cards) e **Novo time**.
-- **Card**: ponto de cor, nome (link, reticências e dica), estado da fila (`TeamQueueChip`), `⋯`;
+  só cards), **Importar** (só ícone abaixo de `sm`) e **Novo time**.
+- **Card**: ponto de cor, nome (`Typography.Link`, reticências e dica; `Tab` chega nele e `Enter`
+  abre), estado da fila (`TeamQueueChip`), `⋯`;
   Líder (`Crown`, cargo · agente, ou "Sem organograma"; com mais de um líder, "+N" e os outros
   na dica), Membros, Tarefas (link para a aba Tarefas,
   ou "Nenhuma"), Entrada (a cadeia de workflows ligados, com a lista numerada na dica), Fila (`#id`
@@ -16,8 +17,12 @@ Os dados vêm de `useTeams` (`team:list`, relido em `workflows:refresh` e nos ev
 - **Tabela**: Time e Fila sempre; Líder a partir de `lg`; Membros, Em curso a partir de `xl`;
   Entrada a partir de `md` (o primeiro workflow e `+N`, a lista na dica); 7 dias a partir de `xxl`.
 - `⋯` e clique direito (card e linha): Abrir organograma, Tarefas, Entrada, Fila (abrem a tela do
-  time na aba), Ver workflows do time (`/workflows?team=<id>`) e Excluir….
-- **Vazio**: "Nenhum time ainda", com o que é um cargo, e Novo time.
+  time na aba), Ver workflows do time (`/workflows?team=<id>`), Exportar… e Excluir….
+- **Vazio**: "Nenhum time ainda", com o que é um cargo, Importar e Novo time.
+- **Exportar… e Importar** abrem os modais descritos em
+  [18-workflows.md](18-workflows.md#exportar-e-importar-pacotes-componentspackages). O time leva
+  organograma, agentes, skills, entrada e workflows; a descrição dele na prévia é um resumo, como
+  "8 membros e 1 workflow de entrada".
 - **Novo time** (`NewTeamModal`): nome e cor (`ColorSwatches`, que lê o nome da cor ao leitor de
   tela). Salvar cria e abre o time.
 
@@ -32,7 +37,8 @@ fila". O custo de 7 dias soma só as execuções de topo, que já incluem as sub
   tamanho do texto, classe `ct-autow`; fica vermelho vazio e não salva assim), estado da fila a 8 px
   do nome, indicador de salvo, na aba Organograma **Desfazer**/**Refazer** (a partir de `md`) e
   **Problemas**, **Salvar** (Ctrl+S; texto só a partir de `xl`) e `⋯` (Ver workflows do time,
-  Excluir time…).
+  Exportar…, Excluir time…). Exportar… grava antes o time e o organograma; com cargo ou nome vazio, que
+  não grava, avisa e não abre. Com o aviso de mudança de fora aberto, fica desligado.
 - Salvar é automático 1,5 s depois da última mudança e ao sair da tela (`team:update` com o time
   inteiro e `member:saveOrg` com o organograma inteiro), como no editor de workflow. Mudança de
   fora (MCP `manage_teams`, outra tela) segue a mesma regra do editor: sem mudança pendente
@@ -169,8 +175,9 @@ Paleta à esquerda e painel à direita a partir de `xl`; abaixo, "Adicionar memb
   100). Nos de fábrica (3, 10, US$ 5) o cartão diz "Valores de fábrica"; fora deles aparece **Voltar
   aos de fábrica**.
 - **Excluir**: recusa com "Não dá para excluir o time …" quando há tarefas com o time ou workflows
-  dele (`teamDeleteBlockers`); o main também recusa time usado em nó Membro ou com execução ativa, e
-  o motivo aparece no mesmo aviso.
+  dele (`teamDeleteBlockers`, contados na hora do clique, não pelo resumo já carregado na tela); o
+  main também recusa time usado em nó Membro ou com execução ativa, e o motivo aparece no mesmo
+  aviso.
 
 ## Paleta e sidebar
 

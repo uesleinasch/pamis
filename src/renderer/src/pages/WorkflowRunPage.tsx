@@ -11,6 +11,7 @@ import {
   Popconfirm,
   Space,
   Spin,
+  Switch,
   Tooltip,
   Typography
 } from 'antd'
@@ -198,6 +199,7 @@ function RunScreen({
   const [extra, setExtra] = useState(DEFAULT_EXTRA_LOOPS)
   const [tab, setTab] = useState('log')
   const [busy, setBusy] = useState(false)
+  const [autoBusy, setAutoBusy] = useState(false)
 
   const graph = run.graph_snapshot
   const team: Team | null = teamOf(view.context.teams, run.team_id)
@@ -297,6 +299,21 @@ function RunScreen({
       message.error(errorMessage(error))
     } finally {
       setBusy(false)
+    }
+  }
+
+  const autoScope =
+    run.origin === 'membro' ? 'a execução de topo e as sub-execuções dela' : 'esta execução'
+  const autoHint = `Aprova os pedidos de permissão e responde Sim às confirmações de ${autoScope}. Comando destrutivo e pergunta de texto continuam esperando você.`
+  const toggleAuto = async (on: boolean): Promise<void> => {
+    setAutoBusy(true)
+    try {
+      await window.api.setWorkflowRunAutoMode(run.id, on)
+      message.success(on ? 'Auto mode ligado' : 'Auto mode desligado')
+    } catch (error) {
+      message.error(errorMessage(error))
+    } finally {
+      setAutoBusy(false)
     }
   }
 
@@ -729,9 +746,31 @@ function RunScreen({
             #{run.id}
           </span>
         </Typography.Text>
-        <RunStateChip status={run.status} />
+        <span role="status">
+          <RunStateChip status={run.status} />
+        </span>
         <div style={{ flex: '1 1 320px', minWidth: 0 }}>{meta}</div>
-        <Flex gap={8} wrap="wrap" justify="end">
+        <Flex gap={8} wrap="wrap" justify="end" align="center">
+          {isActive ? (
+            <Tooltip title={autoHint} trigger={['hover', 'focus']}>
+              <Flex align="center" gap={6}>
+                <Switch
+                  id={`run-auto-${run.id}`}
+                  size="small"
+                  checked={run.auto_mode}
+                  loading={autoBusy}
+                  aria-describedby={`run-auto-hint-${run.id}`}
+                  onChange={(on) => void toggleAuto(on)}
+                />
+                <label htmlFor={`run-auto-${run.id}`} style={{ whiteSpace: 'nowrap' }}>
+                  Auto mode
+                </label>
+                <span id={`run-auto-hint-${run.id}`} className="sr-only">
+                  {autoHint}
+                </span>
+              </Flex>
+            </Tooltip>
+          ) : null}
           {isActive ? (
             <Popconfirm
               title={`Cancelar a execução #${run.id}?`}

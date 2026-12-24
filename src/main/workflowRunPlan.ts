@@ -2,15 +2,20 @@ import { join } from 'node:path'
 import type {
   Agent,
   AgentSkill,
+  PublishFeedInput,
   TaskDirChange,
   TaskDirPatch,
   Workflow,
   WorkflowNode,
+  WorkflowRun,
   WorkflowRunStatus
 } from '@shared/types'
 import { MAX_CONCURRENT_RUNS } from '@shared/workflowGraph'
 import { effectiveWorkingDir } from '@shared/workingDir'
+import { protectedDirError } from './protectedPaths'
 import type { SqliteLike } from './tagQueries'
+import type { RunSettings } from './workflowQueries'
+import { runRoute } from './teamIntake'
 
 export const SKILL_PLUGIN_NAME = 'crafytask'
 
@@ -120,6 +125,19 @@ export function questionFeedText(question: string): { title: string; body: strin
 export const skillPluginDir = (runsDir: string, runId: number, stepId: number): string =>
   join(runsDir, String(runId), `${stepId}.plugin`)
 
+/** A retomada usa o retrato do começo; só as regras de "Sempre permitir" valem as de agora. */
+export function runSettingsFor(saved: RunSettings | null, current: RunSettings): RunSettings {
+  if (!saved) return current
+  return {
+    ...saved,
+    workflow: { ...saved.workflow, allowed_tools: current.workflow.allowed_tools }
+  }
+}
+
+/** Na pasta da execução, só os logs (`<passo>.jsonl`) ficam depois que o passo acaba. */
+export const stepLeftovers = (names: string[]): string[] =>
+  names.filter((name) => !name.endsWith('.jsonl'))
+
 /** As skills do agente mais as extras do nó, só as que o time da execução enxerga. */
 export function stepSkills(
   skills: AgentSkill[],
@@ -209,7 +227,7 @@ export function loginShellPath(stdout: string): string {
 
 export const isClaudeVersionOutput = (stdout: string): boolean => /\(Claude Code\)/.test(stdout)
 
-function slug(text: string): string {
+export function slug(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -249,6 +267,14 @@ export interface RunDirs {
 
 export function runWorkingDir(dirs: RunDirs, home: string): string {
   return dirs.task || dirs.workflow || dirs.project || dirs.team || home
+}
+
+export function runDirRefusal(dirs: RunDirs, home: string, fullAccess: boolean): string | null {
+  const dir = dirs.task || dirs.workflow || dirs.project || dirs.team
+  if (dir) return protectedDirError(dir)
+  return fullAccess
+    ? `Sem pasta de trabalho, o workflow rodaria com permissão total na sua pasta pessoal (${home}). Defina a pasta na task, no projeto, no workflow ou no time.`
+    : null
 }
 
 type DirRow = { working_dir: string | null } | undefined
@@ -363,4 +389,25 @@ export function rolledBack<T>(db: SqliteLike, fn: () => T): T {
     if (error !== ROLLBACK) throw error
   }
   return result as T
+}
+
+export function closeFailedNotice(
+  ctx: {
+    run: Pick<WorkflowRun, 'id' | 'task_id'>
+    workflow: Pick<Workflow, 'id' | 'name'>
+    team: { id: number } | null
+  },
+  error: string
+): PublishFeedInput {
+  return {
+    origin: 'workflow',
+    tone: 'erro',
+    title: `${ctx.workflow.name}: a execução #${ctx.run.id} não fechou`,
+    body: `Não consegui gravar o fim da execução: ${error}`,
+    workflow_id: ctx.workflow.id,
+    run_id: ctx.run.id,
+    task_id: ctx.run.task_id ?? null,
+    team_id: ctx.team?.id ?? null,
+    route: runRoute(ctx.run.id)
+  }
 }

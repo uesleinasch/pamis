@@ -186,11 +186,15 @@ tarefas." ou "A aba Arquivos saiu das tarefas.".
 - Card **Backups nesta pasta**: `Table` do mais recente para o mais antigo (criado em, tarefas,
   projetos, tamanho, **Restaurar**). **Restaurar de outra pasta…** no cabeçalho do card aceita
   qualquer pasta com `ticktask.db`.
-- Restaurar sempre passa por `backup:inspect` (abre o banco só leitura e roda `integrity_check`) e
-  por um `modal.confirm` com as contagens, dizendo o que acontece (dados atuais para pre-restore,
-  reinício) e o que não volta (conexão com o Google). Confirmado, o main para o MCP e o agendador,
-  fecha o banco, move os dados atuais para `userData/pre-restore-<carimbo>/`, copia o snapshot e
-  reinicia com `app.relaunch()` (sem `--hidden`). Se a cópia falhar, os dados antigos voltam.
+- Restaurar sempre passa por `backup:inspect` (abre o banco só leitura, roda `integrity_check` e
+  confere o sha256 de cada arquivo do `MANIFEST.txt`; o erro vai por `message.error` e diz os
+  arquivos; sem `MANIFEST.txt`, o título do confirm vira "Este backup não tem verificação de
+  integridade. Restaurar mesmo assim?" e o botão, "Restaurar mesmo assim") e por um `modal.confirm` com as contagens, dizendo o que acontece (dados atuais para
+  pre-restore, reinício) e o que não volta (conexão com o Google). Confirmado, o main copia e
+  confere o snapshot em `userData/restore-staging/`, para MCP, agendadores, terminais e ditado,
+  fecha o banco, troca os itens por `rename` (os atuais para `userData/pre-restore-<carimbo>/`,
+  só as 3 mais recentes ficam) e reinicia com `app.relaunch()` (sem `--hidden`). Se a troca
+  falhar, os dados antigos voltam.
 - `Alert`s: o que vai no backup e o aviso de que ele contém a API Key do Notion e o token do MCP.
 - O token do Google não entra: ele é cifrado pelo keyring do sistema e não abre em outra máquina.
 - O mesmo formato é lido e gerado por `scripts/ticktask-backup.sh` (`backup`, `list`,
@@ -223,7 +227,9 @@ O app traz o próprio cliente OAuth, embutido no build da release a partir dos s
   **Desconectar** (`Popconfirm`: as tarefas já enviadas ficam na agenda).
 - **Permissões** (conectado) — Agenda e Google Drive, cada uma com `Tag` "Permitida/Permitido"
   (`Check`) ou **Permitir**, que pede só aquele escopo com `include_granted_scopes`. Se a pessoa
-  desmarca a permissão no Google, a tela avisa.
+  desmarca a permissão no Google, a tela avisa. Com o Drive permitido, a descrição diz que as notas
+  vão para a pasta Pamis e **Abrir pasta** (`ExternalLink`) abre a pasta no navegador
+  (`drive:rootUrl`, que cria a pasta se ela não existe).
 - **Agenda Pamis** (conectado e com a agenda permitida) — `Switch` de auto-sync e
   **Ressincronizar**.
 - `Collapse` **Avançado: usar um cliente OAuth próprio** — o `SetupGuide` (`settings.gcal.steps`)
@@ -247,7 +253,8 @@ O app traz o próprio cliente OAuth, embutido no build da release a partir dos s
   `/rest/api/3/search/jql` e cobre projetos sem board na API Agile (Jira Work Management). Mais de
   1000 issues numa consulta falha a importação com aviso.
 - **Importar agora**: traz as issues atribuídas a você nos boards marcados (abertas, ou concluídas
-  nos últimos 30 dias) e as das consultas JQL, e mostra a contagem. Fica desligado sem board e sem
+  nos últimos 30 dias) e as das consultas JQL, e mostra a contagem. Falha vira `message.error` com o motivo; com outra
+  importação rodando, `message.info` "Já há uma importação do Jira em andamento.". Fica desligado sem board e sem
   consulta. Issue já concluída não vira task nova. Em
   re-importação atualiza nome e link; o prazo só quando a issue tem um (prazo local não é apagado).
 - **Status separados**: a task guarda o status do Jira em `tasks.jira_status`, à parte do status
@@ -289,7 +296,19 @@ O app traz o próprio cliente OAuth, embutido no build da release a partir dos s
   **Tentar de novo**. Sem registro antigo (ou sem Claude Code instalado), nenhum alerta. O estado de
   migrado ou de falha vale até o app reiniciar.
 - Card **Servidor**: `Switch` com o estado na descrição: "Desligado", `Rodando em 127.0.0.1:{porta}`
-  ou a falha na porta (texto de erro); linha **Nome do servidor** com a `Tag` mono `pamis`.
+  ou a falha na porta (texto de erro); linha **Modo código** com `Switch` (`mcpSetCodeMode`, grava
+  `codeMode` no `mcp-config.json`) e a ajuda "O assistente junta várias operações da Pamis num
+  passo só. Vale na próxima sessão do cliente."; ao trocar, `message` de sucesso com a mesma
+  ressalva (a ponte stdio escolhe a rota no `initialize`, então a sessão aberta continua no modo em
+  que começou). Com o Modo código ligado (some quando desligado), linha vertical **Mudanças feitas
+  pelo assistente** ("O que o assistente pode fazer sem perguntar. Vale na próxima sessão do
+  cliente."): dois cartões de escolha (`OptCard` de `workflow/WfOptions.tsx`, `role="radiogroup"`,
+  Enter/Espaço escolhem) — **Pedir aprovação (padrão)** (`ShieldCheck`) e **Automático** (`Zap`) —
+  que gravam `codeModePermission` por `mcpSetCodeModePermission` e mostram um `message` "Pedir
+  aprovação para mudanças." / "Automático." com a mesma ressalva; abaixo, em texto secundário com
+  `Lock`, as travas que valem nos dois modos (pasta do sistema recusada como pasta de trabalho;
+  workflows pedem permissão antes de apagar pastas ou mexer no histórico do git). Linha **Nome do
+  servidor** com a `Tag` mono `pamis`.
 - Card **Registrar no Claude Code**: o comando num bloco mono copiável (`Typography.Paragraph
   copyable`). O comando registra a **ponte
   stdio** (`mcp-bridge`), que lê o token de `mcp-config.json` a cada mensagem: ele não contém o

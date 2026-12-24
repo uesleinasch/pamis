@@ -98,6 +98,20 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 .ct-col-list { display: flex; flex-direction: column; gap: 8px; max-height: max(320px, calc(100vh - 320px)); overflow-y: auto; scrollbar-width: thin; margin-inline: -4px; padding-inline: 4px; }
 .ct-col.over { border-color: var(--ct-primary); background: var(--ct-primary-soft); }
 .ct-drag { cursor: grab; }
+.ct-seq { display: flex; flex-direction: column; gap: 6px; }
+.ct-seq-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--ct-border); border-radius: 8px; background: var(--ct-surface); }
+.ct-seq-row.next { border-color: var(--ct-primary); background: var(--ct-primary-soft); }
+.ct-seq-row.over { border-color: var(--ct-primary); }
+.ct-seq-row.drag, .ct-seq-sub.drag { opacity: .6; }
+.ct-seq-grip { color: var(--ct-text-3); cursor: grab; display: inline-flex; flex: none; }
+.ct-seq-n { flex: none; min-width: 20px; text-align: right; color: var(--ct-text-2); }
+.ct-seq-main { flex: 1 1 0; min-width: 0; }
+.ct-seq-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; min-width: 0; }
+.ct-seq-steps { display: flex; flex-direction: column; margin: 2px 0 6px 36px; }
+.ct-seq-sub { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px; border-radius: 6px; }
+.ct-seq-sub.over { background: var(--ct-primary-soft); }
+.ct-seq-sub:hover { background: var(--ct-bg); }
+@media (max-width: 640px) { .ct-seq-steps { margin-inline-start: 8px; } .ct-seq-grip { display: none; } }
 .ct-kanban-board { cursor: grab; }
 .ct-kanban-board .ct-col-list > * { cursor: auto; }
 .ct-kanban-board .ct-col-list > .ct-drag { cursor: grab; }
@@ -213,8 +227,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 .ct-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; height: clamp(440px, calc(100vh - 260px), 680px); }
 .ct-panebar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; min-height: 44px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--ct-border); }
 .ct-gitpane { flex: 1; min-height: 0; min-width: 0; display: flex; }
-.ct-gitpane-list { width: 280px; flex: none; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--ct-border); }
+.ct-gitpane-list { width: var(--ct-files-tree-width, 280px); flex: none; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--ct-border); }
 .ct-gitpane.stack .ct-gitpane-list { width: auto; flex: 1; min-width: 0; border-right: 0; }
+.ct-gitpane-list:has(+ .ct-files-divider) { border-right: 0; }
+.ct-files-divider { position: relative; z-index: 1; flex: none; width: 4px; cursor: col-resize; touch-action: none; user-select: none; background: var(--ct-border); transition: background .15s; }
+.ct-files-divider:hover, .ct-files-divider:active { background: var(--ct-primary); }
+.ct-files-divider::after { content: ''; position: absolute; inset: 0 -4px 0 0; }
 .ct-gitpane-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .ct-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .ct-pane-empty { flex: 1; min-width: 0; display: grid; place-items: center; padding: 24px 16px; text-align: center; }
@@ -517,10 +535,31 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 .ct-wf-var { cursor: pointer; font-family: var(--ct-mono); font-size: 12px; }
 .ct-wf-opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--ct-border); border-radius: 8px; cursor: pointer; background: var(--ct-surface); }
 .ct-wf-opt.on { border-color: var(--ct-primary); box-shadow: 0 0 0 1px var(--ct-primary); }
+.ct-wf-opt:focus-visible { outline: 2px solid var(--ct-primary); outline-offset: 2px; }
 .ct-wf-rules { list-style: none; margin: 0 0 8px; padding: 0; border: 1px solid var(--ct-border); border-radius: 8px; background: var(--ct-surface); }
 .ct-wf-rules li { display: flex; gap: 8px; align-items: flex-start; padding: 8px 6px 8px 12px; }
 .ct-wf-rules li + li { border-top: 1px solid var(--ct-border); }
 .ct-wf-rules-empty { margin: 0 0 8px; padding: 10px 12px; border: 1px dashed var(--ct-border); border-radius: 8px; font-size: 12px; color: var(--ct-text-2); }
+.ct-pkg { display: flex; flex-direction: column; gap: 20px; max-height: max(220px, calc(100vh - 290px)); overflow-y: auto; margin: 0 -24px; padding: 4px 24px 16px; background: linear-gradient(var(--ct-elevated) 0 0) bottom / 100% 1px no-repeat local, linear-gradient(var(--ct-border) 0 0) bottom / 100% 1px no-repeat scroll; }
+.ct-pkg > * { flex: none; min-width: 0; }
+.ct-pkg:focus-visible { outline: 2px solid var(--ct-primary); outline-offset: -2px; }
+.ct-pkg-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; outline: none; }
+.ct-pkg-sub { margin: 0; font-size: 14px; font-weight: 600; }
+.ct-pkg-notices, .ct-pkg-items, .ct-pkg-repeat, .ct-pkg-tools { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.ct-pkg-notices { display: flex; flex-direction: column; gap: 10px; }
+.ct-pkg-notices li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; font-size: 13px; overflow-wrap: anywhere; }
+.ct-pkg-notices li > svg { margin-top: 3px; }
+.ct-pkg-items li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 16px; align-items: baseline; padding: 5px 0; }
+.ct-pkg-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ct-pkg-desc { font-size: 12px; color: var(--ct-text-2); }
+.ct-pkg-repeat li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 8px 0; }
+.ct-pkg-repeat li + li { border-top: 1px solid var(--ct-border); }
+.ct-pkg-tools li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2px 12px; padding: 4px 0; overflow-wrap: anywhere; }
+.ct-pkg-tools .ct-mono { font-size: 12px; line-height: 1.7; }
+@media (max-width: 600px) {
+  .ct-pkg-items li, .ct-pkg-tools li { grid-template-columns: minmax(0, 1fr); }
+  .ct-pkg-repeat li > :last-child { grid-column: 2; justify-self: start; }
+}
 .ct-nt-list { display: flex; flex-direction: column; gap: 2px; }
 .ct-nt-group { display: flex; align-items: center; gap: 8px; padding: 12px 4px 6px; }
 .ct-nt-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 6px 10px 10px; border-radius: 8px; cursor: pointer; min-width: 0; }
@@ -702,7 +741,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   ];
 
   const SUB = (id, name, status, secs) => ({ id, name, status, category: 'normal', project: null, contexts: [], due: null, secs, energy: null, subtasks: [] });
+  const SEQUENCE = { 13: [711, 731, 698], 4: [740, 702], 7: [], 9: [] };
   const SUBTASKS = {
+    711: [SUB(7111, 'Pesquisa e guia de design', 'finalizada', 2400), SUB(7112, 'Protótipo navegável aprovado', 'finalizada', 3600), SUB(7113, 'Tema e tokens no código', 'executando', 1900), SUB(7114, 'AppShell, navegação e barra de status', 'proximas', 0), SUB(7115, 'Lista de tarefas em tabela, cartões e kanban', 'proximas', 0), SUB(7116, 'Detalhe da tarefa', 'inbox', 0)],
     731: [SUB(7311, 'Reproduzir com três painéis abertos', 'finalizada', 900), SUB(7312, 'Recalcular o fit ao redimensionar', 'executando', 960), SUB(7313, 'Testar em 1366px', 'proximas', 0)],
     699: [SUB(6991, 'Notas da release', 'finalizada', 600), SUB(6992, 'Tag e workflow', 'finalizada', 900), SUB(6993, 'PR para main', 'finalizada', 300), SUB(6994, 'Conferir pacotes', 'finalizada', 900)],
     702: [SUB(7021, 'Levantar capacidade do time', 'proximas', 0), SUB(7022, 'Priorizar backlog com PO', 'inbox', 0)]
@@ -848,7 +889,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
   let LEAVE_GUARD = null;
   function useRoute() {
-    const get = () => { const h0 = (location.hash || '').replace('#', ''); if (h0 === 'ferramentas-permitidas') NAV_INTENT = { route: 'workflow', wf: 1, opts: 'permissoes' }; if (h0 === 'git' || h0 === 'arquivos') NAV_INTENT = { route: 'tarefa', tab: h0 }; const h = h0 === 'notificacoes' ? 'feed' : h0 === 'ferramentas-permitidas' ? 'workflow' : h0 === 'git' || h0 === 'arquivos' ? 'tarefa' : h0; return BUILT.concat(['calendario', 'revisao', 'horizontes', 'rotulos', 'cadernos', 'dashboard', 'arquivo', 'ajustes']).includes(h) ? h : 'tarefas'; };
+    const get = () => { const h0 = (location.hash || '').replace('#', ''); if (h0 === 'ferramentas-permitidas') NAV_INTENT = { route: 'workflow', wf: 1, opts: 'permissoes' }; if (h0 === 'git' || h0 === 'arquivos') NAV_INTENT = { route: 'tarefa', tab: h0 }; const pkg = /^(exportar|importar)-pacote(?:-(\w+))?$/.exec(h0); if (pkg) NAV_INTENT = { route: 'times', pkg: { mode: pkg[1], sample: pkg[2] } }; if (h0 === 'sequencia') NAV_INTENT = { route: 'projeto', view: 'sequencia' }; if (h0 === 'servidor-mcp') { try { localStorage.setItem('ct:settings', 'mcp'); } catch (e) {} } const h = pkg ? 'times' : h0 === 'notificacoes' ? 'feed' : h0 === 'servidor-mcp' ? 'ajustes' : h0 === 'ferramentas-permitidas' ? 'workflow' : h0 === 'sequencia' ? 'projeto' : h0 === 'git' || h0 === 'arquivos' ? 'tarefa' : h0; return BUILT.concat(['calendario', 'revisao', 'horizontes', 'rotulos', 'cadernos', 'dashboard', 'arquivo', 'ajustes']).includes(h) ? h : 'tarefas'; };
     const [route, setRoute] = useState(get);
     useEffect(() => { const h = () => setRoute(get()); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
     const go = r => { const to = () => { try { location.hash = r; } catch (e) {} setRoute(r); }; if (LEAVE_GUARD && LEAVE_GUARD(to)) return; to(); };
@@ -907,7 +948,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const openProject = id => { setProjectId(id); go('projeto'); };
     const { message } = AntApp.useApp();
     const mcpMig = useMcpMigration();
-    const [brandNotice, setBrandNotice] = useState(() => { try { return localStorage.getItem('ct:pamis-aviso') !== 'visto'; } catch (e) { return true; } });
+    const [brandNotice, setBrandNotice] = useState(() => { try { return localStorage.getItem('ct:pamis-aviso') !== 'visto' && !location.hash.includes('-pacote'); } catch (e) { return true; } });
     const closeBrandNotice = () => { setBrandNotice(false); try { localStorage.setItem('ct:pamis-aviso', 'visto'); } catch (e) {} };
     const autoCollapsed = !screens.lg;
     const isCollapsed = collapsed || autoCollapsed;
@@ -1274,7 +1315,99 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const goWith = (go, route, intent) => { NAV_INTENT = { route, ...intent }; go(route); };
   const takeIntent = route => { const i = NAV_INTENT && NAV_INTENT.route === route ? NAV_INTENT : null; if (i) NAV_INTENT = null; return i; };
 
-  function TasksPage({ mode, go, isMobile, screens, projectId, embedded }) {
+  const moveTo = (list, from, to) => { const a = list.slice(); const [x] = a.splice(from, 1); a.splice(to, 0, x); return a; };
+  const canAct = t => !t.blocked && !['finalizada', 'aguardando', 'someday'].includes(t.status);
+  const firstStep = t => { const i = (SUBTASKS[t.id] || []).findIndex(canAct); return i < 0 ? null : { n: i + 1, of: SUBTASKS[t.id].length, task: SUBTASKS[t.id][i] }; };
+
+  function MoveButtons({ name, i, last, onMove }) {
+    return html`<${Space.Compact} style=${{ flex: 'none' }}>
+      <${Tooltip} title="Subir"><${Button} size="small" type="text" aria-label=${'Subir ' + name} disabled=${i === 0} icon=${lu('ChevronUp')} onClick=${() => onMove(i, i - 1)} /><//>
+      <${Tooltip} title="Descer"><${Button} size="small" type="text" aria-label=${'Descer ' + name} disabled=${i === last} icon=${lu('ChevronDown')} onClick=${() => onMove(i, i + 1)} /><//>
+    <//>`;
+  }
+
+  function useRowDrag(onMove) {
+    const [from, setFrom] = useState(null);
+    const [over, setOver] = useState(null);
+    const end = () => { setFrom(null); setOver(null); };
+    return i => ({
+      cls: (from === i ? ' drag' : '') + (over === i && from !== i ? ' over' : ''),
+      props: {
+        draggable: true,
+        onDragStart: e => { e.stopPropagation(); e.dataTransfer.effectAllowed = 'move'; setFrom(i); },
+        onDragOver: e => { if (from === null) return; e.preventDefault(); if (over !== i) setOver(i); },
+        onDrop: e => { if (from === null) return; e.preventDefault(); if (from !== i) onMove(from, i); end(); },
+        onDragEnd: end
+      }
+    });
+  }
+
+  function SequenceSteps({ mode, go, parent, onReorder }) {
+    const subs = parent.subtasks;
+    const move = (a, b) => onReorder(moveTo(subs, a, b));
+    const drag = useRowDrag(move);
+    const nextIdx = subs.findIndex(canAct);
+    return html`<div className="ct-seq-steps" role="list" aria-label=${'Passos de ' + parent.name}>
+      ${subs.map((s, i) => { const d = drag(i); const done = s.status === 'finalizada'; return html`<div key=${s.id} role="listitem" className=${'ct-seq-sub' + d.cls} ...${d.props}>
+        <span className="ct-seq-grip" aria-hidden="true"><${Lu} n="GripVertical" /></span>
+        <span className="ct-mono ct-seq-n">${i + 1}</span>
+        <a className=${'ct-ellipsis ct-taskname' + (done ? ' done' : '')} title=${s.name} style=${{ flex: 1, minWidth: 0, color: 'var(--ct-text)', fontWeight: i === nextIdx ? 600 : 400 }} onClick=${() => go('tarefa')}>${s.name}</a>
+        <${Chip} def=${STATUS[s.status]} mode=${mode} />
+        <${MoveButtons} name=${s.name} i=${i} last=${subs.length - 1} onMove=${move} />
+      </div>`; })}
+    </div>`;
+  }
+
+  function SequenceView({ mode, go, tasks, seq, setSeq, nextId, onSteps }) {
+    const { message } = AntApp.useApp();
+    const [open, setOpen] = useState(() => new Set(nextId ? [nextId] : []));
+    const toggle = id => { const n = new Set(open); n.has(id) ? n.delete(id) : n.add(id); setOpen(n); };
+    const isOpen = t => t.status !== 'finalizada';
+    const list = seq.map(id => tasks.find(t => t.id === id)).filter(t => t && isOpen(t));
+    const out = tasks.filter(t => isOpen(t) && !seq.includes(t.id));
+    const ids = list.map(t => t.id);
+    const move = (a, b) => setSeq(moveTo(ids, a, b));
+    const drag = useRowDrag(move);
+    const meta = t => { const done = t.subtasks.filter(s => s.status === 'finalizada').length; return html`<div className="ct-seq-meta">
+      <${Chip} def=${STATUS[t.status]} mode=${mode} />
+      ${t.blocked ? html`<${Chip} def=${{ ...CATEGORY.prioridade, icon: 'LockOutlined' }} mode=${mode}>Bloqueada<//>` : null}
+      ${t.subtasks.length ? html`<${Space} size=${6}><${Progress} percent=${Math.round(done / t.subtasks.length * 100)} size=${[72, 4]} showInfo=${false} /><${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>${done}/${t.subtasks.length}<//><//>` : null}
+    </div>`; };
+    const name = t => html`<${Flex} gap=${8} align="center" style=${{ minWidth: 0 }}>
+      <${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12, flex: 'none' }}>#${t.id}<//>
+      <a className="ct-ellipsis" title=${t.name} style=${{ minWidth: 0, color: 'var(--ct-text)', fontWeight: 500 }} onClick=${() => go('tarefa')}>${t.name}</a>
+    <//>`;
+    return html`<${Flex} vertical gap=${20}>
+      ${list.length
+        ? html`<div className="ct-seq" role="list" aria-label="Sequência do projeto">${list.map((t, i) => { const d = drag(i); const isNext = t.id === nextId; return html`<div key=${t.id} role="listitem">
+            <div className=${'ct-seq-row' + (isNext ? ' next' : '') + d.cls} ...${d.props}>
+              <span className="ct-seq-grip" aria-hidden="true"><${Lu} n="GripVertical" /></span>
+              <span className="ct-mono ct-seq-n">${i + 1}</span>
+              ${t.subtasks.length
+                ? html`<${Button} size="small" type="text" aria-expanded=${open.has(t.id)} aria-label=${(open.has(t.id) ? 'Fechar' : 'Abrir') + ' os passos de ' + t.name} icon=${lu(open.has(t.id) ? 'ChevronDown' : 'ChevronRight')} onClick=${() => toggle(t.id)} />`
+                : html`<span style=${{ width: 24, flex: 'none' }}></span>`}
+              <div className="ct-seq-main">
+                ${isNext ? html`<${Flex} gap=${4} align="center" style=${{ color: 'var(--ct-primary)', fontSize: 12, fontWeight: 600, marginBottom: 2 }}><${I.ForwardOutlined} />Próxima ação<//>` : null}
+                ${name(t)}
+                ${meta(t)}
+              </div>
+              <${MoveButtons} name=${t.name} i=${i} last=${list.length - 1} onMove=${move} />
+              <${Tooltip} title="Tirar da sequência"><${Button} size="small" type="text" aria-label=${'Tirar ' + t.name + ' da sequência'} icon=${lu('X')} onClick=${() => setSeq(ids.filter(x => x !== t.id))} /><//>
+            </div>
+            ${t.subtasks.length && open.has(t.id) ? html`<${SequenceSteps} mode=${mode} go=${go} parent=${t} onReorder=${subs => onSteps(t.id, subs)} />` : null}
+          </div>`; })}</div>`
+        : html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhuma tarefa na sequência. Adicione as tarefas abaixo na ordem em que devem ser feitas." />`}
+      ${out.length ? html`<${Section} icon="UnorderedListOutlined" title="Fora da sequência" extra=${out.length}>
+        <div className="ct-seq">${out.map(t => html`<div key=${t.id} className="ct-seq-row">
+          <div className="ct-seq-main">${name(t)}${meta(t)}</div>
+          <${Button} size="small" icon=${lu('Plus')} aria-label=${'Adicionar ' + t.name + ' ao fim da sequência'} onClick=${() => { setSeq(ids.concat(t.id)); message.success('Passo ' + (ids.length + 1) + ' da sequência'); }}>Adicionar<//>
+        </div>`)}</div>
+        ${out.length > 1 ? html`<${Button} size="small" type="dashed" style=${{ alignSelf: 'start' }} icon=${lu('Plus')} onClick=${() => setSeq(ids.concat(out.map(t => t.id)))}>Adicionar todas no fim<//>` : null}
+      <//>` : null}
+    <//>`;
+  }
+
+  function TasksPage({ mode, go, isMobile, screens, projectId, embedded, seq, setSeq, nextId, onSteps, initialView }) {
     const { message, modal } = AntApp.useApp();
     const [intent] = useState(() => projectId ? null : takeIntent('tarefas'));
     const [fSort, setFSort] = useState(intent && intent.sort || 'updated');
@@ -1288,7 +1421,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [status, setStatus] = useState(projectId ? 'all' : intent && intent.status || 'inbox');
     const [newName, setNewName] = useState('');
     const addToProject = () => { if (!newName.trim()) return; setTasks(ts => [{ id: 900 + ts.length, name: newName.trim(), status: 'proximas', category: 'normal', project: projectId, contexts: [], due: null, secs: 0, energy: null, subtasks: [] }].concat(ts)); setNewName(''); message.success('Tarefa criada em ' + P[projectId].name); };
-    const [view, setView] = useState('tabela');
+    const [view, setView] = useState(initialView || 'tabela');
     const [groupBy, setGroupBy] = useState('none');
     const [q, setQ] = useState('');
     const [sel, setSel] = useState([]);
@@ -1559,7 +1692,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       rowSelection=${{ selectedRowKeys: sel, onChange: setSel, columnWidth: 40, checkStrictly: true, renderCell: (checked, r, i, node) => r.isGroup ? null : node }}
       scroll=${{ x: 'max-content' }} />`;
 
-    const body = rows.length === 0
+    const inSequence = effectiveView === 'sequencia';
+    const body = inSequence
+      ? html`<${SequenceView} mode=${mode} go=${go} tasks=${tasks} seq=${seq} setSeq=${setSeq} nextId=${nextId}
+          onSteps=${(id, subs) => { setTasks(ts => ts.map(t => t.id === id ? { ...t, subtasks: subs } : t)); onSteps(id, subs); }} />`
+      : rows.length === 0
       ? html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description=${status === 'inbox' ? 'Inbox zerado. Tudo processado.' : 'Nenhuma tarefa aqui.'} />`
       : effectiveView === 'kanban'
         ? projectId
@@ -1591,11 +1728,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
     const bulk = selIds.length ? menuFor(findTask(selIds[0])) : null;
     return html`<div className=${embedded ? '' : isMobile ? 'ct-page-narrow' : 'ct-page'}>
-      ${isMobile
+      ${inSequence ? null : isMobile
         ? html`<${Select} value=${status} onChange=${setStatus} options=${tabItems.map(t => ({ value: t.key, label: t.label }))} style=${{ width: '100%', marginBottom: 12 }} aria-label="Status" />`
         : html`<${Tabs} activeKey=${status} onChange=${setStatus} items=${tabItems} style=${{ marginBottom: 4 }} />`}
       <${Flex} gap=${8} wrap="wrap" align="center" style=${{ marginBottom: 12 }}>
-        <${Input} allowClear placeholder="Buscar em nome e descrição" prefix=${html`<${I.SearchOutlined} />`} value=${q} onChange=${e => setQ(e.target.value)} style=${{ flex: '1 1 220px', maxWidth: 360 }} />
+        ${inSequence ? null : html`<${Input} allowClear placeholder="Buscar em nome e descrição" prefix=${html`<${I.SearchOutlined} />`} value=${q} onChange=${e => setQ(e.target.value)} style=${{ flex: '1 1 220px', maxWidth: 360 }} />
         <${Popover} trigger="click" placement="bottomLeft" title="Filtros" content=${html`<${Flex} vertical gap=${10} style=${{ width: 260 }}>
             <${Select} placeholder="Categoria" allowClear options=${Object.entries(CATEGORY).map(([k, v]) => ({ value: k, label: v.label }))} />
             <${Select} placeholder="Contexto" allowClear options=${CONTEXTS.map(c => ({ value: c.name, label: c.emoji + ' ' + c.name }))} />
@@ -1610,14 +1747,15 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             <${Button} type="link" style=${{ padding: 0, alignSelf: 'start' }} onClick=${() => { setFSort('updated'); setFStale(null); setFOverdue(false); setFTeam(null); }}>Limpar filtros<//>
           <//>`}>
           <${Button} icon=${html`<${I.FilterOutlined} />`}>Filtros${fCount ? html` <${Badge} count=${fCount} size="small" />` : null}<//>
-        <//>
+        <//>`}
         <div style=${{ flex: 1 }}></div>
         <${Segmented} value=${effectiveView} onChange=${setView} options=${[
           ...(isMobile ? [] : [{ value: 'tabela', icon: html`<${I.TableOutlined} />`, label: screens.lg ? 'Tabela' : null, title: 'Tabela' }]),
           { value: 'cards', icon: html`<${I.AppstoreOutlined} />`, label: screens.lg ? 'Cards' : null, title: 'Cards' },
-          ...(status === 'executando' || projectId ? [{ value: 'kanban', icon: html`<${I.ProjectOutlined} />`, label: screens.lg ? 'Kanban' : null, title: 'Kanban' }] : [])
+          ...(status === 'executando' || projectId ? [{ value: 'kanban', icon: html`<${I.ProjectOutlined} />`, label: screens.lg ? 'Kanban' : null, title: 'Kanban' }] : []),
+          ...(projectId ? [{ value: 'sequencia', icon: lu('ListOrdered'), label: screens.lg ? 'Sequência' : null, title: 'Sequência' }] : [])
         ]} />
-        ${effectiveView !== 'kanban' ? html`<${Select} value=${groupBy} onChange=${setGroupBy} style=${{ width: 180 }} aria-label="Agrupar" options=${[{ value: 'none', label: 'Sem agrupamento' }].concat(projectId ? [{ value: 'milestone', label: 'Agrupar por marco' }] : [{ value: 'project', label: 'Agrupar por projeto' }], [{ value: 'context', label: 'Agrupar por contexto' }])} />` : null}
+        ${effectiveView !== 'kanban' && !inSequence ? html`<${Select} value=${groupBy} onChange=${setGroupBy} style=${{ width: 180 }} aria-label="Agrupar" options=${[{ value: 'none', label: 'Sem agrupamento' }].concat(projectId ? [{ value: 'milestone', label: 'Agrupar por marco' }] : [{ value: 'project', label: 'Agrupar por projeto' }], [{ value: 'context', label: 'Agrupar por contexto' }])} />` : null}
       <//>
       ${projectId ? html`<${Input} value=${newName} onChange=${e => setNewName(e.target.value)} onPressEnter=${addToProject} placeholder=${'Adicionar tarefa a ' + P[projectId].name + '…'} aria-label="Adicionar tarefa ao projeto" className="ct-project-add"
           prefix=${html`<${I.PlusOutlined} style=${{ color: 'var(--ct-text-3)' }} />`} suffix=${html`<${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>Enter<//>`} style=${{ marginBottom: 12 }} />` : null}
@@ -1909,9 +2047,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     };
     const [jiraStatus, setJiraStatus] = useState(t.jira ? t.jira.status : null);
     const [subs, setSubs] = useState(t.subtasks);
+    const moveSub = (a, b) => setSubs(moveTo(subs, a, b));
+    const subDrag = useRowDrag(moveSub);
     const [addingSub, setAddingSub] = useState(false);
     const [subName, setSubName] = useState('');
     const [deps, setDeps] = useState(t.deps);
+    const [parent, setParent] = useState(t.parent);
     const [teamId, setTeamId] = useState(t.jira ? 1 : null);
     const [teamSt, setTeamSt] = useState(t.jira ? 'andando' : 'sem');
     const [wfId, setWfId] = useState(t.jira ? null : 5);
@@ -2108,7 +2249,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <${Flex} align="center" gap=${6} wrap="wrap">
         <${Button} size="small" type="text" icon=${html`<${I.ArrowLeftOutlined} />`} onClick=${() => go('tarefas')}>Tarefas<//>
         ${project ? html`<${Text} type="secondary">/<//><a onClick=${() => openProject(project)} style=${{ color: 'var(--ct-text-2)' }}>${P[project].name}</a>` : null}
-        ${t.parent ? html`<${Text} type="secondary">/<//><${Tooltip} title=${'Abrir a tarefa pai: ' + t.parent.name}><a onClick=${() => setSample('local')} className="ct-ellipsis" style=${{ color: 'var(--ct-text-2)', maxWidth: 320 }}><span className="ct-mono">#${t.parent.id}</span> ${t.parent.name}</a><//>` : null}
+        ${parent ? html`<${Text} type="secondary">/<//><${Tooltip} title=${'Abrir a tarefa pai: ' + parent.name}><a onClick=${() => setSample('local')} className="ct-ellipsis" style=${{ color: 'var(--ct-text-2)', maxWidth: 320 }}><span className="ct-mono">#${parent.id}</span> ${parent.name}</a><//>` : null}
         <span style=${{ flex: 1 }}></span>
         <${Text} type="secondary" style=${{ fontSize: 12 }}>Exemplo:<//>
         <div className="ct-hscroll"><${Segmented} size="small" value=${sample} onChange=${setSample} options=${[{ value: 'local', label: 'Task local' }, { value: 'jira', label: 'Task do Jira' }, { value: 'arquivada', label: 'Task arquivada' }, { value: 'subtarefa', label: 'Subtarefa' }]} /></div>
@@ -2233,19 +2374,25 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     <//>`;
 
     const relacoesTab = html`<${Flex} vertical gap=${20}>
-      ${t.parent ? html`<${Section} icon="RollbackOutlined" title="Tarefa pai">
+      ${parent ? html`<${Section} icon="RollbackOutlined" title="Tarefa pai">
         <${Flex} gap=${8} align="center" style=${{ minWidth: 0 }}>
-          <${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>#${t.parent.id}<//>
-          <${Tooltip} title=${'Abrir a tarefa pai: ' + t.parent.name}><a className="ct-ellipsis" style=${{ flex: 1, minWidth: 0, color: 'var(--ct-text)' }} onClick=${() => setSample('local')}>${t.parent.name}</a><//>
-          <${Chip} def=${STATUS[t.parent.status]} mode=${mode} />
+          <${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>#${parent.id}<//>
+          <${Tooltip} title=${'Abrir a tarefa pai: ' + parent.name}><a className="ct-ellipsis" style=${{ flex: 1, minWidth: 0, color: 'var(--ct-text)' }} onClick=${() => setSample('local')}>${parent.name}</a><//>
+          <${Chip} def=${STATUS[parent.status]} mode=${mode} />
         <//>
+        <${Select} showSearch placeholder="Trocar a tarefa pai…" value=${null} optionFilterProp="title" aria-label="Trocar a tarefa pai" notFoundContent="Nenhuma tarefa"
+          onChange=${id => { const x = TASKS.find(z => z.id === id); if (x) { setParent({ id: x.id, name: x.name, status: x.status }); message.success('Tarefa pai trocada'); } }}
+          options=${TASKS.filter(x => x.id !== t.id && x.id !== parent.id && x.status !== 'finalizada').slice(0, 10).map(x => ({ value: x.id, title: x.name, label: html`<${Flex} justify="space-between" gap=${8}><span style=${{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>${x.name}</span><${Chip} def=${STATUS[x.status]} mode=${mode} /><//>` }))} />
       <//>` : html`<${Section} icon="CheckSquareOutlined" title="Subtarefas" extra=${subs.length ? doneSubs + '/' + subs.length : null}>
         ${blocked && subs.length ? html`<${Alert} type="warning" showIcon message="Subtarefas bloqueadas: conclua as dependências da tarefa pai primeiro." />` : null}
         ${subs.length ? html`<${Progress} percent=${Math.round(doneSubs / subs.length * 100)} size="small" />` : null}
-        ${subs.map(s => html`<${Flex} key=${s.id} gap=${8} align="center">
+        ${subs.map((s, i) => html`<div key=${s.id} className=${'ct-seq-sub' + subDrag(i).cls} style=${{ paddingInline: 0 }} ...${subDrag(i).props}>
+          <span className="ct-seq-grip" aria-hidden="true"><${Lu} n="GripVertical" /></span>
+          <span className="ct-mono ct-seq-n">${i + 1}</span>
           <${Checkbox} checked=${s.done} disabled=${blocked} onChange=${e => setSubs(subs.map(x => x.id === s.id ? { ...x, done: e.target.checked } : x))} aria-label=${'Concluir ' + s.name} />
-          <a className=${'ct-taskname' + (s.done ? ' done' : '')} style=${{ color: 'var(--ct-text)' }} onClick=${() => s.id === 803 ? setSample('subtarefa') : go('tarefa')}>${s.name}</a>
-        <//>`)}
+          <a className=${'ct-ellipsis ct-taskname' + (s.done ? ' done' : '')} title=${s.name} style=${{ flex: 1, minWidth: 0, color: 'var(--ct-text)' }} onClick=${() => s.id === 803 ? setSample('subtarefa') : go('tarefa')}>${s.name}</a>
+          <${MoveButtons} name=${s.name} i=${i} last=${subs.length - 1} onMove=${moveSub} />
+        </div>`)}
         ${addingSub
           ? html`<${Space.Compact} style=${{ width: '100%' }}>
               <${Input} autoFocus placeholder="Nome da subtarefa" value=${subName} onChange=${e => setSubName(e.target.value)} onPressEnter=${addSub} onKeyDown=${e => { if (e.key === 'Escape') setAddingSub(false); }} aria-label="Nome da subtarefa" />
@@ -2386,6 +2533,31 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       return () => obs.disconnect();
     }, []);
     return [ref, width];
+  }
+
+  const FILES_TREE_WIDTH = 280;
+  const readTreeWidth = () => { try { return Number(localStorage.getItem('ct:filesTreeWidth')) || FILES_TREE_WIDTH; } catch (e) { return FILES_TREE_WIDTH; } };
+  function FilesSplit({ paneWidth, tree, viewer }) {
+    const [chosen, setChosenRaw] = useState(readTreeWidth);
+    const [dragged, setDragged] = useState(null);
+    const grab = React.useRef(null);
+    const setChosen = w => { setChosenRaw(w); try { localStorage.setItem('ct:filesTreeWidth', w); } catch (e) {} };
+    const max = Math.max(200, Math.min(600, Math.floor(paneWidth - 360 - 4)));
+    const clamp = w => Math.min(max, Math.max(200, Math.round(w)));
+    const width = clamp(dragged === null ? chosen : dragged);
+    const widthAt = x => grab.current ? clamp(grab.current.width + x - grab.current.x) : width;
+    return html`<div className="ct-gitpane" style=${{ '--ct-files-tree-width': width + 'px' }}>
+      ${tree}
+      <div className="ct-files-divider" role="separator" tabIndex=${0} aria-orientation="vertical" aria-label="Largura da lista de arquivos"
+        aria-valuenow=${width} aria-valuemin=${200} aria-valuemax=${max} title="Arraste para mudar a largura. Clique duas vezes para voltar ao padrão."
+        onPointerDown=${e => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); grab.current = { x: e.clientX, width }; }}
+        onPointerMove=${e => { if (grab.current) setDragged(widthAt(e.clientX)); }}
+        onPointerUp=${e => { const next = widthAt(e.clientX); if (grab.current && next !== grab.current.width) setChosen(next); }}
+        onLostPointerCapture=${() => { grab.current = null; setDragged(null); }}
+        onDoubleClick=${() => setChosen(FILES_TREE_WIDTH)}
+        onKeyDown=${e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); const next = clamp(width + (e.key === 'ArrowLeft' ? -16 : 16)); if (next !== width) setChosen(next); }}></div>
+      <div className="ct-gitpane-main">${viewer}</div>
+    </div>`;
   }
 
   const GIT_LETTER = { M: 'Modified', A: 'Added', D: 'Deleted', U: 'Untracked', R: 'Renamed' };
@@ -3119,7 +3291,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ? html`<div className="ct-pane-empty"><${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description="Não deu para ler a pasta de trabalho.">
             <${Button} icon=${lu('RotateCcw')} onClick=${() => setSample('explorador')}>Tentar de novo<//>
           <//></div>`
-        : stack ? (sel ? viewer : tree) : html`${tree}<div className="ct-gitpane-main">${viewer}</div>`;
+        : stack ? (sel ? viewer : tree) : html`<${FilesSplit} paneWidth=${width} tree=${tree} viewer=${viewer} />`;
     const samples = hasMmd ? FILE_SAMPLES : FILE_SAMPLES.map(g => ({ ...g, options: g.options.filter(o => !FILE_DRAFT[o.value]) }));
     return html`<div ref=${ref} className="ct-pane">
       ${dir ? html`<${PaneSample} select value=${sample} onChange=${setSample} options=${samples} />` : null}
@@ -3380,9 +3552,10 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const isStalled = p => p.status === 'active' && dayjs(TODAY).diff(dayjs(p.updated), 'day') > 7;
     const stalledCount = projects.filter(isStalled).length;
     const needle = q.trim().toLowerCase();
+    const searchedId = Number((/^#?(\d+)$/.exec(needle) || [])[1]);
     const rows = projects
       .filter(p => status === 'all' || p.status === status)
-      .filter(p => !needle || [p.name, p.outcome, p.description, p.area].join(' ').toLowerCase().includes(needle))
+      .filter(p => !needle || p.id === searchedId || [p.name, p.outcome, p.description, p.area].join(' ').toLowerCase().includes(needle))
       .filter(p => !onlyNoNext || noNext(p))
       .filter(p => !onlyStalled || isStalled(p))
       .filter(p => !goalFilter || p.goal === goalFilter)
@@ -3400,12 +3573,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         { key: 'area', icon: createElement(I.RiseOutlined), label: 'Área de foco', children: AREAS.map(a => ({ key: 'area:' + a, label: (p.area === a ? '✓ ' : '') + a })).concat([{ key: 'area:', label: (!p.area ? '✓ ' : '') + 'Sem área' }]) },
         { key: 'goal', icon: createElement(I.TrophyOutlined), label: 'Meta', children: goalMenuGroups(p.goal, 'goal:').concat([{ key: 'goal:', label: (!p.goal ? '✓ ' : '') + 'Sem meta' }]) },
         { type: 'divider' },
+        { key: 'copy', icon: createElement(I.CopyOutlined), label: 'Copiar #' + p.id },
         { key: 'delete', icon: createElement(I.DeleteOutlined), label: 'Excluir…', danger: true }
       ],
       onClick: ({ key, domEvent }) => {
         if (domEvent) domEvent.stopPropagation();
         const [kind, val] = key.split(':');
         if (kind === 'open') openProject(p.id);
+        if (kind === 'copy') { try { navigator.clipboard.writeText(String(p.id)).catch(() => {}); } catch (e) {} message.success('#' + p.id + ' copiado'); }
         if (kind === 'status') { update(p.id, { status: val }); message.success(p.name + ': ' + PROJECT_STATUS[val].label); }
         if (kind === 'area') { update(p.id, { area: val || null }); message.success(val ? 'Área: ' + val : 'Sem área'); }
         if (kind === 'goal') { update(p.id, { goal: val ? Number(val) : null }); message.success(val ? 'Meta: ' + goalById(Number(val)).name : 'Sem meta'); }
@@ -3430,11 +3605,15 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const card = p => html`<${Dropdown} key=${p.id} menu=${menuFor(p)} trigger=${['contextMenu']}>
       <div><${Card} hoverable size="small" onClick=${() => openProject(p.id)} style=${{ height: '100%' }}>
         <${Flex} vertical gap=${10}>
-          <${Flex} align="center" gap=${8}>
-            <span className="ct-dot" style=${{ background: p.color, width: 10, height: 10 }}></span>
-            <${Text} strong style=${{ flex: 1, minWidth: 0 }} ellipsis>${p.name}<//>
-            ${status === 'all' ? html`<${ProjectStatusChip} status=${p.status} mode=${mode} />` : null}
-            <${Dropdown} menu=${menuFor(p)} trigger=${['click']}><${Button} size="small" type="text" aria-label="Mais ações" icon=${html`<${I.EllipsisOutlined} />`} onClick=${e => e.stopPropagation()} /><//>
+          <${Flex} vertical gap=${2}>
+            <${Flex} align="center" gap=${8}>
+              <span className="ct-dot" style=${{ background: p.color, width: 10, height: 10 }}></span>
+              <${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>#${p.id}<//>
+              <span style=${{ flex: 1 }}></span>
+              ${status === 'all' ? html`<${ProjectStatusChip} status=${p.status} mode=${mode} />` : null}
+              <${Dropdown} menu=${menuFor(p)} trigger=${['click']}><${Button} size="small" type="text" aria-label="Mais ações" icon=${html`<${I.EllipsisOutlined} />`} onClick=${e => e.stopPropagation()} /><//>
+            <//>
+            <${Text} strong ellipsis title=${p.name}>${p.name}<//>
           <//>
           <${Flex} gap=${6} align="start"><${I.AimOutlined} style=${{ color: 'var(--ct-text-3)', marginTop: 4 }} /><${Text} type="secondary" style=${{ fontSize: 13 }}>${p.outcome}<//><//>
           ${progress(p, 120)}
@@ -3449,6 +3628,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     <//>`;
 
     const cols = [
+      { title: 'ID', key: 'id', width: 72, render: (_, p) => html`<${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>#${p.id}<//>` },
       { title: 'Projeto', key: 'name', render: (_, p) => html`<${Flex} align="center" gap=${8} style=${{ minWidth: 0 }}>
           <span className="ct-dot" style=${{ background: p.color }}></span>
           <a onClick=${() => openProject(p.id)} style=${{ color: 'var(--ct-text)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>${p.name}</a>
@@ -3630,23 +3810,33 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const { message, modal } = AntApp.useApp();
     const [p, setP] = useState(base);
     const st = projectStats(p, TASKS);
-    const [nextId, setNextId] = useState(st.next ? st.next.id : null);
+    const [intent] = useState(() => takeIntent('projeto'));
+    const [seq, setSeqState] = useState(SEQUENCE[p.id] || []);
+    const setSeq = ids => { SEQUENCE[p.id] = ids; setSeqState(ids); };
+    const [pinned, setPinned] = useState(null);
+    const [, bumpSteps] = useState(0);
+    const upcoming = seq.map(id => st.tasks.find(t => t.id === id)).filter(t => t && canAct(t));
+    const nextId = pinned || (upcoming[0] || st.next || {}).id || null;
+    const after = upcoming.filter(t => t.id !== nextId).slice(0, 2);
     const [narrowTab, setNarrowTab] = useState('tarefas');
     const set = patch => setP(x => ({ ...x, ...patch }));
     const pct = st.total ? Math.round(st.done / st.total * 100) : 0;
     const next = st.tasks.find(t => t.id === nextId) || null;
+    const step = next ? firstStep(next) : null;
     const noNextAction = p.status === 'active' && st.open > 0 && !next;
     const daysLeft = p.due ? daysBetween(TODAY, p.due) : null;
     const PALETTE_COLORS = ['#E5484D', '#A84803', '#A15C00', '#0B7A50', '#0F6E7A', '#2A62D6', '#5B47EB', '#7647B0', '#B8327A', '#5D6B82'];
 
     const moreMenu = {
       items: [
+        { key: 'copy-id', icon: createElement(I.CopyOutlined), label: 'Copiar #' + p.id },
         { key: 'copy', icon: createElement(I.CopyOutlined), label: 'Copiar nome' },
         { key: 'archive', icon: createElement(I.ContainerOutlined), label: p.status === 'archived' ? 'Reativar' : 'Arquivar' },
         { type: 'divider' },
         { key: 'delete', icon: createElement(I.DeleteOutlined), label: 'Excluir projeto…', danger: true }
       ],
       onClick: ({ key }) => {
+        if (key === 'copy-id') { try { navigator.clipboard.writeText(String(p.id)).catch(() => {}); } catch (e) {} message.success('#' + p.id + ' copiado'); }
         if (key === 'copy') { try { navigator.clipboard.writeText(p.name).catch(() => {}); } catch (e) {} message.success('Nome copiado'); }
         if (key === 'archive') { set({ status: p.status === 'archived' ? 'active' : 'archived' }); message.success(p.status === 'archived' ? 'Projeto reativado' : 'Projeto arquivado'); }
         if (key === 'delete') modal.confirm({ title: 'Excluir o projeto ' + p.name + '?', content: `As ${st.total} tarefas dele não são apagadas: ficam sem projeto.`, okText: 'Excluir', okButtonProps: { danger: true }, cancelText: 'Cancelar', onOk: () => go('projetos') });
@@ -3696,6 +3886,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${Flex} align="center" gap=${8} wrap="wrap">
             <${Select} size="small" variant="filled" value=${p.status} onChange=${v => { set({ status: v }); message.success('Status do projeto alterado'); }} style=${{ width: 150 }} aria-label="Status do projeto" popupMatchSelectWidth=${false}
               options=${Object.entries(PROJECT_STATUS).map(([k, v]) => ({ value: k, label: html`<${Space} size=${6}>${createElement(I[v.icon], { style: { color: v[mode][0] } })}${v.label}<//>` }))} />
+            <${Tooltip} title="Copiar número"><${Tag} bordered=${false} className="ct-mono" style=${{ cursor: 'pointer', margin: 0 }} onClick=${() => moreMenu.onClick({ key: 'copy-id' })}>#${p.id}<//><//>
           <//>
           <${Flex} align="center" gap=${10} style=${{ marginTop: 4 }}>
             <span className="ct-dot" style=${{ background: p.color, width: 14, height: 14 }}></span>
@@ -3721,17 +3912,29 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${next
         ? html`<${Flex} vertical gap=${8}>
             <a onClick=${() => go('tarefa')} style=${{ color: 'var(--ct-text)', fontWeight: 500 }}>${next.name}</a>
+            ${step ? html`<${Flex} gap=${8} align="baseline" style=${{ minWidth: 0 }}>
+              <${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12, flex: 'none' }}>Passo ${step.n}/${step.of}<//>
+              <a className="ct-ellipsis" title=${step.task.name} style=${{ minWidth: 0, color: 'var(--ct-text)' }} onClick=${() => go('tarefa')}>${step.task.name}</a>
+            <//>` : null}
             <${Flex} gap=${6} align="center" wrap="wrap">
               <${Chip} def=${STATUS[next.status]} mode=${mode} />
               ${next.contexts.map(c => html`<${Tag} key=${c} bordered=${false} style=${{ margin: 0 }}>${c}<//>`)}
               <span style=${{ flex: 1 }}></span>
-              <${Button} size="small" type="primary" disabled=${next.blocked} icon=${html`<${I.CaretRightOutlined} />`} onClick=${() => message.success('Timer iniciado: ' + next.name)}>Iniciar<//>
+              <${Button} size="small" type="primary" disabled=${next.blocked} icon=${html`<${I.CaretRightOutlined} />`} onClick=${() => message.success('Timer iniciado: ' + (step ? step.task.name : next.name))}>Iniciar<//>
             <//>
+            ${pinned && upcoming.length ? html`<${Flex} gap=${6} align="center" wrap="wrap"><${Text} type="secondary" style=${{ fontSize: 12 }}>Escolhida fora da sequência.<//><${Button} size="small" type="link" style=${{ padding: 0 }} onClick=${() => setPinned(null)}>Seguir a sequência<//><//>` : null}
+            ${after.length ? html`<div>
+              <${Text} type="secondary" style=${{ fontSize: 12 }}>Depois<//>
+              ${after.map(t => html`<${Flex} key=${t.id} gap=${8} align="baseline" style=${{ minWidth: 0 }}>
+                <span className="ct-mono ct-seq-n" style=${{ fontSize: 12 }}>${seq.indexOf(t.id) + 1}</span>
+                <a className="ct-ellipsis" title=${t.name} style=${{ minWidth: 0, color: 'var(--ct-text-2)' }} onClick=${() => go('tarefa')}>${t.name}</a>
+              <//>`)}
+            </div>` : null}
           <//>`
         : html`<${Text} type="secondary">Nenhuma tarefa marcada como próxima ação.<//>`}
       <${Select} className="ct-next-select" placeholder="Escolher outra tarefa como próxima…" value=${null} style=${{ width: '100%', marginTop: 10 }} aria-label="Definir próxima ação"
         options=${st.tasks.filter(t => t.status !== 'finalizada' && t.id !== nextId).map(t => ({ value: t.id, label: t.name }))}
-        onChange=${id => { setNextId(id); message.success('Marcada como próxima ação'); }} />
+        onChange=${id => { setPinned(id); message.success('Marcada como próxima ação'); }} />
     <//>`;
     const progressCard = html`<${Card} size="small" title=${html`<${Space} size=${6}><${I.BarChartOutlined} />Progresso<//>`}>
       <${Flex} vertical gap=${12}>
@@ -3748,7 +3951,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <//>
     <//>`;
 
-    const tasksArea = html`<${TasksPage} key=${'p' + p.id} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} projectId=${p.id} embedded=${true} />`;
+    const tasksArea = html`<${TasksPage} key=${'p' + p.id} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} projectId=${p.id} embedded=${true}
+      initialView=${intent && intent.view} seq=${seq} setSeq=${setSeq} nextId=${nextId} onSteps=${(id, subs) => { SUBTASKS[id] = subs; bumpSteps(x => x + 1); }} />`;
 
     if (isMobile) return html`<div className="ct-page-narrow">${head}
       <${Tabs} activeKey=${narrowTab} onChange=${setNarrowTab} items=${[
@@ -3837,7 +4041,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [capture, setCapture] = useState('vazio');
     const [text, setText] = useState('');
     const [floatSample, setFloatSample] = useState('tres');
-    const shownText = capture === 'vazio' ? text : text || 'Ligar para o contador sobre o IR';
+    const DRAFT = 'Revisar o contrato do aluguel antes de sexta e mandar as dúvidas para a imobiliária';
+    const shownText = capture === 'vazio' || capture === 'rascunho' ? text : text || 'Ligar para o contador sobre o IR';
+    const pickCapture = v => { setCapture(v); if (v === 'rascunho') setText(DRAFT); };
     const ALL = [
       { id: 711, name: 'Criação de projeto para refatoração visual', secs: 9130 },
       { id: 705, name: 'Reunião diária', secs: 4380, leak: 2 },
@@ -3869,7 +4075,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <div key="rodape" style=${{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px 12px' }}>
           ${capture === 'erro'
             ? html`<${Text} type="danger" role="alert" style=${{ fontSize: 12, flex: 1 }}>Não foi possível capturar. Tente de novo.<//>`
-            : html`<${Text} type="secondary" style=${{ fontSize: 12, flex: 1, display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>${kbd('Enter')} captura · ${kbd('Esc')} fecha<//>`}
+            : capture === 'rascunho' && shownText.trim()
+              ? html`<${Text} type="secondary" style=${{ fontSize: 12, flex: 1, display: 'inline-flex', gap: 6, alignItems: 'center', minWidth: 0 }}><${Lu} n="PencilLine" style=${{ color: 'var(--ct-text-3)', flexShrink: 0 }} /><span role="status" className="ct-ellipsis">Rascunho guardado</span><${Button} type="link" size="small" style=${{ padding: '0 4px', minHeight: 24, fontSize: 12 }} onClick=${() => { setText(''); setCapture('vazio'); }}>Descartar<//><//>`
+              : html`<${Text} type="secondary" style=${{ fontSize: 12, flex: 1, display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>${kbd('Enter')} captura · ${kbd('Esc')} fecha<//>`}
           <${Button} type="primary" size="small" disabled=${!shownText.trim()} onClick=${() => setCapture('capturado')}>Capturar<//>
         </div>`}
     </div>`;
@@ -3900,9 +4108,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         </div>
         <${Row} gutter=${[24, 24]}>
           <${Col} xs=${24} xl=${13}>
-            <${Card} size="small" title="Captura rápida" extra=${html`<${Flex} align="center" gap=${6} wrap="wrap"><${Text} type="secondary" style=${{ fontSize: 12 }}>Exemplo:<//><${Segmented} size="small" value=${capture} onChange=${setCapture} options=${[{ value: 'vazio', label: 'Vazia' }, { value: 'digitando', label: 'Digitando' }, { value: 'capturado', label: 'Capturado' }, { value: 'erro', label: 'Erro' }]} /><//>`}>
+            <${Card} size="small" title="Captura rápida" extra=${html`<${Flex} align="center" gap=${6} wrap="wrap"><${Text} type="secondary" style=${{ fontSize: 12 }}>Exemplo:<//><${Segmented} size="small" value=${capture} onChange=${pickCapture} options=${[{ value: 'vazio', label: 'Vazia' }, { value: 'digitando', label: 'Digitando' }, { value: 'rascunho', label: 'Rascunho' }, { value: 'capturado', label: 'Capturado' }, { value: 'erro', label: 'Erro' }]} /><//>`}>
               <div className="ct-aux-desk">${captureWin}</div>
-              <${Paragraph} type="secondary" style=${{ fontSize: 13, margin: '12px 0 0' }}>Abre pelo atalho (Configurações → Geral) ou pela bandeja, centrada a 1/3 da altura. Cria a tarefa só com o nome, no Inbox; time, projeto e contexto ficam para o esclarecimento (capturar não é decidir). Capturado mostra a confirmação e fecha sozinha em 1,2 s; o erro aparece no lugar das teclas e o texto fica no campo. Perder o foco ou Esc fecha.<//>
+              <${Paragraph} type="secondary" style=${{ fontSize: 13, margin: '12px 0 0' }}>Abre pelo atalho (Configurações → Geral) ou pela bandeja, centrada a 1/3 da altura. Cria a tarefa só com o nome, no Inbox; time, projeto e contexto ficam para o esclarecimento (capturar não é decidir). Capturado mostra a confirmação e fecha sozinha em 1,2 s; o erro aparece no lugar das teclas e o texto fica no campo. Perder o foco ou Esc fecha e guarda o texto como rascunho (também se o app fechar): ao reabrir, ele volta no campo com o cursor no fim, e "Rascunho guardado · Descartar" ocupa o lugar das teclas, sem mudar a altura. Capturar ou Descartar apaga o rascunho; campo vazio não guarda nada.<//>
             <//>
           <//>
           <${Col} xs=${24} xl=${11}>
@@ -3962,7 +4170,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       { key: 'notion', label: 'Notion', icon: 'BookOutlined', keywords: 'sincronizar banco api key', state: 'ok', stateText: 'Conectado' },
       { key: 'google', label: 'Google', icon: 'CloudOutlined', keywords: 'agenda calendar drive conta login entrar oauth client', state: 'off', stateText: 'Não conectado' },
       { key: 'jira', label: 'Jira', icon: 'ApiOutlined', keywords: 'boards worklog importar token', state: 'ok', stateText: 'Conectado' },
-      { key: 'mcp', label: 'Servidor MCP', icon: 'CloudSyncOutlined', keywords: 'token claude porta pamis nome registro migrar', state: 'ok', stateText: 'Rodando' },
+      { key: 'mcp', label: 'Servidor MCP', icon: 'CloudSyncOutlined', keywords: 'token claude porta pamis nome registro migrar modo código execute scripts permissão aprovação automático', state: 'ok', stateText: 'Rodando' },
       { key: 'ditado', label: 'Ditado (Handy)', icon: 'AudioOutlined', keywords: 'voz fala microfone transcrever handy whisper', state: 'ok', stateText: 'Ligado' }
     ] },
     { group: '', items: [{ key: 'sobre', label: 'Sobre', icon: 'InfoCircleOutlined', keywords: 'versão electron pamis nome marca' }] }
@@ -3994,6 +4202,10 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [worklog, setWorklog] = useState(true);
     const [jiraNotion, setJiraNotion] = useState(false);
     const [mcpOn, setMcpOn] = useState(true);
+    const [mcpCode, setMcpCode] = useState(false);
+    const toggleMcpCode = (on) => { setMcpCode(on); message.success(on ? 'Modo código ligado. Vale na próxima sessão do cliente.' : 'Modo código desligado. Vale na próxima sessão do cliente.'); };
+    const [mcpPerm, setMcpPerm] = useState('perguntar');
+    const pickMcpPerm = (p) => { if (p === mcpPerm) return; setMcpPerm(p); message.success((p === 'automatico' ? 'Automático.' : 'Pedir aprovação para mudanças.') + ' Vale na próxima sessão do cliente.'); };
     const [handySample, setHandySample] = useState('ok');
     const [handyOn, setHandyOn] = useState(true);
     const handyInstalled = handySample === 'ok' || handySample === 'nova';
@@ -4345,6 +4557,19 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${SettingRow} title="Servidor MCP" desc=${mcpOn ? html`<span>Rodando em <span className="ct-mono">127.0.0.1:7432</span></span>` : 'Desligado'}>
             <${Switch} checked=${mcpOn} onChange=${setMcpOn} aria-label="Servidor MCP" />
           <//>
+          <${SettingRow} title="Modo código" desc="O assistente junta várias operações da Pamis num passo só. Vale na próxima sessão do cliente.">
+            <${Switch} checked=${mcpCode} onChange=${toggleMcpCode} aria-label="Modo código" />
+          <//>
+          ${mcpCode ? html`<${SettingRow} title="Mudanças feitas pelo assistente" desc="O que o assistente pode fazer sem perguntar. Vale na próxima sessão do cliente." vertical=${true}>
+            <${Flex} vertical gap=${8} role="radiogroup" aria-label="Mudanças feitas pelo assistente">
+              <${OptCard} on=${mcpPerm === 'perguntar'} icon="ShieldCheck" title="Pedir aprovação (padrão)" desc="O assistente consulta à vontade e pede a sua aprovação antes de criar, mudar ou apagar algo." onClick=${() => pickMcpPerm('perguntar')} />
+              <${OptCard} on=${mcpPerm === 'automatico'} icon="Zap" title="Automático" desc="O assistente consulta e muda o que precisar, sem pedir a cada vez." onClick=${() => pickMcpPerm('automatico')} />
+            <//>
+            <${Flex} gap=${6} align="flex-start" style=${{ marginTop: 8, color: 'var(--ct-text-2)', fontSize: 12 }}>
+              <span style=${{ display: 'inline-flex', marginTop: 2, flex: 'none' }}><${Lu} n="Lock" /></span>
+              <span style=${{ minWidth: 0 }}>Nos dois modos, a Pamis não aceita pasta do sistema como pasta de trabalho, e os workflows pedem a sua permissão antes de apagar pastas ou mexer no histórico do git.</span>
+            <//>
+          <//>` : null}
           <${SettingRow} title="Nome do servidor" desc='É como o assistente chama o app: "salve na Pamis".'>
             <${Tag} bordered=${false} className="ct-mono" style=${{ margin: 0 }}>pamis<//>
           <//>
@@ -7446,6 +7671,15 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const n = graph.nodes.find(x => x.id === selected.id);
     if (!n) return null;
     const t = NODE_TYPES[n.type];
+    const linkTo = (base, to) => {
+      if (to === base.to) return;
+      const why = relinkRefusal(graph, base, to);
+      if (why) { message.warning(why); return; }
+      const path = wfPath(graph.edges.filter(x => x.id !== base.id), to, base.from);
+      checkpoint();
+      setGraph(g => ({ ...g, edges: g.edges.filter(x => !(x.from === base.from && x.out === base.out)).concat([{ id: base.id || 'e' + Date.now(), from: base.from, out: base.out, to, loop: !!path, max: path ? (base.max || 3) : undefined }]) }));
+      if (path) message.info('Laço criado: volta até 3 vezes. Clique na ligação tracejada para mudar o limite.');
+    };
     const probs = problems.filter(p => p.node === n.id);
     const sess = sessions[n.id];
     const set = (patch, noCk) => updateNode(n.id, patch, noCk);
@@ -7593,6 +7827,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ${probs.map((p, i) => html`<${Alert} key=${i} type=${p.level === 'erro' ? 'error' : 'warning'} showIcon style=${{ marginBottom: 8, overflowWrap: 'anywhere' }} message=${p.text} />`)}
         ${probs.length ? html`<div style=${{ height: 6 }}></div>` : null}
         ${body}
+        ${n.type !== 'fim' ? html`<${Form} layout="vertical" component="div">${(n.type === 'condicao' || (n.type === 'pergunta' && n.ask !== 'texto') ? ['sim', 'nao'] : ['main']).map(o => {
+          const cur = graph.edges.find(x => x.from === n.id && x.out === o);
+          const base = cur || { id: null, from: n.id, out: o, to: null };
+          return html`<div key=${o}>${F(o === 'main' ? 'Ligar a' : (o === 'sim' ? 'Sim' : 'Não') + ': ligar a', html`<${Select} value=${cur ? cur.to : undefined} placeholder="Escolha o próximo nó" disabled=${!!locked} style=${{ width: '100%' }} popupMatchSelectWidth=${false}
+              onChange=${v => linkTo(base, v)} options=${graph.nodes.map(m => { const why = relinkRefusal(graph, base, m.id); const name = NODE_TYPES[m.type].label + ' · ' + m.title;
+                return { value: m.id, disabled: !!why, title: why ? name + ': ' + why : name, label: html`<span className="ct-ellipsis" style=${{ display: 'block', maxWidth: 320 }}>${name}${why ? html`<span style=${{ color: 'var(--ct-text-3)' }}> · ${why}</span>` : null}</span>` }; })} />`,
+            locked ? 'Edição travada: destrave o canvas para ligar.' : 'Ou arraste da alça de saída até outro nó.')}</div>`;
+        })}<//>` : null}
         ${n.type !== 'inicio' ? html`<${Divider} style=${{ margin: '8px 0 12px' }} />
           <${Flex} gap=${8} wrap="wrap">
             <${Tooltip} title="Ctrl+D"><${Button} icon=${lu('CopyPlus')} onClick=${() => duplicate(n.id)}>Duplicar<//><//>
@@ -7825,6 +8067,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   }
   function WorkflowEditorPage({ mode, go, screens }) {
     const { message } = AntApp.useApp();
+    const pk = usePackages(go);
     const [intent] = useState(() => takeIntent('workflow'));
     const first = intent && intent.sample ? intent.sample : intent && intent.wf ? (intent.wf === 1 ? 'revisar' : intent.wf === 5 ? 'bug' : intent.wf === 7 ? 'time' : 'wf' + intent.wf) : 'revisar';
     const load = s => {
@@ -8035,8 +8278,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <//>
         <${ProblemsButton} problems=${problems} graph=${graph} onPick=${pick} compact=${!screens.xl} />
         <${Tooltip} title=${screens.xl ? '' : 'Opções do workflow'}><${Button} aria-label="Opções do workflow" icon=${lu('Settings2')} onClick=${() => setOptsOpen(true)}>${screens.xl ? 'Opções' : null}<//><//>
-        <${Tooltip} title="Salvar agora (Ctrl+S)"><${Button} aria-label="Salvar" icon=${lu('Save')} disabled=${save === 'saved'} onClick=${saveNow}>${screens.xl ? 'Salvar' : null}<//><//>
-        <${Tooltip} title=${runTip}><${Button} type="primary" icon=${lu('Play')} disabled=${errs.length > 0} onClick=${tryRun}>Rodar<//><//>
+        <${Tooltip} title="Salvar agora (Ctrl+S)"><${Button} aria-label="Salvar" icon=${lu('Save')} disabled=${save === 'saved'} onClick=${saveNow}>${screens.xxl ? 'Salvar' : null}<//><//>
+        <${Flex} gap=${8} style=${{ flex: 'none', marginInlineStart: 'auto' }}>
+          <${Tooltip} title=${runTip}><${Button} type="primary" icon=${lu('Play')} disabled=${errs.length > 0} onClick=${tryRun}>Rodar<//><//>
+          ${wf.id ? html`<${Dropdown} trigger=${['click']} placement="bottomRight" menu=${{ items: [pk.item(conflict ? 'Resolva antes o aviso de mudança fora desta tela.' : null)], onClick: ({ key }) => { if (key === 'export') pk.exp('workflow', wf.id); } }}><${Button} aria-label="Mais ações" icon=${lu('Ellipsis')} /><//>` : null}
+        <//>
       </div>
     </div>`;
 
@@ -8069,6 +8315,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <${Drawer} open=${propsOpen} onClose=${() => setPropsOpen(false)} width=${Math.min(380, window.innerWidth)} title=${null} closable=${false} styles=${{ body: { padding: 0, display: 'flex', flexDirection: 'column' } }}>${props}<//>` : null}
       <${WfOptions} open=${optsOpen} onClose=${() => setOptsOpen(false)} wf=${wf} setWf=${setWf} go=${go} focus=${intent && intent.opts} />
       <${RunWorkflowModal} open=${runOpen} wf=${wf} onClose=${() => setRunOpen(false)} onRun=${onRun} />
+      ${pk.node}
     </div>`;
   }
   function WorkflowRunPage({ mode, go, screens, openTerminal }) {
@@ -8081,6 +8328,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [tab, setTab] = useState('log');
     const [tick, setTick] = useState(0);
     const [extra, setExtra] = useState(2);
+    const [autoMode, setAutoMode] = useState(false);
     const [open, setOpen] = useState({});
     const run0 = WF_RUNS.find(r => r.id === runId) || WF_RUNS.find(r => r.id === 62);
     const notifs = useNotifs();
@@ -8286,6 +8534,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${Tooltip} title="Sessões do Claude Code usadas"><span><${Lu} n="MessagesSquare" /> ${sim.sessions} ${sim.sessions === 1 ? 'sessão' : 'sessões'}</span><//>
         <//>
         <span style=${{ flex: 1 }}></span>
+        ${ACTIVE.includes(run.status) ? html`<${Tooltip} trigger=${['hover', 'focus']} title=${'Aprova os pedidos de permissão e responde Sim às confirmações de ' + (run.origin === 'membro' ? 'a execução de topo e as sub-execuções dela' : 'esta execução') + '. Comando destrutivo e pergunta de texto continuam esperando você.'}>
+            <${Flex} align="center" gap=${6}>
+              <${Switch} id=${'run-auto-' + run.id} size="small" checked=${autoMode} onChange=${on => { setAutoMode(on); message.success(on ? 'Auto mode ligado' : 'Auto mode desligado'); }} />
+              <label htmlFor=${'run-auto-' + run.id} style=${{ whiteSpace: 'nowrap' }}>Auto mode</label>
+            <//>
+          <//>` : null}
         ${ACTIVE.includes(run.status)
           ? html`<${Popconfirm} title=${'Cancelar a execução #' + run.id + '?'} description="O passo em andamento é interrompido. O que já foi feito fica." okText="Cancelar execução" cancelText="Voltar" onConfirm=${() => { setOv({ status: 'cancelada', after: 'encerrar' }); message.info('Execução #' + run.id + ' cancelada'); }}>
               <${Button} icon=${lu('CircleStop')}>Cancelar<//>
@@ -8322,6 +8576,350 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${wide ? html`<div className="ct-wf-body">${canvas}${panel}</div>` : html`<${Flex} vertical gap=${12}>${canvas}${panel}<//>`}
     </div>`;
   }
+  const { Skeleton } = antd;
+  const PKG_KIND = {
+    team: { one: 'time', many: 'times', title: 'Times', icon: 'UsersRound', gone: 'Este time não existe mais', done: 'importado' },
+    workflow: { one: 'workflow', many: 'workflows', title: 'Workflows', icon: 'Waypoints', gone: 'Este workflow não existe mais', done: 'importado' },
+    agent: { one: 'agente', many: 'agentes', title: 'Agentes', icon: 'Bot', gone: 'Este agente não existe mais', done: 'importado' },
+    skill: { one: 'skill', many: 'skills', title: 'Skills', icon: 'Puzzle', gone: 'Esta skill não existe mais', done: 'importada' }
+  };
+  const PKG_ORDER = ['team', 'workflow', 'agent', 'skill'];
+  const pkgCap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const pkgJoin = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1];
+  const pkgCounts = items => pkgJoin(PKG_ORDER.map(k => [k, items.filter(i => i.kind === k).length]).filter(x => x[1]).map(([k, n]) => plural(n, PKG_KIND[k].one, PKG_KIND[k].many)));
+  const PKG_COPY = {
+    agent: 'Copiado do Claude Code. Quem importar recebe um agente da Pamis, sem o limite de ferramentas do original.',
+    skill: 'Copiada do Claude Code só com o texto. Os outros arquivos da skill não vão.'
+  };
+  const pkgPlugin = name => 'Texto de terceiros, do plugin ' + name + '. Confira a licença antes de publicar.';
+  const pkgBuild = rows => {
+    const n = {};
+    return rows.map(([kind, name, description, same]) => {
+      n[kind] = (n[kind] || 0) + 1;
+      const own = kind === 'agent' ? WF_AGENTS : WF_SKILLS;
+      const hit = same === undefined ? null : own.find(x => x.name === name);
+      return { ref: kind + '-' + n[kind], kind, name, description, match: hit ? { id: hit.id, same } : null };
+    });
+  };
+  const PKG_SQUAD = () => {
+    const items = pkgBuild([
+      ['team', 'Squad Full-stack', '8 membros e 1 workflow de entrada'],
+      ['workflow', 'Entregar uma tarefa com o squad', 'O Tech Lead planeja, os membros implementam e o QA valida antes do PR.'],
+      ['workflow', 'Auditoria semanal de dependências e vulnerabilidades dos repositórios do time', 'Toda segunda, lista pacotes vencidos e abre uma tarefa por risco.'],
+      ['agent', 'Tech Lead do squad', 'Planeja a entrega, divide o trabalho e responde pelo resultado.'],
+      ['agent', 'Engenheiro de back-end', 'Implementa API, banco e integrações, com teste.'],
+      ['agent', 'Engenheiro de front-end', 'Implementa telas a partir do mockup aprovado.'],
+      ['agent', 'UI Designer', 'Pesquisa padrões, desenha o mockup e escreve o handoff.'],
+      ['agent', 'Analista de qualidade', 'Valida cada critério de aceite com evidência.'],
+      ['agent', 'Administrador de banco de dados', 'Revisa schema, índice e migração.'],
+      ['agent', 'Engenheiro de infraestrutura', 'Cuida de CI, pacote e observabilidade.'],
+      ['agent', 'Documentador', 'Atualiza a documentação e as notas de versão a partir do diff.', false],
+      ['skill', 'conventional-commits', 'Use ao commitar: tipo(escopo): descrição imperativa.', true],
+      ['skill', 'checklist-de-revisao', 'Use ao revisar um diff: testes, nomes, escopo e segurança.', false],
+      ['skill', 'plano-de-entrega', 'Use para quebrar uma demanda em fatias com critério de pronto.'],
+      ['skill', 'contrato-de-api', 'Use ao criar ou mudar um contrato entre back e front.'],
+      ['skill', 'migracao-segura-de-banco-de-dados-relacional', 'Use antes de mudar schema com dado em produção.'],
+      ['skill', 'indice-e-consulta', 'Use quando uma consulta ficar lenta.'],
+      ['skill', 'teste-de-integracao', 'Use para provar a integração com serviço real.'],
+      ['skill', 'acessibilidade-web', 'Use ao criar controle, formulário ou modal.'],
+      ['skill', 'pesquisa-de-ui', 'Use antes de desenhar uma tela ou componente.'],
+      ['skill', 'mockup-de-interface', 'Use para criar o mockup navegável e o handoff.'],
+      ['skill', 'estado-de-tela', 'Use para conferir carregando, vazio, erro e preenchido.'],
+      ['skill', 'matriz-de-teste', 'Use para montar os casos a partir dos critérios de aceite.'],
+      ['skill', 'relato-de-bug', 'Use para registrar um bug que outra pessoa consiga repetir.'],
+      ['skill', 'pipeline-de-ci', 'Use ao criar ou mudar um job de CI.'],
+      ['skill', 'observabilidade', 'Use para decidir o que medir e alertar.'],
+      ['skill', 'notas-de-versao', 'Use para escrever o que mudou para quem usa.']
+    ]);
+    const ref = name => items.find(i => i.name === name).ref;
+    return { items, root: items[0], ref };
+  };
+  const pkgSquadExport = () => {
+    const { items, root, ref } = PKG_SQUAD();
+    return { root, items, notices: [
+      { ref: ref('Analista de qualidade'), message: PKG_COPY.agent },
+      { ref: ref('Administrador de banco de dados'), message: PKG_COPY.agent },
+      { ref: ref('acessibilidade-web'), message: PKG_COPY.skill },
+      { ref: ref('observabilidade'), message: PKG_COPY.skill },
+      { ref: ref('teste-de-integracao'), message: pkgPlugin('superpowers') },
+      { ref: ref('relato-de-bug'), message: pkgPlugin('superpowers') },
+      { ref: null, message: 'O membro Tech Lead não leva o disparo do workflow Publicar release, que ficou fora do pacote.' }
+    ] };
+  };
+  const pkgSkillExport = () => { const items = pkgBuild([['skill', 'checklist-de-revisao', skillOf(3).description]]); return { root: items[0], items, notices: [] }; };
+  function pkgExportOf(kind, id) {
+    const out = { team: [], workflow: [], agent: [], skill: [] };
+    const add = (k, x) => { if (x && !out[k].includes(x)) out[k].push(x); };
+    const addAgent = a => { if (!a) return; add('agent', a); a.skills.forEach(s => add('skill', skillOf(s))); };
+    const addMembers = t => WF_MEMBERS.filter(m => m.team === t.id).forEach(m => { addAgent(agentOf(m.agent)); (m.support || []).forEach(s => addAgent(agentOf(s.agent))); });
+    const addWf = w => {
+      if (out.workflow.includes(w)) return;
+      add('workflow', w);
+      const nodes = WF_GRAPHS[w.id] ? WF_GRAPHS[w.id]().nodes : [];
+      nodes.forEach(n => { addAgent(agentOf(n.agent)); (n.skills || []).forEach(s => add('skill', skillOf(s))); if (n.type === 'membro' && memberOf(n.member)) { const t = teamOf(memberOf(n.member).team); if (!out.team.includes(t)) { add('team', t); addMembers(t); } } });
+    };
+    if (kind === 'skill') add('skill', skillOf(id));
+    if (kind === 'agent') addAgent(agentOf(id));
+    if (kind === 'workflow') addWf(wfOf(id));
+    if (kind === 'team') { const t = teamOf(id); add('team', t); addMembers(t); WF_LIST.filter(w => w.team === t.id || (t.entry || []).some(e => e.wf === w.id) || WF_MEMBERS.some(m => m.team === t.id && m.workflows.includes(w.id))).forEach(addWf); }
+    const rootItem = { team: teamOf, workflow: wfOf, agent: agentOf, skill: skillOf }[kind](id);
+    const items = []; const notices = []; let root = null;
+    PKG_ORDER.forEach(k => out[k].forEach((x, i) => {
+      const it = { ref: k + '-' + (i + 1), kind: k, name: x.name, description: k === 'team' ? plural(WF_MEMBERS.filter(m => m.team === x.id).length, 'membro', 'membros') : x.description };
+      items.push(it);
+      if (k === kind && x === rootItem) root = it;
+      if (x.source === 'claude') notices.push({ ref: it.ref, message: PKG_COPY[k] });
+    }));
+    return { root, items, notices };
+  }
+  const PKG_IMPORTS = {
+    grande: () => {
+      const { items, root, ref } = PKG_SQUAD();
+      const t = (name, rules) => ({ ref: ref(name), rules });
+      return { token: 't1', root, items, full_access: [root.ref],
+        tools: [
+          t('Tech Lead do squad', ['Read', 'Grep', 'mcp__pamis']),
+          t('Engenheiro de back-end', ['Read', 'Edit', 'Write', 'Bash(npm test:*)', 'Bash(docker compose up:*)']),
+          t('Engenheiro de front-end', ['Read', 'Edit', 'Write', 'Bash(npm run build:*)']),
+          t('Analista de qualidade', ['Read', 'Bash(npx playwright test --project=chromium --reporter=line --workers=1:*)']),
+          t('Engenheiro de infraestrutura', ['Bash']),
+          t('Documentador', ['Read', 'Edit'])
+        ],
+        schedules: [ref('Auditoria semanal de dependências e vulnerabilidades dos repositórios do time')],
+        notices: [{ ref: null, message: 'O membro Tech Lead não traz o disparo do workflow Publicar release, que ficou fora do pacote.' }] };
+    },
+    pequeno: () => { const items = pkgBuild([['skill', 'pesquisa-de-ui', 'Use antes de desenhar uma tela ou componente, e quando houver dúvida sobre qual padrão aplicar.']]); return { token: 't2', root: items[0], items, full_access: [], tools: [], schedules: [], notices: [] }; },
+    igual: () => { const items = pkgBuild([['skill', 'conventional-commits', skillOf(1).description, true]]); return { token: 't3', root: items[0], items, full_access: [], tools: [], schedules: [], notices: [] }; },
+    repetidos: () => {
+      const items = pkgBuild([
+        ['workflow', 'Corrigir e publicar', 'Investiga o bug, corrige, revisa e escreve a nota da versão.'],
+        ['agent', 'Investigador de bugs e regressões em produção', 'Reproduz o bug, acha a causa e propõe a menor correção.', true],
+        ['agent', 'Executor', 'Implementa a correção com teste.', false],
+        ['agent', 'Revisor', 'Confere o diff e responde APROVADO ou REPROVADO.', false],
+        ['agent', 'Documentador', 'Atualiza a documentação a partir do diff.', true],
+        ['skill', 'conventional-commits', 'Use ao commitar.', true],
+        ['skill', 'checklist-de-revisao', 'Use ao revisar um diff.', false],
+        ['skill', 'processar-inbox', 'Use para esclarecer itens do Inbox.', true],
+        ['skill', 'notas-de-versao', 'Use para escrever o que mudou para quem usa.']
+      ]);
+      return { token: 't4', root: items[0], items, full_access: [], tools: [], schedules: [], notices: [] };
+    },
+    permissao: () => {
+      const items = pkgBuild([
+        ['workflow', 'Publicar release toda sexta', 'Confere os checks, escreve as notas e cria a tag.'],
+        ['agent', 'Publicador', 'Cria a tag e acompanha a publicação.'],
+        ['agent', 'Redator de notas', 'Escreve as notas da versão.'],
+        ['skill', 'versao-semantica', 'Use para decidir o número da próxima versão.']
+      ]);
+      return { token: 't5', root: items[0], items, full_access: [items[0].ref], tools: [{ ref: items[1].ref, rules: ['Bash(git tag:*)', 'Bash(gh release create:*)'] }, { ref: items[2].ref, rules: ['Read', 'Edit'] }], schedules: [items[0].ref], notices: [] };
+    }
+  };
+  const PKG_EXPORT_ERR = {
+    not_found: k => ({ title: PKG_KIND[k].gone, message: (k === 'skill' ? 'Ela pode ter sido excluída' : 'Ele pode ter sido excluído') + ' em outra janela. Feche e confira a lista.' }),
+    claude_missing: () => ({ title: 'Falta um arquivo do Claude Code', message: 'O agente code-reviewer não está mais no Claude Code, então o texto dele não pode ir no pacote. Instale de novo ou troque o agente, e tente outra vez.', retry: true }),
+    io: () => ({ title: 'Não deu para salvar o arquivo', message: 'Sem permissão para gravar em /media/backup/pacotes. Escolha outra pasta.', keep: true })
+  };
+  const PKG_IMPORT_ERR = {
+    invalid: { title: 'Este arquivo não pode ser importado', message: 'Ele não é um pacote da Pamis ou está incompleto. Baixe de novo, ou peça outro a quem publicou.' },
+    newer_version: { title: 'Este pacote é de uma Pamis mais nova', message: 'Atualize a Pamis e importe o arquivo de novo.' },
+    too_large: { title: 'O arquivo passa de 10 MB', message: 'Um pacote da Pamis só tem texto e fica bem menor que isso. Confira se é o arquivo certo.' },
+    io_ler: { title: 'Não deu para ler o arquivo', message: 'Ele pode ter sido movido ou estar sem permissão de leitura. Escolha o arquivo de novo.' },
+    not_found: { title: 'Um item que você escolheu usar não existe mais', message: 'Nada foi gravado. Escolha o arquivo de novo para atualizar a prévia.' },
+    expired: { title: 'A prévia venceu', message: 'Nada foi gravado. Escolha o arquivo de novo para importar.' },
+    io_gravar: { title: 'A importação falhou', message: 'Nada foi gravado. Tente de novo.', keep: true }
+  };
+  function pkgApply(p, choices, keep) {
+    const uses = i => i.match && choices[i.ref] === 'usar';
+    const next = arr => Math.max.apply(null, arr.map(x => x.id)) + 1;
+    const ids = {}; const created = { team: 0, workflow: 0, agent: 0, skill: 0 }; let reused = 0;
+    const each = (kind, make) => p.items.filter(i => i.kind === kind).forEach(i => {
+      if (uses(i)) { ids[i.ref] = i.match.id; reused++; return; }
+      created[kind]++; ids[i.ref] = make(i, i.name + (i.match ? ' (2)' : ''));
+    });
+    each('skill', (i, name) => { const id = next(WF_SKILLS); WF_SKILLS.push({ id, name, team: null, source: 'local', description: i.description }); return id; });
+    const skills = p.items.filter(i => i.kind === 'skill').map(i => ids[i.ref]); const total = p.items.filter(i => i.kind === 'agent').length; let k = 0;
+    each('agent', (i, name) => { const id = next(WF_AGENTS); const t = p.tools.find(x => x.ref === i.ref); const at = k++; WF_AGENTS.push({ id, name, team: null, source: 'local', model: null, description: i.description, tools: keep && t ? t.rules : [], skills: skills.filter((_, x) => x % total === at), usedIn: [] }); return id; });
+    const agents = p.items.filter(i => i.kind === 'agent').map(i => ids[i.ref]);
+    each('team', (i, name) => {
+      const id = next(WF_TEAMS); const m0 = next(WF_MEMBERS);
+      const roles = ['Tech Lead', 'Back-end', 'Front-end', 'UI Designer', 'QA', 'DBA', 'Infraestrutura', 'Documentador'];
+      const pos = orgLayout(agents.map((_, x) => ({ id: m0 + x })), agents.slice(1).map((_, x) => ({ from: m0, to: m0 + x + 1 })), m0);
+      agents.forEach((a, x) => WF_MEMBERS.push({ id: m0 + x, team: id, role: roles[x] || agentOf(a).name, resp: '', agent: a, parent: x ? m0 : null, workflows: [], canDelegate: !x, x: pos[x].x, y: pos[x].y }));
+      WF_TEAMS.push({ id, name, color: '#0F6E7A', dir: '', model: null, permission: keep && p.full_access.includes(i.ref) ? 'total' : 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: 5, leader: m0, entry: [], used: false, cost7: 0 });
+      return id;
+    });
+    each('workflow', (i, name) => {
+      const id = next(WF_LIST); const team = p.root.kind === 'team' ? ids[p.root.ref] : null;
+      WF_LIST.push({ id, name, description: i.description, team, project: null, task: false, schedule: p.schedules.includes(i.ref) ? { on: false, kind: 'dias', time: '17:00', days: [5], every: 2 } : null, model: null, session: 'unica', permission: keep && p.full_access.includes(i.ref) ? 'total' : team ? null : 'restrita', budget: 1, timeout: 20, dir: '', runs7: 0, cost7: 0 });
+      WF_GRAPHS[id] = () => lin(agents.slice(0, 3).map((a, x) => ({ id: 'p' + x, type: 'agente', title: agentOf(a).name, agent: a, prompt: '{{entrada}}' })).concat([{ id: 'fim', type: 'fim', title: 'Fim', result: 'ok' }]));
+      if (team) teamOf(team).entry.length || teamOf(team).entry.push({ wf: id, mode: 'cadeia', on: true });
+      return id;
+    });
+    return { root: { kind: p.root.kind, id: ids[p.root.ref] }, created, reused };
+  }
+
+  function PkgRoot({ item, sum, innerRef }) {
+    const k = PKG_KIND[item.kind];
+    return html`<${Flex} align="flex-start" gap=${12} style=${{ minWidth: 0 }}>
+      <span className="ct-wf-ico"><${Lu} n=${k.icon} /></span>
+      <div style=${{ minWidth: 0, flex: 1 }}>
+        <h3 ref=${innerRef} tabIndex=${-1} className="ct-pkg-title">${item.name}</h3>
+        <div className="ct-clamp2" style=${{ color: 'var(--ct-text-2)', fontSize: 13 }}>${pkgCap(k.one)}${item.description ? ' · ' + item.description : ''}</div>
+        ${sum ? html`<div style=${{ marginTop: 6, overflowWrap: 'anywhere' }}>${sum}</div>` : null}
+      </div>
+    <//>`;
+  }
+  function PkgNotices({ rows }) {
+    return html`<ul className="ct-pkg-notices" aria-label="Avisos">${rows.map(r => html`<li key=${r.message}>
+      <${Lu} n=${r.icon} style=${{ color: r.tone || 'var(--ct-text-2)' }} />
+      <div style=${{ minWidth: 0 }}>${r.message}${r.names.length ? html`<div style=${{ color: 'var(--ct-text-2)', fontSize: 12 }}>${r.names.join(', ')}</div>` : null}</div>
+    </li>`)}</ul>`;
+  }
+  const pkgGroupNotices = (p, icon, tone) => {
+    const by = new Map();
+    p.notices.forEach(n => { const it = p.items.find(i => i.ref === n.ref); if (!by.has(n.message)) by.set(n.message, { message: n.message, icon, tone, names: [] }); if (it && p.items.length > 1) by.get(n.message).names.push(it.name); });
+    return Array.from(by.values());
+  };
+  function PkgItems({ items, notices }) {
+    return PKG_ORDER.map(k => { const xs = items.filter(i => i.kind === k); return xs.length ? html`<${Section} key=${k} icon=${lu(PKG_KIND[k].icon)} title=${PKG_KIND[k].title} extra=${xs.length}>
+      <ul className="ct-pkg-items">${xs.map(i => { const n = (notices || []).filter(x => x.ref === i.ref).map(x => x.message).join(' '); return html`<li key=${i.ref}>
+        <span className="ct-pkg-name"><span className="ct-ellipsis">${i.name}</span>${n ? html`<${Tooltip} title=${n}><span style=${{ flex: 'none', display: 'inline-flex' }}><${Lu} n="TriangleAlert" label="Tem aviso" style=${{ color: 'var(--ct-warning)' }} /></span><//>` : null}</span>
+        <span className="ct-ellipsis ct-pkg-desc">${i.description}</span>
+      </li>`; })}</ul>
+    <//>` : null; });
+  }
+  const pkgSample = (value, onChange, options) => html`<${Flex} align="center" gap=${8} justify="end" style=${{ marginBottom: 12 }}>
+    <${Text} type="secondary" style=${{ fontSize: 12, whiteSpace: 'nowrap' }}>Exemplo:<//>
+    <${Select} size="small" value=${value} onChange=${onChange} options=${options} style=${{ width: 280, maxWidth: '100%', minWidth: 0 }} aria-label="Exemplo" />
+  <//>`;
+  const PkgLoading = ({ text }) => html`<div className="ct-pkg" role="status" aria-busy="true"><${Text} type="secondary">${text}<//><${Skeleton} active title=${{ width: '45%' }} paragraph=${{ rows: 5 }} /></div>`;
+
+  function ExportPackageModal({ target, start, onClose }) {
+    const { message } = AntApp.useApp();
+    const [sample, setSample] = useState('item');
+    const [st, setSt] = useState('lendo');
+    const pick = s => { setSample(s); setSt(['lendo', 'salvando', 'not_found', 'claude_missing', 'io'].includes(s) ? s : 'ok'); };
+    useEffect(() => {
+      if (!target) return;
+      if (start) { pick(start); return; }
+      setSample('item'); setSt('lendo');
+      const t = setTimeout(() => setSt('ok'), 700); return () => clearTimeout(t);
+    }, [target]);
+    const p = useMemo(() => !target ? null : sample === 'grande' || sample === 'salvando' || sample === 'io' ? pkgSquadExport() : sample === 'pequeno' ? pkgSkillExport() : pkgExportOf(target.kind, target.id), [target, sample]);
+    if (!target) return null;
+    const kind = p.root.kind; const busy = st === 'salvando';
+    const err = PKG_EXPORT_ERR[st] ? PKG_EXPORT_ERR[st](kind) : null;
+    const shown = st === 'ok' || busy || (err && err.keep);
+    const rest = p.items.filter(i => i !== p.root);
+    const save = () => { setSt('salvando'); setTimeout(() => { onClose(); message.success({ duration: 6, content: html`<span style=${{ overflowWrap: 'anywhere' }}>Arquivo salvo em <span className="ct-mono">~/Downloads/${p.root.name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-')}.pamis.json</span></span>` }); }, 900); };
+    const alert = err ? html`<${Alert} type="error" showIcon role="alert" message=${err.title} description=${html`<span style=${{ overflowWrap: 'anywhere' }}>${err.message}</span>`} />` : null;
+    return html`<${Modal} open onCancel=${onClose} title=${'Exportar ' + PKG_KIND[kind].one} width=${600} style=${{ top: 48 }} closable=${!busy} maskClosable=${!busy} keyboard=${!busy}
+      footer=${html`<${Flex} justify="end" gap=${8} wrap="wrap">
+        <${Button} disabled=${busy} onClick=${onClose}>${err && !err.keep ? 'Fechar' : 'Cancelar'}<//>
+        ${err && err.retry ? html`<${Button} type="primary" icon=${lu('RotateCcw')} onClick=${() => { setSt('lendo'); setTimeout(() => pick('item'), 700); }}>Tentar de novo<//>` : null}
+        ${err && !err.keep ? null : html`<${Button} type="primary" icon=${lu('Download')} loading=${busy} disabled=${st === 'lendo'} onClick=${save}>${busy ? 'Salvando…' : 'Salvar arquivo…'}<//>`}
+      <//>`}>
+      ${pkgSample(sample, pick, [{ value: 'item', label: 'O item que você abriu' }, { value: 'grande', label: 'Pacote grande: Squad Full-stack' }, { value: 'pequeno', label: 'Pacote pequeno: uma skill' }, { value: 'lendo', label: 'Carregando' }, { value: 'salvando', label: 'Salvando' }, { value: 'not_found', label: 'Erro: item não existe mais' }, { value: 'claude_missing', label: 'Erro: falta arquivo do Claude Code' }, { value: 'io', label: 'Erro ao salvar' }])}
+      ${st === 'lendo' ? html`<${PkgLoading} text="Juntando o que vai no arquivo…" />` : !shown ? alert : html`<div className="ct-pkg" tabIndex=${0} role="region" aria-label="O que vai no arquivo">
+        ${alert}
+        <${PkgRoot} item=${p.root} sum=${rest.length ? (rest.length === 1 ? 'Vai junto ' : 'Vão junto ') + pkgCounts(rest) + '.' : 'Vai só ' + (kind === 'skill' ? 'esta skill.' : 'este ' + PKG_KIND[kind].one + '.')} />
+        <${Alert} type="warning" showIcon icon=${lu('TriangleAlert')} message="Revise o texto antes de publicar" description=${(kind === 'skill' ? 'O texto da skill vai no arquivo como está escrito.' : kind === 'agent' ? 'As instruções do agente e o texto das skills vão no arquivo como estão escritos.' : 'Instruções, prompts e textos das skills vão no arquivo como estão escritos.') + ' Procure senhas, nomes de clientes e caminhos do seu computador.'} />
+        ${p.notices.length ? html`<${PkgNotices} rows=${pkgGroupNotices(p, 'TriangleAlert', 'var(--ct-warning)')} />` : null}
+        ${rest.length ? html`<div>
+          <h4 className="ct-pkg-sub">O que vai junto</h4>
+          ${kind === 'team' || kind === 'workflow' ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>Não vão: pasta de trabalho, projeto, execuções e o que você liberou em “Sempre permitir”.<//>` : null}
+        </div>` : null}
+        <${PkgItems} items=${rest} notices=${p.notices} />
+      </div>`}
+    <//>`;
+  }
+
+  const PKG_IMPORT_SAMPLES = [
+    { value: 'grande', label: 'Pacote grande: Squad Full-stack' }, { value: 'pequeno', label: 'Pacote pequeno: uma skill' }, { value: 'repetidos', label: 'Vários nomes repetidos' }, { value: 'igual', label: 'Uma skill que você já tem' }, { value: 'permissao', label: 'Pede permissões e tem agenda' },
+    { value: 'lendo', label: 'Carregando' }, { value: 'importando', label: 'Importando' },
+    { value: 'invalid', label: 'Erro: arquivo não é um pacote' }, { value: 'newer_version', label: 'Erro: versão mais nova' }, { value: 'too_large', label: 'Erro: passa de 10 MB' }, { value: 'io_ler', label: 'Erro ao ler o arquivo' },
+    { value: 'expired', label: 'Erro: prévia venceu' }, { value: 'not_found', label: 'Erro: item escolhido sumiu' }, { value: 'io_gravar', label: 'Erro ao importar' }
+  ];
+  function ImportPackageModal({ open, start, onClose, go }) {
+    const { message } = AntApp.useApp();
+    const [sample, setSample] = useState('grande');
+    const [st, setSt] = useState('lendo');
+    const [choices, setChoices] = useState({});
+    const [keep, setKeep] = useState(false);
+    const titleRef = React.useRef(null);
+    const pkg = useMemo(() => (PKG_IMPORTS[sample] || PKG_IMPORTS.grande)(), [sample, open]);
+    const pick = s => { setSample(s); setSt(PKG_IMPORTS[s] ? 'ok' : s); };
+    const choose = () => { setSample('grande'); setSt('lendo'); return setTimeout(() => setSt('ok'), 1100); };
+    useEffect(() => { if (!open) return; if (start) { pick(start); return; } const t = choose(); return () => clearTimeout(t); }, [open]);
+    useEffect(() => { setKeep(false); setChoices(Object.fromEntries(pkg.items.filter(i => i.match).map(i => [i.ref, i.match.same ? 'usar' : 'criar']))); }, [pkg]);
+    useEffect(() => { if (open && st === 'ok' && titleRef.current) titleRef.current.focus({ preventScroll: true }); }, [st, pkg, open]);
+    if (!open) return null;
+    const busy = st === 'importando';
+    const err = PKG_IMPORT_ERR[st] || null;
+    const shown = st === 'ok' || busy || (err && err.keep);
+    const nameOf = ref => (pkg.items.find(i => i.ref === ref) || { name: ref }).name;
+    const used = ref => choices[ref] === 'usar';
+    const full = pkg.full_access.filter(r => !used(r)); const tools = pkg.tools.filter(t => !used(t.ref));
+    const asks = full.length > 0 || tools.length > 0;
+    const repeated = pkg.items.filter(i => i.match);
+    const others = pkg.items.filter(i => i !== pkg.root);
+    const fresh = pkg.items.filter(i => !i.match && i !== pkg.root);
+    const notices = (pkg.schedules.length ? [{ message: pkg.schedules.length === 1 ? 'A agenda entra desligada. Ligue no workflow quando quiser.' : 'As agendas entram desligadas. Ligue em cada workflow quando quiser.', icon: 'CalendarClock', names: pkg.schedules.map(nameOf) }] : []).concat(pkgGroupNotices(pkg, 'Info'));
+    const run = () => { setSt('importando'); setTimeout(() => {
+      const r = pkgApply(pkg, choices, keep && asks);
+      const k = PKG_KIND[r.root.kind]; const made = { ...r.created, [r.root.kind]: r.created[r.root.kind] - 1 };
+      const extra = pkgJoin(PKG_ORDER.filter(x => made[x] > 0).map(x => plural(made[x], PKG_KIND[x].one, PKG_KIND[x].many)));
+      onClose();
+      if (!r.created[r.root.kind]) message.info('Você já tinha ' + (r.root.kind === 'skill' ? 'a skill ' : 'o agente ') + pkg.root.name + '. Nada mudou.');
+      else message.success({ duration: 6, content: pkgCap(k.one) + ' ' + pkg.root.name + ' ' + k.done + (extra ? ', com ' + extra : '') + '.' + (r.reused ? ' ' + (r.reused === 1 ? '1 item seu foi reaproveitado.' : r.reused + ' itens seus foram reaproveitados.') : '') });
+      goWith(go, { team: 'time', workflow: 'workflow', agent: 'agente', skill: 'skill' }[r.root.kind], r.root.kind === 'team' ? { team: r.root.id } : r.root.kind === 'workflow' ? { wf: r.root.id } : { id: r.root.id });
+    }, 1300); };
+    const alert = err ? html`<${Alert} type="error" showIcon role="alert" message=${err.title} description=${html`<span style=${{ overflowWrap: 'anywhere' }}>${err.message}</span>`} />` : null;
+    const toolRows = html`<ul className="ct-pkg-tools">${tools.map(t => html`<li key=${t.ref}><span style=${{ fontWeight: 500 }}>${nameOf(t.ref)}</span><span className="ct-mono">${t.rules.join(', ')}</span></li>`)}</ul>`;
+    return html`<${Modal} open onCancel=${onClose} title="Importar pacote" width=${640} style=${{ top: 48 }} closable=${!busy} maskClosable=${false} keyboard=${!busy}
+      footer=${html`<${Flex} justify="end" gap=${8} wrap="wrap">
+        <${Button} disabled=${busy} onClick=${onClose}>${err && !err.keep ? 'Fechar' : 'Cancelar'}<//>
+        ${err && !err.keep ? html`<${Button} type="primary" icon=${lu('FolderOpen')} onClick=${choose}>Escolher arquivo…<//>`
+          : html`<${Button} type="primary" icon=${lu('Upload')} loading=${busy} disabled=${st === 'lendo'} onClick=${run}>${busy ? 'Importando…' : keep && asks ? 'Importar com permissões' : 'Importar'}<//>`}
+      <//>`}>
+      ${pkgSample(sample, pick, PKG_IMPORT_SAMPLES)}
+      ${st === 'lendo' ? html`<${PkgLoading} text="Escolha o arquivo do pacote. A prévia aparece aqui." />` : !shown ? alert : html`<div className="ct-pkg" tabIndex=${0} role="region" aria-label="Prévia do pacote">
+        ${alert}
+        <${PkgRoot} item=${pkg.root} innerRef=${titleRef} sum=${others.length ? 'Traz junto ' + pkgCounts(others) + '.' : pkg.root.kind === 'skill' ? 'O pacote traz só esta skill.' : 'O pacote traz só este ' + PKG_KIND[pkg.root.kind].one + '.'} />
+        ${asks ? html`<${Alert} type="warning" showIcon icon=${lu('ShieldAlert')} message=${'Este pacote pede ' + (full.length && tools.length ? 'acesso total e ferramentas liberadas' : full.length ? 'acesso total' : 'ferramentas liberadas')}
+          description=${html`<${Flex} vertical gap=${10} style=${{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            ${full.length ? html`<div><span style=${{ fontWeight: 500 }}>${pkgJoin(full.map(nameOf))}</span> ${full.length === 1 ? 'roda' : 'rodam'} sem limite: os agentes alteram e apagam arquivos e rodam comandos, sem perguntar.</div>` : null}
+            ${tools.length ? tools.length > 3 ? html`<${Collapse} ghost size="small" className="ct-pkg-collapse" items=${[{ key: 't', label: 'Ver as ferramentas de ' + pkgCounts(tools.map(t => pkg.items.find(i => i.ref === t.ref))), children: toolRows, styles: { header: { padding: 0 }, body: { padding: '8px 0 0' } } }]} />` : toolRows : null}
+            <div>
+              <${Checkbox} checked=${keep} disabled=${busy} onChange=${e => setKeep(e.target.checked)} aria-describedby="pkg-keep">Manter estas permissões<//>
+              <div id="pkg-keep" style=${{ fontSize: 12, paddingInlineStart: 24 }}>${keep ? 'Tudo entra com as permissões acima. Siga só se você confia em quem fez o pacote.' : 'Desmarcado, tudo entra restrito e você libera depois o que precisar.'}</div>
+            </div>
+          <//>`} />` : null}
+        ${repeated.length ? html`<${Section} icon=${lu('Copy')} title="Nomes que você já tem" extra=${repeated.length}>
+          <${Text} type="secondary" style=${{ fontSize: 13 }}>O que é seu não muda. “Criar outro” põe o novo ao lado, com outro nome.${repeated.some(i => i.kind === 'agent' && used(i.ref)) && pkg.items.some(i => i.kind === 'skill') ? ' Ao usar um agente seu, as skills que só ele usava no pacote não entram.' : ''}<//>
+          <ul className="ct-pkg-repeat">${repeated.map(i => html`<li key=${i.ref}>
+            <${Lu} n=${PKG_KIND[i.kind].icon} style=${{ color: 'var(--ct-text-3)' }} />
+            <div style=${{ minWidth: 0 }}><span className="ct-ellipsis" style=${{ display: 'block', fontWeight: 500 }}>${i.name}</span><span style=${{ fontSize: 12, color: 'var(--ct-text-2)' }}>${pkgCap(PKG_KIND[i.kind].one)} · ${i.match.same ? (i.kind === 'skill' ? 'igual à sua' : 'igual ao seu') : (i.kind === 'skill' ? 'diferente da sua' : 'diferente do seu')}</span></div>
+            <${Segmented} size="small" disabled=${busy} value=${choices[i.ref]} onChange=${v => setChoices(c => ({ ...c, [i.ref]: v }))} aria-label=${'O que fazer com ' + i.name} options=${[{ value: 'usar', label: 'Usar o que já existe' }, { value: 'criar', label: 'Criar outro' }]} />
+          </li>`)}</ul>
+        <//>` : null}
+        ${notices.length ? html`<${PkgNotices} rows=${notices} />` : null}
+        ${fresh.length ? html`<h4 className="ct-pkg-sub">${repeated.length ? 'O que entra como novo' : 'O que entra junto'}</h4><${PkgItems} items=${fresh} />` : null}
+      </div>`}
+    <//>`;
+  }
+  function usePackages(go, intent) {
+    const [target, setTarget] = useState(intent && intent.mode === 'exportar' ? { kind: 'team', id: 1 } : null);
+    const [importing, setImporting] = useState(!!(intent && intent.mode === 'importar'));
+    const [start, setStart] = useState(intent && intent.sample);
+    return {
+      item: (off) => ({ key: 'export', icon: lu('Download'), label: off ? html`<${Tooltip} title=${off} placement="left"><span>Exportar…</span><//>` : 'Exportar…', disabled: !!off }),
+      exp: (kind, id) => { setStart(null); setTarget({ kind, id }); },
+      button: label => html`<${Tooltip} title=${label ? null : 'Importar pacote'}><${Button} icon=${lu('Upload')} onClick=${() => { setStart(null); setImporting(true); }} aria-label="Importar pacote">${label ? 'Importar' : null}<//><//>`,
+      node: html`<${ExportPackageModal} target=${target} start=${start} onClose=${() => setTarget(null)} /><${ImportPackageModal} open=${importing} start=${start} onClose=${() => setImporting(false)} go=${go} />`
+    };
+  }
+
   function ClaudeStatus({ state, compact }) {
     const { message } = AntApp.useApp();
     const missing = state === 'missing';
@@ -8344,6 +8942,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
   function WorkflowsPage({ mode, go, screens, isMobile }) {
     const { message, modal } = AntApp.useApp();
+    const pk = usePackages(go);
     const [intent] = useState(() => takeIntent('workflows'));
     const [tab, setTab] = useState(intent && intent.tab || 'workflows');
     const [sample, setSample] = useState('normal');
@@ -8382,6 +8981,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         { key: 'run', icon: lu('Play'), label: 'Rodar…', disabled: !!blocked },
         { key: 'dup', icon: lu('CopyPlus'), label: 'Duplicar' },
         w.schedule ? { key: 'sched', icon: lu(w.schedule.on ? 'CirclePause' : 'CalendarClock'), label: w.schedule.on ? 'Pausar agenda' : 'Retomar agenda' } : null,
+        pk.item(),
         { type: 'divider' },
         { key: 'del', icon: lu('Trash2'), label: 'Excluir…', danger: true }
       ].filter(Boolean),
@@ -8390,6 +8990,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         if (key === 'open') openWf(w.id);
         if (key === 'run') setRunWf(w);
         if (key === 'dup') message.success('Cópia criada: ' + w.name + ' (cópia)');
+        if (key === 'export') pk.exp('workflow', w.id);
         if (key === 'sched') { w.schedule.on = !w.schedule.on; force(x => x + 1); message.success(w.schedule.on ? 'Agenda retomada: ' + schedLabel(w.schedule) : 'Agenda pausada. O workflow ainda roda à mão.'); }
         if (key === 'del') modal.confirm({ title: 'Excluir o workflow ' + w.name + '?', content: 'O histórico de execuções dele também sai. Tasks que usam este workflow ficam sem workflow.', okText: 'Excluir', okButtonProps: { danger: true }, cancelText: 'Cancelar', onOk: () => message.success('Workflow excluído') });
       }
@@ -8425,7 +9026,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const runCols = [
       { title: '#', key: 'id', width: 64, render: (_, r) => html`<a className="ct-mono" onClick=${() => openRun(r.id)}>#${r.id}</a>` },
       { title: 'Workflow', key: 'wf', render: (_, r) => html`<a onClick=${() => openRun(r.id)} className="ct-ellipsis" style=${{ color: 'var(--ct-text)', fontWeight: 500, maxWidth: screens.xl ? 300 : 220 }}>${wfOf(r.wf).name}</a>` },
-      { title: 'Estado', key: 'st', width: 140, render: (_, r) => html`<${LChip} def=${RUN_STATE[r.status]} mode=${mode} live=${r.status === 'rodando'} />` },
+      { title: 'Estado', key: 'st', width: 140, render: (_, r) => html`<a onClick=${() => openRun(r.id)} aria-label=${'Abrir execução #' + r.id} style=${{ display: 'inline-flex' }}><${LChip} def=${RUN_STATE[r.status]} mode=${mode} live=${r.status === 'rodando'} /></a>` },
       screens.md ? { title: 'Origem', key: 'or', width: 170, render: (_, r) => html`<span className="ct-ellipsis" style=${{ maxWidth: 154 }}><${Lu} n=${ORIGIN[r.origin].icon} style=${{ color: 'var(--ct-text-3)' }} /> ${r.origin === 'time' ? html`${teamOf(r.team).name} · <span className="ct-mono">#${r.task}</span> <${Text} type="secondary" style=${{ fontSize: 12 }}>${r.recv.pos}/${r.recv.of}<//>` : r.origin === 'task' ? html`Task <span className="ct-mono">#${r.task}</span>` : ORIGIN[r.origin].label}</span>` } : null,
       screens.xl ? { title: 'Início', key: 'start', width: 120, render: (_, r) => html`<span className="ct-mono">${r.start}</span>` } : null,
       screens.xl ? { title: 'Duração', key: 'dur', width: 110, align: 'right', render: (_, r) => html`<span className="ct-mono">${r.status === 'fila' ? '—' : fmtSecs(r.dur)}</span>` } : null,
@@ -8468,10 +9069,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ${search('Buscar workflows')}
         <div style=${{ flex: 1 }}></div>
         ${isMobile ? null : html`<${Segmented} value=${wfView} onChange=${setView} aria-label="Visualização" options=${[{ value: 'cards', icon: lu('LayoutGrid'), label: screens.lg ? 'Cards' : null, title: 'Cards' }, { value: 'tabela', icon: lu('Table2'), label: screens.lg ? 'Tabela' : null, title: 'Tabela' }]} />`}
+        ${pk.button(screens.sm)}
         <${Button} type="primary" icon=${lu('Plus')} onClick=${() => goWith(go, 'workflow', { sample: 'novo' })}>${screens.sm ? 'Novo workflow' : null}<//>
       <//>
       ${wfView === 'cards' && wfs.length ? html`<div className="ct-grid-auto wide">${wfs.map(wfCard)}</div>` : table(wfCols, wfs, html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description=${html`<span>${needle ? 'Nenhum workflow com essa busca.' : 'Nenhum workflow ainda.'}<br /><${Text} type="secondary" style=${{ fontSize: 12 }}>Monte um no canvas ou peça ao Claude Code pelo MCP: “crie um workflow que revisa meus PRs”.<//></span>`}>
-        ${needle ? html`<${Button} onClick=${() => setQ('')}>Limpar busca<//>` : html`<${Button} type="primary" icon=${lu('Plus')} onClick=${() => goWith(go, 'workflow', { sample: 'novo' })}>Novo workflow<//>`}
+        ${needle ? html`<${Button} onClick=${() => setQ('')}>Limpar busca<//>` : html`<${Flex} gap=${8} justify="center" wrap="wrap">${pk.button(true)}<${Button} type="primary" icon=${lu('Plus')} onClick=${() => goWith(go, 'workflow', { sample: 'novo' })}>Novo workflow<//><//>`}
       <//>`)}
     </div>`;
     if (tab === 'runs') body = html`<div>
@@ -8517,11 +9119,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ? html`<${Select} value=${tab} onChange=${setTab} options=${tabItems.map(t => ({ value: t.key, label: t.label }))} style=${{ width: '100%', marginBottom: 12 }} aria-label="Aba" />`
         : html`<${Tabs} activeKey=${tab} onChange=${setTab} items=${tabItems} style=${{ marginBottom: 4 }} />`}
       ${body}
+      ${pk.node}
       <${RunWorkflowModal} open=${!!runWf} wf=${runWf} onClose=${() => setRunWf(null)} onRun=${startRun} blocked=${blocked} />
     </div>`;
   }
   function CatalogPage({ mode, go, screens, isMobile }) {
     const { message, modal } = AntApp.useApp();
+    const pk = usePackages(go);
+    const exportItem = used => pk.item(used ? null : 'Ponha em uso num time ou workflow antes de exportar.');
     const [intent] = useState(() => takeIntent('catalogo'));
     const [tab, setTab] = useState(intent && intent.tab || 'agents');
     const [sample, setSample] = useState('normal');
@@ -8536,17 +9141,19 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const skills = empty ? WF_SKILLS.filter(s => s.source === 'claude' && inTeam(s)) : WF_SKILLS.filter(s => inTeam(s) && (src === 'all' || s.source === src) && match(s.name, s.description));
     const refuseDelete = (kind, item, users) => modal.warning({ title: 'Não dá para excluir ' + (kind === 'agente' ? 'o agente ' : 'a skill ') + item.name, content: html`<div><p style=${{ margin: '0 0 8px' }}>${kind === 'agente' ? 'Estes workflows e cargos usam o agente. Troque o agente neles antes:' : 'Estes agentes usam a skill. Tire a skill deles antes:'}</p><ul style=${{ margin: 0, paddingInlineStart: 20 }}>${users.map(u => html`<li key=${u}>${u}</li>`)}</ul></div>`, okText: 'Entendi' });
     const agentMenu = a => ({
-      items: [{ key: 'open', icon: lu(a.source === 'claude' ? 'Eye' : 'Pencil'), label: a.source === 'claude' ? 'Ver' : 'Editar' }].concat(a.source === 'claude' ? [] : [{ type: 'divider' }, { key: 'del', icon: lu('Trash2'), label: 'Excluir…', danger: true }]),
+      items: [{ key: 'open', icon: lu(a.source === 'claude' ? 'Eye' : 'Pencil'), label: a.source === 'claude' ? 'Ver' : 'Editar' }, exportItem(a.source === 'local' || a.usedIn.length || agentUses(a.id).length)].concat(a.source === 'claude' ? [] : [{ type: 'divider' }, { key: 'del', icon: lu('Trash2'), label: 'Excluir…', danger: true }]),
       onClick: ({ key }) => {
         if (key === 'open') goWith(go, 'agente', { id: a.id });
+        if (key === 'export') pk.exp('agent', a.id);
         if (key === 'del') { const uses = agentUses(a.id); if (a.usedIn.length || uses.length) refuseDelete('agente', a, a.usedIn.map(id => wfOf(id).name).concat(uses)); else modal.confirm({ title: 'Excluir o agente ' + a.name + '?', okText: 'Excluir', okButtonProps: { danger: true }, cancelText: 'Cancelar', onOk: () => message.success('Agente excluído') }); }
       }
     });
     const skillUsers = s => WF_AGENTS.filter(a => a.skills.includes(s.id));
     const skillMenu = s => ({
-      items: [{ key: 'open', icon: lu(s.source === 'claude' ? 'Eye' : 'Pencil'), label: s.source === 'claude' ? 'Ver' : 'Editar' }].concat(s.source === 'claude' ? [] : [{ type: 'divider' }, { key: 'del', icon: lu('Trash2'), label: 'Excluir…', danger: true }]),
+      items: [{ key: 'open', icon: lu(s.source === 'claude' ? 'Eye' : 'Pencil'), label: s.source === 'claude' ? 'Ver' : 'Editar' }, exportItem(s.source === 'local' || skillUsers(s).length)].concat(s.source === 'claude' ? [] : [{ type: 'divider' }, { key: 'del', icon: lu('Trash2'), label: 'Excluir…', danger: true }]),
       onClick: ({ key }) => {
         if (key === 'open') goWith(go, 'skill', { id: s.id });
+        if (key === 'export') pk.exp('skill', s.id);
         if (key === 'del') { const u = skillUsers(s); if (u.length) refuseDelete('skill', s, u.map(a => a.name)); else modal.confirm({ title: 'Excluir a skill ' + s.name + '?', okText: 'Excluir', okButtonProps: { danger: true }, cancelText: 'Cancelar', onOk: () => message.success('Skill excluída') }); }
       }
     });
@@ -8592,9 +9199,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     if (tab === 'agents') body = html`<div>
       <${Flex} gap=${8} wrap="wrap" align="center" style=${{ marginBottom: 12 }}>
         ${search('Buscar agentes')}${srcSeg}
-        <div style=${{ flex: 1 }}></div>
-        ${discover('agentes')}
-        <${Button} type="primary" icon=${lu('Plus')} onClick=${() => goWith(go, 'agente', { novo: true })}>${screens.sm ? 'Novo agente' : null}<//>
+        <${Flex} gap=${8} style=${{ marginInlineStart: 'auto' }}>
+          ${discover('agentes')}
+          ${pk.button(screens.lg)}
+          <${Button} type="primary" icon=${lu('Plus')} onClick=${() => goWith(go, 'agente', { novo: true })}>${screens.sm ? 'Novo agente' : null}<//>
+        <//>
       <//>
       ${empty ? html`<${Alert} type="info" showIcon style=${{ marginBottom: 12 }} message="Nenhum agente da Pamis ainda" description="Os agentes do Claude Code aparecem aqui sozinhos, só para leitura. Crie um agente para dar instruções, modelo e ferramentas próprias." action=${html`<${Button} size="small" type="primary" onClick=${() => goWith(go, 'agente', { novo: true })}>Novo agente<//>`} />` : null}
       ${table(agentCols, agents, html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum agente com esses filtros."><${Button} onClick=${clearFilters}>Limpar filtros<//><//>`)}
@@ -8602,9 +9211,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     if (tab === 'skills') body = html`<div>
       <${Flex} gap=${8} wrap="wrap" align="center" style=${{ marginBottom: 12 }}>
         ${search('Buscar skills')}${srcSeg}
-        <div style=${{ flex: 1 }}></div>
-        ${discover('skills')}
-        <${Button} type="primary" icon=${lu('Plus')} onClick=${() => goWith(go, 'skill', { novo: true })}>${screens.sm ? 'Nova skill' : null}<//>
+        <${Flex} gap=${8} style=${{ marginInlineStart: 'auto' }}>
+          ${discover('skills')}
+          ${pk.button(screens.lg)}
+          <${Button} type="primary" icon=${lu('Plus')} onClick=${() => goWith(go, 'skill', { novo: true })}>${screens.sm ? 'Nova skill' : null}<//>
+        <//>
       <//>
       ${empty ? html`<${Alert} type="info" showIcon style=${{ marginBottom: 12 }} message="Nenhuma skill da Pamis ainda" description="Skills instaladas no Claude Code aparecem aqui, só para leitura. Uma skill diz ao agente quando e como fazer algo." action=${html`<${Button} size="small" type="primary" onClick=${() => goWith(go, 'skill', { novo: true })}>Nova skill<//>`} />` : null}
       ${table(skillCols, skills, html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhuma skill com esses filtros."><${Button} onClick=${clearFilters}>Limpar filtros<//><//>`)}
@@ -8623,6 +9234,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ? html`<${Select} value=${tab} onChange=${setTab} options=${tabItems.map(t => ({ value: t.key, label: t.label }))} style=${{ width: '100%', marginBottom: 12 }} aria-label="Aba" />`
         : html`<${Tabs} activeKey=${tab} onChange=${setTab} items=${tabItems} style=${{ marginBottom: 4 }} />`}
       ${body}
+      ${pk.node}
     </div>`;
   }
   const TOOL_OPTS = ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash', 'Bash(git diff:*)', 'WebFetch', 'WebSearch', 'mcp__pamis'].map(v => ({ value: v, label: v }));
@@ -8664,12 +9276,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   }
   function AgentView({ mode, go, screens, sample, setSample, id }) {
     const { message, modal } = AntApp.useApp();
+    const pk = usePackages(go);
     const base = id ? agentOf(id) : { id: null, name: '', description: '', team: null, source: 'local', model: null, tools: ['Read', 'Grep', 'mcp__pamis'], skills: [], usedIn: [] };
     const [a, setA] = useState(() => ({ ...base, skills: base.skills.slice(), tools: base.tools.slice() }));
     const [save, setSave] = useState(sample === 'mudou' ? 'dirty' : 'saved');
     const [conflict, setConflict] = useState(sample === 'mudou');
     useAutosave(conflict ? 'held' : save, setSave, a);
     useLeaveGuard(conflict, 'Este agente');
+    const exportItem = pk.item(conflict ? 'Resolva antes o aviso de mudança fora desta tela.' : null);
     const ro = a.source === 'claude';
     const isNew = !a.id;
     const set = patch => { setA(x => ({ ...x, ...patch })); if (!isNew) setSave('dirty'); };
@@ -8701,8 +9315,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         </div>
         <${Flex} align="center" gap=${8} style=${{ flex: 'none' }}>
           ${isNew ? html`<${Button} type="primary" icon=${lu('Plus')} disabled=${!a.name.trim()} onClick=${() => { message.success('Agente criado: ' + a.name.trim()); goWith(go, 'catalogo', { tab: 'agents' }); }}>Criar agente<//>`
-            : ro ? null : html`<${SaveIndicator} save=${save} />
-              <${Dropdown} trigger=${['click']} placement="bottomRight" menu=${{ items: [{ key: 'dup', icon: lu('CopyPlus'), label: 'Duplicar' }, { type: 'divider' }, { key: 'del', icon: lu('Trash2'), label: 'Excluir…', danger: true }], onClick: ({ key }) => { if (key === 'dup') message.success('Cópia criada: ' + a.name + ' (cópia)'); if (key === 'del') del(); } }}>
+            : html`${ro ? null : html`<${SaveIndicator} save=${save} />`}
+              <${Dropdown} trigger=${['click']} placement="bottomRight" menu=${{ items: ro ? [exportItem] : [{ key: 'dup', icon: lu('CopyPlus'), label: 'Duplicar' }, exportItem, { type: 'divider' }, { key: 'del', icon: lu('Trash2'), label: 'Excluir…', danger: true }], onClick: ({ key }) => { if (key === 'export') pk.exp('agent', a.id); if (key === 'dup') message.success('Cópia criada: ' + a.name + ' (cópia)'); if (key === 'del') del(); } }}>
                 <${Button} aria-label="Mais ações" icon=${lu('Ellipsis')} />
               <//>`}
         <//>
@@ -8759,6 +9373,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${head}
       ${narrow ? html`<${Flex} vertical gap=${16} style=${{ marginTop: 16 }}>${workspace}${inspector}<//>`
         : html`<${Row} gutter=${16} wrap=${false} style=${{ marginTop: 16 }}><${Col} flex="1 1 0" style=${{ minWidth: 0 }}>${workspace}<//><${Col} flex=${screens.xxl ? '0 0 420px' : '0 0 380px'} style=${{ minWidth: 0 }}>${inspector}<//><//>`}
+      ${pk.node}
     </div>`;
   }
 
@@ -8771,12 +9386,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   }
   function SkillView({ mode, go, screens, sample, setSample, id }) {
     const { message, modal } = AntApp.useApp();
+    const pk = usePackages(go);
     const base = id ? skillOf(id) : { id: null, name: '', description: '', team: null, source: 'local' };
     const [s, setS] = useState(() => ({ ...base }));
     const [save, setSave] = useState(sample === 'mudou' ? 'dirty' : 'saved');
     const [conflict, setConflict] = useState(sample === 'mudou');
     useAutosave(conflict ? 'held' : save, setSave, s);
     useLeaveGuard(conflict, 'Esta skill');
+    const exportItem = pk.item(conflict ? 'Resolva antes o aviso de mudança fora desta tela.' : null);
     const ro = s.source === 'claude';
     const isNew = !s.id;
     const set = patch => { setS(x => ({ ...x, ...patch })); if (!isNew) setSave('dirty'); };
@@ -8805,8 +9422,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         </div>
         <${Flex} align="center" gap=${8} style=${{ flex: 'none' }}>
           ${isNew ? html`<${Button} type="primary" icon=${lu('Plus')} disabled=${!s.name.trim()} onClick=${() => { message.success('Skill criada: ' + s.name.trim()); goWith(go, 'catalogo', { tab: 'skills' }); }}>Criar skill<//>`
-            : ro ? null : html`<${SaveIndicator} save=${save} />
-              <${Dropdown} trigger=${['click']} placement="bottomRight" menu=${{ items: [{ key: 'del', icon: lu('Trash2'), label: 'Excluir…', danger: true }], onClick: ({ key }) => { if (key === 'del') del(); } }}>
+            : html`${ro ? null : html`<${SaveIndicator} save=${save} />`}
+              <${Dropdown} trigger=${['click']} placement="bottomRight" menu=${{ items: ro ? [exportItem] : [exportItem, { type: 'divider' }, { key: 'del', icon: lu('Trash2'), label: 'Excluir…', danger: true }], onClick: ({ key }) => { if (key === 'export') pk.exp('skill', s.id); if (key === 'del') del(); } }}>
                 <${Button} aria-label="Mais ações" icon=${lu('Ellipsis')} />
               <//>`}
         <//>
@@ -8840,6 +9457,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${head}
       ${narrow ? html`<${Flex} vertical gap=${16} style=${{ marginTop: 16 }}>${workspace}${inspector}<//>`
         : html`<${Row} gutter=${16} wrap=${false} style=${{ marginTop: 16 }}><${Col} flex="1 1 0" style=${{ minWidth: 0 }}>${workspace}<//><${Col} flex=${screens.xxl ? '0 0 420px' : '0 0 380px'} style=${{ minWidth: 0 }}>${inspector}<//><//>`}
+      ${pk.node}
     </div>`;
   }
 
@@ -9067,6 +9685,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
   function TeamsPage({ mode, go, screens, isMobile }) {
     const { message, modal } = AntApp.useApp();
+    const [intent] = useState(() => takeIntent('times'));
+    const pk = usePackages(go, intent && intent.pkg);
     const [sample, setSample] = useState('normal');
     const [creating, setCreating] = useState(null);
     const [view, setViewRaw] = useState(() => { try { return localStorage.getItem('ct:times-view') || 'cards'; } catch (e) { return 'cards'; } });
@@ -9092,6 +9712,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         { key: 'entrada', icon: lu('ArrowDownToLine'), label: 'Entrada' },
         { key: 'fila', icon: lu('ListOrdered'), label: 'Fila' },
         { key: 'wfs', icon: lu('Waypoints'), label: 'Ver workflows do time' },
+        pk.item(),
         { type: 'divider' },
         { key: 'del', icon: lu('Trash2'), label: 'Excluir…', danger: true }
       ],
@@ -9100,6 +9721,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         if (key === 'open') open(t.id);
         if (key === 'entrada' || key === 'fila' || key === 'tarefas') open(t.id, key);
         if (key === 'wfs') goWith(go, 'workflows', { team: t.id });
+        if (key === 'export') pk.exp('team', t.id);
         if (key === 'del') {
           const tasks = teamTaskIds(t.id).length; const wfs = WF_LIST.filter(w => w.team === t.id).length;
           if (tasks || wfs) modal.warning({ title: 'Não dá para excluir o time ' + t.name, content: [tasks ? plural(tasks, 'task está', 'tasks estão') + ' com este time (tire o time delas)' : null, wfs ? plural(wfs, 'workflow é', 'workflows são') + ' do time (mova para outro time ou para Global)' : null].filter(Boolean).join('; ') + '.', okText: 'Entendi' });
@@ -9153,7 +9775,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
     const body = !teams.length
       ? html`<${Card}><${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description=${html`<span>Nenhum time ainda.<br /><${Text} type="secondary" style=${{ fontSize: 12 }}>Monte cargos como Tech Lead, Engenheiro e Revisor, cada um com um agente. Os agentes e skills que você já tem servem aos cargos.<//></span>`}>
-          <${Button} type="primary" icon=${lu('Plus')} onClick=${create}>Novo time<//>
+          <${Flex} gap=${8} justify="center" wrap="wrap">${pk.button(true)}<${Button} type="primary" icon=${lu('Plus')} onClick=${create}>Novo time<//><//>
         <//><//>`
       : effectiveView === 'tabela'
         ? html`<${Table} rowKey="id" size=${screens.xxl ? 'middle' : 'small'} columns=${columns} dataSource=${teams} pagination=${false} scroll=${{ x: 'max-content' }}
@@ -9167,9 +9789,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <${Segmented} size="small" value=${sample} onChange=${setSample} options=${[{ value: 'normal', label: 'Com dados' }, { value: 'vazio', label: 'Vazio' }]} />
         <div style=${{ flex: 1 }}></div>
         ${isMobile ? null : html`<${Segmented} value=${effectiveView} onChange=${setView} aria-label="Visualização" options=${[{ value: 'cards', icon: lu('LayoutGrid'), label: screens.lg ? 'Cards' : null, title: 'Cards' }, { value: 'tabela', icon: lu('Table2'), label: screens.lg ? 'Tabela' : null, title: 'Tabela' }]} />`}
+        ${pk.button(screens.sm)}
         <${Button} type="primary" icon=${lu('Plus')} onClick=${create}>${screens.sm ? 'Novo time' : null}<//>
       <//>
       ${body}
+      ${pk.node}
       <${NameColorModal} value=${creating} onCancel=${() => setCreating(null)} onSave=${save} />
     </div>`;
   }
@@ -9393,6 +10017,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const teamSamples = () => WF_TEAMS.map(t => ({ value: t.id, label: t.name })).concat([{ value: 'mudou', label: 'Mudou fora' }, { value: 'sumiu', label: 'Não existe mais' }]);
   function TeamView({ mode, go, screens, teamId, setTeamId, intent }) {
     const { message, modal } = AntApp.useApp();
+    const pk = usePackages(go);
     const base = teamOf(teamId) || WF_TEAMS[0];
     const [team, setTeamRaw] = useState(() => ({ ...base, entry: (base.entry || []).map(e => ({ ...e })) }));
     const [tab, setTab] = useState(intent && intent.tab || 'org');
@@ -9543,7 +10168,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <//>
           <${ProblemsButton} problems=${problems} graph=${graph} onPick=${pick} compact=${!screens.xl} />` : null}
         <${Tooltip} title="Salvar agora (Ctrl+S)"><${Button} aria-label="Salvar" icon=${lu('Save')} disabled=${save === 'saved'} onClick=${() => setSave('saving')}>${screens.xl ? 'Salvar' : null}<//><//>
-        <${Dropdown} trigger=${['click']} placement="bottomRight" menu=${{ items: [{ key: 'wfs', icon: lu('Waypoints'), label: 'Ver workflows do time' }, { type: 'divider' }, { key: 'del', icon: lu('Trash2'), label: 'Excluir time…', danger: true }], onClick: ({ key }) => { if (key === 'del') delTeam(); if (key === 'wfs') goWith(go, 'workflows', { team: team.id }); } }}>
+        <${Dropdown} trigger=${['click']} placement="bottomRight" menu=${{ items: [{ key: 'wfs', icon: lu('Waypoints'), label: 'Ver workflows do time' }, pk.item(), { type: 'divider' }, { key: 'del', icon: lu('Trash2'), label: 'Excluir time…', danger: true }], onClick: ({ key }) => { if (key === 'del') delTeam(); if (key === 'wfs') goWith(go, 'workflows', { team: team.id }); if (key === 'export') pk.exp('team', team.id); } }}>
           <${Button} aria-label="Mais ações" icon=${lu('Ellipsis')} />
         <//>
       </div>
@@ -9573,7 +10198,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         : html`<${TeamConfigTab} team=${team} setTeam=${setTeam} onDelete=${delTeam} />`;
       body = html`<div style=${{ flex: 1, minHeight: 0, overflow: 'auto' }}>${inner}</div>`;
     }
-    return html`<div className=${(screens.md ? 'ct-wf' : 'ct-wf ct-wf-narrow') + (tab === 'org' ? '' : ' ct-page')} style=${wide && tab === 'org' ? undefined : { height: 'auto' }}>${head}${conflict ? html`<${ExternalChangeAlert} subject="Este time" onKeep=${() => { setConflict(false); setSave('saving'); }} onReload=${() => { setConflict(false); setSave('saved'); }} />` : null}${body}</div>`;
+    return html`<div className=${(screens.md ? 'ct-wf' : 'ct-wf ct-wf-narrow') + (tab === 'org' ? '' : ' ct-page')} style=${wide && tab === 'org' ? undefined : { height: 'auto' }}>${head}${conflict ? html`<${ExternalChangeAlert} subject="Este time" onKeep=${() => { setConflict(false); setSave('saving'); }} onReload=${() => { setConflict(false); setSave('saved'); }} />` : null}${body}${pk.node}</div>`;
   }
 
   function TeamTasksTab({ mode, go, screens, team }) {
@@ -9811,6 +10436,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     ['Tarefas', 'Enviar ao time… (lote e menu da linha)', 'SendHorizontal'], ['Tarefas', 'Filtro e coluna Time', 'UsersRound'], ['Times', 'Aba Tarefas', 'ListTodo'], ['Times', 'Tirar do time', 'UserMinus'],
     ['Selo do time', 'Trabalhando', 'CirclePlay'], ['Selo do time', 'Na fila', 'Clock'], ['Selo do time', 'Fila parada', 'CirclePause'], ['Selo do time', 'Concluída', 'CircleCheck'], ['Selo do time', 'Só marcada', 'CircleDashed'], ['Tarefa', 'Bloco Time', 'UsersRound'], ['Tarefa', 'Enviar de novo ao time', 'SendHorizontal'], ['Tarefa', 'Cancelar fila', 'CircleStop'], ['Tarefa', 'Status muda sozinho', 'Info'],
     ['Times', 'Agentes de apoio (painel, cartão, Apoio de)', 'BotMessageSquare'], ['Times', 'Adicionar agente de apoio', 'Plus'], ['Times', 'Tirar agente de apoio', 'X'], ['Execução', 'Chamou o agente de apoio', 'BotMessageSquare'], ['Execução', 'Agente de apoio recusado', 'BotOff'],
+    ['Pacotes', 'Exportar… (menu ⋯) e Salvar arquivo…', 'Download'], ['Pacotes', 'Importar', 'Upload'], ['Pacotes', 'Escolher arquivo…', 'FolderOpen'], ['Pacotes', 'O pacote pede permissões', 'ShieldAlert'], ['Pacotes', 'Nomes que você já tem', 'Copy'], ['Pacotes', 'A agenda entra desligada', 'CalendarClock'], ['Pacotes', 'Aviso ao exportar', 'TriangleAlert'], ['Pacotes', 'Aviso ao importar', 'Info'],
     ['Nós', 'Pergunta', 'MessageCircleQuestion'], ['Nó', 'Resposta: confirmar ou negar', 'SquareCheck'], ['Nó', 'Resposta em texto', 'TextCursorInput'], ['Nó', 'Prazo da pergunta', 'Bell'], ['Painel', 'A execução para e pergunta a você', 'BellRing'],
     ['Execução', 'Aguardando você', 'MessageCircleQuestion'], ['Execução', 'Pedido de permissão', 'ShieldQuestion'], ['Execução', 'Abrir no Feed', 'Bell'], ['Times', 'Modo iterativo: pergunta a você', 'MessageCircleQuestion']
   ];

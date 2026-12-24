@@ -1,7 +1,10 @@
 import { Button, Flex, Tooltip, theme } from 'antd'
 import { RefreshCw, Save } from 'lucide-react'
+import { DriveButton } from '@renderer/components/drive/DriveButton'
 
 interface NotesActionsProps {
+  taskId: number
+  beforeDriveSend: () => Promise<void>
   localExportPath: string | null
   exportingLocal: boolean
   onExportLocal: () => void
@@ -13,6 +16,8 @@ interface NotesActionsProps {
 const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const
 
 export function NotesActions({
+  taskId,
+  beforeDriveSend,
   localExportPath,
   exportingLocal,
   onExportLocal,
@@ -70,6 +75,7 @@ export function NotesActions({
           onClick={onSaveAndSync}
         />
       </Tooltip>
+      <DriveButton target={{ kind: 'task', id: taskId }} what="Nota" beforeSend={beforeDriveSend} />
     </Flex>
   )
 }

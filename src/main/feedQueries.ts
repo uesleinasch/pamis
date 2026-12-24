@@ -1,6 +1,7 @@
 import { FEED_RETENTION_DAYS, feedAnswerError, isFeedQuestion } from '@shared/feed'
 import type { FeedCounts, FeedItem, FeedListFilters, PublishFeedInput } from '@shared/types'
 import type { SqliteLike, SqliteParam } from './tagQueries'
+import { localDateString } from '@shared/dueState'
 
 export const FEED_DEFAULT_LIMIT = 50
 export const FEED_MAX_LIMIT = 200
@@ -112,7 +113,10 @@ export function getFeedItem(db: SqliteLike, id: number): FeedItem | null {
   return row ? toItem(row) : null
 }
 
-/** Devolve null quando já existe um item com o mesmo dedupe_key. */
+/**
+ * Devolve null quando já existe um item com o mesmo dedupe_key. Pergunta ligada a uma execução já
+ * encerrada nasce expirada, como as que a execução deixou ao encerrar.
+ */
 export function publishFeedItem(db: SqliteLike, input: PublishFeedInput): FeedItem | null {
   const title = clip(input.title, TITLE_LIMIT)
   if (!title) throw new Error('O título do item do Feed não pode ser vazio.')
@@ -150,7 +154,13 @@ export function publishFeedItem(db: SqliteLike, input: PublishFeedInput): FeedIt
       input.route ?? (taskId === null ? null : `/task/${taskId}`),
       input.dedupe_key ?? null
     ) as RunResult
-  return result.changes ? getFeedItem(db, Number(result.lastInsertRowid)) : null
+  if (!result.changes) return null
+  const id = Number(result.lastInsertRowid)
+  db.prepare(
+    `${EXPIRE_SQL} AND id = ?
+       AND run_id IN (SELECT id FROM workflow_runs WHERE status IN ('ok', 'falhou', 'cancelada'))`
+  ).run('A execução já tinha terminado.', id)
+  return getFeedItem(db, id)
 }
 
 export function listFeedItems(db: SqliteLike, filters: FeedListFilters = {}): FeedItem[] {
@@ -168,6 +178,10 @@ export function listFeedItems(db: SqliteLike, filters: FeedListFilters = {}): Fe
   if (filters.run_id !== undefined) {
     where.push('f.run_id = ?')
     params.push(filters.run_id)
+  }
+  if (filters.run_ids) {
+    where.push(`f.run_id IN (${filters.run_ids.map(() => '?').join(', ')})`)
+    params.push(...filters.run_ids)
   }
   const search = filters.search?.trim()
   if (search) {
@@ -324,5 +338,18 @@ export function syncErrorFeedInput(
     body: message,
     route: `/settings?section=${SETTINGS_SECTION[integration]}`,
     dedupe_key: `sync:${integration}:${now.toISOString().slice(0, 13)}`
+  }
+}
+
+/** Um aviso por dia: o backup automático tenta de hora em hora. */
+export function autoBackupFailedFeedInput(message: string, now = new Date()): PublishFeedInput {
+  return {
+    origin: 'sistema',
+    sub_origin: 'Backup',
+    tone: 'erro',
+    title: 'O backup automático falhou',
+    body: message,
+    route: '/settings?section=backup',
+    dedupe_key: `backup:auto-falhou:${localDateString(now)}`
   }
 }

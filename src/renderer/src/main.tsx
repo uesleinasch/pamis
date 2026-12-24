@@ -30,6 +30,11 @@ const reportError =
     void window.api.appLogRendererError(toErrorReport(kind, error, info.componentStack))
   }
 
+window.addEventListener('error', (event) =>
+  reportError('uncaught')(event.error ?? event.message, {})
+)
+window.addEventListener('unhandledrejection', (event) => reportError('uncaught')(event.reason, {}))
+
 createRoot(document.getElementById('root')!, {
   onCaughtError: reportError('caught'),
   onUncaughtError: reportError('uncaught')

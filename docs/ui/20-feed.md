@@ -72,7 +72,9 @@ A mesma no painel, na lista e no detalhe da tela. Grava por `feed:answer`, que m
   (`Send`, desligado vazio).
 - **Permissão de ferramenta**: a ferramenta e a entrada num bloco mono que quebra em qualquer ponto,
   o `Checkbox` "Sempre permitir `<regra>` neste workflow" e Permitir (primário, `ShieldCheck`) e
-  Negar. Marcado, Permitir envia `sempre`.
+  Negar. Marcado, Permitir envia `sempre`. Item sem `permission_rule` (comando git ou rm
+  destrutivo de um passo de workflow) não tem o `Checkbox`: cada vez pede de novo, e a dica do
+  painel troca a frase do "Sempre permitir" por "Comando destrutivo pede a sua permissão a cada vez."
 - **Respondida**: `CircleCheck` "Você respondeu **Confirmado** às 16:25" (dia e hora quando não é
   hoje; "(sempre neste workflow)" quando foi `sempre`). **Expirada**: `Hourglass` "Expirou sem
   resposta." e o motivo.

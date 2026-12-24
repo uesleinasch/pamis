@@ -48,6 +48,7 @@ qual uma refatoração de interface pode ser desenhada sem perder funcionalidade
 - [`../mcp-server.md`](../mcp-server.md) — servidor MCP embutido (ferramentas, limitações)
 - [ADR 0003](../adr/0003-workflows-runner.md) — como o runner dos workflows chama o Claude Code
   (binário, pasta da execução, agentes, agenda)
+- [ADR 0006](../adr/0006-pacotes.md) — formato dos pacotes de exportar e importar
 - [`CLAUDE.md`](https://github.com/uesleinasch/pamis/blob/production/CLAUDE.md) — arquitetura, comandos, convenções de código
   (resumo em [Arquitetura](../desenvolvimento/arquitetura.md))
 - [`ui-ux/TickTask - Design System & Guia de Estilo.md`](https://github.com/uesleinasch/pamis/blob/production/ui-ux/TickTask%20-%20Design%20System%20%26%20Guia%20de%20Estilo.md) —

@@ -24,6 +24,7 @@ import { PageContainer } from '@renderer/components/shell/PageContainer'
 import { Field, Section } from '@renderer/components/shell/SectionHeader'
 import { useAgents } from '@renderer/hooks/useAgents'
 import { useSkills } from '@renderer/hooks/useSkills'
+import { usePackages } from '@renderer/hooks/usePackages'
 import { useCatalogItem } from '@renderer/hooks/useCatalogItem'
 import { useCatalogSync } from '@renderer/components/workflow/useCatalogSync'
 import { useLeaveGuard } from '@renderer/components/workflow/useLeaveGuard'
@@ -36,6 +37,12 @@ import {
   catalogRows,
   catalogTabRoute
 } from '@renderer/components/workflow/catalog'
+import { PackageModals } from '@renderer/components/packages/PackageModals'
+import {
+  CHANGED_ELSEWHERE,
+  NOT_REGISTERED,
+  exportMenuItem
+} from '@renderer/components/packages/exportMenuItem'
 import { useCatalogDelete } from '@renderer/components/workflow/catalogDelete'
 import {
   CatalogHeader,
@@ -197,6 +204,7 @@ function AgentEditor({
   const navigate = useNavigate()
   const save = useSaveState()
   const catalogDelete = useCatalogDelete()
+  const packages = usePackages()
   const readOnly = agent.source === 'claude'
   const [name, setName] = useState(agent.name)
   const [description, setDescription] = useState(agent.description)
@@ -324,6 +332,20 @@ function AgentEditor({
     }
   }
 
+  const exportThis = (): void => {
+    if (agent.id === null) return
+    const target = { kind: 'agent', id: agent.id } as const
+    if (readOnly) void packages.startExport(target)
+    else
+      void packages.saveThenExport(target, () =>
+        sync.settle(async () => editorRef.current?.flushSave())
+      )
+  }
+  const exportItem = exportMenuItem(
+    exportThis,
+    agent.id === null ? NOT_REGISTERED : sync.conflict ? CHANGED_ELSEWHERE : null
+  )
+
   const actions = isNew ? (
     <Button
       type="primary"
@@ -334,18 +356,21 @@ function AgentEditor({
     >
       Criar agente
     </Button>
-  ) : readOnly ? null : (
+  ) : (
     <>
-      <SaveIndicator state={save.state} />
+      {!readOnly && <SaveIndicator state={save.state} />}
       <Dropdown
         trigger={['click']}
         placement="bottomRight"
         menu={{
-          items: [
-            { key: 'dup', icon: <CopyPlus {...ICON} />, label: 'Duplicar' },
-            { type: 'divider' },
-            { key: 'del', icon: <Trash2 {...ICON} />, label: 'Excluir…', danger: true }
-          ],
+          items: readOnly
+            ? [exportItem]
+            : [
+                { key: 'dup', icon: <CopyPlus {...ICON} />, label: 'Duplicar' },
+                exportItem,
+                { type: 'divider' },
+                { key: 'del', icon: <Trash2 {...ICON} />, label: 'Excluir…', danger: true }
+              ],
           onClick: ({ key }) => {
             if (key === 'dup') void duplicate()
             if (key === 'del' && stored)
@@ -355,6 +380,7 @@ function AgentEditor({
       >
         <Button aria-label="Mais ações" icon={<Ellipsis size={16} strokeWidth={1.75} />} />
       </Dropdown>
+      <PackageModals packages={packages} />
     </>
   )
 
@@ -599,10 +625,11 @@ function AgentEditor({
           readOnly={readOnly}
         >
           {readOnly ? (
-            <ClaudeFileBody path={path} />
+            <ClaudeFileBody path={path} label="Instruções" />
           ) : (
             <MarkdownEditor
               editorRef={editorRef}
+              label="Instruções"
               markdown={agent.instructions}
               placeholder="Escreva as instruções: o papel do agente, como trabalhar e como responder. Digite / para ver os blocos."
               onChange={() => {

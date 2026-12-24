@@ -113,10 +113,13 @@ export function BackupSection(): React.JSX.Element {
       message.error(errorMessage(error))
       return
     }
+    const unverified = snapshot.verified === false
     modal.confirm({
-      title: 'Restaurar este backup?',
-      content: `Backup de ${formatDate(snapshot.createdAt)}, banco conferido (integrity_check ok): ${describeCounts(snapshot.counts)}. Os dados atuais são substituídos, mas uma cópia fica numa pasta pre-restore dentro da pasta de dados do app. A conexão com o Google Calendar não volta com o backup. A Pamis reinicia em seguida.`,
-      okText: 'Restaurar e reiniciar',
+      title: unverified
+        ? 'Este backup não tem verificação de integridade. Restaurar mesmo assim?'
+        : 'Restaurar este backup?',
+      content: `Backup de ${formatDate(snapshot.createdAt)}, banco conferido (integrity_check ok): ${describeCounts(snapshot.counts)}. ${unverified ? 'Sem o MANIFEST.txt, não dá para saber se faltam imagens ou desenhos. ' : ''}Os dados atuais são substituídos, mas uma cópia fica numa pasta pre-restore dentro da pasta de dados do app. A conexão com o Google Calendar não volta com o backup. A Pamis reinicia em seguida.`,
+      okText: unverified ? 'Restaurar mesmo assim' : 'Restaurar e reiniciar',
       okButtonProps: { danger: true },
       cancelText: 'Cancelar',
       onOk: () => restore(snapshot)

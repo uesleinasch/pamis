@@ -7,6 +7,11 @@ instaladores (`.deb` e AppImage) e a lista de commits da versão.
 
 | Versão | Data | Resumo |
 | --- | --- | --- |
+| [v4.6.0](v4.6.0.md) | 24/12/2026 | notas no Google Drive (tarefa, página e caderno); exportar e importar times, workflows, agentes e skills; terminal com tamanho da fonte, atalhos no cabeçalho e ícones de Nerd Fonts; número do projeto |
+| [v4.5.0](v4.5.0.md) | 15/12/2026 | sequência de execução das tarefas do projeto e das subtarefas, que define a próxima ação, também pelo MCP; trocar a tarefa pai de uma subtarefa pela tela e pelo MCP |
+| [v4.4.0](v4.4.0.md) | 13/12/2026 | auto mode na execução: aprova permissões e confirmações de um workflow em andamento (destrutivo e texto esperam), também pelo MCP; "Usado em" do agente conta o nó Membro |
+| [v4.3.0](v4.3.0.md) | 13/12/2026 | estabilidade: mais de 60 defeitos corrigidos (notas sem perda, tempo certo, guard de comandos, app que sempre abre, backup conferido), rascunho da captura rápida, modo código do MCP |
+| [v4.2.1](v4.2.1.md) | 12/12/2026 | correção: o cliente MCP volta a conectar (a ponte stdio fechava ao iniciar na v4.2.0) |
 | [v4.2.0](v4.2.0.md) | 11/12/2026 | Feed (sino, tela, respostas, notificação por origem), nó Pergunta, pedido de permissão e modo iterativo nos workflows, abas Git e Arquivos na tarefa, página Agentes e Skills, contexto da task no MCP |
 | [v4.1.0](v4.1.0.md) | 09/12/2026 | agentes de apoio do membro do time: até 8 por membro com "Quando usar", subagentes nativos do Claude Code, lista fechada, chamada visível na execução, MCP |
 | [v4.0.1](v4.0.1.md) | 08/12/2026 | correções: confirmação ao trocar a pasta de tarefa com execução de acesso total na fila, "Sair sem salvar?" com mudança externa, minimapa da execução por forma, .deb com a dependência do ALSA |

@@ -1,0 +1,23 @@
+src/renderer/src/components: 1608/9425 = 17%
+src/main: 3779/8123 = 47%
+src/main/mcp: 1267/2385 = 53%
+src/renderer/src/pages: 0/2346 = 0%
+src/shared: 879/893 = 98%
+src/renderer/src/hooks: 0/641 = 0%
+src/preload: 0/381 = 0%
+src/renderer/src/lib: 218/293 = 74%
+src/renderer/src/stores: 41/211 = 19%
+src/mcp-bridge: 47/135 = 35%
+src/renderer/src/theme: 33/81 = 41%
+src/renderer/src/main.tsx: 0/8 = 0%
+src/renderer/src/App.tsx: 0/4 = 0%
+src/renderer/src/env.d.ts: 0/0 = 0%
+--- arquivos src/main grandes (>150 linhas) com <40%:
+src/main/index.ts 0% (872)
+src/main/database.ts 0.57% (701)
+src/main/workflowRunner.ts 0% (630)
+src/main/jira.ts 0% (300)
+src/main/workflowService.ts 0% (286)
+src/main/mcp/tools/structure.ts 28.2% (273)
+src/main/notion.ts 4.59% (261)
+src/main/handy.ts 0% (225)

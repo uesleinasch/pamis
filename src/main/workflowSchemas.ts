@@ -3,7 +3,7 @@ import { MAX_LOOPS_LIMIT, MAX_QUESTION_DEADLINE_MINUTES } from '@shared/workflow
 import { MAX_SUPPORT_AGENTS, MAX_WHEN_TO_USE } from '@shared/teamTree'
 
 const id = z.number().int().positive()
-const name = z.string().trim().min(1).max(200)
+export const name = z.string().trim().min(1).max(200)
 const text = z.string().max(100_000)
 const model = z.string().trim().min(1).max(100).nullable()
 const workingDir = z
@@ -25,20 +25,20 @@ export const RUN_STATUS = z.enum([
   'cancelada'
 ])
 
-const toolRule = z
+export const TOOL_RULE = z
   .string()
   .trim()
   .min(1)
   .max(200)
   .refine((v) => !v.startsWith('-'), 'Ferramenta permitida não pode começar com "-".')
-const allowedTools = z.array(toolRule)
+const allowedTools = z.array(TOOL_RULE)
 
 const workflowAllowedTools = z
   .array(
     z.union([
-      toolRule,
+      TOOL_RULE,
       z.object({
-        rule: toolRule,
+        rule: TOOL_RULE,
         origin: z
           .object({ run_id: id, feed_item_id: id, at: z.string().trim().min(1).max(40) })
           .optional()
@@ -51,7 +51,7 @@ const workflowAllowedTools = z
     'Ferramenta permitida repetida.'
   )
 
-const node = z.object({
+export const node = z.object({
   id: z.string().min(1).max(100),
   type: z.enum(['inicio', 'membro', 'agente', 'instrucao', 'condicao', 'pergunta', 'fim']),
   position: z.object({ x: z.number().finite(), y: z.number().finite() }),
@@ -78,7 +78,7 @@ const node = z.object({
   deadline_minutes: z.number().int().min(1).max(MAX_QUESTION_DEADLINE_MINUTES).nullable().optional()
 })
 
-const edge = z.object({
+export const edge = z.object({
   id: z.string().min(1).max(100),
   source: z.string().min(1),
   target: z.string().min(1),
@@ -86,7 +86,7 @@ const edge = z.object({
   max_loops: z.number().int().min(1).max(MAX_LOOPS_LIMIT).optional()
 })
 
-const uniqueIds = (items: { id: string }[], ctx: z.RefinementCtx): void => {
+export const uniqueIds = (items: { id: string }[], ctx: z.RefinementCtx): void => {
   const seen = new Set<string>()
   items.forEach((item, i) => {
     if (seen.has(item.id))
@@ -247,10 +247,13 @@ export const RUN_FILTERS = z.object({
   task_id: id.optional(),
   intake_id: id.optional(),
   parent_run_id: id.optional(),
+  ids: z.array(id).optional(),
   status: z.array(RUN_STATUS).optional(),
   limit: z.number().int().min(1).max(500).optional(),
   offset: z.number().int().min(0).optional()
 })
+
+export const AUTO_MODE = z.boolean()
 
 export const RESUME_ACTION = z.discriminatedUnion('type', [
   z.object({ type: z.literal('continuar'), loops: z.number().int().min(1).max(MAX_LOOPS_LIMIT) }),

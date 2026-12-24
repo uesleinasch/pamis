@@ -1,3 +1,5 @@
+import { JiraApiError } from './jiraApi'
+
 export const MIN_WORKLOG_SECONDS = 60
 
 export interface WorklogCandidate {
@@ -46,4 +48,59 @@ export function worklogFor(entry: WorklogCandidate): {
     started: formatJiraDateTime(new Date(startMs)),
     timeSpentSeconds: Math.round(seconds / 60) * 60
   }
+}
+
+export interface WorklogRef {
+  issueKey: string
+  worklogId: string
+}
+
+const refId = (ref: WorklogRef): string => `${ref.issueKey}/${ref.worklogId}`
+
+const retryable = (error: unknown): boolean =>
+  !(error instanceof JiraApiError) ||
+  error.status >= 500 ||
+  error.status === 401 ||
+  error.status === 429
+
+export interface WorklogDeleteResult {
+  failed: WorklogRef[]
+  errors: unknown[]
+}
+
+export async function deleteWorklogs(
+  refs: WorklogRef[],
+  remove: (ref: WorklogRef) => Promise<void>
+): Promise<WorklogDeleteResult> {
+  const result: WorklogDeleteResult = { failed: [], errors: [] }
+  for (const ref of refs) {
+    try {
+      await remove(ref)
+    } catch (error) {
+      if (retryable(error)) result.failed.push(ref)
+      result.errors.push(error)
+    }
+  }
+  return result
+}
+
+export function addWorklogRefs(current: WorklogRef[], added: WorklogRef[]): WorklogRef[] {
+  const next = [...current]
+  const seen = new Set(current.map(refId))
+  for (const ref of added) {
+    if (seen.has(refId(ref))) continue
+    seen.add(refId(ref))
+    next.push(ref)
+  }
+  return next
+}
+
+export function settleWorklogRefs(
+  current: WorklogRef[],
+  attempted: WorklogRef[],
+  failed: WorklogRef[]
+): WorklogRef[] {
+  const done = new Set(attempted.map(refId))
+  for (const ref of failed) done.delete(refId(ref))
+  return current.filter((ref) => !done.has(refId(ref)))
 }

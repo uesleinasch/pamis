@@ -90,13 +90,15 @@ abaixo das utilidades.
 
 ## 6. Fontes
 
-Empacotadas (o app é offline e a CSP não busca fonte remota) e importadas no topo de `main.tsx`:
+Empacotadas (o app é offline e a CSP não busca fonte remota) e importadas no topo de `main.tsx`,
+menos a Symbols Nerd Font, que não vem do `@fontsource` e é declarada por `@font-face` em `main.css`:
 
 | Fonte | Pacote | Onde |
 | --- | --- | --- |
 | Geist | `@fontsource-variable/geist` | interface (`fontFamily` do antd, `--font-sans` do Tailwind) |
 | Geist Mono | `@fontsource-variable/geist-mono` | números, tempo, ids e teclas (`fontFamilyCode`, `--font-mono`) |
 | Denk One | `@fontsource/denk-one` | só a logo "Pamis" (`font-brand`, `PamisLogo`): sidebar, aviso de migração e Sobre |
+| Symbols Nerd Font | `assets/fonts/SymbolsNerdFont-Regular.woff2` (Nerd Fonts v3.4.0, licenças em `resources/licenses/nerd-fonts.txt`) | só os ícones do terminal (`FONT_FAMILY_TERMINAL`) |
 
 Tamanhos e pesos: guia §4.
 

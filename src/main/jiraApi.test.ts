@@ -300,3 +300,23 @@ describe('createJiraApi', () => {
     })
   })
 })
+
+const hangUntilAborted = (_url: string, init?: RequestInit): Promise<Response> =>
+  new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+  })
+
+describe('[APP-19] tempo limite das chamadas ao Jira', () => {
+  it('servidor que aceita e não responde falha em vez de segurar a importação', async () => {
+    const fetch = vi.fn(hangUntilAborted)
+    const api = createJiraApi({
+      site: 'jacto.atlassian.net',
+      authorization: 'Basic abc',
+      fetch,
+      sleep: noSleep,
+      timeoutMs: 20
+    })
+    await expect(api.getMyself()).rejects.toThrow()
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+})

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  changedFields,
   createSaveTracker,
   notFoundAsNull,
   remoteDecision,
@@ -138,5 +139,16 @@ describe('sameCatalogItem', () => {
     expect(
       remoteDecision(agent, { ...agent, updated_at: '2026-12-05 09:00:00' }, true, sameCatalogItem)
     ).toBe('nada')
+  })
+})
+
+describe('changedFields', () => {
+  it('devolve só o que difere da base, com listas comparadas por conteúdo', () => {
+    const base = { name: 'Dev', skill_ids: [1], model: null as string | null }
+    expect(changedFields(base, { name: 'Dev', skill_ids: [1], model: null })).toEqual({})
+    expect(changedFields(base, { name: 'Dev', skill_ids: [1, 2], model: 'opus' })).toEqual({
+      skill_ids: [1, 2],
+      model: 'opus'
+    })
   })
 })
