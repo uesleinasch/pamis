@@ -7,6 +7,8 @@ import type {
   TaskListFilters,
   UpdateTaskInput
 } from '@shared/types'
+import { mergeWorkMode } from '@shared/workMode'
+import { WORK_MODE_ARG, workModeView, type WorkModeView } from '../workModeGuide'
 import { z } from 'zod'
 import {
   addTaskDependency,
@@ -249,9 +251,16 @@ function readingTask(task: Task): ReadingTask {
   }
 }
 
-export function taskReadingFor(task: Task): TaskReading {
+export function taskReadingFor(task: Task): TaskReading & { work_mode?: WorkModeView } {
   const subtasks = getSubtasks(task.id).map((subtask) => getTask(subtask.id) ?? subtask)
-  return taskReading(readingTask(task), subtasks.map(readingTask))
+  const mode = workModeView(
+    task,
+    subtasks.filter((subtask) => subtask.status !== 'finalizada')
+  )
+  return {
+    ...taskReading(readingTask(task), subtasks.map(readingTask)),
+    ...(mode && { work_mode: mode })
+  }
 }
 
 export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
@@ -331,7 +340,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Detalhe de uma task',
       description:
-        'Traz uma task completa: campos, notas em Markdown, subtarefas, dependências, registros de tempo, o workflow da tarefa e o time com o estado da fila do recebimento. Para trabalhar nela, reading traz as notas das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read) e as regras de trabalho.',
+        'Traz uma task completa: campos, notas em Markdown, subtarefas, dependências, registros de tempo, o workflow da tarefa e o time com o estado da fila do recebimento. Para trabalhar nela, reading traz as notas das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read), as regras de trabalho e, quando definido, o modo de trabalho (work_mode: subagentes, trabalho paralelo, método e modelo).',
       inputSchema: { id: z.number().int().positive() }
     },
     async ({ id }) => {
@@ -392,7 +401,8 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
               energy: ENERGY.optional(),
               due_date: DATE.optional(),
               project: z.union([z.string(), z.number()]).optional(),
-              tags: z.array(z.string()).optional()
+              tags: z.array(z.string()).optional(),
+              work_mode: WORK_MODE_ARG.optional()
             })
           )
           .max(MAX_SUBTASKS)
@@ -412,6 +422,9 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         ),
         team: TEAM_ARG.optional().describe(`${TEAM_ARG.description}${TEAM_CONFIRM}`),
         workflow: WORKFLOW_ARG.optional(),
+        work_mode: WORK_MODE_ARG.optional().describe(
+          'Modo de trabalho desta task. O que não vier é herdado da task pai ou do projeto.'
+        ),
         detail: DETAIL.optional(),
         confirm_token: z.string().optional()
       }
@@ -539,6 +552,13 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
           setTaskGitLink(task.id, { git_branch: args.git_branch, pr_url: args.pr_url })
         }
         if (milestoneId !== undefined) updateTask(task.id, { milestone_id: milestoneId })
+        if (args.work_mode) {
+          updateTask(task.id, { work_mode: mergeWorkMode(null, args.work_mode) })
+        }
+        subtasks.forEach((subtask, index) => {
+          const mode = args.subtasks?.[index].work_mode
+          if (mode) updateTask(subtask.id, { work_mode: mergeWorkMode(null, mode) })
+        })
         if (args.status !== undefined && args.status !== task.status) {
           changeTaskStatus(task.id, args.status)
         }
@@ -643,6 +663,12 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
             `Time que recebe a task (nome ou id); trocar ou null cancela o que ela ainda tem na fila do time antigo (a execução em curso termina). O mesmo time não dispara de novo. Task bloqueada por dependência é recusada.${TEAM_CONFIRM}`
           ),
         workflow: z.union([WORKFLOW_ARG, z.null()]).optional().describe('null remove.'),
+        work_mode: z
+          .union([WORK_MODE_ARG, z.null()])
+          .optional()
+          .describe(
+            'Modo de trabalho: muda só as opções enviadas; null numa opção, ou no lugar de tudo, volta a herdar da task pai ou do projeto.'
+          ),
         detail: DETAIL.optional(),
         confirm_token: z.string().optional()
       }
@@ -710,6 +736,10 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
 
       if (args.tags !== undefined) {
         patch.tagNames = args.tags
+      }
+
+      if (args.work_mode !== undefined) {
+        patch.work_mode = mergeWorkMode(current.work_mode, args.work_mode)
       }
 
       if (args.workflow !== undefined) {

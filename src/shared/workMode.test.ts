@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   KNOWN_MODELS,
   exactModelId,
+  mergeWorkMode,
   modelLabel,
   parseWorkMode,
   resolveWorkMode,
@@ -69,6 +70,19 @@ describe('serializeWorkMode', () => {
     expect(() => serializeWorkMode({ model: 'opus' })).toThrow(/sem versão/)
     expect(() => serializeWorkMode({ max_subagents: 11 })).toThrow(/max_subagents/)
     expect(() => serializeWorkMode({ max_subagents: 1.5 })).toThrow(/max_subagents/)
+  })
+})
+
+describe('mergeWorkMode', () => {
+  it('muda só o que veio, e null volta a herdar', () => {
+    const raw = '{"subagents":true,"method":"tdd"}'
+    expect(mergeWorkMode(raw, { model: 'Opus 5.6' })).toEqual({
+      subagents: true,
+      method: 'tdd',
+      model: 'claude-opus-5-6'
+    })
+    expect(mergeWorkMode(raw, { method: null })).toEqual({ subagents: true })
+    expect(mergeWorkMode(raw, null)).toBeNull()
   })
 })
 

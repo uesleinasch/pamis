@@ -66,6 +66,9 @@ export function fullTask(task: Task): Task {
   const clean: Task = { ...task }
   delete clean.notes
   delete clean.team_badge
+  delete clean.work_mode
+  delete clean.parent_work_mode
+  delete clean.project_work_mode
   return clean
 }
 
