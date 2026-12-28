@@ -21,6 +21,7 @@
     "test:e2e:report": "node scripts/run-tests.mjs e2e",
     "test:e2e": "electron-vite build && vitest run --config vitest.e2e.config.ts",
     "design:audit": "node scripts/design-audit.mjs",
+    "tokens:report": "node scripts/token-report.mjs",
     "build": "npm run typecheck && electron-vite build",
     "postinstall": "electron-builder install-app-deps",
     "build:unpack": "npm run build && electron-builder --dir",
