@@ -3622,7 +3622,8 @@
           "src/renderer/src/pages/*.tsx"
         ],
         "padroes": [
-          "Espera\\s+a",
+          "Espera\\s+a\\s+\\$\\{",
+          "[>'\"]Livre\\b",
           "Criado\\s+quando\\s+o\\s+trabalho\\s+começar"
         ]
       }

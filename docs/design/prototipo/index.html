@@ -1994,27 +1994,44 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     </div>`;
   }
 
+  function ModelField({ value, onCommit }) {
+    const { message } = AntApp.useApp();
+    const [draft, setDraft] = useState(value);
+    const commit = raw => {
+      const v = (raw || '').trim();
+      if (v === value) return;
+      if (v && !WORK_MODELS.some(m => m.value === v) && !/^claude-[a-z]+-\d+(-\d+)*$/.test(v)) {
+        setDraft(value);
+        message.error('Informe o modelo com a versão, como Opus 5.6 ou claude-opus-5-6');
+        return;
+      }
+      onCommit(v);
+    };
+    return html`<${AutoComplete} value=${draft} onChange=${v => setDraft(v || '')} onSelect=${commit} onBlur=${() => commit(draft)} options=${WORK_MODELS} placeholder="Padrão" style=${{ width: '100%' }} aria-label="Modelo e versão" />`;
+  }
+
   function WorkModeEditor({ own, setOwn, parents }) {
     const m = resolveMode([{ from: '', values: own }, ...parents]);
     const set = (k, v) => setOwn({ ...own, [k]: v });
+    const clear = k => { const next = { ...own }; delete next[k]; setOwn(next); };
     const row = k => ({
       origin: parents.length && own[k] === undefined ? m[k].from : null,
-      onReset: parents.length && own[k] !== undefined ? () => { const next = { ...own }; delete next[k]; setOwn(next); } : null
+      onReset: parents.length && own[k] !== undefined ? () => clear(k) : null
     });
     return html`<${Flex} vertical gap=${4}>
       <${WorkModeRow} label="Usar subagentes" ...${row('orq')}><${Switch} checked=${m.orq.value} onChange=${v => set('orq', v)} aria-label="Usar subagentes" /><//>
       ${m.orq.value ? html`<${WorkModeRow} label="Máximo ao mesmo tempo" ...${row('max')}><${InputNumber} min=${1} max=${10} precision=${0} value=${m.max.value} onChange=${v => v && set('max', v)} style=${{ width: '100%' }} aria-label="Máximo de subagentes ao mesmo tempo" /><//>` : null}
       <${WorkModeRow} label="Trabalho paralelo" ...${row('par')}><${Switch} checked=${m.par.value} onChange=${v => set('par', v)} aria-label="Trabalho paralelo" /><//>
       <${WorkModeRow} label="Método" ...${row('metodo')}><${Select} value=${m.metodo.value} onChange=${v => set('metodo', v)} options=${WORK_METHODS} style=${{ width: '100%' }} aria-label="Método de trabalho" /><//>
-      <${WorkModeRow} label="Modelo" ...${row('modelo')}><${AutoComplete} value=${m.modelo.value} onChange=${v => set('modelo', v || '')} options=${WORK_MODELS} placeholder="Padrão" style=${{ width: '100%' }} aria-label="Modelo e versão" /><//>
+      <${WorkModeRow} label="Modelo" ...${row('modelo')}><${ModelField} key=${m.modelo.value} value=${m.modelo.value} onCommit=${v => v ? set('modelo', v) : clear('modelo')} /><//>
       <${Text} type="secondary" style=${{ fontSize: 12, marginTop: 4 }}>No trabalho paralelo, cada tarefa usa a própria cópia do repositório.<//>
     <//>`;
   }
 
   function WorkModePill({ own, setOwn, parents }) {
     const sum = modeSummary(resolveMode([{ from: '', values: own }, ...parents]));
-    return html`<${PropPill} label="Modo de trabalho" icon="RobotOutlined" width=${320} muted=${!sum} content=${html`<${WorkModeEditor} own=${own} setOwn=${setOwn} parents=${parents} />`}>
-      <span className="ct-ellipsis">${sum || 'Modo de trabalho'}</span>
+    return html`<${PropPill} label=${'Modo de trabalho' + (sum ? ': ' + sum : '')} title="Modo de trabalho" icon="RobotOutlined" width=${320} muted=${!sum} content=${html`<${WorkModeEditor} own=${own} setOwn=${setOwn} parents=${parents} />`}>
+      <span className="ct-ellipsis" title=${sum || undefined}>${sum || 'Modo de trabalho'}</span>
     <//>`;
   }
 
@@ -2025,7 +2042,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     return html`<${Flex} gap=${8} align="center" style=${{ fontSize: 12, minWidth: 0, color: 'var(--ct-text-2)' }}>
       ${showFree ? html`<span style=${{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 4 }}>${waitsFor ? html`<${I.LockOutlined} />` : html`<${I.BranchesOutlined} />`}${waitsFor ? 'Espera a ' + waitsFor : 'Livre'}</span>` : null}
       <${Dropdown} trigger=${['click']} menu=${{ items, selectable: true, selectedKeys: [own || ''], onClick: ({ key }) => pick(key) }}>
-        <${Button} size="small" type="text" aria-label=${'Modelo de ' + name} icon=${html`<${I.RobotOutlined} />`} style=${{ fontSize: 12, paddingInline: 4, minWidth: 0, color: own ? 'var(--ct-text)' : 'var(--ct-text-3)' }}>${own || inherited || 'Modelo padrão'}<//>
+        <${Button} size="small" type="text" aria-label=${'Modelo de ' + name} icon=${html`<${I.RobotOutlined} />`} style=${{ fontSize: 12, paddingInline: 4, minWidth: 0, maxWidth: '100%', color: own ? 'var(--ct-text)' : 'var(--ct-text-3)' }}><span className="ct-ellipsis" title=${own || inherited || undefined}>${own || inherited || 'Modelo padrão'}</span><//>
       <//>
     <//>`;
   }
@@ -2110,7 +2127,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     };
     const [workMode, setWorkModeState] = useState(TASK_MODE[t.id] || {});
     const setWorkMode = v => { TASK_MODE[t.id] = v; setWorkModeState(v); };
-    const modeParents = [t.parent ? { from: 'da tarefa pai', values: TASK_MODE[t.parent.id] } : null, { from: 'do projeto', values: PROJECT_MODE[project] }].filter(Boolean);
+    const [parent, setParent] = useState(t.parent);
+    const modeParents = [parent ? { from: 'da tarefa pai', values: TASK_MODE[parent.id] } : null, { from: 'do projeto', values: PROJECT_MODE[project] }].filter(Boolean);
     const workModeNow = resolveMode([{ from: '', values: workMode }, ...modeParents]);
     const [sameDirClosed, setSameDirClosed] = useState(false);
     const sameDir = t.id === 711 && status === 'executando' && !workModeNow.par.value && !sameDirClosed ? { id: 752, name: 'Revisar os textos da captura rápida' } : null;
@@ -2121,7 +2139,6 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [addingSub, setAddingSub] = useState(false);
     const [subName, setSubName] = useState('');
     const [deps, setDeps] = useState(t.deps);
-    const [parent, setParent] = useState(t.parent);
     const [teamId, setTeamId] = useState(t.jira ? 1 : null);
     const [teamSt, setTeamSt] = useState(t.jira ? 'andando' : 'sem');
     const [wfId, setWfId] = useState(t.jira ? null : 5);
@@ -2310,10 +2327,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <//>` : null}
     </div>`;
 
-    const sameDirBanner = sameDir ? html`<${Alert} type="warning" showIcon closable onClose=${() => setSameDirClosed(true)} style=${{ marginBottom: 12 }}
+    const goParallel = html`<${Button} size="small" onClick=${() => { setWorkMode({ ...workMode, par: true }); message.success('Trabalho paralelo ligado nesta tarefa'); }}>Trabalhar em paralelo<//>`;
+    const sameDirBanner = sameDir ? html`<${Alert} type="warning" showIcon closable=${{ 'aria-label': 'Fechar aviso' }} onClose=${() => setSameDirClosed(true)} style=${{ marginBottom: 12 }}
       message="Outra tarefa está em andamento neste diretório"
-      description=${html`<span style=${{ overflowWrap: 'anywhere' }}><span className="ct-mono">#${sameDir.id}</span> ${sameDir.name}</span>`}
-      action=${html`<${Button} size="small" onClick=${() => { setWorkMode({ ...workMode, par: true }); message.success('Trabalho paralelo ligado nesta tarefa'); }}>Trabalhar em paralelo<//>`} />` : null;
+      description=${html`<${Flex} vertical gap=${8} align="start"><span style=${{ overflowWrap: 'anywhere' }}><span className="ct-mono">#${sameDir.id}</span> ${sameDir.name}</span>${narrow ? goParallel : null}<//>`}
+      action=${narrow ? undefined : goParallel} />` : null;
 
     const archivedBanner = archived ? html`<${Alert} type="info" showIcon icon=${html`<${I.ContainerOutlined} />`} className="ct-archived-banner"
       message=${'Arquivada' + (t.archivedAt ? ' em ' + t.archivedAt.split('-').reverse().join('/') : '') + ' · só leitura'}

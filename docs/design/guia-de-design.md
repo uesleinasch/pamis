@@ -693,7 +693,9 @@ notas:
   com o anterior ligado), Trabalho paralelo (`Switch`), Método (Automático, TDD, SDD) e Modelo
   (`AutoComplete`). A subtarefa herda da tarefa pai, que herda do projeto: valor herdado mostra a
   origem embaixo do rótulo ("do projeto", "da tarefa pai", "padrão"); valor próprio mostra "Voltar a
-  herdar" (`Undo2`). O modelo é sempre a versão exata ("Opus 5.6"), nunca o apelido, que muda sozinho.
+  herdar" (`Undo2`). No Modo de trabalho o modelo é sempre a versão exata ("Opus 5.6"
+  ou `claude-opus-5-6`), nunca o apelido, que muda sozinho: grava ao escolher ou ao sair do campo,
+  recusa valor sem versão, e campo vazio volta a herdar.
 - **Aviso** "Sem próxima ação definida" com "Definir", quando ativo, com tarefas abertas e sem
   próxima.
 - **Área principal:** a mesma tabela de tarefas (abas de status, busca, filtros, agrupamento, menu

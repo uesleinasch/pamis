@@ -382,6 +382,19 @@ Servidor. Mockup primeiro: o código da tela só começa depois do "aprovado" no
 | D Seletor do modo de permissão (#1233) | `McpSection` com as duas opções ligadas a `mcpSetCodeModePermission` e `status.codeModePermission`, só com o Modo código ligado; remove o `Alert` do S4; palavras da busca; `docs/ui/` da tela | C.3 |
 | Validação visual do seletor        | Usuário confere as duas opções e o aviso das travas nos dois temas, com a seção estreita (400px)                                                                | C.4      |
 
+## M — Modo de trabalho
+
+Épico #1487, mockup #1489 (aprovado em 2026-12-28). Regras em §7 e §8 do guia ("Modo de trabalho").
+
+| Subtarefa | Entrega | Fecha |
+| --------- | ------- | ----- |
+| M1 #1506  | Dados e herança do modo de trabalho (sem tela) | — |
+| M2 #1507  | Modo de trabalho no MCP (sem tela) | — |
+| M3 #1508  | Pílula no projeto e na tarefa, modelo por subtarefa | M.1, M.2, M.5 |
+| P1 #1509  | Aviso de outra tarefa no mesmo repositório | M.3 |
+| P2 #1510  | Livre e Espera nas subtarefas, campo Worktree | M.4 |
+| P3 #1511  | Workflows e times seguem o modo (sem tela) | — |
+
 ## Riscos
 
 | Risco                                            | Como tratar                                                                                                          |
