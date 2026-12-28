@@ -6,8 +6,10 @@ import { z } from 'zod'
 import {
   addTaskHistory,
   getActiveTimeEntry,
+  getSessionOpenings,
   getSubtasks,
   getTask,
+  getTaskDependencies,
   getTaskHistory,
   getTaskLastCheckpoint,
   getTaskLastSession,
@@ -19,14 +21,16 @@ import {
   stopTask,
   updateTask
 } from '../../database'
-import { TASK_HISTORY_TEXT_LIMIT } from '../../taskHistoryQueries'
+import { listHeadings, sectionsTitled } from '../../notesSection'
+import { SESSION_OPENED_SUMMARY, TASK_HISTORY_TEXT_LIMIT } from '../../taskHistoryQueries'
+import { buildCapsule, readFirst, type CapsuleNotes } from '../capsule'
 import { afterTaskWrite, changeTaskStatus, startTaskTimer } from '../effects'
 import { resumeHint } from '../gitLink'
 import { GIT_BRANCH, SESSION_ID } from '../gitLinkSchema'
 import { PARALLEL_GUIDE } from '../parallelGuide'
 import { fail, ok } from '../reply'
 import { compactTask } from '../taskView'
-import { notesToMarkdown } from './notes'
+import { nodesToMarkdown, notesToMarkdown, parseNotes } from './notes'
 import { nextInSequence } from './sequence'
 import { taskReadingFor } from './tasks'
 import { repoNeighbors } from '../../repoNeighbors'
@@ -56,6 +60,21 @@ function brief(task: Task): { id: number; name: string; status: TaskStatus } {
   return { id: task.id, name: task.name, status: task.status }
 }
 
+function capsuleNotes(task: Task): CapsuleNotes {
+  const parsed = parseNotes(task.notes)
+  const doc = parsed.kind === 'doc' ? parsed.doc : null
+  return {
+    markdown: task.notes ? notesToMarkdown(task.notes) : '',
+    headings: doc ? listHeadings(doc).map((heading) => heading.text) : [],
+    decisions: doc
+      ? sectionsTitled(doc, /decis/i).map(({ title, content }) => ({
+          title,
+          markdown: nodesToMarkdown(content)
+        }))
+      : []
+  }
+}
+
 function refusalOf(action: () => unknown): string | null {
   try {
     action()
@@ -82,6 +101,46 @@ export function registerWorkSessionTools(server: McpServer): void {
         'Devolve o guia para trabalhar em paralelo no mesmo repositório: o que pode andar junto, worktree, orquestração com subagentes, integração, conflito e limpeza. Leia quando o modo de trabalho tiver parallel ou subagents ligado, antes da primeira mudança.'
     },
     async () => ok({ guide: PARALLEL_GUIDE })
+  )
+
+  server.registerTool(
+    'task_capsule',
+    {
+      title: 'Cápsula de contexto da task',
+      description:
+        'Resumo de até 6.000 caracteres para retomar uma task já lida, depois de compactar a conversa ou num subagente: status, task pai, branch, worktree, PR, último checkpoint, decisões das notas, bloqueios, subtarefas abertas, arquivos citados e o que dá para abrir depois. Não muda status, timer nem histórico. Passe session_id (o id da sua sessão): read_first lista o que ler antes de agir, a leitura completa (work_session start) se a sessão ainda não abriu a task, ou read_notes das notas que mudaram desde a abertura. Vazio com session_id: a cápsula basta. Sem session_id, não há como saber: confira no texto quando as notas mudaram.',
+      inputSchema: {
+        task_id: z.number().int().positive(),
+        session_id: SESSION_ID.optional()
+      }
+    },
+    async ({ task_id, session_id }) => {
+      const task = getTask(task_id)
+      if (!task) return fail('not_found', `Task ${task_id} não existe.`)
+      const parent = (task.parent_task_id && getTask(task.parent_task_id)) || null
+      const openSubtasks = getSubtasks(task_id).filter((item) => item.status !== 'finalizada')
+      const read_first = readFirst(
+        task,
+        parent,
+        openSubtasks,
+        session_id ? getSessionOpenings(task_id, session_id) : [],
+        session_id
+      )
+      const capsule = buildCapsule({
+        task,
+        parent,
+        notes: capsuleNotes(task),
+        parentNotes: parent && capsuleNotes(parent),
+        checkpoint: getTaskLastCheckpoint(task_id, true),
+        blockers: getTaskDependencies(task_id)
+          .filter((item) => task.blocked_by?.includes(item.depends_on_task_id))
+          .map((item) => ({ id: item.depends_on_task_id, name: item.depends_on_task_name ?? '' })),
+        openSubtasks,
+        mustRead: taskReadingFor(task).must_read,
+        readFirst: read_first
+      })
+      return ok({ task_id, capsule, read_first })
+    }
   )
 
   server.registerTool(
@@ -194,7 +253,7 @@ export function registerWorkSessionTools(server: McpServer): void {
         if (git_branch !== undefined) setTaskGitLink(task_id, { git_branch })
         if (session_id !== undefined) {
           addTaskHistory(
-            { task_id, kind: 'operation', summary: 'Sessão de trabalho aberta', session_id },
+            { task_id, kind: 'operation', summary: SESSION_OPENED_SUMMARY, session_id },
             'mcp'
           )
         }

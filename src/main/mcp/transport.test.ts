@@ -164,6 +164,7 @@ describe('integração HTTP', () => {
         'list_workflows',
         'workflow_guide',
         'parallel_guide',
+        'task_capsule',
         'manage_agents',
         'manage_teams',
         'write_workflow'

@@ -136,6 +136,7 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `write_notes` | Grava Markdown nas notas (ver [Markdown das notas](#markdown-das-notas)); `mode=append` (recomendado), `mode=section` (com `heading`: troca só o que está sob aquele título, ver [Edição por seção](#edicao-por-secao)) ou `mode=replace` sobre nota não vazia, que exige `confirm_token`. |
 | `work_session` | Sessão de trabalho numa task. `start` põe a task (e a pai) em `executando` (pai finalizada não é reaberta: a resposta avisa em `parent_not_moved`), liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, `notes_markdown` e os campos de `reading` (ver "Contexto para trabalhar na task"); `pause` para o timer, grava um checkpoint e move para `aguardando` (com `waiting_for`) ou `proximas`; `finish` para o timer, grava o checkpoint final e move para `finalizada`, junto com as subtarefas abertas (recusado, o timer segue ligado); `status` lista o que está em `executando` (subtarefas também) e os timers ligados. Com `directory` no lugar de `task_id`, `start` acha a task pela pasta (`working_dir` da task ou do projeto; a pasta mais específica vence): abre a que está em `executando` (a subtarefa, não a pai), devolve `ambiguous` com as candidatas ou `not_found`; `status` lista só o que é daquela pasta. `start`, `pause` e `finish` aceitam `session_id` (gravado no histórico) e `git_branch` (gravada na task); `start` devolve `git_branch`, `pr_url` e `previous_session` (`session_id`, `at` e `resume`: `claude --resume <id>`), a última sessão que escreveu no histórico da task ou de uma subtarefa. Com modo de trabalho definido, `start` devolve `work_mode`. Com outra task em `executando` no mesmo repositório (worktrees inclusive), `start` avisa em `same_repo_tasks`, sem travar; task com trabalho paralelo ligado não conta. |
 | `parallel_guide` | Guia para trabalhar em paralelo no mesmo repositório: o que pode andar junto, worktree, subagentes, integração, conflito e limpeza. |
+| `task_capsule` | Resumo de até 6.000 caracteres para retomar uma task já lida; `read_first` diz o que ler antes (ver "Cápsula da task"). Só leitura. |
 | `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
 | `agenda` | Tasks agendadas e blocos de tempo de um dia, semana ou mês. |
 | `plan_day` | Agenda tasks numa data (itens de `schedule` aceitam `start_time`/`end_time`, gravados como horário da task), ordena o dia (a `order` só pesa entre as tasks sem horário e sem prazo de hoje com hora), cria/remove blocos de tempo; acima do `bulkThreshold` exige `confirm_token`. |
@@ -530,9 +531,28 @@ corpo da resposta) repetem o que ele precisa ler, montado por `mcp/taskReading.t
   subtarefas abertas, sem repetir e sem a própria task nem as subtarefas dela.
 - `must_read`: as chamadas que faltam (`read_drawing task_id=N`, `get_task id=N`,
   `read_page page_id=N`).
-- `rules`: ler tudo antes de agir, checkpoint a cada etapa na subtarefa em que ela aconteceu,
+- `rules`: ler tudo na primeira vez, `task_capsule` depois disso, checkpoint a cada etapa na subtarefa em que ela aconteceu,
   decisão e mudança de escopo nas notas (`write_notes`, `mode=section`) e status pela
   `work_session` na hora em que muda.
+
+### Cápsula da task
+
+A leitura completa vale para a primeira vez na task. Depois de compactar a conversa, ao voltar à
+task na mesma sessão ou num subagente, `task_capsule({ task_id, session_id? })` devolve
+`{ task_id, capsule, read_first }` sem mudar status, timer nem histórico.
+
+- `capsule`: Markdown de até 6.000 caracteres (`mcp/capsule.ts`, puro, testado). Por ordem de
+  prioridade: cabeçalho (status, task pai, branch, worktree, PR e quando as notas mudaram), o que ler
+  antes, falta, estado, decisões (seções das notas da task e da pai com "decis" no título), feito,
+  bloqueios, subtarefas abertas, arquivos citados, títulos das notas e referências. Seção cortada
+  diz como ler o resto; seção que não coube é citada na última linha.
+- `read_first`, com `session_id`: `work_session action=start` se a sessão nunca abriu a task nem a
+  pai; senão, `read_notes` de cada nota (task, pai, subtarefas abertas) que mudou desde
+  a abertura que a entregou. Abrir uma task entrega as notas dela e das subtarefas abertas, não as da
+  pai. `read_notes` não conta como abertura: o aviso some no próximo `work_session start`. Sem
+  `session_id`, vem vazio.
+
+A data vem de `tasks.notes_changed_at`, mantida por trigger; vazia quer dizer sem mudança conhecida.
 
 ## Guard de confirmação
 
