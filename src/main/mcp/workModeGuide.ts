@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { slug } from '../workflowRunPlan'
+import { worktreeFolder } from '../runWorktree'
 import type { Task } from '@shared/types'
 import {
   MAX_SUBAGENTS,
@@ -64,7 +64,7 @@ function orchestration(max: number, parallel: boolean): string[] {
 
 function parallelInstructions(task: ModeTask): string[] {
   const dir = task.worktree_dir
-  const folder = `.claude/worktrees/${task.id}-${slug(task.name).slice(0, 40).replace(/-$/, '')}`
+  const folder = `.claude/worktrees/${worktreeFolder(task)}`
   return [
     dir
       ? `Trabalho paralelo ligado: esta task já tem worktree em ${dir}${task.git_branch ? `, na branch ${task.git_branch}` : ''}. Trabalhe nele, não na pasta principal. Se a pasta não existir mais, recrie com git worktree add na mesma branch.`

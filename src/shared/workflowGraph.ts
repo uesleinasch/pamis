@@ -440,10 +440,11 @@ function acceptsFailure(node: WorkflowNode | undefined): boolean {
 export function resolveModel(levels: {
   node?: string | null
   agent?: string | null
+  task?: string | null
   workflow?: string | null
   team?: string | null
 }): string | null {
-  for (const m of [levels.node, levels.agent, levels.workflow, levels.team]) {
+  for (const m of [levels.node, levels.agent, levels.task, levels.workflow, levels.team]) {
     if (m?.trim()) return m.trim()
   }
   return null
@@ -458,10 +459,15 @@ interface RunDefaults {
 
 export function effectiveRunSettings(
   workflow: RunDefaults | null | undefined,
-  team?: RunDefaults | null
+  team?: RunDefaults | null,
+  taskModel?: string | null
 ): { model: string | null; fullAccess: boolean } {
   return {
-    model: resolveModel({ workflow: workflow?.default_model, team: team?.default_model }),
+    model: resolveModel({
+      task: taskModel,
+      workflow: workflow?.default_model,
+      team: team?.default_model
+    }),
     fullAccess: (workflow?.permission_mode ?? team?.permission_mode) === FULL_ACCESS
   }
 }

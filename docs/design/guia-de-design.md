@@ -696,6 +696,10 @@ notas:
   herdar" (`Undo2`). No Modo de trabalho o modelo é sempre a versão exata ("Opus 5.6"
   ou `claude-opus-5-6`), nunca o apelido, que muda sozinho: grava ao escolher ou ao sair do campo,
   recusa valor sem versão, e campo vazio volta a herdar.
+  O mesmo campo vale em agente, nó, Condição por IA, workflow e time (#1511). Valor antigo sem versão
+  (`opus`) continua gravado e rodando: o campo fica com `status="warning"` e a linha "Sem versão, o
+  Claude Code usa a que ele escolher. Escolha a versão exata.", e só o usuário troca. A ordem é nó,
+  agente, tarefa, workflow, time.
 - **Aviso** "Sem próxima ação definida" com "Definir", quando ativo, com tarefas abertas e sem
   próxima.
 - **Área principal:** a mesma tabela de tarefas (abas de status, busca, filtros, agrupamento, menu
@@ -1337,8 +1341,8 @@ Concluída e Só marcada.
   resultado mostra o `Empty` com "Limpar filtros" (limpa busca, origem e time). Excluir em uso é
   recusado com a lista de onde é usado.
 - **Modal Rodar:** entrada livre, task (opcional, só quando o workflow aceita task), pasta, modelo,
-  permissão e limites, `Kbd` Ctrl+Enter. Modelo e permissão são os efetivos: campo vazio no
-  workflow herda do time (`effectiveRunSettings`), e o primário só libera depois que o time carrega. Com
+  permissão e limites, `Kbd` Ctrl+Enter. Modelo e permissão são os efetivos: o modelo da
+  task escolhida vence o do workflow, e campo vazio no workflow herda do time (`effectiveRunSettings`), e o primário só libera depois que o time carrega. Com
   o workflow já rodando, avisa que entra na fila. Acesso total pede um checkbox explícito ("Entendo
   e quero rodar com acesso total") antes de liberar o primário. Se o time do workflow não carrega,
   um `Alert` de erro "Não foi possível carregar o time deste workflow" ("Sem ele não dá para saber
@@ -1473,7 +1477,7 @@ Concluída e Só marcada.
   neste workflow". Com acesso total (próprio ou herdado do time) a lista some e fica uma linha
   secundária dizendo que o passo não consulta a lista e que as regras ficam guardadas para a
   Restrita.
-  A Condição por IA tem o campo Modelo (vazio usa haiku). Abaixo de 768px o canvas só mostra: dá para
+  A Condição por IA tem o campo Modelo (vazio usa o Haiku 5.5). Abaixo de 768px o canvas só mostra: dá para
   ver, rodar e mudar as opções.
   **Nó Pergunta** (mockup #1162): para a execução e pergunta ao usuário. Propriedades: `Alert`
   informativo (`BellRing`) "A execução para e pergunta a você" (a pergunta chega no Feed, só

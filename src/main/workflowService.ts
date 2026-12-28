@@ -1,3 +1,4 @@
+import { settleModel } from '@shared/workMode'
 import { execFile } from 'node:child_process'
 import { accessSync, constants, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -24,6 +25,7 @@ import type {
   TaskTeamState,
   Workflow,
   WorkflowEditorContext,
+  WorkflowGraph,
   WorkflowRun,
   WorkflowRunDetail,
   WorkflowRunOrigin,
@@ -110,16 +112,39 @@ export const getAgent = (id: unknown): Agent =>
   required(wq.getAgent(workflowDb(), parseInput(ID, id)), 'Agente')
 
 export function createAgent(input: unknown): Agent {
-  const agent = wq.createAgent(workflowDb(), parseInput(CREATE_AGENT, input))
+  const data = parseInput(CREATE_AGENT, input)
+  const agent = wq.createAgent(workflowDb(), {
+    ...data,
+    model: data.source === 'claude' ? data.model : settleModel(data.model)
+  })
   refreshWorkflows()
   return agent
 }
 
 export function updateAgent(id: unknown, input: unknown): Agent {
   const agent = getAgent(id)
-  wq.updateAgent(workflowDb(), agent.id, parseInput(UPDATE_AGENT, input))
+  const patch = parseInput(UPDATE_AGENT, input)
+  wq.updateAgent(workflowDb(), agent.id, {
+    ...patch,
+    model: agent.source === 'claude' ? patch.model : settleModel(patch.model, [agent.model])
+  })
   refreshWorkflows()
   return getAgent(agent.id)
+}
+
+export function duplicateAgent(id: unknown): Agent {
+  const { name, description, instructions, model, allowed_tools, skill_ids, team_id } = getAgent(id)
+  const copy = wq.createAgent(workflowDb(), {
+    name: `${name} (cópia)`,
+    description,
+    instructions,
+    model,
+    allowed_tools,
+    skill_ids,
+    team_id
+  })
+  refreshWorkflows()
+  return copy
 }
 
 export const listAgentUsage = (): AgentUsage[] => wq.listAgentUsage(workflowDb())
@@ -281,7 +306,10 @@ export const getTeam = (id: unknown): Team =>
 export function createTeam(input: unknown): Team {
   const data = parseInput(CREATE_TEAM, input)
   assertWorkingDir(data.working_dir)
-  const team = tq.createTeam(workflowDb(), data)
+  const team = tq.createTeam(workflowDb(), {
+    ...data,
+    default_model: settleModel(data.default_model)
+  })
   refreshWorkflows()
   return team
 }
@@ -290,7 +318,10 @@ export function updateTeam(id: unknown, input: unknown): Team {
   const team = getTeam(id)
   const patch = parseInput(UPDATE_TEAM, input)
   assertWorkingDir(patch.working_dir, team.working_dir)
-  tq.updateTeam(workflowDb(), team.id, patch)
+  tq.updateTeam(workflowDb(), team.id, {
+    ...patch,
+    default_model: settleModel(patch.default_model, [team.default_model])
+  })
   refreshWorkflows()
   return getTeam(team.id)
 }
@@ -362,8 +393,29 @@ export function workflowEditorContext(): WorkflowEditorContext {
   return { teams, members: teams.flatMap((t) => tq.listMembers(db, t.id)) }
 }
 
+function withExactModels<T extends { default_model?: string | null; graph?: WorkflowGraph }>(
+  data: T,
+  current?: Workflow
+): T {
+  const stored = current?.graph.nodes.map((n) => n.model) ?? []
+  return {
+    ...data,
+    ...(data.default_model !== undefined && {
+      default_model: settleModel(data.default_model, [current?.default_model])
+    }),
+    ...(data.graph && {
+      graph: {
+        ...data.graph,
+        nodes: data.graph.nodes.map((n) =>
+          n.model ? { ...n, model: settleModel(n.model, stored) } : n
+        )
+      }
+    })
+  }
+}
+
 export function createWorkflow(input: unknown): Workflow {
-  const data = parseInput(CREATE_WORKFLOW, input)
+  const data = withExactModels(parseInput(CREATE_WORKFLOW, input))
   assertWorkingDir(data.working_dir)
   const workflow = wq.createWorkflow(workflowDb(), data)
   if (scheduleRestarts({ schedule: null, schedule_enabled: false }, data))
@@ -374,7 +426,7 @@ export function createWorkflow(input: unknown): Workflow {
 
 export function updateWorkflow(id: unknown, input: unknown): Workflow {
   const workflow = getWorkflow(id)
-  const patch = parseInput(UPDATE_WORKFLOW, input)
+  const patch = withExactModels(parseInput(UPDATE_WORKFLOW, input), workflow)
   assertWorkingDir(patch.working_dir, workflow.working_dir)
   wq.updateWorkflow(
     workflowDb(),

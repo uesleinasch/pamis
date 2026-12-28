@@ -1,3 +1,4 @@
+import { modelLabel } from '@shared/workMode'
 import type {
   Agent,
   Team,
@@ -453,7 +454,7 @@ export function effectiveModel(
   ]
   const found = chain.find(([m]) => m?.trim())
   return found
-    ? { model: (found[0] as string).trim(), from: found[1] }
+    ? { model: modelLabel((found[0] as string).trim()), from: found[1] }
     : { model: 'padrão', from: 'do Claude Code' }
 }
 

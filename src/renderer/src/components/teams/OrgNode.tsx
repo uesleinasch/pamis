@@ -14,6 +14,7 @@ import {
   UserRound,
   Waypoints
 } from 'lucide-react'
+import { modelLabel, modelText } from '@shared/workMode'
 import type { Agent, Team } from '@shared/types'
 import type { HandleSides } from '@renderer/components/workflow/WfCanvas'
 import { Row } from '@renderer/components/workflow/WfNode'
@@ -50,7 +51,8 @@ export function OrgNodeCard({
   const subs = reportsOf(view.members, member.id).length
   const title = member.role.trim() || 'Sem cargo'
   const model =
-    agent?.model ?? (view.team.default_model ? `${view.team.default_model} · do time` : null)
+    modelText(agent?.model) ??
+    (view.team.default_model ? `${modelLabel(view.team.default_model)} · do time` : null)
   const state = error ? ' · com erro' : issues.length ? ' · com aviso' : ''
   const support = member.support_agents.length
   const supportNames = member.support_agents

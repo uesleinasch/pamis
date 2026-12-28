@@ -1994,20 +1994,24 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     </div>`;
   }
 
-  function ModelField({ value, onCommit }) {
+  const exactModel = v => WORK_MODELS.some(m => m.value === v) || /^claude-[a-z]+-\d+(-\d+)*$/.test(v);
+  const MODEL_HINT = 'Sem versão, o Claude Code usa a que ele escolher. Escolha a versão exata.';
+  const modelHint = (value, hint) => value && !exactModel(value) ? html`<span style=${{ color: 'var(--ct-warning)' }}>${MODEL_HINT}</span>` : hint;
+
+  function ModelField({ value, onCommit, placeholder = 'Padrão', disabled, width = '100%' }) {
     const { message } = AntApp.useApp();
     const [draft, setDraft] = useState(value);
     const commit = raw => {
       const v = (raw || '').trim();
       if (v === value) return;
-      if (v && !WORK_MODELS.some(m => m.value === v) && !/^claude-[a-z]+-\d+(-\d+)*$/.test(v)) {
+      if (v && !exactModel(v)) {
         setDraft(value);
         message.error('Informe o modelo com a versão, como Opus 5.6 ou claude-opus-5-6');
         return;
       }
       onCommit(v);
     };
-    return html`<${AutoComplete} value=${draft} onChange=${v => setDraft(v || '')} onSelect=${commit} onBlur=${() => commit(draft)} options=${WORK_MODELS} placeholder="Padrão" style=${{ width: '100%' }} aria-label="Modelo e versão" />`;
+    return html`<${AutoComplete} value=${draft} onChange=${v => setDraft(v || '')} onSelect=${commit} onBlur=${() => commit(draft)} options=${WORK_MODELS} placeholder=${placeholder} disabled=${disabled} allowClear status=${!disabled && value && !exactModel(value) ? 'warning' : undefined} style=${{ width }} aria-label="Modelo e versão" />`;
   }
 
   function WorkModeEditor({ own, setOwn, parents }) {
@@ -6736,9 +6740,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const fmtSecs = s => s >= 3600 ? fmtShort(s) : s >= 60 ? Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s' : s + ' s';
 
   const WF_TEAMS = [
-    { id: 1, name: 'Jacto', color: '#2A62D6', dir: '~/Code/jacto', model: 'sonnet', permission: 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: 5, leader: 1, used: true, cost7: 11.46,
+    { id: 1, name: 'Jacto', color: '#2A62D6', dir: '~/Code/jacto', model: 'Sonnet 5.6', permission: 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: 5, leader: 1, used: true, cost7: 11.46,
       entry: [{ wf: 6, mode: 'cadeia', on: true }, { wf: 7, mode: 'cadeia', on: true }, { wf: 4, mode: 'isolado', on: true }] },
-    { id: 2, name: 'Vida pessoal', color: '#0B7A50', dir: '~/Documentos', model: 'haiku', permission: 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: 5, leader: 7, used: false, cost7: 0.21,
+    { id: 2, name: 'Vida pessoal', color: '#0B7A50', dir: '~/Documentos', model: 'Haiku 5.5', permission: 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: 5, leader: 7, used: false, cost7: 0.21,
       entry: [{ wf: 8, mode: 'cadeia', on: true }] }
   ];
   const teamOf = id => WF_TEAMS.find(t => t.id === id);
@@ -6758,17 +6762,17 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const OriginCell = ({ item }) => html`<div style=${{ minWidth: 0, maxWidth: 112 }}><${SourceTag} source=${item.source} />${item.project ? html`<${ProjectOrigin} project=${item.project} />` : null}</div>`;
 
   const WF_AGENTS = [
-    { id: 1, name: 'Executor', team: null, source: 'local', model: 'sonnet', description: 'Implementa a task no repositório seguindo o CLAUDE.md e as notas da task.', tools: ['Read', 'Grep', 'Edit', 'Write', 'Bash', 'mcp__pamis'], skills: [1], usedIn: [1, 5] },
-    { id: 2, name: 'Revisor', team: null, source: 'local', model: 'opus', description: 'Confere o diff contra as notas e termina com APROVADO ou REPROVADO.', tools: ['Read', 'Grep', 'Bash(git diff:*)'], skills: [3], usedIn: [1] },
-    { id: 3, name: 'Organizador GTD', team: null, source: 'local', model: 'haiku', description: 'Processa o Inbox: sugere próxima ação, contexto e projeto de cada item.', tools: ['mcp__pamis'], skills: [4], usedIn: [2] },
-    { id: 4, name: 'Escritor', team: 2, source: 'local', model: 'sonnet', description: 'Escreve o resumo da semana no caderno Diário.', tools: ['mcp__pamis'], skills: [6], usedIn: [3] },
+    { id: 1, name: 'Executor', team: null, source: 'local', model: 'Sonnet 5.6', description: 'Implementa a task no repositório seguindo o CLAUDE.md e as notas da task.', tools: ['Read', 'Grep', 'Edit', 'Write', 'Bash', 'mcp__pamis'], skills: [1], usedIn: [1, 5] },
+    { id: 2, name: 'Revisor', team: null, source: 'local', model: 'Opus 5.6', description: 'Confere o diff contra as notas e termina com APROVADO ou REPROVADO.', tools: ['Read', 'Grep', 'Bash(git diff:*)'], skills: [3], usedIn: [1] },
+    { id: 3, name: 'Organizador GTD', team: null, source: 'local', model: 'Haiku 5.5', description: 'Processa o Inbox: sugere próxima ação, contexto e projeto de cada item.', tools: ['mcp__pamis'], skills: [4], usedIn: [2] },
+    { id: 4, name: 'Escritor', team: 2, source: 'local', model: 'Sonnet 5.6', description: 'Escreve o resumo da semana no caderno Diário.', tools: ['mcp__pamis'], skills: [6], usedIn: [3] },
     { id: 5, name: 'Analista de issues', team: 1, source: 'local', model: null, description: 'Lê as issues novas do board e anota riscos e dependências em cada task.', tools: ['Read', 'mcp__pamis'], skills: [7], usedIn: [4] },
     { id: 6, name: 'design-reviewer', team: null, source: 'claude', project: 'Pamis', model: null, external: '.claude/agents/design-reviewer.md', description: 'Revisor de design da Pamis: compara o diff com o protótipo e o guia.', tools: ['Read', 'Grep', 'Glob', 'Bash'], skills: [], usedIn: [] },
     { id: 7, name: 'code-reviewer', team: null, source: 'claude', model: 'opus', external: '~/.claude/agents/code-reviewer.md', description: 'Revisa bugs, segurança e convenções com filtro de confiança.', tools: ['Read', 'Grep', 'Glob'], skills: [], usedIn: [] },
-    { id: 8, name: 'Arquiteto', team: 1, source: 'local', model: 'opus', description: 'Planeja a implementação: lê o código, divide em partes e define o critério de pronto.', tools: ['Read', 'Grep', 'Glob', 'mcp__pamis'], skills: [7], usedIn: [] },
-    { id: 9, name: 'Testador', team: 1, source: 'local', model: 'haiku', description: 'Escreve o teste que falha antes da correção e roda a suíte.', tools: ['Read', 'Edit', 'Bash', 'mcp__pamis'], skills: [], usedIn: [] },
+    { id: 8, name: 'Arquiteto', team: 1, source: 'local', model: 'Opus 5.6', description: 'Planeja a implementação: lê o código, divide em partes e define o critério de pronto.', tools: ['Read', 'Grep', 'Glob', 'mcp__pamis'], skills: [7], usedIn: [] },
+    { id: 9, name: 'Testador', team: 1, source: 'local', model: 'Haiku 5.5', description: 'Escreve o teste que falha antes da correção e roda a suíte.', tools: ['Read', 'Edit', 'Bash', 'mcp__pamis'], skills: [], usedIn: [] },
     { id: 10, name: 'Documentador', team: null, source: 'local', model: 'haiku', description: 'Atualiza a documentação e as notas de versão a partir do diff.', tools: ['Read', 'Grep', 'Edit'], skills: [1], usedIn: [] },
-    { id: 11, name: 'Investigador de bugs e regressões em produção', team: null, source: 'local', model: 'sonnet', description: 'Reproduz o bug, acha a causa e propõe a menor correção.', tools: ['Read', 'Grep', 'Bash'], skills: [], usedIn: [] }
+    { id: 11, name: 'Investigador de bugs e regressões em produção', team: null, source: 'local', model: 'Sonnet 5.6', description: 'Reproduz o bug, acha a causa e propõe a menor correção.', tools: ['Read', 'Grep', 'Bash'], skills: [], usedIn: [] }
   ];
   const WF_SKILLS = [
     { id: 1, name: 'conventional-commits', team: null, source: 'local', description: 'Use ao commitar: tipo(escopo): descrição imperativa, minúscula, sem ponto final.' },
@@ -6880,15 +6884,15 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const triggerOf = wf => wf.id && entryOf(wf.id) ? { icon: 'ArrowDownToLine', text: 'Tarefa recebida · ' + entryOf(wf.id).team.name } : wf.schedule && wf.schedule.on ? { icon: 'CalendarClock', text: schedLabel(wf.schedule) } : wf.task ? { icon: 'ListTodo', text: 'Manual ou pela task' } : { icon: 'MousePointerClick', text: 'Manual' };
 
   const WF_LIST = [
-    { id: 1, name: 'Revisar PR', description: 'O executor implementa, o revisor confere e o PR só abre com aprovação.', team: null, project: 13, task: true, schedule: null, model: 'sonnet', session: 'unica', permission: 'restrita', allowed: [{ rule: 'Bash(npm test:*)', origin: { run: 57, feed: 'n18', when: 'hoje', at: '11:10' } }, { rule: 'Bash(npx vitest run:*)', origin: { run: 41, feed: 'n0', when: '04/10', at: '09:40' } }, { rule: 'WebFetch(domain:github.com)' }], budget: 2, timeout: 30, dir: '', runs7: 9, cost7: 4.12 },
+    { id: 1, name: 'Revisar PR', description: 'O executor implementa, o revisor confere e o PR só abre com aprovação.', team: null, project: 13, task: true, schedule: null, model: 'Sonnet 5.6', session: 'unica', permission: 'restrita', allowed: [{ rule: 'Bash(npm test:*)', origin: { run: 57, feed: 'n18', when: 'hoje', at: '11:10' } }, { rule: 'Bash(npx vitest run:*)', origin: { run: 41, feed: 'n0', when: '04/10', at: '09:40' } }, { rule: 'WebFetch(domain:github.com)' }], budget: 2, timeout: 30, dir: '', runs7: 9, cost7: 4.12 },
     { id: 2, name: 'Processar Inbox', description: 'Sugere próxima ação, contexto e projeto para cada item do Inbox.', team: null, project: null, task: false, schedule: { on: true, kind: 'diario', time: '06:00', days: [1, 2, 3, 4, 5], every: 2 }, model: 'haiku', session: 'unica', permission: 'restrita', budget: 0.5, timeout: 15, dir: '', runs7: 7, cost7: 0.38 },
     { id: 3, name: 'Resumo da semana', description: 'Escreve no caderno Diário o tempo e as entregas da semana.', team: 2, project: null, task: false, schedule: { on: true, kind: 'dias', time: '17:00', days: [5], every: 2 }, model: null, session: 'unica', permission: null, budget: 1, timeout: 15, dir: '', runs7: 1, cost7: 0.21 },
     { id: 4, name: 'Triagem de issues do Jira', description: 'Lê as issues novas do board e anota riscos em cada task importada.', team: 1, project: 4, task: true, schedule: { on: false, kind: 'dias', time: '08:30', days: [1, 2, 3, 4, 5], every: 2 }, model: null, session: 'nova', permission: 'total', budget: 1, timeout: 20, dir: '', runs7: 3, cost7: 1.05 },
-    { id: 5, name: 'Corrigir bug com teste', description: 'O executor corrige, os testes rodam e o laço volta até passarem.', team: 1, project: 4, task: true, schedule: null, model: 'sonnet', session: 'unica', permission: 'restrita', budget: 2, timeout: 30, dir: '~/Code/squad/erp-sync', runs7: 4, cost7: 2.87 },
+    { id: 5, name: 'Corrigir bug com teste', description: 'O executor corrige, os testes rodam e o laço volta até passarem.', team: 1, project: 4, task: true, schedule: null, model: 'Sonnet 5.6', session: 'unica', permission: 'restrita', budget: 2, timeout: 30, dir: '~/Code/squad/erp-sync', runs7: 4, cost7: 2.87 },
     { id: 6, name: 'Planejar a task', description: 'O Tech Lead lê a task e escreve o plano nas notas: partes, quem faz e critério de pronto.', team: 1, project: 4, task: false, schedule: null, model: null, session: 'unica', permission: null, budget: 1, timeout: 20, dir: '', runs7: 6, cost7: 1.32 },
     { id: 7, name: 'Implementar com o time', description: 'O Tech Lead delega aos engenheiros, o revisor confere e o laço volta até aprovar.', team: 1, project: 4, task: false, schedule: null, model: null, session: 'unica', permission: null, budget: 2, timeout: 40, dir: '', runs7: 5, cost7: 7.9 },
     { id: 8, name: 'Organizar a task', description: 'O Secretário esclarece a task: próxima ação, contexto e prazo.', team: 2, project: null, task: false, schedule: null, model: null, session: 'unica', permission: null, budget: 0.5, timeout: 10, dir: '', runs7: 0, cost7: 0 },
-    { id: 9, name: 'Publicar release', description: 'Escreve as notas da versão, pergunta se pode publicar e só então cria a tag.', team: null, project: 13, task: false, schedule: null, model: 'sonnet', session: 'unica', permission: 'restrita', budget: 1, timeout: 20, dir: '', runs7: 2, cost7: 0.64 }
+    { id: 9, name: 'Publicar release', description: 'Escreve as notas da versão, pergunta se pode publicar e só então cria a tag.', team: null, project: 13, task: false, schedule: null, model: 'Sonnet 5.6', session: 'unica', permission: 'restrita', budget: 1, timeout: 20, dir: '', runs7: 2, cost7: 0.64 }
   ];
   const wfOf = id => WF_LIST.find(w => w.id === id);
   const lin = steps => {
@@ -6905,8 +6909,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       { id: 'inicio', type: 'inicio', x: 32, y: 160, title: 'Início' },
       { id: 'exec', type: 'agente', x: 304, y: 160, title: 'Executor', agent: 1, prompt: 'Implemente {{task.nome}} seguindo as notas da task:\n{{task.notas}}', model: null, session: 'padrao', skills: [2] },
       { id: 'rev', type: 'agente', x: 592, y: 160, title: 'Revisor', agent: 2, prompt: 'Revise o diff da branch contra as notas da task. Termine com APROVADO ou REPROVADO e o motivo.', model: null, session: 'padrao', skills: [] },
-      { id: 'cond', type: 'condicao', x: 880, y: 160, title: 'Aprovado?', cond: { kind: 'ia', rule: 'contem', value: 'APROVADO', criterio: 'O revisor aprovou o diff sem pedir mudanças?', model: 'haiku' } },
-      { id: 'pr', type: 'instrucao', x: 1168, y: 48, title: 'Abrir PR', prompt: 'Use a skill ship: commit em Conventional Commits, push e gh pr create com o resumo de {{no.rev.saida}}.', model: 'haiku', session: 'padrao', skills: [] },
+      { id: 'cond', type: 'condicao', x: 880, y: 160, title: 'Aprovado?', cond: { kind: 'ia', rule: 'contem', value: 'APROVADO', criterio: 'O revisor aprovou o diff sem pedir mudanças?', model: 'Haiku 5.5' } },
+      { id: 'pr', type: 'instrucao', x: 1168, y: 48, title: 'Abrir PR', prompt: 'Use a skill ship: commit em Conventional Commits, push e gh pr create com o resumo de {{no.rev.saida}}.', model: 'Haiku 5.5', session: 'padrao', skills: [] },
       { id: 'fim', type: 'fim', x: 1456, y: 48, title: 'PR aberto', result: 'ok' }
     ],
     edges: [
@@ -6928,8 +6932,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     nodes: [
       { id: 'inicio', type: 'inicio', x: 32, y: 160, title: 'Início' },
       { id: 'fix', type: 'agente', x: 304, y: 160, title: 'Executor', agent: 1, prompt: 'Corrija o bug descrito em {{task.nome}}. Escreva antes o teste que falha.\n{{task.notas}}', model: null, session: 'padrao', skills: [] },
-      { id: 'test', type: 'instrucao', x: 592, y: 160, title: 'Rodar testes', prompt: 'Rode npm run test. Se tudo passar, responda TESTES OK; senão, cole as falhas.', model: 'haiku', session: 'padrao', skills: [] },
-      { id: 'ok', type: 'condicao', x: 880, y: 160, title: 'Testes passaram?', cond: { kind: 'regra', rule: 'contem', value: 'TESTES OK', criterio: '', model: 'haiku' } },
+      { id: 'test', type: 'instrucao', x: 592, y: 160, title: 'Rodar testes', prompt: 'Rode npm run test. Se tudo passar, responda TESTES OK; senão, cole as falhas.', model: 'Haiku 5.5', session: 'padrao', skills: [] },
+      { id: 'ok', type: 'condicao', x: 880, y: 160, title: 'Testes passaram?', cond: { kind: 'regra', rule: 'contem', value: 'TESTES OK', criterio: '', model: 'Haiku 5.5' } },
       { id: 'fim', type: 'fim', x: 1168, y: 64, title: 'Corrigido', result: 'ok' }
     ],
     edges: [
@@ -6944,7 +6948,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     1: G_REVISAR,
     2: () => lin([
       { id: 'org', type: 'agente', title: 'Organizador GTD', agent: 3, prompt: 'Para cada task do Inbox, sugira próxima ação, contexto e projeto. Use as tools da Pamis.' },
-      { id: 'reg', type: 'instrucao', title: 'Registrar resumo', prompt: 'Crie uma página no caderno Diário com o que foi processado:\n{{anterior}}', model: 'haiku', session: 'nova' },
+      { id: 'reg', type: 'instrucao', title: 'Registrar resumo', prompt: 'Crie uma página no caderno Diário com o que foi processado:\n{{anterior}}', model: 'Haiku 5.5', session: 'nova' },
       { id: 'fim', type: 'fim', title: 'Fim', result: 'ok' }
     ]),
     3: () => lin([
@@ -6965,7 +6969,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         { id: 'inicio', type: 'inicio', x: 32, y: 160, title: 'Início' },
         { id: 'lead', type: 'membro', x: 304, y: 160, title: 'Tech Lead', member: 1, prompt: 'Implemente o plano de {{task.nome}}. Passe cada parte a quem responde a você e junte o resultado.\n{{entrada}}', model: null, session: 'padrao', skills: [] },
         { id: 'rev', type: 'membro', x: 592, y: 160, title: 'Revisor de código', member: 4, prompt: 'Revise o diff da branch contra o plano. Termine com APROVADO ou REPROVADO e o motivo.', model: null, session: 'padrao', skills: [] },
-        { id: 'cond', type: 'condicao', x: 880, y: 160, title: 'Aprovado?', cond: { kind: 'ia', rule: 'contem', value: 'APROVADO', criterio: 'O revisor aprovou o diff sem pedir mudanças?', model: 'haiku' } },
+        { id: 'cond', type: 'condicao', x: 880, y: 160, title: 'Aprovado?', cond: { kind: 'ia', rule: 'contem', value: 'APROVADO', criterio: 'O revisor aprovou o diff sem pedir mudanças?', model: 'Haiku 5.5' } },
         { id: 'fim', type: 'fim', x: 1168, y: 64, title: 'Pronto para PR', result: 'ok' }
       ],
       edges: [
@@ -6981,7 +6985,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         { id: 'inicio', type: 'inicio', x: 32, y: 160, title: 'Início' },
         { id: 'notas', type: 'agente', x: 304, y: 160, title: 'Documentador', agent: 10, prompt: 'Escreva as notas da release {{entrada}} a partir dos commits desde a última tag, no modelo de docs/releases.', model: null, session: 'padrao', skills: [] },
         { id: 'ok', type: 'pergunta', x: 592, y: 160, title: 'Publicar?', ask: 'confirmar', deadline: null, prompt: 'Publicar a release {{entrada}}? As notas estão prontas:\n{{no.notas.saida}}' },
-        { id: 'tag', type: 'instrucao', x: 880, y: 48, title: 'Criar a tag', prompt: 'Crie a tag anotada {{entrada}} em production e acompanhe o workflow de release até publicar.', model: 'haiku', session: 'padrao', skills: [] },
+        { id: 'tag', type: 'instrucao', x: 880, y: 48, title: 'Criar a tag', prompt: 'Crie a tag anotada {{entrada}} em production e acompanhe o workflow de release até publicar.', model: 'Haiku 5.5', session: 'padrao', skills: [] },
         { id: 'fim', type: 'fim', x: 1168, y: 48, title: 'Publicada', result: 'ok' },
         { id: 'adiada', type: 'fim', x: 880, y: 304, title: 'Adiada', result: 'ok' }
       ],
@@ -7797,8 +7801,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <${Flex} gap=${4} wrap="wrap" style=${{ marginTop: 6 }}>${vars.map(v => { const ref = v.startsWith('{{no.') ? graph.nodes.find(x => '{{no.' + x.id + '.saida}}' === v) : null; return html`<${Tooltip} key=${v} title=${ref ? 'Saída de ' + ref.title : 'Inserir variável'}><${Tag} bordered=${false} className="ct-wf-var" style=${{ margin: 0 }} onClick=${() => { checkpoint(); set({ prompt: (n.prompt || '') + ((n.prompt || '').endsWith(' ') || !n.prompt ? '' : ' ') + v }, true); }}>${v}<//><//>`; })}<//>
     </div>`) : null;
     const inh = isExec(n) ? effModel({ ...n, model: null }, wf) : null;
-    const model = isExec(n) ? F('Modelo', html`<${AutoComplete} value=${n.model || ''} allowClear options=${[{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }]} placeholder=${'Herdar: ' + inh.model + ' ' + inh.from} onFocus=${checkpoint} onChange=${v => set({ model: v || null }, true)} style=${{ width: '100%' }} />`,
-      'Apelido (opus, sonnet, haiku) ou o id completo. Vazio herda na ordem: nó, agente, workflow, time.') : null;
+    const model = isExec(n) ? F('Modelo', html`<${ModelField} key=${n.id + (n.model || '')} value=${n.model || ''} placeholder=${'Herdar: ' + inh.model + ' ' + inh.from} onCommit=${v => { checkpoint(); set({ model: v || null }, true); }} />`,
+      modelHint(n.model, 'Vazio herda na ordem: agente, tarefa, workflow, time.')) : null;
     const sessText = !sess ? null : sess.opens ? 'Primeiro passo: abre a sessão.' : sess.mode === 'continuar' ? 'Continua a sessão aberta por ' + sess.ownerTitle + ' (--resume).' : sess.mode === 'bifurcar' ? 'Parte da conversa de ' + sess.ownerTitle + ' sem alterá-la (--fork-session).' : 'Começa uma conversa limpa; a saída anterior chega por {{anterior}}.';
     const session = isExec(n) ? F('Sessão do Claude Code', html`<${Select} value=${n.session || 'padrao'} style=${{ width: '100%' }} onChange=${v => set({ session: v })}
         options=${[{ value: 'padrao', label: 'Padrão do workflow · ' + (wf.session === 'nova' ? 'nova sessão' : 'sessão única') }, { value: 'continuar', label: 'Continuar a sessão anterior' }, { value: 'nova', label: 'Nova sessão' }, { value: 'bifurcar', label: 'Bifurcar a sessão anterior' }]} />`, sessText) : null;
@@ -7893,7 +7897,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         </div>` : html`<div>
           ${F('Critério', html`<${Input.TextArea} autoSize=${{ minRows: 2, maxRows: 6 }} value=${c.criterio} status=${(c.criterio || '').trim() ? '' : 'error'} placeholder="Ex.: O revisor aprovou o diff sem pedir mudanças?" onFocus=${checkpoint} onChange=${e => setC({ criterio: e.target.value }, true)} />`,
             'A IA lê a saída do passo anterior e escolhe Sim ou Não. É uma chamada curta, perto de US$ 0,01.')}
-          ${F('Modelo', html`<${AutoComplete} value=${c.model || ''} options=${[{ value: 'haiku' }, { value: 'sonnet' }, { value: 'opus' }]} placeholder="haiku" onChange=${v => setC({ model: v || 'haiku' }, true)} style=${{ width: '100%' }} />`, 'Vazio usa haiku, o mais barato.')}
+          ${F('Modelo', html`<${ModelField} key=${n.id + (c.model || '')} value=${c.model || ''} placeholder="Haiku 5.5" onCommit=${v => setC({ model: v || 'Haiku 5.5' }, true)} />`, modelHint(c.model, 'Vazio usa o Haiku 5.5, o mais barato.'))}
         </div>`}
         ${outsField()}
       <//>`;
@@ -8022,7 +8026,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <//>
           <${Section} icon=${lu('Cpu')} title="Execução">
             <div>
-              ${F('Modelo padrão', html`<${AutoComplete} value=${wf.model || ''} allowClear options=${[{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }]} placeholder=${team && team.model ? 'Herdar: ' + team.model + ' do time' : 'Herdar: padrão do Claude Code'} onChange=${v => setWf({ model: v || null })} style=${{ width: '100%' }} />`, 'O nó e o agente podem trocar.')}
+              ${F('Modelo padrão', html`<${ModelField} key=${wf.model || ''} value=${wf.model || ''} placeholder=${team && team.model ? 'Herdar: ' + team.model + ' do time' : 'Herdar: padrão do Claude Code'} onCommit=${v => setWf({ model: v || null })} />`, modelHint(wf.model, 'O nó, o agente e a tarefa podem trocar.'))}
               ${F('Sessão padrão', html`<${Flex} vertical gap=${8} role="radiogroup" aria-label="Sessão padrão">
                 <${OptCard} on=${wf.session !== 'nova'} icon="MessagesSquare" title="Sessão única" desc="Cada passo continua a conversa do anterior. Bom para executor e revisor que precisam do mesmo contexto." onClick=${() => setWf({ session: 'unica' })} />
                 <${OptCard} on=${wf.session === 'nova'} icon="SquarePlus" title="Nova sessão por passo" desc="Cada passo começa limpo; a saída anterior chega por {{anterior}}." onClick=${() => setWf({ session: 'nova' })} />
@@ -8232,7 +8236,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         : it.type === 'membro' ? { ...b, type: 'membro', title: 'Membro', member: null, prompt: '' }
         : it.type === 'agente' ? { ...b, type: 'agente', title: 'Agente', agent: null, prompt: '' }
         : it.type === 'instrucao' ? { ...b, type: 'instrucao', title: 'Instrução', prompt: '' }
-        : it.type === 'condicao' ? { ...b, type: 'condicao', title: 'Condição', cond: { kind: 'regra', rule: 'deu_certo', value: '', criterio: '', model: 'haiku' } }
+        : it.type === 'condicao' ? { ...b, type: 'condicao', title: 'Condição', cond: { kind: 'regra', rule: 'deu_certo', value: '', criterio: '', model: 'Haiku 5.5' } }
         : it.type === 'pergunta' ? { ...b, type: 'pergunta', title: 'Pergunta', ask: 'confirmar', deadline: null, prompt: '' }
         : { ...b, type: 'fim', title: 'Fim', result: 'ok' };
       setGraph(g => ({ ...g, nodes: g.nodes.concat([n]) }));
@@ -9441,7 +9445,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <${Section} icon=${lu('SlidersHorizontal')} title="Configuração">
         <${Field} label="Time"><${Select} disabled=${ro} value=${a.team === null ? 'global' : a.team} onChange=${v => set({ team: v === 'global' ? null : v })} style=${{ width: '100%' }}
           options=${[{ value: 'global', label: html`<${TeamLabel} id=${null} />` }].concat(WF_TEAMS.map(t => ({ value: t.id, label: html`<${TeamLabel} id=${t.id} />` })))} /><//>
-        <${Field} label="Modelo"><${AutoComplete} disabled=${ro} value=${a.model || ''} allowClear options=${[{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }]} placeholder="Herdar do workflow" onChange=${v => set({ model: v || null })} style=${{ width: '100%' }} /><//>
+        <${Field} label="Modelo"><${ModelField} key=${a.id + (a.model || '')} disabled=${ro} value=${a.model || ''} placeholder="Herdar do workflow" onCommit=${v => set({ model: v || null })} />${ro ? null : html`<div style=${{ fontSize: 12 }}>${modelHint(a.model, null)}</div>`}<//>
         <${Field} label="Ferramentas"><${Select} disabled=${ro} mode="tags" value=${a.tools} onChange=${v => set({ tools: v })} options=${TOOL_OPTS} style=${{ width: '100%' }} aria-label="Ferramentas" /><//>
         <${Text} type="secondary" style=${{ fontSize: 12 }}>Com permissão restrita, o agente só usa estas ferramentas. mcp__pamis libera as tools da Pamis (tasks, notas, cadernos).<//>
       <//>
@@ -10477,7 +10481,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             style=${{ width: 26, height: 26, borderRadius: '50%', background: col, border: 'none', cursor: 'pointer', boxShadow: team.color === col ? '0 0 0 2px var(--ct-surface), 0 0 0 4px var(--ct-text)' : 'none' }}></button>`)}<//>`)}
         ${F('Pasta de trabalho', html`<${Space.Compact} style=${{ width: '100%', maxWidth: 480 }}><${Input} className="ct-mono" value=${team.dir} placeholder="~/Code/…" onChange=${e => setTeam({ dir: e.target.value })} /><${Tooltip} title="Escolher pasta"><${Button} aria-label="Escolher pasta" icon=${lu('FolderOpen')} /><//><//>`,
           'Vale para os workflows do time sem pasta nem projeto. Rodando por uma tarefa, vale a pasta da tarefa.')}
-        ${F('Modelo padrão', html`<${AutoComplete} value=${team.model || ''} allowClear options=${[{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }]} placeholder="Padrão do Claude Code" onChange=${v => setTeam({ model: v || null })} style=${{ width: 240 }} />`, 'O workflow, o agente e o nó podem trocar.')}
+        ${F('Modelo padrão', html`<${ModelField} key=${team.model || ''} value=${team.model || ''} width=${240} placeholder="Padrão do Claude Code" onCommit=${v => setTeam({ model: v || null })} />`, modelHint(team.model, 'O workflow, a tarefa, o agente e o nó podem trocar.'))}
       <//>
       <${Card} size="small" title=${html`<span><${Lu} n="Shield" style=${{ color: 'var(--ct-text-3)' }} /> Permissões</span>`}>
         <${Flex} vertical gap=${8} role="radiogroup" aria-label="Permissões" style=${{ maxWidth: 560 }}>

@@ -154,3 +154,26 @@ test('no trabalho paralelo, a subtarefa diz se está livre e o Ambiente mostra o
   await expect(page.getByText('…/worktrees/garagem')).toBeVisible()
   await expect(page.getByText('feature/garagem')).toBeVisible()
 })
+
+test('limpar um modelo herdado mantém o herdado no campo', async () => {
+  const { page } = pamis
+  await pamis.mcp('manage_structure', {
+    entity: 'project',
+    action: 'create',
+    name: 'Com modelo',
+    fields: { work_mode: { model: 'Opus 5.6' } }
+  })
+  const id = await createTask(pamis, 'Herda o modelo', { project: 'Com modelo' })
+  await pamis.goto(`/task/${id}`, 'Tarefa')
+  await page.getByRole('button', { name: /^Modo de trabalho/ }).click()
+  const model = page
+    .getByRole('dialog', { name: 'Modo de trabalho' })
+    .getByRole('combobox', { name: 'Modelo e versão' })
+  await expect(model).toHaveValue('Opus 5.6')
+
+  await model.hover()
+  await page.locator('.ant-select-auto-complete .ant-select-clear').click()
+  await expect(model).toBeFocused()
+  await expect(model).toHaveValue('Opus 5.6')
+  expect(mode('tasks', id)).toBeNull()
+})

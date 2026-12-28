@@ -13,6 +13,7 @@ import {
   Typography,
   theme
 } from 'antd'
+import { modelText, resolveWorkMode } from '@shared/workMode'
 import type { TextAreaRef } from 'antd/es/input/TextArea'
 import { Play, ShieldAlert, ShieldCheck } from 'lucide-react'
 import type {
@@ -60,6 +61,7 @@ export function RunWorkflowModal({
   const [running, setRunning] = useState(false)
   const [tasks, setTasks] = useState<TaskListItem[]>([])
   const [taskDir, setTaskDir] = useState<string | null>(null)
+  const [taskModel, setTaskModel] = useState<string | null>(null)
   const [team, setTeam] = useState<Team | null | undefined>()
   const [teamFailed, setTeamFailed] = useState(false)
   const [project, setProject] = useState<string | null | undefined>()
@@ -112,12 +114,15 @@ export function RunWorkflowModal({
 
   useEffect(() => {
     setTaskDir(null)
+    setTaskModel(null)
     if (taskId == null) return
     let alive = true
     window.api
       .getTask(taskId)
       .then((task) => {
-        if (alive) setTaskDir(task ? effectiveWorkingDir(task).dir : null)
+        if (!alive) return
+        setTaskDir(task ? effectiveWorkingDir(task).dir : null)
+        setTaskModel(task ? resolveWorkMode(task).model.value : null)
       })
       .catch((error) => console.error('Falha ao carregar a task:', error))
     return () => {
@@ -125,7 +130,7 @@ export function RunWorkflowModal({
     }
   }, [taskId])
 
-  const settings = workflow ? runModalSettings(workflow, team) : null
+  const settings = workflow ? runModalSettings(workflow, team, taskModel) : null
   const total = !!settings?.fullAccess
   const ok = !!settings?.ready && !blocked && (!total || ack) && !running
   const mono = { fontFamily: token.fontFamilyCode, fontSize: 12 }
@@ -249,7 +254,9 @@ export function RunWorkflowModal({
               {
                 key: 'model',
                 label: 'Modelo',
-                children: <span style={mono}>{settings?.model ?? 'padrão do Claude Code'}</span>
+                children: (
+                  <span style={mono}>{modelText(settings?.model) ?? 'padrão do Claude Code'}</span>
+                )
               },
               {
                 key: 'perm',

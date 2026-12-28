@@ -1,3 +1,4 @@
+import { modelLabel } from '@shared/workMode'
 import type { CSSProperties, ReactNode } from 'react'
 import { Tooltip, Typography } from 'antd'
 import { Handle } from '@xyflow/react'
@@ -239,7 +240,7 @@ const SESSION_RUN = { nova: 'nova', continuar: 'continua', bifurcar: 'bifurcada'
 
 function runRows(run: NodeRun, view: WfView): ReactNode[] {
   const rows: ReactNode[] = []
-  if (run.model) rows.push(<Row key="md" icon={Cpu} text={run.model} />)
+  if (run.model) rows.push(<Row key="md" icon={Cpu} text={modelLabel(run.model)} />)
   if (run.session)
     rows.push(
       <Row

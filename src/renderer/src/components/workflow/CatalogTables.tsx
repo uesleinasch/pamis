@@ -1,5 +1,6 @@
 import { Button, Dropdown, Flex, Grid, Table, Tag, Tooltip, Typography, theme } from 'antd'
 import { Bot, Ellipsis, Eye, Lock, Pencil, Puzzle, Trash2, type LucideIcon } from 'lucide-react'
+import { modelLabel } from '@shared/workMode'
 import type { Agent, AgentSkill, AgentSource, AgentUsage, Team } from '@shared/types'
 import { NOT_REGISTERED, exportMenuItem } from '@renderer/components/packages/exportMenuItem'
 import { TeamLabel } from '@renderer/components/teams/TeamLabel'
@@ -257,10 +258,10 @@ export function AgentTable({
       render: (_: unknown, r: CatalogRow) =>
         r.model ? (
           <Typography.Text
-            ellipsis={{ tooltip: r.model }}
+            ellipsis={{ tooltip: modelLabel(r.model) }}
             style={{ fontFamily: token.fontFamilyCode, maxWidth: 94 }}
           >
-            {r.model}
+            {modelLabel(r.model)}
           </Typography.Text>
         ) : (
           <Typography.Text type="secondary">herda</Typography.Text>

@@ -1,7 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import {
   App,
-  AutoComplete,
   Button,
   Dropdown,
   Flex,
@@ -16,7 +15,6 @@ import { Bot, Undo2 } from 'lucide-react'
 import {
   KNOWN_MODELS,
   MAX_SUBAGENTS,
-  exactModelId,
   mergeWorkMode,
   modelLabel,
   parseWorkMode,
@@ -28,6 +26,7 @@ import {
   type WorkModePatch
 } from '@shared/workMode'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
+import { ModelField } from './ModelField'
 import { PropPill } from './propertyPills'
 import { WORK_MODE_ORIGIN, workModeSummary } from './workModeView'
 
@@ -37,7 +36,6 @@ const METHODS: { value: WorkMethod; label: string }[] = [
   { value: 'tdd', label: 'TDD' },
   { value: 'sdd', label: 'SDD' }
 ]
-const MODEL_OPTIONS = KNOWN_MODELS.map((id) => ({ value: modelLabel(id) }))
 
 function WorkModeRow({
   label,
@@ -85,41 +83,6 @@ function WorkModeRow({
         <span />
       )}
     </div>
-  )
-}
-
-function ModelField({
-  value,
-  onCommit
-}: {
-  value: string | null
-  onCommit: (id: string | null) => void
-}): React.JSX.Element {
-  const { message } = App.useApp()
-  const shown = value ? modelLabel(value) : ''
-  const [draft, setDraft] = useState<string | null>(null)
-  const commit = (raw: string | null = ''): void => {
-    setDraft(null)
-    const text = raw?.trim()
-    if (text === undefined || text === shown) return
-    const id = text ? exactModelId(text) : null
-    if (text && !id) {
-      message.error('Informe o modelo com a versão, como Opus 5.6 ou claude-opus-5-6')
-      return
-    }
-    onCommit(id)
-  }
-  return (
-    <AutoComplete
-      value={draft ?? shown}
-      options={MODEL_OPTIONS}
-      placeholder="Padrão"
-      aria-label="Modelo e versão"
-      style={{ width: '100%' }}
-      onChange={(next?: string) => setDraft(next ?? '')}
-      onSelect={commit}
-      onBlur={() => commit(draft)}
-    />
   )
 }
 

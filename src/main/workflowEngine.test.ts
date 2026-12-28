@@ -198,7 +198,7 @@ describe('driveRun', () => {
     expect(end.error).toContain('"talvez"')
     const cond = h.calls.find((c) => c.kind === 'condicao')
     expect(cond).toMatchObject({
-      node: { id: 'cond', model: 'haiku' },
+      node: { id: 'cond', model: 'claude-haiku-5-5' },
       session: { mode: 'nova', id: null }
     })
     expect(cond?.prompt).toContain('Critério: O saida exec está bom?')

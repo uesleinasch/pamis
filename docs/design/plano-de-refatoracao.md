@@ -393,7 +393,7 @@ Servidor. Mockup primeiro: o código da tela só começa depois do "aprovado" no
 | M3 #1508  | Pílula no projeto e na tarefa, modelo por subtarefa | M.1, M.2, M.5 |
 | P1 #1509  | Aviso de outra tarefa no mesmo repositório | M.3 |
 | P2 #1510  | Livre e Espera nas subtarefas, campo Worktree | M.4 |
-| P3 #1511  | Workflows e times seguem o modo (sem tela) | — |
+| P3 #1511  | Workflows e times seguem o modo, campo Modelo com versão exata | M.7, M.8 |
 
 ## Riscos
 

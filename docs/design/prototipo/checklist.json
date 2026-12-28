@@ -2433,12 +2433,12 @@
     {
       "id": "W.44",
       "fase": "W",
-      "titulo": "Condição por IA com o campo Modelo (vazio usa haiku) · W26 #1087",
+      "titulo": "Condição por IA com o campo Modelo (vazio usa o Haiku 5.5) · W26 #1087",
       "check": {
         "tipo": "contem-todos",
         "arquivos": "src/**/*.{ts,tsx}",
         "padroes": [
-          "Vazio usa haiku",
+          "Vazio usa o Haiku 5\\.5",
           "node\\.model\\?\\.trim\\(\\) \\|\\| CONDITION_MODEL"
         ]
       }
@@ -2584,7 +2584,7 @@
       "check": {
         "tipo": "contem",
         "arquivos": "src/renderer/src/components/workflow/RunWorkflowModal.tsx",
-        "padrao": "runModalSettings\\(workflow, team\\)"
+        "padrao": "runModalSettings\\(workflow, team, taskModel\\)"
       }
     },
     {
@@ -3641,6 +3641,32 @@
       "id": "M.6",
       "fase": "M",
       "titulo": "Livre e Espera nas subtarefas e campo Worktree conferidos no app nos dois temas e em janela estreita · P2 #1510",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-28"
+    },
+    {
+      "id": "M.7",
+      "fase": "M",
+      "titulo": "Modelo com versão exata em agente, nó, workflow e time, com aviso no apelido antigo · P3 #1511",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Sem\\s+versão,\\s+o\\s+Claude\\s+Code\\s+usa\\s+a\\s+que\\s+ele\\s+escolher",
+          "Vazio\\s+herda\\s+na\\s+ordem:\\s+agente,\\s+tarefa,\\s+workflow,\\s+time",
+          "O\\s+workflow,\\s+a\\s+tarefa,\\s+o\\s+agente\\s+e\\s+o\\s+nó\\s+podem\\s+trocar"
+        ]
+      }
+    },
+    {
+      "id": "M.8",
+      "fase": "M",
+      "titulo": "Campo Modelo e aviso amarelo conferidos no app em agente, nó, workflow e time, nos dois temas e em janela estreita · P3 #1511",
       "check": {
         "tipo": "manual"
       },
