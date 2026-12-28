@@ -83,6 +83,7 @@ interface PropPillProps {
   icon?: LucideIcon
   muted?: boolean
   tone?: string
+  width?: number
   content: ReactNode
   children: ReactNode
 }
@@ -92,6 +93,7 @@ export function PropPill({
   icon: Icon,
   muted,
   tone,
+  width = 280,
   content,
   children
 }: PropPillProps): React.JSX.Element {
@@ -122,7 +124,7 @@ export function PropPill({
       open={open}
       onOpenChange={setOpen}
       content={
-        <div role="dialog" aria-label={label} style={{ width: 280, maxWidth: '80vw' }}>
+        <div role="dialog" aria-label={label} style={{ width, maxWidth: '80vw' }}>
           {content}
         </div>
       }

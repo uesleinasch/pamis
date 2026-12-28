@@ -30,6 +30,7 @@ import {
   type OptionalPill
 } from './propertyPills'
 import { useTaskDirConfirm } from './useTaskDirConfirm'
+import { WorkModePill } from './WorkModePill'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 
 type OptionalKey = 'programado' | 'recorrencia' | 'tags' | 'link'
@@ -215,6 +216,7 @@ function PropertyBar({ task, update }: TaskPropertyBarProps): React.JSX.Element 
       />
       <DuePill date={dueDate} time={task.due_time} onChange={(patch) => update(patch)} />
       <EnergyPill value={task.energy_level} onChange={(energy_level) => update({ energy_level })} />
+      <WorkModePill owner={task} inherits onSave={(work_mode) => update({ work_mode })} />
       {visible('programado') && (
         <SchedulePill
           date={task.scheduled_date}

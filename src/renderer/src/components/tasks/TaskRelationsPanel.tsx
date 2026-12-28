@@ -26,8 +26,10 @@ import type {
   TaskListItem,
   TaskStatus
 } from '@shared/types'
+import { mergeWorkMode, parseWorkMode, resolveWorkMode } from '@shared/workMode'
 import { StatusChip } from '@renderer/components/chips/StatusChip'
 import { SequenceList } from '@renderer/components/tasks/SequenceList'
+import { SubtaskModel } from '@renderer/components/tasks/WorkModePill'
 import { Section } from '@renderer/components/shell/SectionHeader'
 import { CATEGORY_COLORS, STATUS_COLORS } from '@renderer/theme/semantic'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
@@ -222,6 +224,17 @@ function Subtasks({ task, refreshTask }: TaskRelationsPanelProps): React.JSX.Ele
     }
   }
 
+  const pickModel = async (subtask: Task, model: string | null): Promise<void> => {
+    try {
+      await window.api.updateTask(subtask.id, {
+        work_mode: mergeWorkMode(subtask.work_mode, { model })
+      })
+      await load()
+    } catch (error) {
+      message.error(errorText(error, 'Não foi possível trocar o modelo'))
+    }
+  }
+
   const add = async (): Promise<void> => {
     const trimmed = name.trim()
     if (!trimmed) return
@@ -244,6 +257,7 @@ function Subtasks({ task, refreshTask }: TaskRelationsPanelProps): React.JSX.Ele
   }
 
   const list = subtasks ?? []
+  const inheritedModel = resolveWorkMode(task).model.value
   const done = list.filter((s) => s.status === 'finalizada').length
 
   return (
@@ -284,24 +298,32 @@ function Subtasks({ task, refreshTask }: TaskRelationsPanelProps): React.JSX.Ele
                       aria-label={`Concluir ${subtask.name}`}
                       onChange={(event) => void toggle(subtask, event.target.checked)}
                     />
-                    <Typography.Link
-                      href={`#/task/${subtask.id}`}
-                      onClick={(event) => {
-                        event.preventDefault()
-                        navigate(`/task/${subtask.id}`)
-                      }}
-                      ellipsis
-                      title={subtask.name}
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        fontWeight: 500,
-                        color: isDone ? token.colorTextTertiary : token.colorText,
-                        textDecoration: isDone ? 'line-through' : undefined
-                      }}
-                    >
-                      {subtask.name}
-                    </Typography.Link>
+                    <Flex vertical style={{ flex: 1, minWidth: 0 }}>
+                      <Typography.Link
+                        href={`#/task/${subtask.id}`}
+                        onClick={(event) => {
+                          event.preventDefault()
+                          navigate(`/task/${subtask.id}`)
+                        }}
+                        ellipsis
+                        title={subtask.name}
+                        style={{
+                          fontWeight: 500,
+                          color: isDone ? token.colorTextTertiary : token.colorText,
+                          textDecoration: isDone ? 'line-through' : undefined
+                        }}
+                      >
+                        {subtask.name}
+                      </Typography.Link>
+                      {!isDone && !task.is_archived && (
+                        <SubtaskModel
+                          name={subtask.name}
+                          own={parseWorkMode(subtask.work_mode).model ?? null}
+                          inherited={inheritedModel}
+                          onPick={(model) => void pickModel(subtask, model)}
+                        />
+                      )}
+                    </Flex>
                     {moves}
                   </Flex>
                 )

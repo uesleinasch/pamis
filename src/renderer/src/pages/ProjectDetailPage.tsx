@@ -50,8 +50,8 @@ export function ProjectDetailPage(): React.JSX.Element {
   const nextRef = useRef<RefSelectProps>(null)
   const today = localDateString(new Date())
 
-  const load = useCallback(() => {
-    Promise.all([
+  const load = useCallback((): Promise<void> => {
+    return Promise.all([
       window.api.getProject(projectId),
       window.api.listAreas(),
       window.api.listGoals(),
@@ -77,7 +77,7 @@ export function ProjectDetailPage(): React.JSX.Element {
       try {
         await window.api.updateProject(projectId, patch)
         if (success) message.success(success)
-        load()
+        await load()
       } catch (error) {
         message.error(errorMessage(error))
       }

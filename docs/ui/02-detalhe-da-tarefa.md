@@ -88,6 +88,7 @@ na pílula). Cada mudança grava na hora; campos de texto gravam ao sair ou com 
 | Contextos (`MapPin` quando vazia) | sempre | `CheckableTag` por contexto; a pílula mostra dois e "+N"; sem contextos, `Empty` com o link "Criar em Contextos e tags" |
 | Prazo (`Flag`) | sempre | data + hora (`DatePicker`/`TimePicker`), "Remover prazo"; vermelha se vencido, âmbar se hoje |
 | Energia | sempre | três botões com `EnergyMeter`; clicar no ativo limpa |
+| Modo de trabalho (`Bot`) | sempre | `WorkModePill` (`tasks/WorkModePill.tsx`), `Popover` de 320px: Usar subagentes, Máximo ao mesmo tempo (só com o anterior ligado), Trabalho paralelo, Método e Modelo. Valor herdado mostra a origem ("da tarefa pai", "do projeto", "padrão"); valor próprio mostra "Voltar a herdar" (`Undo2`). O modelo é a versão exata: grava ao escolher ou ao sair do campo, recusa apelido e, vazio, volta a herdar. A pílula resume o que foge do padrão ("TDD · 3 subagentes · paralelo · Opus 5.6"). Grava `work_mode` por `task:update` |
 | Programado (`CalendarClock`) | com valor, ou por "+ Propriedade" | data + início/fim (`TimePicker.RangePicker`; o fim só libera com início, e fim antes do início avisa e não grava), "Remover agendamento" |
 | Recorrência (`Repeat`) | idem | `Select` (Não repete, diária, semanal, mensal; regra fora disso aparece como Personalizada) |
 | Tags (`Tags`) | idem | `Select` em modo tags; nome novo vira tag (`tag:getOrCreate`) |
@@ -366,7 +367,9 @@ hierarquia de três níveis. O `SectionHeader` mostra `feitas/total`.
   (desabilitado para as abertas se a pai está bloqueada), nome que **navega para a subtarefa**
   (riscado quando finalizada) e **Subir**/**Descer**. A ordem fica em `tasks.sequence`
   (`subtask:reorder`) e é a mesma da visão Sequência do projeto; sem ordem gravada, vale a de
-  criação, e a subtarefa nova entra no fim. A finalizada mantém o número;
+  criação, e a subtarefa nova entra no fim. A finalizada mantém o número. Abaixo do nome, a aberta
+  tem o **modelo** (`SubtaskModel`): Herdar ou uma versão exata; as outras opções do modo de trabalho
+  ficam na tela da própria subtarefa;
 - botão tracejado **Nova subtarefa**, que vira campo inline (Enter confirma, Esc ou Cancelar
   descartam o texto) com Adicionar (desabilitado com o nome vazio) / Cancelar.
 

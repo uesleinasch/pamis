@@ -37,6 +37,7 @@ import {
 } from '@shared/types'
 import { PROJECT_STATUS_ICONS } from '@renderer/components/chips/projectStatusMeta'
 import { PropPill } from '@renderer/components/tasks/propertyPills'
+import { WorkModePill } from '@renderer/components/tasks/WorkModePill'
 import { TerminalProjectButton } from '@renderer/components/terminal/TerminalProjectButton'
 import { PROJECT_STATUS_COLORS } from '@renderer/theme/semantic'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
@@ -413,6 +414,11 @@ export function ProjectHeader({
             ? `…/${project.working_dir.split('/').filter(Boolean).slice(-2).join('/')}`
             : 'Diretório'}
         </PropPill>
+        <WorkModePill
+          owner={project}
+          inherits={false}
+          onSave={(work_mode) => onSave({ work_mode })}
+        />
       </Flex>
     </div>
   )
