@@ -92,3 +92,10 @@ export type GitOpResult =
       files?: string[]
       status?: GitStatusResult
     }
+
+export interface RepoNeighbor {
+  id: number
+  name: string
+  dir: string
+  same_dir: boolean
+}

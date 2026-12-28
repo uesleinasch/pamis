@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { App, Button, Card, ConfigProvider, Drawer, Empty, Flex, Grid, Spin } from 'antd'
+import { SameRepoBanner } from '@renderer/components/tasks/SameRepoBanner'
 import { ArchivedTaskBanner } from '@renderer/components/tasks/ArchivedTaskBanner'
 import { ArrowLeft } from 'lucide-react'
 import type { TaskStatus, UpdateTaskInput, Workflow } from '@shared/types'
@@ -386,7 +387,9 @@ export function SingleTaskPage(): React.JSX.Element {
     readOnly ? <ConfigProvider componentDisabled>{node}</ConfigProvider> : node
   const banner = readOnly ? (
     <ArchivedTaskBanner archivedAt={task.archived_at} onUnarchive={() => void handleUnarchive()} />
-  ) : null
+  ) : (
+    <SameRepoBanner key={task.id} task={task} narrow={narrow} update={update} />
+  )
 
   const header = (
     <TaskHeader

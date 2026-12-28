@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { choose, setupPamis } from './app'
 import { createTask } from './mcp-extra'
@@ -95,4 +97,25 @@ test('a subtarefa criada pela tela herda do projeto da tarefa pai; apagar o mode
   await model.fill('')
   await model.blur()
   await expect(model).toHaveValue('Opus 5.5')
+})
+
+test('avisa da outra tarefa em andamento no mesmo diretório e liga o trabalho paralelo', async () => {
+  const { page } = pamis
+  const working_dir = join(pamis.dir, 'motor')
+  mkdirSync(working_dir)
+  const other = await createTask(pamis, 'Pintar o motor', { working_dir, status: 'executando' })
+  const id = await createTask(pamis, 'Montar o motor', { working_dir })
+  const started = await pamis.mcp('work_session', { action: 'start', task_id: id })
+  expect(started.same_repo_tasks.tasks).toMatchObject([{ id: other, same_dir: true }])
+
+  await pamis.goto(`/task/${id}`, 'Tarefa')
+  const warning = page
+    .getByRole('alert')
+    .filter({ hasText: 'Outra tarefa está em andamento neste diretório' })
+  await expect(warning).toContainText(`#${other} Pintar o motor`)
+  await warning.getByRole('button', { name: 'Trabalhar em paralelo' }).click()
+  await expect(warning).toBeHidden()
+  expect(mode('tasks', id)).toEqual({ parallel: true })
+  const again = await pamis.mcp('work_session', { action: 'start', task_id: id })
+  expect(again).not.toHaveProperty('same_repo_tasks')
 })
