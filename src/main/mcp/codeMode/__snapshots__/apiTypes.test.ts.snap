@@ -11,6 +11,7 @@ delete_tasks — Deletar tasks (escrita)
 organize_overview — Retrato GTD (leitura)
 task_dependencies — Dependências entre tasks (escrita)
 task_history — Histórico e memória de uma task (leitura com action read; escrita no resto)
+parallel_guide — Guia de trabalho paralelo (leitura)
 work_session — Sessão de trabalho numa task (leitura com action status; escrita no resto)
 search — Busca geral (leitura)
 

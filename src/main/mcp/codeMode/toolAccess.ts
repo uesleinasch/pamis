@@ -47,6 +47,7 @@ export const TOOL_ACCESS: Record<string, ToolAccess> = {
   workflow_runs: { readActions: ['list', 'get'] },
   list_workflows: 'read',
   workflow_guide: 'read',
+  parallel_guide: 'read',
   manage_agents: { readActions: ['get'] },
   // action=get com entity=entry grava a lista de entrada.
   manage_teams: 'write',

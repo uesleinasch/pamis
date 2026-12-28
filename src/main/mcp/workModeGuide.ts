@@ -108,6 +108,9 @@ export function workModeView(
   const showQueue = mode.parallel.value && queue.length > 0
 
   const instructions = [
+    ...(mode.parallel.value || mode.subagents.value
+      ? ['Leia parallel_guide antes da primeira mudança: ele detalha as instruções abaixo.']
+      : []),
     ...(mode.subagents.value ? orchestration(mode.max_subagents.value, mode.parallel.value) : []),
     ...(mode.parallel.value ? parallelInstructions(task) : []),
     ...(showQueue
