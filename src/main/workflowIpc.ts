@@ -7,6 +7,7 @@ export function registerWorkflowIpc(): void {
   ipcMain.handle('agent:list', () => ws.listAgents())
   ipcMain.handle('agent:get', (_, id: unknown) => ws.getAgent(id))
   ipcMain.handle('agent:create', (_, input: unknown) => ws.createAgent(input))
+  ipcMain.handle('agent:duplicate', (_, id: unknown) => ws.duplicateAgent(id))
   ipcMain.handle('agent:update', (_, id: unknown, input: unknown) => ws.updateAgent(id, input))
   ipcMain.handle('agent:usage', () => ws.listAgentUsage())
   ipcMain.handle('agent:delete', (_, id: unknown) => ws.deleteAgent(id))

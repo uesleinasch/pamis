@@ -203,9 +203,13 @@ export function runFolderText(
 
 export function runModalSettings(
   wf: Pick<Workflow, 'team_id' | 'default_model' | 'permission_mode'>,
-  team: Pick<Team, 'default_model' | 'permission_mode'> | null | undefined
+  team: Pick<Team, 'default_model' | 'permission_mode'> | null | undefined,
+  taskModel?: string | null
 ): { model: string | null; fullAccess: boolean; ready: boolean } {
-  return { ...effectiveRunSettings(wf, team), ready: wf.team_id == null || team !== undefined }
+  return {
+    ...effectiveRunSettings(wf, team, taskModel),
+    ready: wf.team_id == null || team !== undefined
+  }
 }
 
 export type ClaudeState = 'missing' | 'logged-out' | 'expiring' | 'mcp-off' | 'ok'

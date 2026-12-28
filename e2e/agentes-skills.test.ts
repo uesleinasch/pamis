@@ -59,11 +59,11 @@ afterEach(() => wf.cancelAll())
 
 describe('agentes', () => {
   it('o agente local chega ao passo e a edição vale no passo seguinte', async () => {
-    const g = await wf.agent('Agente G', { instructions: 'v1', model: 'm-agente' })
+    const g = await wf.agent('Agente G', { instructions: 'v1', model: 'claude-opus-5-6' })
     const w = await wf.write(
       'Agente duas vezes',
-      twoAgents({ agent_id: g, prompt: 'um' }, { agent_id: g, prompt: 'dois', model: 'm-no' }),
-      { default_model: 'm-wf' }
+      twoAgents({ agent_id: g, prompt: 'um' }, { agent_id: g, prompt: 'dois', model: 'claude-sonnet-5-6' }),
+      { default_model: 'claude-haiku-5-5' }
     )
     const id = await wf.run(w)
     const item = await question(id)
@@ -75,9 +75,9 @@ describe('agentes', () => {
     const handle = `crafytask-agent-${g}`
     expect(argAfter(first.args, '--agent')).toBe(handle)
     expect(agentsJson(first.args)[handle].prompt).toBe('v1')
-    expect(argAfter(first.args, '--model')).toBe('m-agente')
+    expect(argAfter(first.args, '--model')).toBe('claude-opus-5-6')
     expect(agentsJson(second.args)[handle].prompt).toBe('v2')
-    expect(argAfter(second.args, '--model')).toBe('m-no')
+    expect(argAfter(second.args, '--model')).toBe('claude-sonnet-5-6')
 
     const catalog = await mcp('list_workflows', {})
     expect((catalog.agents as Json[]).find((a) => a.id === g)).not.toHaveProperty('instructions')

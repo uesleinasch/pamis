@@ -1,8 +1,10 @@
+import { ModelField } from '@renderer/components/tasks/ModelField'
+import { modelHint } from '@renderer/components/tasks/modelHint'
+import { modelLabel } from '@shared/workMode'
 import type { ReactNode } from 'react'
 import {
   Alert,
   App,
-  AutoComplete,
   Drawer,
   Flex,
   Form,
@@ -57,7 +59,6 @@ import {
 } from './workflowCentral'
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
-const MODELS = [{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }]
 
 export type WorkflowPatch = Partial<
   Pick<
@@ -350,18 +351,18 @@ export function WfOptions({
           </Section>
           <Section icon={Cpu} title="Execução">
             <div>
-              <F label="Modelo padrão" extra="O nó e o agente podem trocar.">
-                <AutoComplete
-                  value={wf.default_model ?? ''}
-                  allowClear
-                  options={MODELS}
+              <F
+                label="Modelo padrão"
+                extra={modelHint(wf.default_model, 'O nó, o agente e a tarefa podem trocar.')}
+              >
+                <ModelField
+                  value={wf.default_model}
                   placeholder={
                     team?.default_model
-                      ? `Herdar: ${team.default_model} do time`
+                      ? `Herdar: ${modelLabel(team.default_model)} do time`
                       : 'Herdar: padrão do Claude Code'
                   }
-                  onChange={(v: string) => onChange({ default_model: v?.trim() ? v : null })}
-                  style={{ width: '100%' }}
+                  onCommit={(default_model) => onChange({ default_model })}
                 />
               </F>
               <F

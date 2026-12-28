@@ -6,7 +6,8 @@ import {
   modelLabel,
   parseWorkMode,
   resolveWorkMode,
-  serializeWorkMode
+  serializeWorkMode,
+  settleModel
 } from './workMode'
 
 describe('resolveWorkMode', () => {
@@ -100,6 +101,17 @@ describe('modelos', () => {
     ['', null]
   ])('%s → %s', (text, id) => {
     expect(exactModelId(text)).toBe(id)
+  })
+
+  it('grava só modelo com versão; apelido passa se já estava gravado', () => {
+    expect(settleModel('Opus 5.6')).toBe('claude-opus-5-6')
+    expect(settleModel('claude-opus-5-6')).toBe('claude-opus-5-6')
+    expect(settleModel(undefined)).toBeUndefined()
+    expect(settleModel(null, ['opus'])).toBeNull()
+    expect(settleModel(' ')).toBeNull()
+    expect(() => settleModel('opus')).toThrow('com a versão')
+    expect(() => settleModel('sonnet', ['opus'])).toThrow('com a versão')
+    expect(settleModel('opus', [null, 'opus'])).toBe('opus')
   })
 
   it('mostra a data quando o id tem uma', () => {

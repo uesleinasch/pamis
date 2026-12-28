@@ -44,7 +44,7 @@ test.describe('catálogo vazio', () => {
     await page.getByRole('textbox', { name: 'Descrição' }).fill('Revisa o diff antes do PR.')
     await instructionsEditor(page).click()
     await page.keyboard.type('Leia o diff e aponte bugs.')
-    await page.getByRole('combobox', { name: 'Modelo' }).fill('sonnet')
+    await page.getByRole('combobox', { name: 'Modelo' }).fill('Sonnet 5.6')
     await page.keyboard.press('Escape')
     await create.click()
 
@@ -52,7 +52,7 @@ test.describe('catálogo vazio', () => {
     await expect(page).toHaveURL(/#\/catalog\?tab=agents$/)
     const row = page.getByRole('row', { name: /Revisor/ })
     await expect(row).toContainText('Pamis')
-    await expect(row).toContainText('sonnet')
+    await expect(row).toContainText('Sonnet 5.6')
 
     const agent = await agentByName(pamis.mcp, 'Revisor')
     expect(JSON.stringify(agent)).toContain('Leia o diff e aponte bugs.')
@@ -93,6 +93,35 @@ test.describe('agentes', () => {
     await pamis.goto(`/catalog/agents/${id}`, 'Agente')
     await expect(page.getByRole('combobox', { name: 'Modelo' })).toHaveValue('')
     await expect(page.getByText('Herdar do workflow')).toBeVisible()
+  })
+
+  test('UI-AG-10 modelo sem versão é recusado, e o apelido antigo avisa sem travar', async () => {
+    const { page } = pamis
+    const id = await seedAgent(pamis, 'Apelido E2E')
+    const stored = (): Json => pamis.sql('SELECT model FROM agents WHERE id = ?', id)[0]
+    const model = page.getByRole('combobox', { name: 'Modelo' })
+    const warning = page.getByText('Sem versão, o Claude Code usa a que ele escolher.')
+
+    await pamis.goto(`/catalog/agents/${id}`, 'Agente')
+    await model.fill('opus')
+    await model.blur()
+    await expect(page.getByText('Informe o modelo com a versão').first()).toBeVisible()
+    await expect(model).toHaveValue('')
+    expect(stored()).toEqual({ model: null })
+
+    pamis.sql('UPDATE agents SET model = ? WHERE id = ?', 'opus', id)
+    await pamis.goto('/catalog?tab=agents', 'Agentes e Skills')
+    await pamis.goto(`/catalog/agents/${id}`, 'Agente')
+    await expect(warning).toBeVisible()
+    await page.getByRole('textbox', { name: 'Descrição' }).fill('Outra descrição')
+    await page.getByRole('textbox', { name: 'Nome do agente' }).focus()
+    await expect(page.getByRole('status').filter({ hasText: /Salv/ })).toHaveText('Salvo')
+    expect(stored()).toEqual({ model: 'opus' })
+
+    await model.fill('Opus 5.6')
+    await model.blur()
+    await until('o modelo exato', async () => stored().model === 'claude-opus-5-6')
+    await expect(warning).toHaveCount(0)
   })
 
   test('UI-AG-05 excluir agente em uso é recusado com a lista', async () => {

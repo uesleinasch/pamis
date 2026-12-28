@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Alert, App, AutoComplete, Button, Dropdown, Flex, Select, Tooltip, Typography } from 'antd'
+import { Alert, App, Button, Dropdown, Flex, Select, Tooltip, Typography } from 'antd'
 import {
   Bot,
   BotMessageSquare,
@@ -18,6 +18,8 @@ import {
 } from 'lucide-react'
 import { TeamSelect } from '@renderer/components/teams/TeamSelect'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ModelField } from '@renderer/components/tasks/ModelField'
+import { modelHint } from '@renderer/components/tasks/modelHint'
 import type { Agent, AgentSkill, AgentUsage, ClaudeItem } from '@shared/types'
 import { COMMON_TOOLS } from '@shared/allowedTools'
 import { PageContainer } from '@renderer/components/shell/PageContainer'
@@ -64,7 +66,6 @@ const getAgent = (id: number): Promise<Agent> => window.api.getAgent(id)
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 
-const MODEL_OPTIONS = [{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }]
 const TOOL_OPTIONS = COMMON_TOOLS.map((value) => ({ value, label: value }))
 const NEW_AGENT_TOOLS = ['Read', 'Grep', 'mcp__pamis']
 const CLAUDE_SKILL = 'claude:'
@@ -247,8 +248,8 @@ function AgentEditor({
     else if (next !== sync.base().name) persist({ name: next })
   }
 
-  const commitModel = (value: string): void => {
-    const next = value.trim() || null
+  const commitModel = (next: string | null): void => {
+    setModel(next ?? '')
     if (next !== sync.base().model) persist({ model: next })
   }
 
@@ -317,15 +318,7 @@ function AgentEditor({
   const duplicate = async (): Promise<void> => {
     if (!stored) return
     try {
-      const copy = await window.api.createAgent({
-        name: `${stored.name} (cópia)`,
-        description: stored.description,
-        instructions: stored.instructions,
-        model: stored.model,
-        allowed_tools: stored.allowed_tools,
-        skill_ids: stored.skill_ids,
-        team_id: stored.team_id
-      })
+      const copy = await window.api.duplicateAgent(stored.id)
       message.success(`Cópia criada: ${copy.name}`)
     } catch (error) {
       message.error(`Não consegui duplicar: ${errorMessage(error)}`)
@@ -418,19 +411,13 @@ function AgentEditor({
           />
         </Field>
         <Field label="Modelo">
-          <AutoComplete
-            value={model}
+          <ModelField
+            value={model || null}
             disabled={readOnly}
-            allowClear
-            options={MODEL_OPTIONS}
             placeholder="Herdar do workflow"
-            aria-label="Modelo"
-            onChange={(value?: string) => setModel(value ?? '')}
-            onSelect={(value?: string) => commitModel(value ?? '')}
-            onClear={() => commitModel('')}
-            onBlur={() => commitModel(model)}
-            style={{ width: '100%' }}
+            onCommit={commitModel}
           />
+          {!readOnly && <div style={{ fontSize: 12 }}>{modelHint(model)}</div>}
         </Field>
         <Field label="Ferramentas" align="start">
           <Select

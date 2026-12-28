@@ -45,6 +45,9 @@ export function modelLabel(id: string): string {
   return `${family[0].toUpperCase()}${family.slice(1)} ${version}${date ? ` (${date.slice(1)})` : ''}`
 }
 
+export const modelText = (id: string | null | undefined): string | null =>
+  id?.trim() ? modelLabel(id.trim()) : null
+
 export function modelAgentName(id: string): string {
   return id.replace(/^claude-/, 'pamis-')
 }
@@ -56,6 +59,21 @@ export function exactModelId(text: string): string | null {
   if (!match) return null
   const [, family, major, minor] = match
   return `claude-${family.toLowerCase()}-${major}${minor ? `-${minor}` : ''}`
+}
+
+export const MODEL_VERSION_ERROR = 'Informe o modelo com a versão, como Opus 5.6 ou claude-opus-5-6'
+
+/** Valor a gravar: id com a versão. Apelido só passa se já estava gravado (`stored`). */
+export function settleModel<T extends string | null | undefined>(
+  next: T,
+  stored: (string | null | undefined)[] = []
+): T | string | null {
+  if (next === undefined || next === null) return next
+  if (stored.includes(next)) return next
+  if (!next.trim()) return null
+  const id = exactModelId(next)
+  if (!id) throw new Error(`${MODEL_VERSION_ERROR}.`)
+  return id
 }
 
 const VALID: { [K in keyof WorkMode]: (value: unknown) => boolean } = {

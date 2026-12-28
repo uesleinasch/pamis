@@ -2,7 +2,6 @@ import { Children, cloneElement, isValidElement, useId, type ReactNode } from 'r
 import {
   Alert,
   App,
-  AutoComplete,
   Button,
   Divider,
   Flex,
@@ -51,6 +50,9 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { ModelField } from '@renderer/components/tasks/ModelField'
+import { modelHint } from '@renderer/components/tasks/modelHint'
+import { modelLabel, modelText } from '@shared/workMode'
 import type { UseClaudeAgentsReturn } from '@renderer/hooks/useClaudeAgents'
 import type {
   Agent,
@@ -93,7 +95,6 @@ import {
 } from './workflowEditor'
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
-const MODELS = [{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }]
 const SHORTCUTS: [string, string][] = [
   ['Delete', 'Apaga a seleção'],
   ['Ctrl+Z', 'Desfaz'],
@@ -277,8 +278,8 @@ function Summary({
         ? [team.working_dir, 'do time']
         : ['~', 'padrão']
   const model =
-    wf.default_model ??
-    (team?.default_model ? `${team.default_model} · do time` : 'padrão do Claude Code')
+    modelText(wf.default_model) ??
+    (team?.default_model ? `${modelLabel(team.default_model)} · do time` : 'padrão do Claude Code')
   const total = effectiveRunSettings(wf, team).fullAccess
   return (
     <>
@@ -739,15 +740,13 @@ function NodeForm({
   const model = isStep(node) && (
     <F
       label="Modelo"
-      extra="Apelido (opus, sonnet, haiku) ou o id completo. Vazio herda na ordem: nó, agente, workflow, time."
+      extra={modelHint(node.model, 'Vazio herda na ordem: agente, tarefa, workflow, time.')}
     >
-      <AutoComplete
-        value={node.model ?? ''}
-        allowClear
-        options={MODELS}
+      <ModelField
+        key={node.id}
+        value={node.model ?? null}
         placeholder={`Herdar: ${inherited.model} ${inherited.from}`}
-        onChange={(v: string) => set({ model: v?.trim() ? v : null })}
-        style={{ width: '100%' }}
+        onCommit={(model) => set({ model })}
       />
     </F>
   )
@@ -1192,14 +1191,15 @@ function NodeForm({
                 onChange={(e) => set({ condition: { type: 'ia', criterion: e.target.value } })}
               />
             </F>
-            <F label="Modelo" extra="Vazio usa haiku, o mais barato.">
-              <AutoComplete
-                value={node.model ?? ''}
-                allowClear
-                options={MODELS}
-                placeholder="haiku"
-                onChange={(v: string) => set({ model: v?.trim() ? v : null })}
-                style={{ width: '100%' }}
+            <F
+              label="Modelo"
+              extra={modelHint(node.model, 'Vazio usa o Haiku 5.5, o mais barato.')}
+            >
+              <ModelField
+                key={node.id}
+                value={node.model ?? null}
+                placeholder="Haiku 5.5"
+                onCommit={(model) => set({ model })}
               />
             </F>
           </>

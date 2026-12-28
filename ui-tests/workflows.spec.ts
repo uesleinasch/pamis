@@ -555,7 +555,7 @@ test.describe('central com workflows', () => {
       entity: 'team',
       action: 'update',
       id: ids.team,
-      fields: { default_model: 'sonnet' }
+      fields: { default_model: 'Sonnet 5.6' }
     })
     await openCentral(pamis)
     await pamis.failIpc('team:get')
@@ -576,7 +576,7 @@ test.describe('central com workflows', () => {
     await runButton(page, 'Do Squad').click()
     const dialog = runDialog(page, 'Do Squad')
     await expect(dialog.getByRole('button', { name: 'Rodar', exact: true })).toBeEnabled()
-    await expect(dialog.getByRole('row', { name: /^Modelo/ })).toContainText('sonnet')
+    await expect(dialog.getByRole('row', { name: /^Modelo/ })).toContainText('Sonnet 5.6')
     await expect(dialog.getByRole('row', { name: /^Permissão/ })).toContainText('Restrita')
     await dialog.getByRole('button', { name: 'Cancelar' }).click()
   })

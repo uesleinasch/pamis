@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Empty, Input, Typography } from 'antd'
 import { Bot, Crown, Lock, Puzzle, Search, UserRound, type LucideIcon } from 'lucide-react'
+import { modelText } from '@shared/workMode'
 import type { Agent, AgentSkill, ClaudeItem, Team, TeamMember } from '@shared/types'
 import { SectionHeader } from '@renderer/components/shell/SectionHeader'
 import { NODE_ICONS } from './workflowIcons'
@@ -87,7 +88,7 @@ export function WfPalette({
           sub:
             a.source === 'claude'
               ? 'Claude Code · só leitura'
-              : `${a.team_id === null ? 'Global' : (team?.name ?? 'Time')} · ${a.model ?? 'modelo herdado'}`,
+              : `${a.team_id === null ? 'Global' : (team?.name ?? 'Time')} · ${modelText(a.model) ?? 'modelo herdado'}`,
           muted: a.source === 'claude'
         }))
         .concat(

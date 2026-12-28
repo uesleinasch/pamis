@@ -23,6 +23,7 @@ import {
   Waypoints,
   Wrench
 } from 'lucide-react'
+import { modelLabel } from '@shared/workMode'
 import type { StepNoteKind } from '@shared/claudeStream'
 import type {
   Agent,
@@ -500,7 +501,7 @@ export function RunStepDetail({
         )}
         {step.model && (
           <Field label="Modelo">
-            <span className="ct-wf-mono">{step.model}</span>
+            <span className="ct-wf-mono">{modelLabel(step.model)}</span>
           </Field>
         )}
         {sid && (

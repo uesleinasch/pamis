@@ -234,6 +234,7 @@ interface API {
   createWorkflow: (input: CreateWorkflowInput) => Promise<Workflow>
   updateWorkflow: (id: number, input: UpdateWorkflowInput) => Promise<Workflow>
   deleteWorkflow: (id: number) => Promise<void>
+  duplicateAgent: (id: number) => Promise<Agent>
   duplicateWorkflow: (id: number) => Promise<Workflow>
   runWorkflow: (input: WorkflowRunInput) => Promise<WorkflowRun>
   listWorkflowRuns: (filters?: WorkflowRunFilters) => Promise<WorkflowRunSummary[]>

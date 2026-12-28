@@ -269,6 +269,7 @@ const api = {
   updateWorkflow: (id: number, input: UpdateWorkflowInput): Promise<Workflow> =>
     ipcRenderer.invoke('workflow:update', id, input),
   deleteWorkflow: (id: number): Promise<void> => ipcRenderer.invoke('workflow:delete', id),
+  duplicateAgent: (id: number): Promise<Agent> => ipcRenderer.invoke('agent:duplicate', id),
   duplicateWorkflow: (id: number): Promise<Workflow> =>
     ipcRenderer.invoke('workflow:duplicate', id),
   runWorkflow: (input: WorkflowRunInput): Promise<WorkflowRun> =>
