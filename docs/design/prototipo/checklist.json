@@ -3636,6 +3636,15 @@
         "tipo": "manual"
       },
       "validado": "2026-12-28"
+    },
+    {
+      "id": "M.6",
+      "fase": "M",
+      "titulo": "Livre e Espera nas subtarefas e campo Worktree conferidos no app nos dois temas e em janela estreita · P2 #1510",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-28"
     }
   ]
 }

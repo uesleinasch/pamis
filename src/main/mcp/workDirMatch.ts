@@ -7,6 +7,7 @@ export interface DirTask {
   parent_task_id?: number | null
   working_dir?: string | null
   project_working_dir?: string | null
+  worktree_dir?: string | null
 }
 
 export interface DirProject {
@@ -54,6 +55,8 @@ export function matchByDirectory<T extends DirTask, P extends DirProject>(
 ): DirectoryMatch<T, P> {
   const dir = normalizeDir(directory, home)
   const dirOfTask = (task: T): string | null => {
+    const worktree = task.worktree_dir && normalizeDir(task.worktree_dir, home)
+    if (worktree && contains(worktree, dir)) return worktree
     const own = effectiveWorkingDir(task).dir
     return own ? normalizeDir(own, home) : null
   }

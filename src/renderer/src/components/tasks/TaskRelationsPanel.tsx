@@ -18,7 +18,16 @@ import {
   Typography,
   theme
 } from 'antd'
-import { CornerLeftUp, ExternalLink, ListChecks, ListTree, Lock, Plus, X } from 'lucide-react'
+import {
+  CornerLeftUp,
+  ExternalLink,
+  GitBranch,
+  ListChecks,
+  ListTree,
+  Lock,
+  Plus,
+  X
+} from 'lucide-react'
 import type {
   JiraChildrenResult,
   Task,
@@ -47,6 +56,24 @@ interface TaskRelationsPanelProps {
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof Error ? errorMessage(error) : fallback
+}
+
+function SubtaskTurn({ waitsFor }: { waitsFor: string }): React.JSX.Element {
+  const { token } = theme.useToken()
+  const Icon = waitsFor ? Lock : GitBranch
+  const text = waitsFor ? `Espera a ${waitsFor}` : 'Livre'
+  return (
+    <Flex
+      gap={4}
+      align="center"
+      style={{ minWidth: 0, fontSize: 12, color: token.colorTextSecondary }}
+    >
+      <Icon {...ICON} style={{ flexShrink: 0 }} />
+      <span className="ct-ellipsis" title={text}>
+        {text}
+      </span>
+    </Flex>
+  )
 }
 
 interface TaskPickerProps {
@@ -257,7 +284,14 @@ function Subtasks({ task, refreshTask }: TaskRelationsPanelProps): React.JSX.Ele
   }
 
   const list = subtasks ?? []
-  const inheritedModel = resolveWorkMode(task).model.value
+  const mode = resolveWorkMode(task)
+  const inheritedModel = mode.model.value
+  const waitsFor = (subtask: Task): string => {
+    const blockers = subtask.blocked_by ?? []
+    const steps = list.flatMap(({ id }, index) => (blockers.includes(id) ? [`${index + 1}`] : []))
+    const outside = blockers.filter((id) => !list.some((item) => item.id === id))
+    return [...steps, ...outside.map((id) => `#${id}`)].join(', ')
+  }
   const done = list.filter((s) => s.status === 'finalizada').length
 
   return (
@@ -316,12 +350,17 @@ function Subtasks({ task, refreshTask }: TaskRelationsPanelProps): React.JSX.Ele
                         {subtask.name}
                       </Typography.Link>
                       {!isDone && !task.is_archived && (
-                        <SubtaskModel
-                          name={subtask.name}
-                          own={parseWorkMode(subtask.work_mode).model ?? null}
-                          inherited={inheritedModel}
-                          onPick={(model) => void pickModel(subtask, model)}
-                        />
+                        <Flex gap={8} align="center" style={{ minWidth: 0 }}>
+                          {mode.parallel.value && !blocked && (
+                            <SubtaskTurn waitsFor={waitsFor(subtask)} />
+                          )}
+                          <SubtaskModel
+                            name={subtask.name}
+                            own={parseWorkMode(subtask.work_mode).model ?? null}
+                            inherited={inheritedModel}
+                            onPick={(model) => void pickModel(subtask, model)}
+                          />
+                        </Flex>
                       )}
                     </Flex>
                     {moves}

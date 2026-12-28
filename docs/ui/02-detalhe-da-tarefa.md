@@ -350,7 +350,9 @@ Cada seção usa `Field` (rótulo de 92px à esquerda, controle à direita).
   (`task:update`, `terminal:setTaskWorkspace`, `terminal:pickDirectory`, `task:bulkMoveToProject`;
   regra em `taskDirChanges`). Mover de projeto pelo menu de contexto ou pela barra de seleção abre o
   mesmo modal (ver `01-lista-de-tarefas.md`). Tarefa com pasta própria: trocar o projeto não muda a pasta e não
-  pergunta. Com diretório, **Comando ao abrir o terminal** (mono, grava
+  pergunta. Com o trabalho paralelo ligado, **Worktree**: "Criado quando o trabalho começar" ou, depois
+  que o agente grava pelo MCP (`update_task`, `worktree_dir`), a pasta e a branch em mono; com pasta
+  gravada, o campo aparece mesmo com o paralelo desligado. Com diretório, **Comando ao abrir o terminal** (mono, grava
   ao sair ou com Enter). **Abrir terminal** mostra o painel de terminal na sessão desta task (sem
   diretório, pede a pasta antes; se o painel já mostra esta task, não fecha). Erros dessas ações
   aparecem como aviso. Diretório e comando são locais: não vão ao Notion nem ao Jira.
@@ -377,7 +379,9 @@ hierarquia de três níveis. O `SectionHeader` mostra `feitas/total`.
   (`subtask:reorder`) e é a mesma da visão Sequência do projeto; sem ordem gravada, vale a de
   criação, e a subtarefa nova entra no fim. A finalizada mantém o número. Abaixo do nome, a aberta
   tem o **modelo** (`SubtaskModel`): Herdar ou uma versão exata; as outras opções do modo de trabalho
-  ficam na tela da própria subtarefa;
+  ficam na tela da própria subtarefa. Com o trabalho paralelo ligado, antes do modelo vem **Livre**
+  (`GitBranch`) ou **Espera a 1, 2** (`Lock`): o número é o passo na lista, e `#id` quando a
+  dependência é de fora dela. Com a tarefa pai bloqueada, só o aviso aparece;
 - botão tracejado **Nova subtarefa**, que vira campo inline (Enter confirma, Esc ou Cancelar
   descartam o texto) com Adicionar (desabilitado com o nome vazio) / Cancelar.
 

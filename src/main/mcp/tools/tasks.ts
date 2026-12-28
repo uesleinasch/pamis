@@ -251,12 +251,12 @@ function readingTask(task: Task): ReadingTask {
   }
 }
 
+const isOpen = (task: Task): boolean => task.status !== 'finalizada'
+
 export function taskReadingFor(task: Task): TaskReading & { work_mode?: WorkModeView } {
   const subtasks = getSubtasks(task.id).map((subtask) => getTask(subtask.id) ?? subtask)
-  const mode = workModeView(
-    task,
-    subtasks.filter((subtask) => subtask.status !== 'finalizada')
-  )
+  const siblings = task.parent_task_id ? getSubtasks(task.parent_task_id) : []
+  const mode = workModeView(task, subtasks.filter(isOpen), siblings.filter(isOpen))
   return {
     ...taskReading(readingTask(task), subtasks.map(readingTask)),
     ...(mode && { work_mode: mode })
@@ -655,6 +655,10 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         working_dir: z.union([WORKING_DIR, z.null()]).optional(),
         start_command: z.union([START_COMMAND, z.null()]).optional(),
         git_branch: z.union([GIT_BRANCH, z.null()]).optional().describe('null remove.'),
+        worktree_dir: z
+          .union([WORKING_DIR.describe('Caminho absoluto.'), z.null()])
+          .optional()
+          .describe('Worktree do git em que a task é feita; null depois de remover a pasta.'),
         pr_url: z.union([PR_URL, z.null()]).optional().describe('null remove.'),
         team: z
           .union([TEAM_ARG, z.null()])
@@ -819,8 +823,9 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
               start_command: args.start_command
             })
           }
-          if (args.git_branch !== undefined || args.pr_url !== undefined) {
-            setTaskGitLink(args.id, { git_branch: args.git_branch, pr_url: args.pr_url })
+          const { git_branch, pr_url, worktree_dir } = args
+          if ([git_branch, pr_url, worktree_dir].some((value) => value !== undefined)) {
+            setTaskGitLink(args.id, { git_branch, pr_url, worktree_dir })
           }
         })
       } catch (error) {

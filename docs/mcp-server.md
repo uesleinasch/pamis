@@ -177,8 +177,14 @@ projeto, padrão.
 | `model` | versão exata: `Opus 5.6` ou `claude-opus-5-6` (apelido como `opus` é recusado) | o da sessão |
 
 Com alguma opção ligada, `work_session start` e `get_task` devolvem `work_mode`: `settings` (valor e
-origem), `subtask_models` (subtarefas abertas com modelo próprio) e `instructions`. São orientações
+origem), `subtask_models` (subtarefas abertas com modelo próprio), `parallel_subtasks` e `instructions`. São orientações
 para o cliente; a Pamis não força o modelo nem o limite de subagentes numa sessão do terminal.
+
+Com `parallel` ligado, `instructions` orienta o worktree da task: pasta (`.claude/worktrees/<id>-<nome>`),
+branch, dependências, integração uma por vez e limpeza. O agente cria o worktree e grava a pasta com
+`update_task` (`worktree_dir`, `null` depois de remover). `work_session start` devolve essa pasta, e
+`directory` dentro dela acha a task. `parallel_subtasks` separa as subtarefas abertas (ou as irmãs,
+quando a task é uma subtarefa) em `free`, que podem andar juntas, e `waiting`, com `waits_for`.
 
 Para cada modelo em uso, a Pamis mantém um agente em `~/.claude/agents` (`pamis-opus-5-6.md`), porque
 a ferramenta `Agent` do Claude Code só aceita apelido. Agente novo vale na próxima sessão do Claude

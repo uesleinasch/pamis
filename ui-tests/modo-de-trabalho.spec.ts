@@ -124,3 +124,33 @@ test('avisa da outra tarefa em andamento no mesmo diretório e liga o trabalho p
   const again = await pamis.mcp('work_session', { action: 'start', task_id: id })
   expect(again).not.toHaveProperty('same_repo_tasks')
 })
+
+test('no trabalho paralelo, a subtarefa diz se está livre e o Ambiente mostra o worktree', async () => {
+  const { page } = pamis
+  const id = await createTask(pamis, 'Reformar a garagem', {
+    work_mode: { parallel: true },
+    subtasks: [{ name: 'Pintar a parede' }, { name: 'Montar a estante' }]
+  })
+  const [first, second] = pamis
+    .sql('SELECT id FROM tasks WHERE parent_task_id = ? ORDER BY id', id)
+    .map((row) => row.id as number)
+  await pamis.mcp('task_dependencies', { action: 'add', task_id: second, depends_on_id: first })
+
+  await pamis.goto(`/task/${id}`, 'Tarefa')
+  await page.getByText('Relações').first().click()
+  await expect(page.getByText('Livre', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('Espera a 1', { exact: true })).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Concluir Pintar a parede' }).click()
+  await expect(page.getByText('Espera a 1', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Livre', { exact: true })).toHaveCount(1)
+
+  await page.getByText('Detalhes', { exact: true }).first().click()
+  await expect(page.getByText('Criado quando o trabalho começar')).toBeVisible()
+  await pamis.mcp('update_task', {
+    id,
+    worktree_dir: join(pamis.dir, 'worktrees', 'garagem'),
+    git_branch: 'feature/garagem'
+  })
+  await expect(page.getByText('…/worktrees/garagem')).toBeVisible()
+  await expect(page.getByText('feature/garagem')).toBeVisible()
+})

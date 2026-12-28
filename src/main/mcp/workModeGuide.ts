@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { slug } from '../workflowRunPlan'
 import type { Task } from '@shared/types'
 import {
   MAX_SUBAGENTS,
@@ -29,11 +30,18 @@ export const WORK_MODE_ARG = z
   })
   .partial()
 
-type ModeTask = Pick<Task, 'id' | 'name' | 'work_mode' | 'parent_work_mode' | 'project_work_mode'>
+type ModeTask = Pick<Task, 'id' | 'name' | 'work_mode' | 'parent_work_mode' | 'project_work_mode'> &
+  Partial<Pick<Task, 'status' | 'blocked_by' | 'worktree_dir' | 'git_branch'>>
+
+export interface ParallelSubtasks {
+  free: Pick<Partial<Task>, 'id' | 'name' | 'status'>[]
+  waiting: { id: number; name: string; waits_for: number[] }[]
+}
 
 export interface WorkModeView {
   settings: Partial<ResolvedWorkMode>
   subtask_models?: { id: number; model: string; agent: string }[]
+  parallel_subtasks?: ParallelSubtasks
   instructions: string[]
 }
 
@@ -54,12 +62,41 @@ function orchestration(max: number, parallel: boolean): string[] {
   ]
 }
 
+function parallelInstructions(task: ModeTask): string[] {
+  const dir = task.worktree_dir
+  const folder = `.claude/worktrees/${task.id}-${slug(task.name).slice(0, 40).replace(/-$/, '')}`
+  return [
+    dir
+      ? `Trabalho paralelo ligado: esta task já tem worktree em ${dir}${task.git_branch ? `, na branch ${task.git_branch}` : ''}. Trabalhe nele, não na pasta principal. Se a pasta não existir mais, recrie com git worktree add na mesma branch.`
+      : `Trabalho paralelo ligado: antes da primeira mudança, crie um git worktree só desta task em ${folder}, a partir da raiz do repositório principal: git worktree add "${folder}" -b <branch da task> <branch base>. Confira com git check-ignore se a pasta é ignorada; se não for, acrescente .claude/worktrees/ ao .git/info/exclude. Grave na task com update_task (worktree_dir com o caminho absoluto, e git_branch): a próxima sessão volta para ele.`,
+    'Worktree novo não tem as dependências nem os arquivos ignorados pelo git: instale com o comando do projeto dentro dele antes de testar.',
+    'Integre uma task por vez: atualize a branch com a base, rode os testes, integre e só então passe para a próxima, que se atualiza com a base nova. Conflito se resolve sem descartar o trabalho da outra task.',
+    'Depois de integrado e com git status limpo, rode git worktree remove, sem --force, e update_task (worktree_dir: null). Worktree com mudança ou commit não integrado nunca é apagado sem o usuário pedir.'
+  ]
+}
+
+function parallelSubtasks(subtasks: ModeTask[]): ParallelSubtasks {
+  const blockers = (subtask: ModeTask): number[] => subtask.blocked_by ?? []
+  return {
+    free: subtasks
+      .filter((subtask) => blockers(subtask).length === 0)
+      .map(({ id, name, status }) => ({ id, name, status })),
+    waiting: subtasks
+      .filter((subtask) => blockers(subtask).length > 0)
+      .map((subtask) => ({ id: subtask.id, name: subtask.name, waits_for: blockers(subtask) }))
+  }
+}
+
 const METHOD_TEXT = {
   tdd: 'Método TDD: escreva primeiro o teste que falha, faça passar com o mínimo de código e só então refatore. Um comportamento por vez.',
   sdd: 'Método SDD: escreva primeiro a especificação (comportamento, limites e critérios de aceite) nas notas da task e só implemente depois que o usuário aprovar.'
 }
 
-export function workModeView(task: ModeTask, openSubtasks: ModeTask[]): WorkModeView | null {
+export function workModeView(
+  task: ModeTask,
+  openSubtasks: ModeTask[],
+  openSiblings: ModeTask[] = []
+): WorkModeView | null {
   const mode = resolveWorkMode(task)
   const model = mode.model.value
   const subtaskModels = openSubtasks.flatMap((subtask) => {
@@ -67,11 +104,15 @@ export function workModeView(task: ModeTask, openSubtasks: ModeTask[]): WorkMode
     return own && own !== model ? [{ id: subtask.id, model: own, agent: modelAgentName(own) }] : []
   })
 
+  const queue = openSubtasks.length > 0 ? openSubtasks : openSiblings
+  const showQueue = mode.parallel.value && queue.length > 0
+
   const instructions = [
     ...(mode.subagents.value ? orchestration(mode.max_subagents.value, mode.parallel.value) : []),
-    ...(mode.parallel.value
+    ...(mode.parallel.value ? parallelInstructions(task) : []),
+    ...(showQueue
       ? [
-          'Trabalho paralelo ligado: faça as mudanças num git worktree só desta task, com a branch dela, e não na pasta principal do repositório.'
+          'Em parallel_subtasks, free pode andar ao mesmo tempo, cada uma no próprio worktree; a que está em executando já tem alguém nela. waiting só começa quando as de waits_for forem finalizadas.'
         ]
       : []),
     ...(mode.method.value === 'auto' ? [] : [METHOD_TEXT[mode.method.value]]),
@@ -92,6 +133,7 @@ export function workModeView(task: ModeTask, openSubtasks: ModeTask[]): WorkMode
       Object.entries(mode).filter(([, option]) => option.source !== 'default')
     ),
     ...(subtaskModels.length > 0 && { subtask_models: subtaskModels }),
+    ...(showQueue && { parallel_subtasks: parallelSubtasks(queue) }),
     instructions
   }
 }

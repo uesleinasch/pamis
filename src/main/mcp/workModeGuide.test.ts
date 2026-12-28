@@ -61,6 +61,33 @@ describe('workModeView', () => {
   })
 })
 
+describe('trabalho paralelo', () => {
+  const parallel = task({ parallel: true }, { name: 'Refatoração visual' })
+
+  it('sem worktree manda criar e gravar; com worktree manda voltar a ele', () => {
+    const create = workModeView(parallel, [])!.instructions.join('\n')
+    expect(create).toContain(`.claude/worktrees/${parallel.id}-refatoracao-visual`)
+    expect(create).toContain('update_task (worktree_dir')
+    const back = workModeView({ ...parallel, worktree_dir: '/wt/a', git_branch: 'feature/a' }, [])!
+    expect(back.instructions.join('\n')).toContain('já tem worktree em /wt/a, na branch feature/a')
+    expect(back.instructions.join('\n')).not.toContain('worktree add "')
+  })
+
+  it('separa as subtarefas livres das que esperam, ou as irmãs quando a task é subtarefa', () => {
+    const queue = [
+      { ...task(null), id: 2, status: 'executando' as const, blocked_by: [] },
+      { ...task(null), id: 3, blocked_by: [2] }
+    ]
+    const expected = {
+      free: [{ id: 2, status: 'executando' }],
+      waiting: [{ id: 3, waits_for: [2] }]
+    }
+    expect(workModeView(parallel, queue)!.parallel_subtasks).toMatchObject(expected)
+    expect(workModeView(parallel, [], queue)!.parallel_subtasks).toMatchObject(expected)
+    expect(workModeView(task({ subagents: true }), queue)).not.toHaveProperty('parallel_subtasks')
+  })
+})
+
 describe('WORK_MODE_ARG', () => {
   it('aceita null para voltar a herdar e recusa apelido e campo desconhecido', () => {
     expect(WORK_MODE_ARG.safeParse({ model: 'Opus 5.6', method: null }).success).toBe(true)
