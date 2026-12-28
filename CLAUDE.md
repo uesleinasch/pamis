@@ -829,8 +829,17 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   (runner) falha a execução antes de lançar o processo por `runDirRefusal`: pasta explícita
   protegida (ver "Pasta protegida") em qualquer permissão, e o fallback home só com permissão
   `total` (restrito na home segue rodando, porque os workflows sem pasta dependem disso).
+- **Modo de trabalho na execução.** `taskModeOf` (runner) lê o modo da task ao começar: com `parallel`,
+  `runTaskWorktree` (um de cada vez, sobre `runWorktree.ts`, testado com repo real) volta ao
+  `tasks.worktree_dir` ou cria `.claude/worktrees/<id>-<nome>`, e o `working_dir` da run passa a ser
+  ele. Um worktree por task, nunca apagado pela Pamis. `max_subagents` vai por
+  `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`; o modelo segue `resolveModel`: nó, agente, task, workflow, time.
+- **Modelo com versão exata.** Toda escrita passa por `settleModel` (`shared/workMode.ts`), no
+  `workflowService.ts`: grava o id completo e recusa apelido novo; o já gravado passa sem mudança e
+  segue rodando. A importação de pacote não passa por ele, para o apelido antigo entrar como veio. Na
+  tela, `ModelField` + `modelHint` (`components/tasks/`).
 - **Retrato da execução.** Ao começar, a run grava em `workflow_runs.settings_snapshot` o workflow,
-  o time e os membros que usou (`saveRunSettings`). A retomada (resposta no Feed, `continueRun`)
+  o time, os membros e o modo da task que usou (`saveRunSettings`). A retomada (resposta no Feed, `continueRun`)
   usa esse retrato e a pasta gravada, não o que mudou depois (`runSettingsFor`); só as regras de
   "Sempre permitir" (`allowed_tools`) valem as de agora. O `team_snapshot` (organograma gravado por
   `createRun`) é só exibição: cargos na tela da execução e no `workflow_runs` do MCP.

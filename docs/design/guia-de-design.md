@@ -1341,8 +1341,8 @@ Concluída e Só marcada.
   resultado mostra o `Empty` com "Limpar filtros" (limpa busca, origem e time). Excluir em uso é
   recusado com a lista de onde é usado.
 - **Modal Rodar:** entrada livre, task (opcional, só quando o workflow aceita task), pasta, modelo,
-  permissão e limites, `Kbd` Ctrl+Enter. Modelo e permissão são os efetivos: campo vazio no
-  workflow herda do time (`effectiveRunSettings`), e o primário só libera depois que o time carrega. Com
+  permissão e limites, `Kbd` Ctrl+Enter. Modelo e permissão são os efetivos: o modelo da
+  task escolhida vence o do workflow, e campo vazio no workflow herda do time (`effectiveRunSettings`), e o primário só libera depois que o time carrega. Com
   o workflow já rodando, avisa que entra na fila. Acesso total pede um checkbox explícito ("Entendo
   e quero rodar com acesso total") antes de liberar o primário. Se o time do workflow não carrega,
   um `Alert` de erro "Não foi possível carregar o time deste workflow" ("Sem ele não dá para saber

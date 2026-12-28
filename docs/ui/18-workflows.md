@@ -128,8 +128,8 @@ Rotas `/catalog/agents/:id` e `/catalog/skills/:id` (`catalogRoute`). As antigas
   `shared/catalogMarkdown.ts`, sobre `notesMarkdown.ts` e `markdownToProsemirror.ts`. Um frontmatter
   no começo do texto fica fora do editor e volta igual ao salvar (o do `SKILL.md` é gerado na
   execução a partir de nome e descrição). Grava 400 ms depois da última tecla.
-- **Lateral do agente**: Configuração (Modelo com "Herdar do workflow" e as sugestões opus, sonnet e
-  haiku; Ferramentas em tags), Skills vinculadas (vincular uma skill do Claude Code cria o registro
+- **Lateral do agente**: Configuração (Modelo, com "Herdar do workflow" quando vazio e
+  o campo de versão exata descrito em "Modelo e versão"; Ferramentas em tags), Skills vinculadas (vincular uma skill do Claude Code cria o registro
   dela; `X` desvincula), Usado em (workflows com nó Agente dele ou nó Membro de um cargo que ele ocupa; o apoio não conta), Usado pelos membros (cargo · time) e Apoio de (os membros que chamam
   o agente como apoio, com link para o organograma e o "quando usar" em até duas linhas, ou "Sem
   “quando usar”" em aviso).
@@ -165,8 +165,8 @@ partir de `xl`.
 Entrada (`{{entrada}}`), Task (só com o gatilho "Pela task" ligado ou quando o modal abre a
 partir de uma tarefa, que já vem escolhida; tasks ativas), e o resumo de
 pasta (com o caminho herdado do projeto ou do time quando o workflow não tem pasta própria), modelo,
-permissão e limite por passo. Modelo e permissão vazios no workflow herdam os do time
-(`effectiveRunSettings`, a mesma regra do runner); com time, Rodar só libera depois de carregá-lo.
+permissão e limite por passo. O modelo da task escolhida vence o do workflow; modelo e permissão
+vazios no workflow herdam os do time (`effectiveRunSettings`, a mesma regra do runner); com time, Rodar só libera depois de carregá-lo.
 Com uma execução do workflow em andamento, avisa e o
 botão vira "Pôr na fila". Workflow com acesso total, próprio ou do time, exige marcar "Entendo e
 quero rodar com acesso total" a cada vez. `Ctrl+Enter` roda.
@@ -381,7 +381,7 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   e, no laço, o limite de voltas (1 a 10); nó, o formulário do tipo (agente, prompt com
   variáveis, modelo herdado, sessão, skills; membro com o alerta "Membro, não Agente", o agente principal
   (abre a tela dele), os agentes de apoio ("Apoio", nomes com reticências e a lista na dica), chefe, quem está abaixo, os limites de delegação do time e as skills; Condição por regra
-  ou por IA (critério e modelo, gravado em `node.model`; vazio usa haiku), com as saídas; Pergunta
+  ou por IA (critério e modelo, gravado em `node.model`; vazio usa o Haiku 5.5), com as saídas; Pergunta
   com o alerta "A execução para e pergunta a você", Tipo de resposta (Confirmar ou negar / Texto;
   trocar para Texto apaga a saída Não e a Sim vira a saída única, e o caminho inverso põe as saídas
   em Sim: `setQuestionAsk` em `workflowEditor.ts`), Pergunta com as variáveis, Prazo (Sem prazo, 1
@@ -429,6 +429,20 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
 - **Agenda**: varredura por minuto no main, só com o app aberto. Hora perdida com o app fechado
   roda uma vez ao abrir, não uma por atraso; workflow com erro pula a vez com notificação. Regras
   no ADR 0003.
+- **Modelo e versão** (`ModelField`, `tasks/ModelField.tsx`; agente, nó, Condição por IA, workflow, time
+  e modo de trabalho): sugere as versões conhecidas (Opus 5.6) e grava o id completo
+  (`claude-opus-5-6`). Texto sem versão é recusado com "Informe o modelo com a versão…" e o campo
+  volta ao valor anterior; o MCP recusa igual (`settleModel` em `shared/workMode.ts`). Apelido já
+  gravado, ou vindo de um pacote antigo, segue rodando e nunca é trocado sozinho: o campo fica
+  amarelo, com "Sem versão, o Claude Code usa a que ele escolher. Escolha a versão exata."
+  Ordem na execução: nó, agente, tarefa, workflow, time.
+- **Trabalho paralelo**: com a opção ligada no modo de trabalho da task, a execução roda no worktree
+  dela (`runWorktree.ts`): volta ao gravado em `worktree_dir` ou cria
+  `.claude/worktrees/<id>-<nome>` na branch `feature/<id>-<nome>`, a partir da `git_branch` da task ou
+  do `HEAD`, e grava os dois na task. É um worktree por task, nunca apagado pela Pamis; a retomada
+  volta à mesma pasta. Pasta sem git, ou que já é um worktree, roda onde está; se o git falha, a
+  execução falha com o motivo. O máximo de subagentes da task vai a cada passo por
+  `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`. O modal Rodar mostra a pasta principal, não o worktree.
 - **Pasta da run**: a da task (ou do projeto dela), depois a do workflow, a do projeto do
   workflow, a do time e por fim a pasta pessoal (`runWorkingDir` em `workflowRunPlan.ts`). O modal
   Rodar mostra a que vale. Pasta protegida (sistema, pasta pessoal inteira, `~/.ssh`,

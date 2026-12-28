@@ -168,7 +168,8 @@ Paleta à esquerda e painel à direita a partir de `xl`; abaixo, "Adicionar memb
 ## Aba Configuração (`TeamConfigTab`)
 
 - **Geral**: Nome, Cor (`ColorSwatches`), Pasta de trabalho (campo + "Escolher pasta", o mesmo
-  seletor do workflow), Modelo padrão (opus, sonnet, haiku ou outro; vazio = padrão do Claude Code).
+  seletor do workflow), Modelo padrão (com a versão exata, como Opus 5.6; vazio = padrão do
+  Claude Code; ver "Modelo e versão" em `18-workflows.md`).
 - **Permissões**: Restrita (padrão) ou Acesso total. Acesso total pede confirmação ("Dar acesso
   total ao time?") e deixa um aviso fixo na aba.
 - **Limites por execução**: profundidade (1–5 níveis), delegações (1–50) e teto de gasto (US$ 0,50 a
