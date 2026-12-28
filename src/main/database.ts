@@ -1284,7 +1284,10 @@ export function listActiveTasksLight(): Pick<
 export function getTask(id: number): Task | undefined {
   const stmt = db.prepare(`
     SELECT t.*, p.name as project_name, p.color as project_color,
-      p.working_dir as project_working_dir, p.work_mode as project_work_mode,
+      p.working_dir as project_working_dir,
+      (SELECT owner.work_mode FROM projects owner WHERE owner.id = COALESCE(t.project_id,
+        (SELECT parent.project_id FROM tasks parent WHERE parent.id = t.parent_task_id))
+      ) as project_work_mode,
       (SELECT parent.work_mode FROM tasks parent WHERE parent.id = t.parent_task_id) as parent_work_mode,
       (SELECT m.name FROM project_milestones m WHERE m.id = t.milestone_id) as milestone_name
     FROM tasks t
