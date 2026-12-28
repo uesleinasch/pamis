@@ -1,0 +1,78 @@
+---
+paths:
+  - "src/main/mcp/**/*"
+  - "src/main/mcpRegistration.ts"
+  - "src/mcp-bridge/**/*"
+  - "src/renderer/src/components/settings/McpSection.tsx"
+---
+
+## MCP server
+
+Lives in `src/main/mcp/`, embedded in the main process. It speaks MCP over HTTP on loopback
+(`127.0.0.1`), authenticated with a Bearer token, toggled from Settings. Tools are thin adapters
+reusing `database.ts` directly — task-write tools call `afterTaskWrite(id)`, non-task-specific
+writes call `broadcastRefresh()`. Destructive or bulk operations go through the two-phase
+confirmation guard in `confirmGuard.ts` (preview + `confirm_token`, then repeat the call). Status
+changes never write the column directly: IPC and MCP both go through `applyStatusChange` in
+`taskStatusService.ts` (pure, tested; MCP reaches it via `changeTaskStatus` in `effects.ts`), which
+holds the blocking, recurrence, unblock and timer rules (the timer only runs in `executando`:
+any other status stops it; `task:update` with a `status` goes through it too; finishing the last subtask does **not** close the
+parent: more subtasks may come; finishing the parent finishes its open subtasks too, each through
+the same rules, and a blocked parent with open subtasks is refused). Starting a timer is the same rule: IPC `task:start` and the MCP
+(`timer start`, `work_session start`) go through `startTaskTimer` (same module; MCP via `effects.ts`),
+which moves the status by `applyStatusChange` and never opens a second session. The renderer's timer store resyncs from the DB on every
+`tasks:refresh`, so timers started or stopped by the MCP show up without a `timer:stopped` event.
+`mcp/instructions.ts` is the
+text sent to the client on `initialize` with the task movement rules. See
+`docs/mcp-server.md` for the tool list and known limitations.
+
+O servidor se chama `pamis`. O cliente é registrado pela ponte stdio (`src/mcp-bridge/`, copiada para
+`userData/mcp-bridge.js`), que lê porta e token do `mcp-config.json` da própria pasta (o
+userData, seja `ticktask`, `pamis` ou dev) a cada chamada e abre o app quando ele está fechado. Enquanto espera uma resposta, a ponte sonda o app (`GET /ping` a cada 10 s, `LIVENESS` em `connection.ts`): app que aceita a conexão mas não responde (travado, `SIGSTOP`) vira erro JSON-RPC em vez de prender o cliente, sem repetir a chamada; o comando sai de `registrationCommand` em `mcpRegistration.ts`. Esse
+módulo (puro, executor injetado) também detecta os registros antigos `crafytask`/`ticktask` com
+`claude mcp get` e migra (adiciona `pamis` antes de remover o antigo), pelo IPC
+`mcp:legacyRegistration`/`mcp:migrateRegistration`; Configurações → Servidor MCP e o
+`BrandNoticeModal` compartilham o estado em `stores/mcpRegistrationStore.ts`.
+
+Workflows pelo MCP: `tools/workflows.ts` (rodar e acompanhar), `tools/teams.ts` (só com token de
+passo) e `tools/workflowCatalog.ts` (`list_workflows`, `workflow_guide` em `mcp/workflowGuide.ts`,
+`manage_agents`, `manage_teams`, `write_workflow`). Todas chamam `workflowService.ts` por import
+dinâmico (ele importa electron e o runner) e ele emite `workflows:refresh`. `write_workflow` valida o
+grafo com `validateWorkflowGraph` antes de gravar e recusa com erro; membro passa por
+`checkReportsTo`/`checkMemberRemoval` nas queries. As tools de escrita não aparecem para o token de
+um passo.
+
+Modo código (épico #1221, decisões em `docs/adr/0005-code-mode-mcp.md`): a rota
+`/mcp/code` do mesmo servidor (mesmo Bearer, `confirmStore` e `X-Pamis-Client`) expõe
+`api_search`, `execute` e, no modo de permissão `perguntar`, `execute_write`
+(`mcp/codeMode/server.ts`). `execute` roda JavaScript no QuickJS
+(`sandbox.ts`, num `worker_threads` por execução) com `pamis.<tool>` ligado ao servidor clássico
+por `bridge.ts` (InMemoryTransport, mesmo caller), então stepPolicy, confirmação e efeitos são os
+de sempre. Imagem (`okImage`: `read_drawing`, `read_page`) não entra no sandbox: o script recebe
+`image: "pamis-image:<n>"`, e só as referências presentes no `return` são anexadas como conteúdo
+`image` da resposta do `execute` (até `LIMITS.maxImages`, 3). `confirmScope.ts` recusa (e consome) o `confirm_token` emitido na mesma execução:
+confirmar é sempre outro `execute`. Token de passo recebe 403 na rota; `/mcp` não muda.
+O `initialize` da rota é `codeModeInstructions(permissão)` (`codeMode/instructions.ts`:
+preâmbulo + o `MCP_INSTRUCTIONS` inteiro) e os cinco prompts levam `codeModePromptSuffix(permissão)`
+(`registerPrompts(server, suffix)`); `instructions.test.ts` confere que os textos só citam tools,
+parâmetros e métodos `pamis.*` que existem.
+Modo de permissão: `codeModePermission` no `mcp-config.json` (`perguntar`, o padrão, ou
+`automatico`; IPC `mcp:setCodeModePermission`, `McpStatus.codeModePermission`; na tela, linha
+"Mudanças feitas pelo assistente" do `McpSection.tsx`, só com o Modo código ligado). Em `perguntar`,
+`execute` só chama tools de leitura (`readOnlyApi`: escrita lança `forbidden` mandando ao
+`execute_write`) e `execute_write` chama todas; o usuário libera `execute` no cliente e aprova cada
+`execute_write`. Em `automatico` só existe `execute`, que chama todas. A classificação fica em
+`codeMode/toolAccess.ts` (`TOOL_ACCESS`: `read`, `write` ou `readActions` por `action`; tool
+desconhecida é escrita) e `toolAccess.test.ts` falha se uma tool registrada não estiver nela: **tool
+nova entra em `TOOL_ACCESS`**. O índice do `api_search` mostra leitura/escrita de cada uma. O
+servidor lê a permissão a cada requisição (`setCodeModePermission` em `transport.ts`, chamado pelo
+IPC; `performStart` parte da config), mas o cliente guarda o `tools/list` da sessão: a lista nova
+vale na próxima sessão. O preview + `confirm_token` das tools destrutivas continua nos dois modos
+(no `automatico`, é o modelo quem repete a chamada). As travas de pasta e de git valem nos dois.
+Quem escolhe a rota é `codeMode` no `mcp-config.json` (padrão `false`; IPC `mcp:setCodeMode`,
+`McpStatus.codeMode`): a ponte stdio lê a preferência só no frame `initialize` (`routeFor` em
+`mcp-bridge/protocol.ts`) e fica nessa rota até o processo dela morrer, então mudar vale na próxima
+sessão do cliente. O registro `pamis` não muda, e os passos de workflow continuam em `/mcp` (a URL
+deles é montada em `workflowRunner.ts`, sem a ponte).
+Liga pelo Switch Modo código em Configurações → Servidor MCP (`McpSection.tsx`), que grava
+`codeMode` no arquivo; `writeMcpConfig` relê o disco antes de gravar e preserva a chave.

@@ -18,6 +18,11 @@ copilot-instructions.md
 !docs/
 !docs/**
 
+# O global também ignora `/.claude`: aqui só as regras por área entram; worktrees e config local não.
+!.claude/
+.claude/*
+!.claude/rules/
+
 # Artefatos do fluxo de especificação: nunca versionados.
 docs/superpowers/
 
