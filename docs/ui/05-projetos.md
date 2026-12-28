@@ -146,6 +146,9 @@ em `components/tasks/TaskListView.tsx`, o mesmo miolo da lista de tarefas. Dados
   está até alguém trocar.
 - **Diretório de trabalho** (`SquareTerminal`): caminho em mono, "Tarefas sem diretório próprio
   abrem o terminal aqui", **Escolher/Alterar** (`terminal:pickProjectDirectory`) e **Remover**.
+- **Modo de trabalho** (`Bot`): a mesma pílula da tarefa (ver `02-detalhe-da-tarefa.md`), sem origem
+  nem "Voltar a herdar". O que for definido aqui vale para as tarefas do projeto que não têm valor
+  próprio.
 
 ## Aviso
 
