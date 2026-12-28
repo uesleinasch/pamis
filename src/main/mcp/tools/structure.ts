@@ -34,6 +34,7 @@ import {
   updateContext,
   updateGoal,
   updateProject,
+  getProject,
   updateTag
 } from '../../database'
 import { afterTagChange, broadcastRefresh, deleteProjectWithEffects } from '../effects'
@@ -42,6 +43,8 @@ import { resolveByName } from '../resolve'
 import type { ToolContext } from '../toolContext'
 import { confirmRisky, service } from './workflows'
 import { protectedDirError } from '../../protectedPaths'
+import { mergeWorkMode, type WorkModeChange } from '@shared/workMode'
+import { WORK_MODE_ARG } from '../workModeGuide'
 
 const ENTITY = z.enum(['project', 'context', 'tag', 'area', 'goal'])
 type Entity = z.infer<typeof ENTITY>
@@ -71,7 +74,8 @@ const PROJECT_FIELD_KEYS = [
   'due_date',
   'area_id',
   'goal_id',
-  'working_dir'
+  'working_dir',
+  'work_mode'
 ]
 const CONTEXT_FIELD_KEYS = ['icon', 'color']
 const TAG_FIELD_KEYS = ['color']
@@ -121,8 +125,18 @@ function validateProjectFields(fields: Fields): ReturnType<typeof fail> | null {
     stringFieldTypeError(fields, 'due_date') ??
     stringFieldTypeError(fields, 'working_dir') ??
     protectedWorkingDirError(fields) ??
+    workModeError(fields) ??
     projectStatusError(fields)
   )
+}
+
+const PROJECT_WORK_MODE = z.union([WORK_MODE_ARG, z.null()]).optional()
+
+function workModeError(fields: Fields): ReturnType<typeof fail> | null {
+  const parsed = PROJECT_WORK_MODE.safeParse(fields?.work_mode)
+  return parsed.success
+    ? null
+    : fail('validation', `fields.work_mode: ${parsed.error.issues[0].message}`)
 }
 
 function protectedWorkingDirError(fields: Fields): ReturnType<typeof fail> | null {
@@ -386,7 +400,7 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
     {
       title: 'Gerenciar estrutura',
       description:
-        'Cria, renomeia ou remove projeto, contexto, tag, área ou meta. Projeto aceita fields.goal_id (id ou nome da meta a que serve; null remove). Meta aceita fields.done no update: true conclui (grava done_at), false reabre; list_structure mostra done_at. Remover e mesclar tag exigem confirm_token, e também mudar fields.working_dir de um projeto quando isso muda a pasta de um workflow com permissão total (do projeto ou na fila por uma task dele).',
+        'Cria, renomeia ou remove projeto, contexto, tag, área ou meta. Projeto aceita fields.goal_id (id ou nome da meta a que serve; null remove) e fields.work_mode (modo de trabalho herdado pelas tasks: subagents, max_subagents, parallel, method auto/tdd/sdd e model com a versão exata; muda só as opções enviadas e null remove). Meta aceita fields.done no update: true conclui (grava done_at), false reabre; list_structure mostra done_at. Remover e mesclar tag exigem confirm_token, e também mudar fields.working_dir de um projeto quando isso muda a pasta de um workflow com permissão total (do projeto ou na fila por uma task dele).',
       inputSchema: {
         entity: ENTITY,
         action: z.enum(['create', 'update', 'delete', 'merge_tag']),
@@ -413,8 +427,12 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
             const created = createProject(
               buildProjectCreateInput(name, args.fields, areaResolved.value, goalResolved.value)
             )
+            if (args.fields?.work_mode) {
+              const mode = mergeWorkMode(null, args.fields.work_mode as WorkModeChange)
+              updateProject(created.id, { work_mode: mode })
+            }
             broadcastRefresh()
-            return ok({ created })
+            return ok({ created: getProject(created.id) })
           }
           case 'context': {
             const fieldsError = validateContextFields(args.fields)
@@ -542,6 +560,12 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
               areaResolved.value,
               goalResolved.value
             )
+            if (args.fields?.work_mode !== undefined) {
+              patch.work_mode = mergeWorkMode(
+                getProject(targetId)?.work_mode,
+                args.fields.work_mode as WorkModeChange | null
+              )
+            }
             if (Object.keys(patch).length === 0) {
               return fail('validation', 'Informe name ou fields para atualizar.')
             }

@@ -270,6 +270,12 @@ header, and the extra height can be scrolled by a programmatic `scrollIntoView` 
   source of each value (`getTask` brings `parent_work_mode` and `project_work_mode`). Written by
   `task:update`/`project:update` as the whole partial object (`null` inherits everything) through
   `serializeWorkMode`, which stores the model as a full id (`claude-opus-5-6`) and refuses an alias.
+  The MCP merges instead (`mergeWorkMode`: only the sent options change, `null` inherits) through
+  `create_task`/`update_task` (`work_mode`) and `manage_structure` (`fields.work_mode`);
+  `work_session start` and `get_task` answer `work_mode` (`mcp/workModeGuide.ts`: settings with source
+  and instructions) only when something is set. `modelAgents.ts` keeps one agent per model in use in
+  `~/.claude/agents/pamis-<model>.md` (on boot and on every `work_mode` write), touching only files
+  with its marker; unpackaged runs do it only with `TICKTASK_USER_DATA` set.
 - `task_history` holds the written entries of a task's history (`checkpoint`, `operation`, `note`;
   origin `app` or `mcp`), with the task status at that moment. `listTaskHistory`
   (`taskHistoryQueries.ts`, pure, tested) merges them with `task_status_events`, so status moves are

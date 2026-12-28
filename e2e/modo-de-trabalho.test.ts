@@ -1,0 +1,69 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, it } from 'vitest'
+import { e2eApp, type Json } from './harness'
+
+const app = e2eApp()
+const { mcp, fail } = app
+
+const agent = (name: string): string => join(app.home, '.claude', 'agents', name)
+
+it('o modo de trabalho herda do projeto, chega ao agente e cria o agente do modelo', async () => {
+  mkdirSync(join(app.home, '.claude', 'agents'), { recursive: true })
+  writeFileSync(agent('pamis-meu.md'), 'do usuário')
+
+  const project = (
+    await mcp('manage_structure', {
+      entity: 'project',
+      action: 'create',
+      name: 'Modo',
+      fields: { work_mode: { method: 'tdd', model: 'Opus 5.6' } }
+    })
+  ).created as Json
+  expect(JSON.parse(project.work_mode)).toEqual({ method: 'tdd', model: 'claude-opus-5-6' })
+  expect(readFileSync(agent('pamis-opus-5-6.md'), 'utf8')).toContain('model: claude-opus-5-6')
+
+  const id = (
+    await mcp('create_task', {
+      name: 'Com modo',
+      project: 'Modo',
+      work_mode: { subagents: true, max_subagents: 2 },
+      subtasks: [{ name: 'Outra versão', work_mode: { model: 'Opus 5.5' } }, { name: 'Herda' }]
+    })
+  ).created as number
+
+  const started = await mcp('work_session', { action: 'start', task_id: id })
+  expect(started.work_mode.settings).toEqual({
+    subagents: { value: true, source: 'own' },
+    max_subagents: { value: 2, source: 'own' },
+    method: { value: 'tdd', source: 'project' },
+    model: { value: 'claude-opus-5-6', source: 'project' }
+  })
+  expect(started.work_mode.subtask_models).toMatchObject([
+    { model: 'claude-opus-5-5', agent: 'pamis-opus-5-5' }
+  ])
+  expect(existsSync(agent('pamis-opus-5-5.md'))).toBe(true)
+
+  await mcp('update_task', { id, work_mode: { subagents: null, max_subagents: null } })
+  const read = await mcp('get_task', { id })
+  expect(Object.keys(read.reading.work_mode.settings)).toEqual(['method', 'model'])
+
+  const sub = started.work_mode.subtask_models[0].id as number
+  await mcp('update_task', { id: sub, work_mode: null })
+  expect(existsSync(agent('pamis-opus-5-5.md'))).toBe(false)
+  expect(existsSync(agent('pamis-opus-5-6.md'))).toBe(true)
+  expect(readFileSync(agent('pamis-meu.md'), 'utf8')).toBe('do usuário')
+})
+
+it('recusa apelido de modelo e não acrescenta nada à task sem modo', async () => {
+  const id = (await mcp('create_task', { name: 'Sem modo' })).created as number
+  const bad = {
+    entity: 'project',
+    action: 'create',
+    name: 'X',
+    fields: { work_mode: { model: 'opus' } }
+  }
+  expect((await fail('manage_structure', bad)).code).toBe('validation')
+  const started = await mcp('work_session', { action: 'start', task_id: id })
+  expect(started).not.toHaveProperty('work_mode')
+})
