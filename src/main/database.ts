@@ -109,9 +109,11 @@ import {
   getLastSession,
   lastCheckpointsFor,
   listSessionOpenings,
+  listSessionTasks,
   listTaskHistory,
   type LastSession,
   type SessionOpening,
+  type SessionTask,
   type TaskHistoryQuery
 } from './taskHistoryQueries'
 import { periodStatsQuery } from './statsQueries'
@@ -706,6 +708,10 @@ export function getTaskLastSession(taskId: number, includeSubtasks = false): Las
 
 export function getSessionOpenings(taskId: number, sessionId: string): SessionOpening[] {
   return listSessionOpenings(tagDb(), taskId, sessionId)
+}
+
+export function getSessionTasks(sessionId: string): SessionTask[] {
+  return listSessionTasks(tagDb(), sessionId)
 }
 
 export function getLastCheckpointsFor(taskIds: number[]): Map<number, TaskHistoryItem> {

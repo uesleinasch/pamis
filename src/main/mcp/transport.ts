@@ -6,11 +6,13 @@ import { CLIENT_HEADER, clientFromHeader } from './clientLabel'
 import type { McpConfig } from './config'
 import { createCodeModeServer } from './codeMode/server'
 import { createConfirmStore, type ConfirmStore } from './confirmGuard'
+import { handleHookRequest } from './hook'
 import { createMcpServer } from './server'
 
 const HOST = '127.0.0.1'
 export const ROUTE = '/mcp'
 export const CODE_ROUTE = '/mcp/code'
+export const HOOK_ROUTE = '/hook'
 
 let httpServer: http.Server | null = null
 let startPromise: Promise<void> | null = null
@@ -81,7 +83,7 @@ async function performStart(config: McpConfig): Promise<void> {
   codeModePermission = config.codeModePermission
   const instance = http.createServer((req, res) => {
     const url = (req.url ?? '').split('?')[0]
-    if (url !== ROUTE && url !== CODE_ROUTE) {
+    if (url !== ROUTE && url !== CODE_ROUTE && url !== HOOK_ROUTE) {
       res.writeHead(404).end()
       return
     }
@@ -92,8 +94,15 @@ async function performStart(config: McpConfig): Promise<void> {
     }
     // Com execute, liberar uma tool no --allowedTools do passo seria liberar todas.
     const codeMode = url === CODE_ROUTE
-    if (codeMode && caller.kind === 'step') {
+    if (url !== ROUTE && caller.kind === 'step') {
       res.writeHead(403).end()
+      return
+    }
+    if (url === HOOK_ROUTE) {
+      handleHookRequest(req, res).catch((error) => {
+        console.error('[mcp] falha ao tratar o hook:', error)
+        if (!res.headersSent) res.writeHead(500).end()
+      })
       return
     }
     handleMcpRequest(req, res, config, confirmStore, caller, codeMode).catch((error) => {

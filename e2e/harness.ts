@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import {
   chmodSync,
@@ -75,6 +75,13 @@ export const isAlive = (pid: number): boolean => {
   }
 }
 
+export interface HookRun {
+  code: number | null
+  stdout: string
+  stderr: string
+  ms: number
+}
+
 export interface RawApp {
   pid: number
   exited: Promise<number | null>
@@ -105,6 +112,8 @@ export function e2eApp(options: E2eOptions = {}): {
   spawnRaw: (args?: string[]) => RawApp
   secondInstance: (args: string[], timeoutMs?: number) => Promise<number | null>
   bridge: (env?: Record<string, string>) => Bridge
+  /** `mcp-bridge.js hook` com o JSON no stdin, como o Claude Code chama. */
+  hook: (input: unknown, env?: Record<string, string>) => HookRun
   backupScript: (args: string[], input?: string) => { status: number; output: string }
   codeMode: (method: string, params: Json) => Promise<Json>
   classic: (method: string, params: Json) => Promise<Json>
@@ -304,6 +313,17 @@ export function e2eApp(options: E2eOptions = {}): {
       extraProcs.add(proc)
       proc.once('exit', () => extraProcs.delete(proc))
       return bridgeClient(proc)
+    },
+    hook(input, extraEnv = {}) {
+      const startedAt = performance.now()
+      const run = spawnSync(ELECTRON, [join(userData, 'mcp-bridge.js'), 'hook'], {
+        env: { ...appEnv(), ...extraEnv, ELECTRON_RUN_AS_NODE: '1' },
+        input: typeof input === 'string' ? input : JSON.stringify(input),
+        encoding: 'utf8',
+        timeout: 15_000
+      })
+      const ms = Math.round(performance.now() - startedAt)
+      return { code: run.status, stdout: run.stdout, stderr: run.stderr, ms }
     },
     backupScript(args, input = 's\n') {
       try {

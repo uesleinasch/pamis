@@ -554,6 +554,64 @@ task na mesma sessão ou num subagente, `task_capsule({ task_id, session_id? })`
 
 A data vem de `tasks.notes_changed_at`, mantida por trigger; vazia quer dizer sem mudança conhecida.
 
+### Hooks do Claude Code
+
+`mcp-bridge.js hook` entrega o contexto da task sem depender de o modelo pedir. O Claude Code roda o
+comando nos eventos `SessionStart` e `SubagentStart`, com o JSON do evento no stdin; a ponte
+(`mcp-bridge/hook.ts`) manda evento, `session_id`, `cwd` e `source` para `POST /hook`, com o mesmo
+Bearer, e imprime o texto recebido em `hookSpecificOutput.additionalContext`. A rota
+(`mcp/hook.ts`, regras puras e testadas em `mcp/hookContext.ts`) só lê: não muda status, timer nem
+histórico.
+
+| Evento | O que entra no contexto |
+| --- | --- |
+| `SessionStart` `compact` e `resume` | a cápsula inteira, com o que ler antes, e o id da sessão |
+| `SessionStart` `startup`, `clear` e `fork` | as tasks em executando na pasta (id, nome, status) e o id da sessão |
+| `SubagentStart` | até 2.500 caracteres: id e nome, objetivo (seção das notas com "objetivo" no título ou, sem ela, a descrição), decisões, arquivos citados e a chamada de `task_capsule` para o resto |
+
+A task sai das que a sessão abriu com `work_session start` (abertas; se alguma está em executando, só
+essas) e, sem nenhuma, das que estão em executando na pasta. A pai sai quando uma subtarefa dela
+também é candidata. Com mais de uma, o texto é a lista (até 10) e o pedido de chamar `task_capsule`
+na certa. Pasta conhecida sem nada em executando recebe só o id da sessão (o subagente, nada).
+
+O comando sai com código 0 e sem imprimir nada quando não há o que dizer (pasta sem projeto nem
+task aberta da Pamis) e em toda falha: Pamis fechada (ele nunca a abre), MCP desligado, config ausente,
+token recusado, stdin inválido, evento desconhecido ou app travado (prazo de 1,8 s). Também cala
+num passo de workflow, que tem o próprio contexto: o runner põe `PAMIS_STEP=1` no processo do passo, e a
+rota recusa token de passo (403).
+
+A instalação pela tela vem depois. Para ligar à mão, junte isto ao `~/.claude/settings.json`, com os
+mesmos dois caminhos do comando de registro:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ELECTRON_RUN_AS_NODE=1 \"<executável>\" \"<userData>/mcp-bridge.js\" hook",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ELECTRON_RUN_AS_NODE=1 \"<executável>\" \"<userData>/mcp-bridge.js\" hook",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 ## Guard de confirmação
 
 Operações destrutivas ou em massa seguem um fluxo de duas fases (`confirmGuard.ts`):

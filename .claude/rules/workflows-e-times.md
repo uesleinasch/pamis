@@ -179,6 +179,8 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `tasks.worktree_dir` ou cria `.claude/worktrees/<id>-<nome>`, e o `working_dir` da run passa a ser
   ele. Um worktree por task, nunca apagado pela Pamis. `max_subagents` vai por
   `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`; o modelo segue `resolveModel`: nó, agente, task, workflow, time.
+- **Hooks da Pamis no passo.** Todo passo roda com `PAMIS_STEP=1`: o `mcp-bridge.js hook` do usuário, herdado
+  pelo processo, sai sem entregar a cápsula da task.
 - **Modelo com versão exata.** Toda escrita passa por `settleModel` (`shared/workMode.ts`), no
   `workflowService.ts`: grava o id completo e recusa apelido novo; o já gravado passa sem mudança e
   segue rodando. A importação de pacote não passa por ele, para o apelido antigo entrar como veio. Na

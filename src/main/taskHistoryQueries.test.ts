@@ -12,6 +12,7 @@ import {
   getLastSession,
   lastCheckpointsFor,
   listSessionOpenings,
+  listSessionTasks,
   listTaskHistory
 } from './taskHistoryQueries'
 
@@ -24,6 +25,7 @@ beforeEach(() => {
   raw.exec(`
     CREATE TABLE tasks (
       id INTEGER PRIMARY KEY, name TEXT, status TEXT, parent_task_id INTEGER,
+      is_archived INTEGER DEFAULT 0,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
   `)
@@ -292,5 +294,22 @@ describe('listSessionOpenings', () => {
   it('checkpoint com session_id não conta como abertura', () => {
     addTaskHistoryEntry(db, { task_id: 1, summary: 'x', session_id: 's' }, 'mcp')
     expect(listSessionOpenings(db, 1, 's')).toEqual([])
+    expect(listSessionTasks(db, 's')).toEqual([])
+  })
+
+  it('listSessionTasks traz cada task aberta pela sessão, sem finalizada nem arquivada', () => {
+    open(1, 's', '2026-11-20 10:00:00')
+    open(2, 's', '2026-11-20 11:00:00')
+    open(2, 's', '2026-11-20 12:00:00')
+    open(3, 'outra', '2026-11-20 13:00:00')
+    const part = { id: 2, name: 'Parte A', status: 'proximas', parent_task_id: 1 }
+    expect(listSessionTasks(db, 's')).toEqual([
+      { id: 1, name: 'Épico', status: 'proximas', parent_task_id: null },
+      part
+    ])
+    raw.exec('UPDATE tasks SET is_archived = 1 WHERE id = 1')
+    expect(listSessionTasks(db, 's')).toEqual([part])
+    raw.exec("UPDATE tasks SET status = 'finalizada' WHERE id = 2")
+    expect(listSessionTasks(db, 's')).toEqual([])
   })
 })
