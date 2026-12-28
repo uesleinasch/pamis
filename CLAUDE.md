@@ -264,6 +264,12 @@ header, and the extra height can be scrolled by a programmatic `scrollIntoView` 
   action is the chosen `next_task_id`, then the first actionable of the sequence
   (`NEXT_IN_SEQUENCE`, shared with the health indicator; rule in `shared/sequence.ts`), then the latest
   `proximas`. IPC `project:setSequence`/`subtask:reorder`; MCP tool `task_sequence`.
+- Work mode (`shared/workMode.ts`, pure and tested; ADR 0007): `work_mode` on `tasks` and `projects` is a
+  partial JSON (`subagents`, `max_subagents`, `parallel`, `method`, `model`), local, never synced.
+  `resolveWorkMode` resolves each option on its own: task, parent task, project, default, with the
+  source of each value (`getTask` brings `parent_work_mode` and `project_work_mode`). Written by
+  `task:update`/`project:update` as the whole partial object (`null` inherits everything) through
+  `serializeWorkMode`, which stores the model as a full id (`claude-opus-5-6`) and refuses an alias.
 - `task_history` holds the written entries of a task's history (`checkpoint`, `operation`, `note`;
   origin `app` or `mcp`), with the task status at that moment. `listTaskHistory`
   (`taskHistoryQueries.ts`, pure, tested) merges them with `task_status_events`, so status moves are
