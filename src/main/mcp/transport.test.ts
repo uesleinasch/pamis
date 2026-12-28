@@ -163,6 +163,7 @@ describe('integração HTTP', () => {
       expect.arrayContaining([
         'list_workflows',
         'workflow_guide',
+        'parallel_guide',
         'manage_agents',
         'manage_teams',
         'write_workflow'

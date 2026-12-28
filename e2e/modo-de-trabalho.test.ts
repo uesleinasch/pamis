@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { e2eApp, type Json } from './harness'
 
 const app = e2eApp()
-const { mcp, fail } = app
+const { mcp, fail, codeMode } = app
 
 const agent = (name: string): string => join(app.home, '.claude', 'agents', name)
 
@@ -108,4 +108,12 @@ it('no trabalho paralelo, diz o que está livre e a sessão seguinte volta ao wo
     free: [{ id: second }, { id: third }],
     waiting: []
   })
+})
+
+it('o guia de trabalho paralelo abre pela rota clássica e pelo modo código', async () => {
+  const { guide } = await mcp('parallel_guide', {})
+  expect(guide).toContain('git worktree add')
+  const code = 'return (await pamis.parallel_guide()).guide'
+  const result = await codeMode('tools/call', { name: 'execute', arguments: { code } })
+  expect(JSON.parse(result.content[0].text).result).toBe(guide)
 })

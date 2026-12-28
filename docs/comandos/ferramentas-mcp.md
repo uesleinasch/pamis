@@ -26,6 +26,7 @@ assistente repete a chamada com o `confirm_token` — ele deve mostrar a prévia
 | --- | --- |
 | `search_tasks` | lista tarefas com filtros (status, categoria, energia, projeto, contexto, busca, datas); não inclui subtarefas |
 | `get_task` | detalhe completo: campos, notas em Markdown, subtarefas, dependências, registros de tempo |
+| `parallel_guide` | como trabalhar em paralelo no mesmo repositório: worktree, subagentes, integração, conflito e limpeza |
 | `create_task` | cria uma tarefa; projeto/contexto por nome ou id, tags criadas se não existirem; aceita horários e link externo |
 | `update_task` | altera campos; `tags`/`contexts` substituem a lista inteira; `parent_task_id` troca a tarefa pai (`null` solta) |
 | `bulk_update_tasks` | altera status/projeto/arquivamento de várias tarefas — **confirmação** acima de 5 itens |

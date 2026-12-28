@@ -128,6 +128,7 @@ describe('token de passo', () => {
     'workflow_runs',
     'list_workflows',
     'workflow_guide',
+    'parallel_guide',
     'feed'
   ]
   const HIDDEN = ['manage_agents', 'manage_teams', 'write_workflow']

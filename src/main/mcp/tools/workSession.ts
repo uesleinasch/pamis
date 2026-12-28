@@ -23,6 +23,7 @@ import { TASK_HISTORY_TEXT_LIMIT } from '../../taskHistoryQueries'
 import { afterTaskWrite, changeTaskStatus, startTaskTimer } from '../effects'
 import { resumeHint } from '../gitLink'
 import { GIT_BRANCH, SESSION_ID } from '../gitLinkSchema'
+import { PARALLEL_GUIDE } from '../parallelGuide'
 import { fail, ok } from '../reply'
 import { compactTask } from '../taskView'
 import { notesToMarkdown } from './notes'
@@ -73,6 +74,16 @@ function stopTimerIfRunning(id: number): void {
 }
 
 export function registerWorkSessionTools(server: McpServer): void {
+  server.registerTool(
+    'parallel_guide',
+    {
+      title: 'Guia de trabalho paralelo',
+      description:
+        'Devolve o guia para trabalhar em paralelo no mesmo repositório: o que pode andar junto, worktree, orquestração com subagentes, integração, conflito e limpeza. Leia quando o modo de trabalho tiver parallel ou subagents ligado, antes da primeira mudança.'
+    },
+    async () => ok({ guide: PARALLEL_GUIDE })
+  )
+
   server.registerTool(
     'work_session',
     {
