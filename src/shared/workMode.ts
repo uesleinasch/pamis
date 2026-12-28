@@ -12,6 +12,7 @@ export interface WorkMode {
 }
 
 export type WorkModePatch = Partial<WorkMode>
+export type WorkModeChange = { [K in keyof WorkMode]?: WorkMode[K] | null }
 export type WorkModeSource = 'own' | 'parent' | 'project' | 'default'
 export type ResolvedWorkMode = {
   [K in keyof WorkMode]: { value: WorkMode[K]; source: WorkModeSource }
@@ -44,6 +45,10 @@ export function modelLabel(id: string): string {
   return `${family[0].toUpperCase()}${family.slice(1)} ${version}${date ? ` (${date.slice(1)})` : ''}`
 }
 
+export function modelAgentName(id: string): string {
+  return id.replace(/^claude-/, 'pamis-')
+}
+
 export function exactModelId(text: string): string | null {
   const value = text.trim()
   if (MODEL_ID.test(value.toLowerCase())) return value.toLowerCase()
@@ -74,7 +79,7 @@ export function parseWorkMode(raw: string | null | undefined): WorkModePatch {
   }
 }
 
-export function serializeWorkMode(patch: WorkModePatch | null): string | null {
+export function serializeWorkMode(patch: WorkModeChange | null): string | null {
   const entries = KEYS.flatMap((key) => {
     const value = patch?.[key]
     if (value === undefined || value === null) return []
@@ -89,6 +94,14 @@ export function serializeWorkMode(patch: WorkModePatch | null): string | null {
     return [[key, stored]]
   })
   return entries.length ? JSON.stringify(Object.fromEntries(entries)) : null
+}
+
+export function mergeWorkMode(
+  raw: string | null | undefined,
+  change: WorkModeChange | null
+): WorkModePatch | null {
+  if (change === null) return null
+  return parseWorkMode(serializeWorkMode({ ...parseWorkMode(raw), ...change }))
 }
 
 export interface WorkModeOwner {

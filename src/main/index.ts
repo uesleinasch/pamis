@@ -124,6 +124,8 @@ import {
   getProject,
   listProjects,
   updateProject,
+  listModelsInUse,
+  onWorkModeChange,
   deleteProject,
   listTaskIdsInProject,
   getProjectTasks,
@@ -329,6 +331,7 @@ import { isMcpRunning, setCodeModePermission, startMcpServer, stopMcpServer } fr
 import { mcpStartSettled } from './mcp/startGate'
 import { generateToken } from './mcp/config'
 import { afterTaskWrite, registerWriteEffects } from './mcp/effects'
+import { syncModelAgents } from './modelAgents'
 import { subtaskMoves, subtasksCreatedSummary } from './mcp/operationSummary'
 import { createDrawingRenderBridge, waitFor, WINDOW_READY_WAIT_MS } from './drawingRenderBridge'
 import { TASK_HISTORY_MAX_LIMIT } from './taskHistoryQueries'
@@ -2048,6 +2051,22 @@ app.whenReady().then(async () => {
       }
     ],
     ['exclusões pendentes no Google', () => void retryGcalDeletes()],
+    [
+      'agentes por modelo',
+      () => {
+        // O dev com a pasta padrão apagaria os agentes que o app instalado está usando.
+        if (!app.isPackaged && !process.env.TICKTASK_USER_DATA) return
+        const sync = (): void => {
+          try {
+            syncModelAgents(listModelsInUse(), homedir())
+          } catch (error) {
+            console.error('[modo de trabalho] agentes por modelo:', error)
+          }
+        }
+        onWorkModeChange(sync)
+        sync()
+      }
+    ],
     ['canais da janela', setupIpcHandlers],
     ['Feed', registerFeedIpc],
     ['Git', registerGitIpc],

@@ -133,7 +133,7 @@ import {
   updateMilestone
 } from './milestoneQueries'
 import { ensureWorkModeSchema } from './workModeSchema'
-import { serializeWorkMode } from '@shared/workMode'
+import { parseWorkMode, serializeWorkMode } from '@shared/workMode'
 import {
   SUBTASK_ORDER,
   ensureSequenceSchema,
@@ -945,6 +945,24 @@ export function updateProject(id: number, data: UpdateProjectInput): void {
     const stmt = db.prepare(`UPDATE projects SET ${updates.join(', ')} WHERE id = ?`)
     stmt.run(...values)
   }
+  if (data.work_mode !== undefined) afterCommit(() => workModeListener?.())
+}
+
+export function listModelsInUse(): string[] {
+  const rows = db
+    .prepare(
+      `SELECT work_mode FROM projects WHERE work_mode IS NOT NULL AND status != 'archived'
+       UNION
+       SELECT work_mode FROM tasks WHERE work_mode IS NOT NULL AND is_archived = 0`
+    )
+    .all() as { work_mode: string }[]
+  return [...new Set(rows.flatMap((row) => parseWorkMode(row.work_mode).model ?? []))]
+}
+
+let workModeListener: (() => void) | null = null
+
+export function onWorkModeChange(listener: () => void): void {
+  workModeListener = listener
 }
 
 export function deleteProject(id: number): void {
@@ -1410,6 +1428,7 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
   })
 
   transaction()
+  if (data.work_mode !== undefined) afterCommit(() => workModeListener?.())
 }
 
 export function updateTaskNotes(id: number, notes: string | null): void {
