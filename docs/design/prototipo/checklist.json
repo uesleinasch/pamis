@@ -15,7 +15,8 @@
     "R": "Marca Pamis",
     "N": "Feed",
     "G": "Git e arquivos da tarefa",
-    "C": "Modo código do MCP"
+    "C": "Modo código do MCP",
+    "M": "Modo de trabalho"
   },
   "itens": [
     {
@@ -3559,6 +3560,81 @@
         "tipo": "manual"
       },
       "validado": "2026-12-12"
+    },
+    {
+      "id": "M.1",
+      "fase": "M",
+      "titulo": "Pílula Modo de trabalho no projeto e na tarefa, com herança e Voltar a herdar · M3 #1508",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Usar\\s+subagentes",
+          "Máximo\\s+ao\\s+mesmo\\s+tempo",
+          "Trabalho\\s+paralelo",
+          "Voltar\\s+a\\s+herdar"
+        ]
+      }
+    },
+    {
+      "id": "M.2",
+      "fase": "M",
+      "titulo": "Modelo com versão exata por subtarefa na aba Relações · M3 #1508",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Modelo\\s+e\\s+versão",
+          "Modelo\\s+de\\s+\\$\\{"
+        ]
+      }
+    },
+    {
+      "id": "M.3",
+      "fase": "M",
+      "titulo": "Aviso de outra tarefa no mesmo diretório, com Trabalhar em paralelo · P1 #1509",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Outra\\s+tarefa\\s+está\\s+em\\s+andamento\\s+neste\\s+diretório",
+          "Trabalhar\\s+em\\s+paralelo"
+        ]
+      }
+    },
+    {
+      "id": "M.4",
+      "fase": "M",
+      "titulo": "Livre e Espera nas subtarefas e campo Worktree em Ambiente · P2 #1510",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Espera\\s+a\\s+\\$\\{",
+          "[>'\"]Livre\\b",
+          "Criado\\s+quando\\s+o\\s+trabalho\\s+começar"
+        ]
+      }
+    },
+    {
+      "id": "M.5",
+      "fase": "M",
+      "titulo": "Modo de trabalho conferido no app nos dois temas e em janela estreita (nada vaza da pílula, do popover nem da linha da subtarefa) · M3 #1508",
+      "check": {
+        "tipo": "manual"
+      }
     }
   ]
 }
