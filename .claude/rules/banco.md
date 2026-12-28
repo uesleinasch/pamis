@@ -106,6 +106,9 @@ paths:
   as `notebook_pages.search_text`. `searchQueries.ts` (pure, tested) owns the column's migration
   and `searchAll`, the text search over tasks, pages, history and projects behind the MCP tool
   `search`.
+- `tasks.notes_changed_at` (local) is kept by the trigger `tasks_notes_changed_at`
+  (`ensureNotesChangedAt` in `taskHistoryQueries.ts`) when the value of `notes` changes; `NULL` means no
+  known change. `task_capsule` compares it with the session's last `work_session start`.
 - **Exclusão de task** tem um caminho só: `deleteTasksWithEffects` (`taskDeletion.ts`, puro e
   testado; deps montadas em `index.ts`), usado por `task:delete`/`bulkDelete`/`deleteArchivedBefore`,
   pela recorrência e, pelo `effects.deleteTasksWithEffects`, pelo `delete_tasks` do MCP. Com as

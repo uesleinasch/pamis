@@ -11,6 +11,7 @@ export const TASK_HISTORY_ENTRY_KINDS: readonly TaskHistoryEntryKind[] = [
   'operation',
   'note'
 ]
+export const SESSION_OPENED_SUMMARY = 'Sessão de trabalho aberta'
 export const TASK_HISTORY_TEXT_LIMIT = 4000
 export const TASK_HISTORY_DEFAULT_LIMIT = 50
 export const TASK_HISTORY_MAX_LIMIT = 200
@@ -40,6 +41,20 @@ export function ensureTaskHistorySchema(db: SqliteLike): void {
   if (!columns.some((column) => column.name === 'body')) {
     db.prepare('ALTER TABLE task_history ADD COLUMN body TEXT').run()
   }
+}
+
+export function ensureNotesChangedAt(db: SqliteLike): void {
+  const columns = db.prepare("PRAGMA table_info('tasks')").all() as { name: string }[]
+  if (!columns.some((column) => column.name === 'notes_changed_at')) {
+    db.prepare('ALTER TABLE tasks ADD COLUMN notes_changed_at DATETIME').run()
+  }
+  db.prepare(
+    `CREATE TRIGGER IF NOT EXISTS tasks_notes_changed_at AFTER UPDATE OF notes ON tasks
+     WHEN NEW.notes IS NOT OLD.notes
+     BEGIN
+       UPDATE tasks SET notes_changed_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
+     END`
+  ).run()
 }
 
 function clean(value: string | null | undefined): string | null {
@@ -196,4 +211,26 @@ export function getLastSession(
     )
     .get(...params)
   return (row as LastSession | undefined) ?? null
+}
+
+export interface SessionOpening {
+  task_id: number
+  opened_at: string
+}
+
+/** A última abertura (work_session start) da sessão na task, na pai e em cada subtarefa. */
+export function listSessionOpenings(
+  db: SqliteLike,
+  taskId: number,
+  sessionId: string
+): SessionOpening[] {
+  return db
+    .prepare(
+      `SELECT h.task_id AS task_id, MAX(h.created_at) AS opened_at
+       FROM task_history h JOIN tasks t ON t.id = h.task_id
+       WHERE h.session_id = ? AND h.kind = 'operation' AND h.summary = ?
+         AND (${SCOPE_WITH_SUBTASKS} OR t.id = (SELECT parent_task_id FROM tasks WHERE id = ?))
+       GROUP BY h.task_id`
+    )
+    .all(sessionId, SESSION_OPENED_SUMMARY, taskId, taskId, taskId) as SessionOpening[]
 }

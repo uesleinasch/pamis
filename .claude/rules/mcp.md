@@ -23,7 +23,9 @@ the same rules, and a blocked parent with open subtasks is refused). Starting a 
 which moves the status by `applyStatusChange` and never opens a second session. The renderer's timer store resyncs from the DB on every
 `tasks:refresh`, so timers started or stopped by the MCP show up without a `timer:stopped` event.
 `mcp/instructions.ts` is the
-text sent to the client on `initialize` with the task movement rules. See
+text sent to the client on `initialize` with the task movement rules. `task_capsule`
+(`mcp/capsule.ts`, pure) is the read-only summary, at most 6,000 characters, for resuming a task already
+read; `read_first` asks for the full reading only when the session never opened it or notes changed. See
 `docs/mcp-server.md` for the tool list and known limitations.
 
 O servidor se chama `pamis`. O cliente é registrado pela ponte stdio (`src/mcp-bridge/`, copiada para

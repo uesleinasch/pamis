@@ -18,6 +18,7 @@ const RESPONSE_FIELDS = [
   'open_subtasks',
   'notes_markdown',
   'must_read',
+  'read_first',
   'last_checkpoint',
   'previous_session',
   'needs_confirmation',

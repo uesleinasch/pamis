@@ -117,3 +117,31 @@ it('o guia de trabalho paralelo abre pela rota clássica e pelo modo código', a
   const result = await codeMode('tools/call', { name: 'execute', arguments: { code } })
   expect(JSON.parse(result.content[0].text).result).toBe(guide)
 })
+
+it('a cápsula pede a leitura completa só na primeira vez e avisa das notas que mudaram', async () => {
+  const id = (await mcp('create_task', { name: 'Com cápsula', subtasks: [{ name: 'Parte' }] }))
+    .created as number
+  const args = { task_id: id, session_id: 'sessao-capsula' }
+  const before = await mcp('get_task', { id })
+
+  const first = await mcp('task_capsule', args)
+  expect(first.read_first).toEqual([
+    `work_session action=start task_id=${id} session_id=sessao-capsula`
+  ])
+  expect((await mcp('get_task', { id })).task).toEqual(before.task)
+
+  await mcp('work_session', { action: 'start', ...args, timer: false })
+  await mcp('task_history', { action: 'add', task_id: id, summary: 'Meio', remaining: 'Testar' })
+  const reread = await mcp('task_capsule', args)
+  expect(reread).toMatchObject({ task_id: id, read_first: [] })
+  expect(reread.capsule).toMatch(/## Falta\nTestar[^]*## Estado[^]*Meio[^]*Parte/)
+
+  await mcp('write_notes', { task_id: id, markdown: '## Decisões\n\nUsar SQLite.' })
+  const code = `return await pamis.task_capsule(${JSON.stringify(args)})`
+  const result = await codeMode('tools/call', { name: 'execute', arguments: { code } })
+  const changed = JSON.parse(result.content[0].text).result
+  expect(changed.read_first).toEqual([`read_notes task_id=${id}`])
+  expect(changed.capsule).toContain('Usar SQLite.')
+  expect((await mcp('task_capsule', { task_id: id })).read_first).toEqual([])
+  expect((await fail('task_capsule', { task_id: 999999 })).code).toBe('not_found')
+})

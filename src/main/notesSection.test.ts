@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { markdownToProsemirror } from '@shared/markdownToProsemirror'
 import { prosemirrorToMarkdown } from '@shared/notesMarkdown'
-import { findSection, listHeadings, readSection, replaceSection } from './notesSection'
+import {
+  findSection,
+  listHeadings,
+  readSection,
+  replaceSection,
+  sectionsTitled
+} from './notesSection'
 
 const SOURCE = [
   '# Projeto',
@@ -109,5 +115,21 @@ describe('replaceSection', () => {
       ok: false,
       code: 'ambiguous'
     })
+  })
+})
+
+describe('sectionsTitled', () => {
+  it('traz cada seção com o título, sem repetir a subseção e aceitando títulos iguais', () => {
+    const notes = markdownToProsemirror(
+      '# Notas\n## DECISÕES\num\n### Decisão interna\ndois\n## Plano\ntrês\n## Decisões\nquatro'
+    )
+    const found = sectionsTitled(notes, /decis/i).map(({ title, content }) => [
+      title,
+      prosemirrorToMarkdown(JSON.stringify({ type: 'doc', content }))
+    ])
+    expect(found.map(([title]) => title)).toEqual(['DECISÕES', 'Decisões'])
+    expect(found[0][1]).toMatch(/um[^]*Decisão interna[^]*dois/)
+    expect(found[0][1]).not.toContain('três')
+    expect(found[1][1]).toContain('quatro')
   })
 })

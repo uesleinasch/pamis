@@ -262,6 +262,7 @@ export interface Task {
   is_archived: boolean
   archived_at?: string | null
   status_changed_at?: string | null
+  notes_changed_at?: string | null
   project_id?: number
   milestone_id?: number | null
   milestone_name?: string | null

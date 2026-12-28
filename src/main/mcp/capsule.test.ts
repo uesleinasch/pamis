@@ -1,0 +1,269 @@
+import { describe, expect, it } from 'vitest'
+import {
+  CAPSULE_LIMIT,
+  buildCapsule,
+  citedFiles,
+  readFirst,
+  type CapsuleInput,
+  type CapsuleNotes
+} from './capsule'
+
+const NO_NOTES: CapsuleNotes = { markdown: '', headings: [], decisions: [] }
+
+function input(patch: Partial<CapsuleInput> = {}): CapsuleInput {
+  return {
+    task: { id: 12, name: 'Exportar CSV', status: 'executando' },
+    parent: null,
+    notes: NO_NOTES,
+    parentNotes: null,
+    checkpoint: null,
+    blockers: [],
+    openSubtasks: [],
+    mustRead: [],
+    readFirst: [],
+    ...patch
+  }
+}
+
+const titles = (text: string): string[] =>
+  [...text.matchAll(/^## ([^(\n]+?)(?: \(|$)/gm)].map(([, title]) => title)
+
+const TYPICAL = input({
+  task: {
+    id: 12,
+    name: 'Exportar CSV',
+    status: 'aguardando',
+    waiting_for: 'validação',
+    git_branch: 'feature/csv',
+    worktree_dir: '/repo/.claude/worktrees/12-csv',
+    pr_url: 'https://github.com/x/y/pull/3',
+    notes_changed_at: '2026-12-28 10:00:00'
+  },
+  parent: { id: 3, name: 'Exportações', status: 'executando' },
+  notes: {
+    markdown: 'Ver `src/main/csv.ts`.',
+    headings: ['Decisões', 'Aceite'],
+    decisions: [{ title: 'Decisões', markdown: 'Separador é ponto e vírgula.' }]
+  },
+  parentNotes: {
+    markdown: '',
+    headings: ['Decisão geral'],
+    decisions: [{ title: 'Decisão geral', markdown: 'Só UTF-8.' }]
+  },
+  checkpoint: {
+    task_id: 13,
+    summary: 'Escrita pronta',
+    done: 'Módulo puro',
+    remaining: 'Falta a tela',
+    created_at: '2026-12-28 11:00:00'
+  },
+  blockers: [{ id: 9, name: 'Definir colunas' }],
+  openSubtasks: [{ id: 14, name: 'Tela', status: 'proximas' }],
+  mustRead: ['read_drawing task_id=12'],
+  readFirst: ['read_notes task_id=12']
+})
+
+describe('buildCapsule', () => {
+  it('junta tudo por ordem de prioridade', () => {
+    const text = buildCapsule(TYPICAL)
+    expect(titles(text)).toEqual([
+      'Leia antes de agir',
+      'Falta',
+      'Estado',
+      'Decisões',
+      'Feito',
+      'Bloqueios',
+      'Subtarefas abertas',
+      'Arquivos citados',
+      'Seções das notas',
+      'Referências e desenhos'
+    ])
+    for (const part of [
+      '# Cápsula da task #12: Exportar CSV',
+      'aguardando validação',
+      '#3 Exportações (executando)',
+      'feature/csv',
+      '/repo/.claude/worktrees/12-csv',
+      'pull/3',
+      '#12 em 2026-12-28 10:00:00 UTC',
+      'checkpoint de 2026-12-28 11:00:00 UTC, task #13',
+      '[#12, Decisões]\nSeparador é ponto e vírgula.',
+      '[#3, Decisão geral]\nSó UTF-8.',
+      '- #9 Definir colunas',
+      '- #14 Tela (proximas)',
+      '- src/main/csv.ts',
+      'read_notes task_id=3 heading='
+    ]) {
+      expect(text).toContain(part)
+    }
+    expect(text).not.toContain('Ficou de fora')
+  })
+
+  it('task vazia mostra o cabeçalho e diz que não há checkpoint', () => {
+    expect(buildCapsule(input())).toBe(
+      '# Cápsula da task #12: Exportar CSV\nStatus: executando\n\n## Falta\nNenhum checkpoint gravado.'
+    )
+  })
+
+  const many = <T>(count: number, make: (index: number) => T): T[] =>
+    Array.from({ length: count }, (_, index) => make(index))
+  const huge = (mark: string, separator: string): CapsuleInput => {
+    const text = many(4000, () => mark).join(separator)
+    const notes: CapsuleNotes = {
+      markdown: many(500, (index) => `src/pasta/arquivo${index}.ts`).join(' '),
+      headings: many(300, (index) => `${mark} ${index}`),
+      decisions: many(5, () => ({ title: `Decisões ${text}`, markdown: text }))
+    }
+    const item = (index: number): CapsuleInput['openSubtasks'][number] => ({
+      id: index + 100,
+      name: text,
+      status: 'proximas'
+    })
+    return {
+      task: {
+        id: 12,
+        name: text,
+        status: 'aguardando',
+        waiting_for: text,
+        git_branch: text,
+        worktree_dir: text,
+        pr_url: text,
+        notes_changed_at: '2026-12-28 10:00:00'
+      },
+      parent: { ...item(1), notes_changed_at: '2026-12-28 10:00:00' },
+      notes,
+      parentNotes: notes,
+      checkpoint: {
+        task_id: 12,
+        summary: text,
+        done: text,
+        remaining: `COMEÇO DO QUE FALTA${separator || ' '}${text}`,
+        created_at: '2026-12-28 11:00:00'
+      },
+      blockers: many(200, item),
+      openSubtasks: many(200, item),
+      mustRead: many(200, (index) => `get_task id=${index}`),
+      readFirst: many(200, (index) => `read_notes task_id=${index}`)
+    }
+  }
+
+  it.each([
+    ['linhas', 'linha', '\n'],
+    ['uma linha só', 'palavra', ' '],
+    ['sem nenhum espaço', '😀', '']
+  ])('tudo enorme (%s): respeita o teto e guarda cabeçalho e falta', (_, mark, separator) => {
+    const text = buildCapsule(huge(mark, separator))
+    expect(text.length).toBeLessThanOrEqual(CAPSULE_LIMIT)
+    expect(text.length).toBeGreaterThan(CAPSULE_LIMIT * 0.8)
+    expect(text.isWellFormed()).toBe(true)
+    expect(text).toContain('# Cápsula da task #12')
+    expect(text).toContain('## Falta\nCOMEÇO DO QUE FALTA')
+    expect(text).toContain('(cortado; o resto: task_history action=read task_id=12)')
+    const lastLine = text.split('\n').at(-1)!
+    for (const title of [
+      'Decisões',
+      'Feito',
+      'Bloqueios',
+      'Subtarefas abertas',
+      'Arquivos citados',
+      'Seções das notas',
+      'Referências e desenhos'
+    ]) {
+      expect(titles(text).includes(title) || lastLine.includes(title)).toBe(true)
+    }
+    expect(lastLine).toMatch(/^Ficou de fora por espaço: .*Referências e desenhos/)
+  })
+
+  it('corta no fim de linha', () => {
+    const lines = many(400, (index) => `item número ${index}`)
+    const text = buildCapsule(
+      input({ checkpoint: { ...TYPICAL.checkpoint!, remaining: lines.join('\n') } })
+    )
+    const body = text.split('## Falta\n')[1].split('\n(cortado')[0].split('\n')
+    expect(body).toEqual(lines.slice(0, body.length))
+  })
+
+  it('o espaço que sobra vai para a seção que passa do limite dela', () => {
+    const remaining = many(300, () => 'passo').join('\n')
+    expect(remaining.length).toBeGreaterThan(1200)
+    const text = buildCapsule(input({ checkpoint: { ...TYPICAL.checkpoint!, remaining } }))
+    expect(text).toContain(remaining)
+  })
+})
+
+describe('citedFiles', () => {
+  it('acha caminhos claros e nomes entre crases, sem repetir', () => {
+    expect(
+      citedFiles([
+        'Mudei src/main/a.test.ts, ./b/c.tsx e `CLAUDE.md`. Ver `docs/ação/x.md:12` e .claude/rules/mcp.md.',
+        'De novo src/main/a.test.ts e ~/.config/pamis/mcp-config.json'
+      ])
+    ).toEqual([
+      'src/main/a.test.ts',
+      './b/c.tsx',
+      'CLAUDE.md',
+      'docs/ação/x.md',
+      '.claude/rules/mcp.md',
+      '~/.config/pamis/mcp-config.json'
+    ])
+  })
+
+  it('ignora URL, propriedade de objeto, fração e pasta, e limita a lista', () => {
+    expect(
+      citedFiles(['https://site.com/a/b.html `task.notes` 1/2.5 src/main/ e/ou fim.Depois'])
+    ).toEqual([])
+    const many = Array.from({ length: 50 }, (_, index) => `src/a${index}.ts`).join(' ')
+    expect(citedFiles([many])).toHaveLength(20)
+  })
+})
+
+describe('readFirst', () => {
+  const at = (hour: string): string => `2026-12-28 ${hour}:00:00`
+  const task = (
+    id: number,
+    changed?: string
+  ): { id: number; name: string; status: string } & {
+    notes_changed_at?: string
+  } => ({ id, name: `T${id}`, status: 'proximas', notes_changed_at: changed })
+  const opened = (task_id: number, hour: string): { task_id: number; opened_at: string } => ({
+    task_id,
+    opened_at: at(hour)
+  })
+
+  it('sem session_id não pede nada', () => {
+    expect(readFirst(task(2, at('10')), null, [], [], undefined)).toEqual([])
+  })
+
+  it('sessão que nunca abriu a task pede a leitura completa', () => {
+    expect(readFirst(task(2), null, [], [], 's')).toEqual([
+      'work_session action=start task_id=2 session_id=s'
+    ])
+  })
+
+  it('abrir só uma subtarefa não vale como leitura da pai', () => {
+    expect(readFirst(task(1), null, [task(2)], [opened(2, '10')], 's')).toEqual([
+      'work_session action=start task_id=1 session_id=s'
+    ])
+  })
+
+  it('pede só as notas que mudaram desde a abertura, inclusive no mesmo segundo', () => {
+    const subtasks = [task(4, at('09')), task(5, at('10')), task(6)]
+    expect(readFirst(task(2, at('11')), null, subtasks, [opened(2, '10')], 's')).toEqual([
+      'read_notes task_id=2',
+      'read_notes task_id=5'
+    ])
+    expect(readFirst(task(2, at('09')), null, subtasks, [opened(2, '12')], 's')).toEqual([])
+  })
+
+  it('abrir a subtarefa não vale como leitura das notas da pai que mudaram antes', () => {
+    const openings = [opened(1, '08'), opened(2, '12')]
+    expect(readFirst(task(2, at('09')), task(1, at('10')), [], openings, 's')).toEqual([
+      'read_notes task_id=1'
+    ])
+  })
+
+  it('abrir a pai entrega as notas da subtarefa', () => {
+    const openings = [opened(2, '08'), opened(1, '12')]
+    expect(readFirst(task(2, at('10')), task(1), [], openings, 's')).toEqual([])
+  })
+})

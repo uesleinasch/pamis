@@ -1,0 +1,253 @@
+import type { SessionOpening } from '../taskHistoryQueries'
+
+export const CAPSULE_LIMIT = 6000
+
+const FIELD_LIMIT = 200
+const FILE_LIMIT = 20
+
+export interface CapsuleTask {
+  id: number
+  name: string
+  status: string
+  notes_changed_at?: string | null
+}
+
+export interface CapsuleNotes {
+  markdown: string
+  headings: string[]
+  /** Corpo de cada seção de decisão, com o título dela. */
+  decisions: Array<{ title: string; markdown: string }>
+}
+
+export interface CapsuleInput {
+  task: CapsuleTask & {
+    waiting_for?: string | null
+    git_branch?: string | null
+    worktree_dir?: string | null
+    pr_url?: string | null
+  }
+  parent: CapsuleTask | null
+  notes: CapsuleNotes
+  parentNotes: CapsuleNotes | null
+  checkpoint: {
+    task_id: number
+    summary: string | null
+    done: string | null
+    remaining: string | null
+    created_at: string
+  } | null
+  blockers: Array<{ id: number; name: string }>
+  openSubtasks: CapsuleTask[]
+  mustRead: string[]
+  readFirst: string[]
+}
+
+interface Section {
+  title: string
+  body: string
+  max: number
+  more: string
+}
+
+export function readFirst(
+  task: CapsuleTask,
+  parent: CapsuleTask | null,
+  openSubtasks: CapsuleTask[],
+  openings: SessionOpening[],
+  sessionId: string | undefined
+): string[] {
+  if (!sessionId) return []
+  const delivers = (opening: SessionOpening): boolean =>
+    opening.task_id === task.id || opening.task_id === parent?.id
+  if (!openings.some(delivers)) {
+    return [`work_session action=start task_id=${task.id} session_id=${sessionId}`]
+  }
+  const latest = (from: SessionOpening[]): string | undefined =>
+    from
+      .map((opening) => opening.opened_at)
+      .sort()
+      .at(-1)
+  // Abrir uma task entrega as notas dela e das subtarefas abertas, nunca as da pai.
+  const changed = (item: CapsuleTask, carriers: number[]): boolean => {
+    const read = latest(openings.filter((opening) => carriers.includes(opening.task_id)))
+    return Boolean(item.notes_changed_at && item.notes_changed_at >= (read ?? latest(openings)!))
+  }
+  return [
+    ...(changed(task, parent ? [task.id, parent.id] : [task.id]) ? [task] : []),
+    ...(parent && changed(parent, [parent.id]) ? [parent] : []),
+    ...openSubtasks.filter((subtask) => changed(subtask, [subtask.id, task.id]))
+  ].map((item) => `read_notes task_id=${item.id}`)
+}
+
+const FILE_PATH =
+  /(?<![\p{L}\p{N}_/:.@~-])(?:~?\/|\.{1,2}\/)?(?:[\p{L}\p{N}_@.-]+\/)+[\p{L}\p{N}_@.-]*\.[a-z][a-z0-9]{0,7}(?![\p{L}\p{N}_/])|(?<=`)[\p{L}\p{N}_@.-]+\.(?:[cm]?[jt]sx?|json|md|css|html|ya?ml|toml|sh|py|sql|cs|hs|go|rs|java|kt|txt|png|svg|mmd)(?=[`:])/giu
+
+export function citedFiles(texts: string[]): string[] {
+  const found = texts.flatMap((text) => text.match(FILE_PATH) ?? [])
+  return [...new Set(found)].slice(0, FILE_LIMIT)
+}
+
+function field(value: string): string {
+  const flat = value.replace(/\s+/g, ' ').trim()
+  return flat.length > FIELD_LIMIT ? `${clip(flat, FIELD_LIMIT - 1)}…` : flat
+}
+
+function label(task: CapsuleTask): string {
+  return `#${task.id} ${field(task.name)} (${task.status})`
+}
+
+/** Corta no fim de linha; se isso perde mais da metade, no fim de palavra ou no limite. */
+function clip(text: string, max: number): string {
+  const slice = text.slice(0, max)
+  const at = ['\n', ' '].map((mark) => slice.lastIndexOf(mark)).find((index) => index > max / 2)
+  return slice
+    .slice(0, at)
+    .replace(/[\uD800-\uDBFF]$/, '')
+    .trimEnd()
+}
+
+function header({ task, parent }: CapsuleInput): string {
+  const changed = [task, ...(parent ? [parent] : [])]
+    .filter((item) => item.notes_changed_at)
+    .map((item) => `#${item.id} em ${item.notes_changed_at} UTC`)
+  return [
+    `# Cápsula da task #${task.id}: ${field(task.name)}`,
+    `Status: ${task.status}${task.waiting_for ? `, aguardando ${field(task.waiting_for)}` : ''}`,
+    parent && `Task pai: ${label(parent)}`,
+    task.git_branch && `Branch: ${field(task.git_branch)}`,
+    task.worktree_dir && `Worktree: ${field(task.worktree_dir)}`,
+    task.pr_url && `PR: ${field(task.pr_url)}`,
+    changed.length > 0 && `Notas mudaram: ${changed.join('; ')}`
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+function sections(input: CapsuleInput): Section[] {
+  const { task, parent, notes, parentNotes, checkpoint } = input
+  const owners = [
+    { id: task.id, notes },
+    ...(parent && parentNotes ? [{ id: parent.id, notes: parentNotes }] : [])
+  ]
+  const readNotes = owners.map(({ id }) => `read_notes task_id=${id}`).join(' e ')
+  const history = `task_history action=read task_id=${checkpoint?.task_id ?? task.id}`
+  const list = (items: string[]): string => items.map((item) => `- ${item}`).join('\n')
+
+  return [
+    {
+      title: 'Leia antes de agir',
+      body: list(input.readFirst),
+      max: 400,
+      more: 'read_first'
+    },
+    {
+      title: 'Falta',
+      body: checkpoint
+        ? checkpoint.remaining || 'O último checkpoint não diz o que falta.'
+        : 'Nenhum checkpoint gravado.',
+      max: 1200,
+      more: history
+    },
+    {
+      title: checkpoint
+        ? `Estado (checkpoint de ${checkpoint.created_at} UTC, task #${checkpoint.task_id})`
+        : 'Estado',
+      body: checkpoint?.summary ?? '',
+      max: 900,
+      more: history
+    },
+    {
+      title: 'Decisões',
+      body: owners
+        .flatMap(({ id, notes: { decisions } }) =>
+          decisions.map(
+            ({ title, markdown }) => `[#${id}, ${field(title)}]\n${markdown.trim() || '(vazia)'}`
+          )
+        )
+        .join('\n\n'),
+      max: 1300,
+      more: readNotes
+    },
+    { title: 'Feito', body: checkpoint?.done ?? '', max: 600, more: history },
+    {
+      title: 'Bloqueios',
+      body: list(input.blockers.map((item) => `#${item.id} ${field(item.name)}`)),
+      max: 300,
+      more: `get_task id=${task.id}`
+    },
+    {
+      title: 'Subtarefas abertas',
+      body: list(
+        input.openSubtasks.map((item) =>
+          item.notes_changed_at
+            ? `${label(item)}, notas mudaram em ${item.notes_changed_at} UTC`
+            : label(item)
+        )
+      ),
+      max: 500,
+      more: `get_task id=${task.id}`
+    },
+    {
+      title: 'Arquivos citados',
+      body: list(
+        citedFiles([
+          checkpoint?.remaining ?? '',
+          checkpoint?.summary ?? '',
+          checkpoint?.done ?? '',
+          ...owners.map((owner) => owner.notes.markdown)
+        ])
+      ),
+      max: 400,
+      more: readNotes
+    },
+    {
+      title: 'Seções das notas',
+      body: owners
+        .filter((owner) => owner.notes.headings.length > 0)
+        .map(
+          ({ id, notes: { headings } }) =>
+            `read_notes task_id=${id} heading="<título>":\n${list(headings.map(field))}`
+        )
+        .join('\n'),
+      max: 400,
+      more: readNotes
+    },
+    {
+      title: 'Referências e desenhos',
+      body: list(input.mustRead),
+      max: 300,
+      more: `get_task id=${task.id}`
+    }
+  ].filter((section) => section.body.trim())
+}
+
+function omittedLine(omitted: Section[]): string {
+  const items = omitted.map(({ title, more }) => `${title} (${more})`)
+  return items.length > 0 ? `\n\nFicou de fora por espaço: ${items.join('; ')}.` : ''
+}
+
+export function buildCapsule(input: CapsuleInput): string {
+  const all = sections(input)
+  const block = ({ title, body }: Section): string => `\n\n## ${title}\n${body.trim()}`
+  let text = header(input)
+  let room = CAPSULE_LIMIT - text.length - omittedLine(all).length
+  let spare = room - all.reduce((sum, item) => sum + Math.min(block(item).length, item.max), 0)
+  const omitted: Section[] = []
+
+  for (const section of all) {
+    const full = block(section)
+    const allowed = Math.min(section.max + Math.max(spare, 0), room)
+    const notice = `\n(cortado; o resto: ${section.more})`
+    let piece = full
+    if (full.length > allowed) {
+      const start = full.length - section.body.trim().length
+      const body = clip(section.body.trim(), Math.max(allowed - start - notice.length, 0))
+      piece = body ? full.slice(0, start) + body + notice : ''
+    }
+    if (!piece) omitted.push(section)
+    spare -= Math.max(piece.length - section.max, 0)
+    room -= piece.length
+    text += piece
+  }
+  return text + omittedLine(omitted)
+}

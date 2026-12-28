@@ -103,12 +103,15 @@ import {
 } from './searchQueries'
 import {
   addTaskHistoryEntry,
+  ensureNotesChangedAt,
   ensureTaskHistorySchema,
   getLastCheckpoint,
   getLastSession,
   lastCheckpointsFor,
+  listSessionOpenings,
   listTaskHistory,
   type LastSession,
+  type SessionOpening,
   type TaskHistoryQuery
 } from './taskHistoryQueries'
 import { periodStatsQuery } from './statsQueries'
@@ -469,6 +472,7 @@ export function initDatabase(): string[] {
   ensureStatusChangedAt(tagDb())
   ensureTaskHistorySchema(tagDb())
   ensureTaskNotesText(tagDb())
+  ensureNotesChangedAt(tagDb())
   ensureReviewSchema(tagDb())
   ensurePrefsSchema(tagDb())
   ensureMilestoneSchema(tagDb())
@@ -698,6 +702,10 @@ export function searchEverything(query: string, options?: SearchOptions): Search
 
 export function getTaskLastSession(taskId: number, includeSubtasks = false): LastSession | null {
   return getLastSession(tagDb(), taskId, includeSubtasks)
+}
+
+export function getSessionOpenings(taskId: number, sessionId: string): SessionOpening[] {
+  return listSessionOpenings(tagDb(), taskId, sessionId)
 }
 
 export function getLastCheckpointsFor(taskIds: number[]): Map<number, TaskHistoryItem> {
@@ -1080,6 +1088,7 @@ const TASK_LIST_COLUMNS = `
   t.energy_level, t.scheduled_time, t.scheduled_end_time, t.due_time,
   t.external_url, t.jira_key, t.jira_status, t.jira_space, t.jira_issue_type, t.jira_issue_kind,
   t.jira_parent_key, t.jira_parent_summary, t.waiting_for, t.archived_at, t.status_changed_at,
+  t.notes_changed_at,
   t.git_branch, t.pr_url, t.worktree_dir, t.milestone_id, t.team_id, t.work_mode,
   p.name as project_name, p.color as project_color
 `

@@ -33,6 +33,20 @@ export function listHeadings(doc: PMDoc): SectionHeading[] {
     .map((node) => ({ text: nodeText(node).trim(), level: levelOf(node) }))
 }
 
+function sectionEnd(doc: PMDoc, start: number): number {
+  let end = start + 1
+  while (
+    end < doc.content.length &&
+    !(
+      doc.content[end].type === 'heading' &&
+      levelOf(doc.content[end]) <= levelOf(doc.content[start])
+    )
+  ) {
+    end += 1
+  }
+  return end
+}
+
 /** A seção vai do título até o próximo título de nível igual ou maior (número menor ou igual). */
 export function findSection(doc: PMDoc, heading: string): SectionLookup {
   const wanted = normalize(heading)
@@ -48,15 +62,23 @@ export function findSection(doc: PMDoc, heading: string): SectionLookup {
     }
   }
 
-  const { node, index } = matches[0]
-  let end = index + 1
-  while (
-    end < doc.content.length &&
-    !(doc.content[end].type === 'heading' && levelOf(doc.content[end]) <= levelOf(node))
-  ) {
-    end += 1
+  const { index } = matches[0]
+  return { ok: true, start: index, end: sectionEnd(doc, index) }
+}
+
+export function sectionsTitled(
+  doc: PMDoc,
+  title: RegExp
+): Array<{ title: string; content: PMNode[] }> {
+  const found: Array<{ title: string; content: PMNode[] }> = []
+  for (let index = 0; index < doc.content.length; index += 1) {
+    const node = doc.content[index]
+    if (node.type !== 'heading' || !title.test(nodeText(node))) continue
+    const end = sectionEnd(doc, index)
+    found.push({ title: nodeText(node).trim(), content: doc.content.slice(index + 1, end) })
+    index = end - 1
   }
-  return { ok: true, start: index, end }
+  return found
 }
 
 export function readSection(
