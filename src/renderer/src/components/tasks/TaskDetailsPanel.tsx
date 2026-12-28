@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import type { Task } from '@shared/types'
 import { effectiveWorkingDir } from '@shared/workingDir'
+import { resolveWorkMode } from '@shared/workMode'
 import { JiraStatusSelect } from '@renderer/components/jira/JiraStatusSelect'
 import { Field, Section } from '@renderer/components/shell/SectionHeader'
 import { sameOwner, useTerminalStore } from '@renderer/stores/terminalStore'
@@ -176,6 +177,8 @@ function EnvironmentSection({ task, refreshTask }: TaskDetailsPanelProps): React
   const confirmDir = useTaskDirConfirm()
   const { dir, source } = effectiveWorkingDir(task)
   const [command, setCommand] = useState(task.start_command ?? '')
+  const worktree = task.worktree_dir
+  const mono = { fontFamily: token.fontFamilyCode, fontSize: 12 }
 
   useEffect(() => setCommand(task.start_command ?? ''), [task.start_command])
 
@@ -229,9 +232,7 @@ function EnvironmentSection({ task, refreshTask }: TaskDetailsPanelProps): React
         <Flex gap={6} align="center" wrap="wrap">
           {dir ? (
             <Tooltip title={dir}>
-              <Typography.Text style={{ fontFamily: token.fontFamilyCode, fontSize: 12 }}>
-                {shortPath(dir)}
-              </Typography.Text>
+              <Typography.Text style={mono}>{shortPath(dir)}</Typography.Text>
             </Tooltip>
           ) : (
             <Typography.Text type="secondary">Nenhum</Typography.Text>
@@ -257,6 +258,33 @@ function EnvironmentSection({ task, refreshTask }: TaskDetailsPanelProps): React
           )}
         </Flex>
       </Field>
+      {worktree ? (
+        <Field label="Worktree">
+          <div style={{ minWidth: 0 }}>
+            <Tooltip title={worktree}>
+              <Typography.Text ellipsis style={{ ...mono, display: 'block' }}>
+                {shortPath(worktree)}
+              </Typography.Text>
+            </Tooltip>
+            {task.git_branch && (
+              <Typography.Text
+                type="secondary"
+                ellipsis={{ tooltip: task.git_branch }}
+                style={{ ...mono, display: 'block' }}
+              >
+                {task.git_branch}
+              </Typography.Text>
+            )}
+          </div>
+        </Field>
+      ) : (
+        resolveWorkMode(task).parallel.value &&
+        task.status !== 'finalizada' && (
+          <Field label="Worktree">
+            <Typography.Text type="secondary">Criado quando o trabalho começar</Typography.Text>
+          </Field>
+        )
+      )}
       {dir && (
         <Field label="Comando">
           <Input

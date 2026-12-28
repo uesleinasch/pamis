@@ -38,7 +38,7 @@ const PARENT_LEFT_OPEN_HINT =
   'Todas as subtarefas estão concluídas, mas a task pai continua aberta. Se o trabalho dela acabou, conclua com work_session finish; se virão novas subtarefas, crie-as ou pause a pai com work_session pause.'
 
 const SAME_REPO_HINT =
-  'Outra task está em andamento neste repositório. Avise o usuário antes de escrever e pergunte se quer trabalhar em paralelo: ligue com update_task (work_mode: { parallel: true }) e use um git worktree só desta task. same_dir=false: a outra já está em outro worktree.'
+  'Outra task está em andamento neste repositório. Avise o usuário antes de escrever e pergunte se quer trabalhar em paralelo: ligue com update_task (work_mode: { parallel: true }) e chame work_session start de novo, que traz a orientação do worktree. same_dir=false: a outra já está em outro worktree.'
 
 const PARENT_FINISHED_HINT =
   'A task pai está finalizada e continua assim. Se o trabalho dela voltou, reabra com update_task (status).'
@@ -210,6 +210,7 @@ export function registerWorkSessionTools(server: McpServer): void {
           ...(parentNotMoved && { parent_not_moved: parentNotMoved }),
           timer_running: Boolean(getActiveTimeEntry(task_id)),
           git_branch: getTask(task_id)!.git_branch ?? null,
+          ...(current.worktree_dir && { worktree_dir: current.worktree_dir }),
           pr_url: getTask(task_id)!.pr_url ?? null,
           previous_session: previousSession
             ? {

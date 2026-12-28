@@ -23,6 +23,7 @@ export interface CompactTask {
   jira_key?: string
   parent_id?: number
   git_branch?: string
+  worktree_dir?: string
   pr_url?: string
 }
 
@@ -57,6 +58,7 @@ export function compactTask(task: Task): CompactTask {
     jira_key: filled(task.jira_key),
     parent_id: task.parent_task_id || undefined,
     git_branch: filled(task.git_branch),
+    worktree_dir: filled(task.worktree_dir),
     pr_url: filled(task.pr_url)
   }
   return JSON.parse(JSON.stringify(view)) as CompactTask

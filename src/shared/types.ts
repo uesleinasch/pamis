@@ -304,6 +304,7 @@ export interface Task {
   project_work_mode?: string | null
   start_command?: string | null
   git_branch?: string | null
+  worktree_dir?: string | null
   pr_url?: string | null
   jira_key?: string | null
   jira_status?: string | null

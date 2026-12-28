@@ -23,6 +23,7 @@ const FIELD_LABELS: Record<string, string> = {
   start_command: 'comando inicial',
   git_branch: 'branch',
   pr_url: 'PR',
+  worktree_dir: 'worktree',
   workflow: 'workflow',
   work_mode: 'modo de trabalho'
 }

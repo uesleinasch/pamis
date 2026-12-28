@@ -276,6 +276,9 @@ header, and the extra height can be scrolled by a programmatic `scrollIntoView` 
   and instructions) only when something is set. `modelAgents.ts` keeps one agent per model in use in
   `~/.claude/agents/pamis-<model>.md` (on boot and on every `work_mode` write), touching only files
   with its marker; unpackaged runs do it only with `TICKTASK_USER_DATA` set.
+  With `parallel`, the instructions guide the worktree (the agent creates it and records
+  `tasks.worktree_dir`, local, through `update_task`; `matchByDirectory` finds the task from inside it)
+  and `parallel_subtasks` splits the open subtasks, or siblings, into `free` and `waiting`.
   `repoNeighbors.ts` (over the pure `sameRepo.ts`, by `git-common-dir`) finds other `executando` tasks in
   the same repository: `work_session start` (`same_repo_tasks`) and the task screen (`git:neighbors`)
   warn, never block; tasks in parallel mode are left out.

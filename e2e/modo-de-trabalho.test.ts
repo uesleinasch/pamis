@@ -67,3 +67,43 @@ it('recusa apelido de modelo e não acrescenta nada à task sem modo', async () 
   const started = await mcp('work_session', { action: 'start', task_id: id })
   expect(started).not.toHaveProperty('work_mode')
 })
+
+it('no trabalho paralelo, diz o que está livre e a sessão seguinte volta ao worktree', async () => {
+  const id = (
+    await mcp('create_task', {
+      name: 'Épico paralelo',
+      work_mode: { parallel: true },
+      subtasks: [{ name: 'Primeira' }, { name: 'Segunda' }, { name: 'Terceira' }]
+    })
+  ).created as number
+  const [first, second, third] = ((await mcp('get_task', { id })).subtasks as Json[]).map(
+    (subtask) => subtask.id as number
+  )
+  await mcp('task_dependencies', { action: 'add', task_id: third, depends_on_id: first })
+
+  const queue = {
+    free: [{ id: first }, { id: second }],
+    waiting: [{ id: third, waits_for: [first] }]
+  }
+  const epic = await mcp('work_session', { action: 'start', task_id: id })
+  expect(epic.work_mode.parallel_subtasks).toMatchObject(queue)
+  const started = await mcp('work_session', { action: 'start', task_id: first })
+  expect(started.work_mode.parallel_subtasks).toMatchObject(queue)
+  expect(started.work_mode.instructions.join()).toContain(`.claude/worktrees/${first}-primeira`)
+
+  const worktree_dir = join(app.home, 'wt', 'primeira')
+  await mcp('update_task', { id: first, worktree_dir, git_branch: 'feature/primeira' })
+  expect((await fail('update_task', { id: first, worktree_dir: '/etc' })).code).toBe('validation')
+  const back = await mcp('work_session', { action: 'start', directory: worktree_dir })
+  expect(back).toMatchObject({ task: { id: first }, worktree_dir, git_branch: 'feature/primeira' })
+  expect(back.work_mode.instructions.join()).toContain(`já tem worktree em ${worktree_dir}`)
+
+  await mcp('update_task', { id: first, worktree_dir: null })
+  await mcp('work_session', { action: 'finish', task_id: first, summary: 'Integrada' })
+  const next = await mcp('work_session', { action: 'start', task_id: id })
+  expect(next).not.toHaveProperty('worktree_dir')
+  expect(next.work_mode.parallel_subtasks).toMatchObject({
+    free: [{ id: second }, { id: third }],
+    waiting: []
+  })
+})

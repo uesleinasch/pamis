@@ -338,7 +338,9 @@ Cada seção usa `Field` (rótulo de 92px à esquerda, controle à direita).
 - **Google Calendar** — só com a conta Google conectada e a agenda permitida: `Switch` que grava `gcal_sync` e sincroniza na
   hora (desligar apaga os eventos da task), o texto "Na agenda Pamis" / "Fora do Google
   Calendar" e, ligado, o botão de ressincronizar (`RefreshCw`).
-- **Ambiente** — Diretório: o fim do caminho em mono (`…/pasta/repo`, completo no tooltip), etiqueta
+- **Ambiente** — com o trabalho paralelo ligado, **Worktree**: pasta e branch em mono, ou "Criado
+  quando o trabalho começar"; o agente grava a pasta pelo MCP (`update_task`, `worktree_dir`), e com
+  pasta gravada o campo aparece sempre. Diretório: o fim do caminho em mono (`…/pasta/repo`, completo no tooltip), etiqueta
   "do projeto" quando herdado, **Escolher/Alterar** (seletor de pasta do sistema,
   `workflow:pickDirectory`, grava na hora com `terminal:setTaskWorkspace`) e, com diretório próprio
   num projeto que também tem um, o botão de voltar a herdar (`Undo2`). Se a tarefa tem execução de
@@ -377,7 +379,9 @@ hierarquia de três níveis. O `SectionHeader` mostra `feitas/total`.
   (`subtask:reorder`) e é a mesma da visão Sequência do projeto; sem ordem gravada, vale a de
   criação, e a subtarefa nova entra no fim. A finalizada mantém o número. Abaixo do nome, a aberta
   tem o **modelo** (`SubtaskModel`): Herdar ou uma versão exata; as outras opções do modo de trabalho
-  ficam na tela da própria subtarefa;
+  ficam na tela da própria subtarefa. Com o trabalho paralelo ligado, antes do modelo vem **Livre**
+  (`GitBranch`) ou **Espera a 1, 2** (`Lock`): o número é o passo na lista, e `#id` quando a
+  dependência é de fora dela. Com a tarefa pai bloqueada, só o aviso aparece;
 - botão tracejado **Nova subtarefa**, que vira campo inline (Enter confirma, Esc ou Cancelar
   descartam o texto) com Adicionar (desabilitado com o nome vazio) / Cancelar.
 
