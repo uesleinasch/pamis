@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_SUBAGENTS, WORK_METHODS } from '@shared/workMode'
 
 const id = z.number().int().positive()
 const ids = z.array(id).max(10_000)
@@ -36,6 +37,16 @@ const reviewCounter = z.enum(['collected', 'processed', 'nextSet', 'chased', 'cl
 const bytes = z.instanceof(Uint8Array)
 const confirmDir = opt(loose({ confirmDir: opt(flag) }))
 
+const workMode = z
+  .strictObject({
+    subagents: flag,
+    max_subagents: z.number().int().min(1).max(MAX_SUBAGENTS),
+    parallel: flag,
+    method: z.enum(WORK_METHODS),
+    model: z.string().trim().min(1).max(100)
+  })
+  .partial()
+
 const taskFields = {
   description: opt(text),
   time_limit_seconds: opt(seconds),
@@ -72,7 +83,8 @@ const updateTask = loose({
   project_id: opt(id),
   parent_task_id: id.nullable().optional(),
   day_order: opt(z.number().finite()),
-  milestone_id: opt(id)
+  milestone_id: opt(id),
+  work_mode: opt(workMode)
 })
 
 const listFilters = opt(
@@ -180,7 +192,12 @@ export const IPC_ARGS: Record<string, z.ZodTuple> = {
   'project:list': z.tuple([opt(projectStatus)]),
   'project:update': z.tuple([
     id,
-    loose({ ...projectFields, name: name.optional(), next_task_id: opt(id) })
+    loose({
+      ...projectFields,
+      name: name.optional(),
+      next_task_id: opt(id),
+      work_mode: opt(workMode)
+    })
   ]),
   'project:delete': z.tuple([id]),
   'project:getTasks': z.tuple([id]),

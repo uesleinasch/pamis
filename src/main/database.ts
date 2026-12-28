@@ -132,6 +132,8 @@ import {
   setTaskMilestone,
   updateMilestone
 } from './milestoneQueries'
+import { ensureWorkModeSchema } from './workModeSchema'
+import { serializeWorkMode } from '@shared/workMode'
 import {
   SUBTASK_ORDER,
   ensureSequenceSchema,
@@ -469,6 +471,7 @@ export function initDatabase(): string[] {
   ensureReviewSchema(tagDb())
   ensurePrefsSchema(tagDb())
   ensureMilestoneSchema(tagDb())
+  ensureWorkModeSchema(tagDb(), problems)
   ensureDriveSchema(tagDb())
   ensureSequenceSchema(tagDb())
   ensureWorkflowSchema(tagDb())
@@ -931,6 +934,10 @@ export function updateProject(id: number, data: UpdateProjectInput): void {
     updates.push('next_task_id = ?')
     values.push(data.next_task_id)
   }
+  if (data.work_mode !== undefined) {
+    updates.push('work_mode = ?')
+    values.push(serializeWorkMode(data.work_mode))
+  }
 
   if (updates.length > 0) {
     updates.push('updated_at = CURRENT_TIMESTAMP')
@@ -1054,7 +1061,7 @@ const TASK_LIST_COLUMNS = `
   t.energy_level, t.scheduled_time, t.scheduled_end_time, t.due_time,
   t.external_url, t.jira_key, t.jira_status, t.jira_space, t.jira_issue_type, t.jira_issue_kind,
   t.jira_parent_key, t.jira_parent_summary, t.waiting_for, t.archived_at, t.status_changed_at,
-  t.git_branch, t.pr_url, t.milestone_id, t.team_id,
+  t.git_branch, t.pr_url, t.milestone_id, t.team_id, t.work_mode,
   p.name as project_name, p.color as project_color
 `
 
@@ -1259,7 +1266,8 @@ export function listActiveTasksLight(): Pick<
 export function getTask(id: number): Task | undefined {
   const stmt = db.prepare(`
     SELECT t.*, p.name as project_name, p.color as project_color,
-      p.working_dir as project_working_dir,
+      p.working_dir as project_working_dir, p.work_mode as project_work_mode,
+      (SELECT parent.work_mode FROM tasks parent WHERE parent.id = t.parent_task_id) as parent_work_mode,
       (SELECT m.name FROM project_milestones m WHERE m.id = t.milestone_id) as milestone_name
     FROM tasks t
     LEFT JOIN projects p ON t.project_id = p.id
@@ -1341,6 +1349,10 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
     if (data.workflow_id !== undefined) {
       updates.push('workflow_id = ?')
       values.push(data.workflow_id)
+    }
+    if (data.work_mode !== undefined) {
+      updates.push('work_mode = ?')
+      values.push(serializeWorkMode(data.work_mode))
     }
     const touchesTime = (
       ['scheduled_date', 'scheduled_time', 'scheduled_end_time', 'due_date', 'due_time'] as const
@@ -2173,9 +2185,12 @@ export function createNextRecurrence(sourceTaskId: number): Task | null {
       contextIds: getTaskContexts(sourceTaskId).map((c) => c.id)
     })
     // Copia o valor já aceito na origem: assertWorkingDir recusaria pasta gravada antes da trava.
-    db.prepare('UPDATE tasks SET working_dir = ?, start_command = ? WHERE id = ?').run(
+    db.prepare(
+      'UPDATE tasks SET working_dir = ?, start_command = ?, work_mode = ? WHERE id = ?'
+    ).run(
       source.working_dir ?? null,
       source.start_command ?? null,
+      source.work_mode ?? null,
       next.id
     )
     return getTask(next.id)!
