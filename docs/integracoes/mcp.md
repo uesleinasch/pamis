@@ -123,6 +123,22 @@ agrupam em: tarefas (`search_tasks`, `get_task`, `create_task`, `update_task`,
 (`list_notebooks`, `search_pages`, `read_page`, `create_page`, `write_page`, `delete_page`). Lista
 completa em [Ferramentas MCP](../comandos/ferramentas-mcp.md).
 
+## Contexto automático da tarefa
+
+O Claude Code pode receber da Pamis, sozinho, o contexto da tarefa em andamento:
+
+- ao abrir uma conversa numa pasta de projeto, a lista do que está em **executando** ali;
+- ao retomar ou compactar a conversa, o resumo da tarefa: o que falta, decisões e arquivos;
+- ao chamar um subagente, um resumo curto com objetivo, decisões e arquivos.
+
+Isso só lê: nenhum status, timer ou histórico muda. Se a Pamis estiver fechada ou o servidor MCP
+desligado, nada aparece e o Claude Code segue normal; a Pamis não é aberta por isso.
+
+Por enquanto a ligação é manual; o botão na tela vem depois. O trecho para colar no arquivo de
+configuração do Claude Code está em
+[Hooks do Claude Code](../mcp-server.md#hooks-do-claude-code). Use os mesmos dois caminhos do comando
+de registro acima e abra uma sessão nova.
+
 ## Confirmação de operações perigosas
 
 Excluir tarefas ou páginas, remover/mesclar estrutura, substituir uma nota não vazia e operações

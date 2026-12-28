@@ -2,6 +2,7 @@ import fs from 'fs'
 import { connect } from 'net'
 import { join } from 'path'
 import { HOST, launchApp, post, type HttpReply } from './connection'
+import { runHook } from './hook'
 import {
   CLASSIC_ROUTE,
   frameId,
@@ -170,17 +171,22 @@ function track(work: Promise<void>): void {
   })
 }
 
-process.stdin.setEncoding('utf-8')
-process.stdin.on('data', (chunk: string) => {
-  buffer += chunk
-  const { frames, rest } = splitFrames(buffer)
-  buffer = rest
-  for (const frame of frames) {
-    track(handleFrame(frame))
-  }
-})
+function serve(): void {
+  process.stdin.setEncoding('utf-8')
+  process.stdin.on('data', (chunk: string) => {
+    buffer += chunk
+    const { frames, rest } = splitFrames(buffer)
+    buffer = rest
+    for (const frame of frames) {
+      track(handleFrame(frame))
+    }
+  })
 
-process.stdin.on('end', () => {
-  inputEnded = true
-  exitWhenDrained()
-})
+  process.stdin.on('end', () => {
+    inputEnded = true
+    exitWhenDrained()
+  })
+}
+
+if (process.argv[2] === 'hook') void runHook(readConfig)
+else serve()

@@ -23,7 +23,13 @@ import {
 } from '../../database'
 import { listHeadings, sectionsTitled } from '../../notesSection'
 import { SESSION_OPENED_SUMMARY, TASK_HISTORY_TEXT_LIMIT } from '../../taskHistoryQueries'
-import { buildCapsule, readFirst, type CapsuleNotes } from '../capsule'
+import {
+  buildCapsule,
+  buildSubagentCapsule,
+  readFirst,
+  type CapsuleInput,
+  type CapsuleNotes
+} from '../capsule'
 import { afterTaskWrite, changeTaskStatus, startTaskTimer } from '../effects'
 import { resumeHint } from '../gitLink'
 import { GIT_BRANCH, SESSION_ID } from '../gitLinkSchema'
@@ -48,7 +54,7 @@ const SAME_REPO_HINT =
 const PARENT_FINISHED_HINT =
   'A task pai está finalizada e continua assim. Se o trabalho dela voltou, reabra com update_task (status).'
 
-function tasksOfDirectory(
+export function tasksOfDirectory(
   directory: string
 ): ReturnType<
   typeof matchByDirectory<Task, { id: number; name: string; working_dir?: string | null }>
@@ -60,19 +66,63 @@ function brief(task: Task): { id: number; name: string; status: TaskStatus } {
   return { id: task.id, name: task.name, status: task.status }
 }
 
+function notesSections(task: Task, title: RegExp): Array<{ title: string; markdown: string }> {
+  const parsed = parseNotes(task.notes)
+  if (parsed.kind !== 'doc') return []
+  return sectionsTitled(parsed.doc, title).map((section) => ({
+    title: section.title,
+    markdown: nodesToMarkdown(section.content)
+  }))
+}
+
 function capsuleNotes(task: Task): CapsuleNotes {
   const parsed = parseNotes(task.notes)
   const doc = parsed.kind === 'doc' ? parsed.doc : null
   return {
     markdown: task.notes ? notesToMarkdown(task.notes) : '',
     headings: doc ? listHeadings(doc).map((heading) => heading.text) : [],
-    decisions: doc
-      ? sectionsTitled(doc, /decis/i).map(({ title, content }) => ({
-          title,
-          markdown: nodesToMarkdown(content)
-        }))
-      : []
+    decisions: notesSections(task, /decis/i)
   }
+}
+
+function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
+  const parent = (task.parent_task_id && getTask(task.parent_task_id)) || null
+  const openSubtasks = getSubtasks(task.id).filter((item) => item.status !== 'finalizada')
+  return {
+    task,
+    parent,
+    notes: capsuleNotes(task),
+    parentNotes: parent && capsuleNotes(parent),
+    checkpoint: getTaskLastCheckpoint(task.id, true),
+    blockers: getTaskDependencies(task.id)
+      .filter((item) => task.blocked_by?.includes(item.depends_on_task_id))
+      .map((item) => ({ id: item.depends_on_task_id, name: item.depends_on_task_name ?? '' })),
+    openSubtasks,
+    mustRead: taskReadingFor(task).must_read,
+    readFirst: readFirst(
+      task,
+      parent,
+      openSubtasks,
+      sessionId ? getSessionOpenings(task.id, sessionId) : [],
+      sessionId
+    )
+  }
+}
+
+export function taskCapsule(
+  task: Task,
+  sessionId?: string
+): { capsule: string; read_first: string[] } {
+  const input = capsuleInput(task, sessionId)
+  return { capsule: buildCapsule(input), read_first: input.readFirst }
+}
+
+export function subagentCapsule(task: Task): string {
+  const objective = notesSections(task, /objetivo/i)
+    .map(({ markdown }) => markdown.trim())
+    .filter(Boolean)
+    .join('\n\n')
+  return buildSubagentCapsule(capsuleInput(task), objective || (task.description ?? ''))
 }
 
 function refusalOf(action: () => unknown): string | null {
@@ -117,29 +167,7 @@ export function registerWorkSessionTools(server: McpServer): void {
     async ({ task_id, session_id }) => {
       const task = getTask(task_id)
       if (!task) return fail('not_found', `Task ${task_id} não existe.`)
-      const parent = (task.parent_task_id && getTask(task.parent_task_id)) || null
-      const openSubtasks = getSubtasks(task_id).filter((item) => item.status !== 'finalizada')
-      const read_first = readFirst(
-        task,
-        parent,
-        openSubtasks,
-        session_id ? getSessionOpenings(task_id, session_id) : [],
-        session_id
-      )
-      const capsule = buildCapsule({
-        task,
-        parent,
-        notes: capsuleNotes(task),
-        parentNotes: parent && capsuleNotes(parent),
-        checkpoint: getTaskLastCheckpoint(task_id, true),
-        blockers: getTaskDependencies(task_id)
-          .filter((item) => task.blocked_by?.includes(item.depends_on_task_id))
-          .map((item) => ({ id: item.depends_on_task_id, name: item.depends_on_task_name ?? '' })),
-        openSubtasks,
-        mustRead: taskReadingFor(task).must_read,
-        readFirst: read_first
-      })
-      return ok({ task_id, capsule, read_first })
+      return ok({ task_id, ...taskCapsule(task, session_id) })
     }
   )
 

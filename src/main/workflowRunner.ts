@@ -664,6 +664,7 @@ async function startStep(
       {
         ...process.env,
         MCP_TOOL_TIMEOUT: String(toolTimeoutMs),
+        PAMIS_STEP: '1',
         ...(ctx.taskMode?.max_subagents
           ? { CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: String(ctx.taskMode.max_subagents) }
           : {}),

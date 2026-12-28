@@ -2,7 +2,8 @@ import type {
   AddTaskHistoryInput,
   TaskHistoryEntryKind,
   TaskHistoryItem,
-  TaskHistoryOrigin
+  TaskHistoryOrigin,
+  TaskStatus
 } from '@shared/types'
 import type { SqliteLike, SqliteParam } from './tagQueries'
 
@@ -216,6 +217,26 @@ export function getLastSession(
 export interface SessionOpening {
   task_id: number
   opened_at: string
+}
+
+export interface SessionTask {
+  id: number
+  name: string
+  status: TaskStatus
+  parent_task_id: number | null
+}
+
+/** As tasks ainda abertas em que a sessão deu work_session start. */
+export function listSessionTasks(db: SqliteLike, sessionId: string): SessionTask[] {
+  return db
+    .prepare(
+      `SELECT t.id, t.name, t.status, t.parent_task_id FROM tasks t
+       WHERE t.status != 'finalizada' AND t.is_archived = 0 AND EXISTS (
+         SELECT 1 FROM task_history h
+         WHERE h.task_id = t.id AND h.session_id = ? AND h.kind = 'operation' AND h.summary = ?)
+       ORDER BY t.id`
+    )
+    .all(sessionId, SESSION_OPENED_SUMMARY) as SessionTask[]
 }
 
 /** A última abertura (work_session start) da sessão na task, na pai e em cada subtarefa. */

@@ -37,6 +37,7 @@ export function isInitialize(frame: string): boolean {
 
 export const CLASSIC_ROUTE = '/mcp'
 export const CODE_ROUTE = '/mcp/code'
+export const HOOK_ROUTE = '/hook'
 
 // Escolhida só no initialize: o cliente guarda a lista de tools da sessão, e trocar de rota no
 // meio faria tools/call de uma tool que a outra rota não tem.
