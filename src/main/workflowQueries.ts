@@ -810,6 +810,14 @@ export interface RunSettings {
   workflow: Workflow
   team: Team | null
   members: TeamMember[]
+  task_mode?: RunTaskMode | null
+}
+
+/** O que o modo de trabalho da task manda na execução. */
+export interface RunTaskMode {
+  model: string | null
+  max_subagents: number | null
+  parallel: boolean
 }
 
 export function saveRunSettings(db: SqliteLike, id: number, settings: RunSettings): void {

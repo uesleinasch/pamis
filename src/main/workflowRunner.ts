@@ -52,9 +52,12 @@ import {
 } from './claudeArgs'
 import commandGuardHookPath from './commandGuardHook?modulePath'
 import { dangerousCommand } from './dangerousCommand'
+import { resolveWorkMode } from '@shared/workMode'
 import { createClaudeStreamParser, type ClaudeStreamEvent } from '@shared/claudeStream'
 import { discoverInstalledClaude } from './claudeDiscovery'
-import { addTaskHistory, getTask, workflowDb } from './database'
+import { addTaskHistory, getTask, setTaskGitLink, workflowDb } from './database'
+import { runGit } from './git'
+import { taskWorktree, worktreeFolder } from './runWorktree'
 import {
   canDelegateBelow,
   crossedBudgetWarning,
@@ -203,6 +206,7 @@ interface RunContext {
   members: TeamMember[]
   binary: string
   cwd: string
+  taskMode: wq.RunTaskMode | null
   baseDepth: number
   budgetUsd: number | null
   sub: boolean
@@ -383,6 +387,37 @@ export function workflowGraphError(
   return issue?.message ?? null
 }
 
+function taskModeOf(taskId: number | null): wq.RunTaskMode | null {
+  const task = taskId == null ? undefined : getTask(taskId)
+  if (!task) return null
+  const mode = resolveWorkMode(task)
+  const limited = mode.subagents.value || mode.max_subagents.source !== 'default'
+  return {
+    model: mode.model.value,
+    max_subagents: limited ? mode.max_subagents.value : null,
+    parallel: mode.parallel.value
+  }
+}
+
+// Um de cada vez: duas execuções da mesma task pediriam o mesmo worktree ao mesmo tempo.
+let worktreeTurn: Promise<unknown> = Promise.resolve()
+
+function runTaskWorktree(taskId: number, cwd: string): Promise<string> {
+  const turn = worktreeTurn.then(async () => {
+    const task = getTask(taskId)
+    if (!task) return cwd
+    const found = await taskWorktree(cwd, { ...task, folder: worktreeFolder(task) }, runGit)
+    if (!found) return cwd
+    if (task.worktree_dir !== found.dir || task.git_branch !== found.branch) {
+      setTaskGitLink(taskId, { worktree_dir: found.dir, git_branch: found.branch })
+      broadcastRefresh()
+    }
+    return found.cwd
+  })
+  worktreeTurn = turn.catch(() => undefined)
+  return turn
+}
+
 function prepare(run: WorkflowRun, sub?: SubRunOptions): RunContext {
   const db = workflowDb()
   const current = wq.getWorkflow(db, run.workflow_id)
@@ -424,6 +459,7 @@ function prepare(run: WorkflowRun, sub?: SubRunOptions): RunContext {
     members,
     binary,
     cwd,
+    taskMode: saved ? (saved.task_mode ?? null) : taskModeOf(run.task_id),
     baseDepth: sub?.baseDepth ?? 0,
     budgetUsd: sub ? sub.budgetUsd : team && team.run_budget_usd > 0 ? team.run_budget_usd : null,
     sub: !!sub
@@ -590,6 +626,7 @@ async function startStep(
       allowed_tools: [...toolRules(workflow.allowed_tools), ...(grant ? [grant] : [])]
     },
     team,
+    taskModel: ctx.taskMode?.model,
     permissionPrompt: mcpUp,
     commandGuard: commandGuardCommand(process.execPath, commandGuardHookPath),
     session: l.session,
@@ -627,6 +664,9 @@ async function startStep(
       {
         ...process.env,
         MCP_TOOL_TIMEOUT: String(toolTimeoutMs),
+        ...(ctx.taskMode?.max_subagents
+          ? { CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: String(ctx.taskMode.max_subagents) }
+          : {}),
         ...(closedAgentList(input) ? { CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS: '1' } : {})
       },
       (text) => emit({ run_id: run.id, status: 'rodando', step_id: l.step.id, text })
@@ -684,6 +724,7 @@ async function runStep(
           model: resolveModel({
             node: node.model,
             agent: agent?.model,
+            task: ctx.taskMode?.model,
             workflow: workflow.default_model,
             team: team?.default_model
           }),
@@ -937,6 +978,7 @@ export async function delegateToMember(
     iteration: parent?.iteration ?? 0,
     model: resolveModel({
       agent: agent?.model,
+      task: ctx.taskMode?.model,
       workflow: ctx.workflow.default_model,
       team: ctx.team?.default_model
     }),
@@ -1753,11 +1795,24 @@ async function execute(runId: number, sub?: SubRunOptions): Promise<void> {
   wq.saveRunSettings(workflowDb(), runId, {
     workflow: ctx.workflow,
     team: ctx.team,
-    members: ctx.members
+    members: ctx.members,
+    task_mode: ctx.taskMode
   })
   wq.updateRun(workflowDb(), runId, { status: 'rodando', working_dir: ctx.cwd })
   emit({ run_id: runId, status: 'rodando' })
   intakeChanged(runId)
+  if (ctx.taskMode?.parallel && run.task_id != null) {
+    try {
+      ctx.cwd = await runTaskWorktree(run.task_id, ctx.cwd)
+    } catch (err) {
+      if (stopping) return
+      if (entry.controller.signal.aborted) close(runId, 'cancelada', entry.cancelReason ?? null)
+      else close(runId, 'falhou', message(err))
+      return
+    }
+    if (stopping) return
+    wq.updateRun(workflowDb(), runId, { working_dir: ctx.cwd })
+  }
   await advance(runId, entry, engineOptions(ctx, entry), (opts) =>
     driveRun(startRun(run.graph_snapshot), opts)
   ).catch((err) => advanceFailed(entry, err))

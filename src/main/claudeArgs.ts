@@ -53,6 +53,7 @@ export interface ClaudeStepInput {
     | (Pick<Workflow, 'default_model' | 'permission_mode'> & { allowed_tools?: string[] })
     | null
   team?: Pick<Team, 'default_model' | 'permission_mode'> | null
+  taskModel?: string | null
   pluginDir?: string | null
   // Só com o MCP no ar: sem a tool, o Claude Code sai com erro.
   permissionPrompt?: boolean
@@ -144,6 +145,7 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   const model = resolveModel({
     node: input.node?.model,
     agent: input.agent?.model,
+    task: input.taskModel,
     workflow: input.workflow?.default_model,
     team: input.team?.default_model
   })
