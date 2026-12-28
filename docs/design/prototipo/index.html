@@ -676,7 +676,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       status: 'executando', category: 'normal', project: 13, contexts: ['@dev'], tags: ['refactor'], energy: 'alto', recurrence: 'none',
       scheduled: '2026-11-17', start: '09:00', end: '12:00', due: '2026-11-21', dueTime: null, url: '', gcal: true,
       workingDir: '~/Code/pessoal/pamis', dirInherited: true, startCommand: 'npm run dev', running: true, blocked: false, secs: 9130, milestone: 2,
-      subtasks: [{ id: 801, name: 'Pesquisa de UI/UX', done: true }, { id: 802, name: 'Guia de design', done: true }, { id: 803, name: 'Protótipo navegável', done: false }],
+      subtasks: [{ id: 801, name: 'Pesquisa de UI/UX', done: true }, { id: 802, name: 'Guia de design', done: true }, { id: 803, name: 'Protótipo navegável', done: false }, { id: 804, name: 'Revisar contraste dos dois temas', done: false }, { id: 805, name: 'Publicar o protótipo', done: false, waits: 803 }],
       deps: [{ id: 699, name: 'Publicar release v3.16.0', done: true }],
       sessions: [
         { id: 213, day: '17/11', start: '16:03', end: null },
@@ -1959,11 +1959,74 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     return html`<${TaskDetailView} key=${sample} ...${props} sample=${sample} setSample=${setSample} tab=${tab} setTab=${setTab} />`;
   }
 
-  function PropPill({ icon, label, title, content, muted, tone, children }) {
-    return html`<${Popover} trigger="click" placement="bottomLeft" title=${title || label} destroyTooltipOnHide content=${html`<div style=${{ width: 280, maxWidth: '80vw' }}>${content}</div>`}>
+  function PropPill({ icon, label, title, content, muted, tone, width, children }) {
+    return html`<${Popover} trigger="click" placement="bottomLeft" title=${title || label} destroyTooltipOnHide content=${html`<div style=${{ width: width || 280, maxWidth: '80vw' }}>${content}</div>`}>
       <button type="button" className=${'ct-prop' + (muted ? ' muted' : '')} aria-label=${label} style=${tone ? { color: tone } : undefined}>
         ${icon ? createElement(I[icon], { style: { color: tone || 'var(--ct-text-3)' } }) : null}${children}
       </button>
+    <//>`;
+  }
+
+  const WORK_MODE_DEFAULT = { orq: false, max: 3, par: false, metodo: 'auto', modelo: '' };
+  const PROJECT_MODE = { 13: { orq: true, max: 3 } };
+  const TASK_MODE = { 803: { modelo: 'opus' }, 804: { modelo: 'sonnet' } };
+  const WORK_METHODS = [{ value: 'auto', label: 'Automático' }, { value: 'tdd', label: 'TDD' }, { value: 'sdd', label: 'SDD' }];
+  const WORK_MODELS = ['fable', 'opus', 'sonnet', 'haiku'].map(value => ({ value }));
+  const resolveMode = chain => Object.fromEntries(Object.keys(WORK_MODE_DEFAULT).map(k => {
+    const hit = chain.find(c => c.values && c.values[k] !== undefined);
+    return [k, hit ? { value: hit.values[k], from: hit.from } : { value: WORK_MODE_DEFAULT[k], from: 'padrão' }];
+  }));
+  const modeSummary = m => [
+    m.metodo.value !== 'auto' ? m.metodo.value.toUpperCase() : null,
+    m.orq.value ? m.max.value + (m.max.value === 1 ? ' subagente' : ' subagentes') : null,
+    m.par.value ? 'paralelo' : null,
+    m.modelo.value || null
+  ].filter(Boolean).join(' · ');
+
+  function WorkModeRow({ label, origin, onReset, children }) {
+    return html`<div style=${{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 132px 24px', gap: 8, alignItems: 'center', minHeight: 40 }}>
+      <div style=${{ minWidth: 0 }}>
+        <div>${label}</div>
+        ${origin ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>${origin}<//>` : null}
+      </div>
+      <div style=${{ minWidth: 0, display: 'flex', justifyContent: 'flex-end' }}>${children}</div>
+      ${onReset ? html`<${Tooltip} title="Voltar a herdar"><${Button} size="small" type="text" aria-label=${'Voltar a herdar: ' + label} icon=${html`<${I.UndoOutlined} />`} onClick=${onReset} /><//>` : html`<span></span>`}
+    </div>`;
+  }
+
+  function WorkModeEditor({ own, setOwn, parents }) {
+    const m = resolveMode([{ from: '', values: own }, ...parents]);
+    const set = (k, v) => setOwn({ ...own, [k]: v });
+    const row = k => ({
+      origin: parents.length && own[k] === undefined ? m[k].from : null,
+      onReset: parents.length && own[k] !== undefined ? () => { const next = { ...own }; delete next[k]; setOwn(next); } : null
+    });
+    return html`<${Flex} vertical gap=${4}>
+      <${WorkModeRow} label="Usar subagentes" ...${row('orq')}><${Switch} checked=${m.orq.value} onChange=${v => set('orq', v)} aria-label="Usar subagentes" /><//>
+      ${m.orq.value ? html`<${WorkModeRow} label="Máximo ao mesmo tempo" ...${row('max')}><${InputNumber} min=${1} max=${10} precision=${0} value=${m.max.value} onChange=${v => v && set('max', v)} style=${{ width: '100%' }} aria-label="Máximo de subagentes ao mesmo tempo" /><//>` : null}
+      <${WorkModeRow} label="Trabalho paralelo" ...${row('par')}><${Switch} checked=${m.par.value} onChange=${v => set('par', v)} aria-label="Trabalho paralelo" /><//>
+      <${WorkModeRow} label="Método" ...${row('metodo')}><${Select} value=${m.metodo.value} onChange=${v => set('metodo', v)} options=${WORK_METHODS} style=${{ width: '100%' }} aria-label="Método de trabalho" /><//>
+      <${WorkModeRow} label="Modelo" ...${row('modelo')}><${AutoComplete} value=${m.modelo.value} onChange=${v => set('modelo', v || '')} options=${WORK_MODELS} placeholder="Padrão" style=${{ width: '100%' }} aria-label="Modelo" /><//>
+      <${Text} type="secondary" style=${{ fontSize: 12, marginTop: 4 }}>No trabalho paralelo, cada tarefa usa a própria cópia do repositório.<//>
+    <//>`;
+  }
+
+  function WorkModePill({ own, setOwn, parents }) {
+    const sum = modeSummary(resolveMode([{ from: '', values: own }, ...parents]));
+    return html`<${PropPill} label="Modo de trabalho" icon="RobotOutlined" width=${320} muted=${!sum} content=${html`<${WorkModeEditor} own=${own} setOwn=${setOwn} parents=${parents} />`}>
+      <span className="ct-ellipsis">${sum || 'Modo de trabalho'}</span>
+    <//>`;
+  }
+
+  function SubtaskMode({ id, name, waitsFor, showFree, inherited }) {
+    const [own, setOwnState] = useState((TASK_MODE[id] || {}).modelo);
+    const pick = v => { const next = { ...(TASK_MODE[id] || {}) }; if (v) next.modelo = v; else delete next.modelo; TASK_MODE[id] = next; setOwnState(v || undefined); };
+    const items = [{ key: '', label: 'Herdar' + (inherited ? ' (' + inherited + ')' : '') }, { type: 'divider' }, ...WORK_MODELS.map(m => ({ key: m.value, label: m.value }))];
+    return html`<${Flex} gap=${8} align="center" style=${{ fontSize: 12, minWidth: 0, color: 'var(--ct-text-2)' }}>
+      ${showFree ? html`<span style=${{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 4 }}>${waitsFor ? html`<${I.LockOutlined} />` : html`<${I.BranchesOutlined} />`}${waitsFor ? 'Espera a ' + waitsFor : 'Livre'}</span>` : null}
+      <${Dropdown} trigger=${['click']} menu=${{ items, selectable: true, selectedKeys: [own || ''], onClick: ({ key }) => pick(key) }}>
+        <${Button} size="small" type="text" aria-label=${'Modelo de ' + name} icon=${html`<${I.RobotOutlined} />`} style=${{ fontSize: 12, paddingInline: 4, minWidth: 0, color: own ? 'var(--ct-text)' : 'var(--ct-text-3)' }}>${own || inherited || 'Modelo padrão'}<//>
+      <//>
     <//>`;
   }
 
@@ -2045,6 +2108,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       if (!hit.length) return apply();
       confirmDirChange(modal, mode, hit, what, apply, 1);
     };
+    const [workMode, setWorkModeState] = useState(TASK_MODE[t.id] || {});
+    const setWorkMode = v => { TASK_MODE[t.id] = v; setWorkModeState(v); };
+    const modeParents = [t.parent ? { from: 'da tarefa pai', values: TASK_MODE[t.parent.id] } : null, { from: 'do projeto', values: PROJECT_MODE[project] }].filter(Boolean);
+    const workModeNow = resolveMode([{ from: '', values: workMode }, ...modeParents]);
+    const [sameDirClosed, setSameDirClosed] = useState(false);
+    const sameDir = t.id === 711 && status === 'executando' && !workModeNow.par.value && !sameDirClosed ? { id: 752, name: 'Revisar os textos da captura rápida' } : null;
     const [jiraStatus, setJiraStatus] = useState(t.jira ? t.jira.status : null);
     const [subs, setSubs] = useState(t.subtasks);
     const moveSub = (a, b) => setSubs(moveTo(subs, a, b));
@@ -2214,6 +2283,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         muted=${!energy}>
         ${energy ? html`<${Energy} level=${energy} />` : null}${energy ? 'Energia ' + ENERGY[energy].label.toLowerCase() : 'Energia'}
       <//>
+      <${WorkModePill} own=${workMode} setOwn=${setWorkMode} parents=${modeParents} />
       ${visible('programado') ? html`<${PropPill} label="Programado" icon="ScheduleOutlined" muted=${!sched} content=${html`<${Flex} vertical gap=${8}>
           <${DatePicker} format="DD/MM/YYYY" placeholder="Data" value=${sched ? dayjs(sched.date) : null} onChange=${d => setSched(d ? { date: toIso(d), start: sched && sched.start, end: sched && sched.end } : null)} />
           <${TimePicker.RangePicker} format="HH:mm" placeholder=${['Início', 'Fim']} allowEmpty=${[true, true]} disabled=${!sched}
@@ -2239,6 +2309,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <button type="button" className="ct-prop muted" aria-label="Adicionar propriedade"><${I.PlusOutlined} />Propriedade</button>
       <//>` : null}
     </div>`;
+
+    const sameDirBanner = sameDir ? html`<${Alert} type="warning" showIcon closable onClose=${() => setSameDirClosed(true)} style=${{ marginBottom: 12 }}
+      message="Outra tarefa está em andamento neste diretório"
+      description=${html`<span style=${{ overflowWrap: 'anywhere' }}><span className="ct-mono">#${sameDir.id}</span> ${sameDir.name}</span>`}
+      action=${html`<${Button} size="small" onClick=${() => { setWorkMode({ ...workMode, par: true }); message.success('Trabalho paralelo ligado nesta tarefa'); }}>Trabalhar em paralelo<//>`} />` : null;
 
     const archivedBanner = archived ? html`<${Alert} type="info" showIcon icon=${html`<${I.ContainerOutlined} />`} className="ct-archived-banner"
       message=${'Arquivada' + (t.archivedAt ? ' em ' + t.archivedAt.split('-').reverse().join('/') : '') + ' · só leitura'}
@@ -2368,6 +2443,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             ${!dirInherited ? html`<${Tooltip} title="Voltar a usar o diretório do projeto"><${Button} size="small" type="text" aria-label="Herdar do projeto" icon=${html`<${I.UndoOutlined} />`} onClick=${() => askDirChange({ inherited: true, own: ownDir, project }, () => setDirInherited(true), 'pasta')} /><//>` : null}
           <//>
         <//>
+        ${workModeNow.par.value ? html`<${Field} label="Worktree">
+          ${t.id === 711 ? html`<div style=${{ minWidth: 0 }}>
+            <${Tooltip} title="~/Code/pessoal/pamis/.claude/worktrees/711-refatoracao-visual"><div className="ct-mono ct-ellipsis" style=${{ fontSize: 12 }}>…/worktrees/711-refatoracao-visual</div><//>
+            <${Text} type="secondary" className="ct-mono" ellipsis style=${{ fontSize: 12, display: 'block' }}>feature/refatoracao-visual<//>
+          </div>` : html`<${Text} type="secondary">Criado quando o trabalho começar<//>`}
+        <//>` : null}
         <${Field} label="Comando"><${Input} className="ct-mono" placeholder="Comando ao abrir o terminal" defaultValue=${t.startCommand} aria-label="Comando ao abrir o terminal" /><//>
         <${Button} icon=${html`<${I.CodeOutlined} />`} onClick=${openTerminal} style=${{ alignSelf: 'start' }}>Abrir terminal<//>
       <//>
@@ -2390,7 +2471,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <span className="ct-seq-grip" aria-hidden="true"><${Lu} n="GripVertical" /></span>
           <span className="ct-mono ct-seq-n">${i + 1}</span>
           <${Checkbox} checked=${s.done} disabled=${blocked} onChange=${e => setSubs(subs.map(x => x.id === s.id ? { ...x, done: e.target.checked } : x))} aria-label=${'Concluir ' + s.name} />
-          <a className=${'ct-ellipsis ct-taskname' + (s.done ? ' done' : '')} title=${s.name} style=${{ flex: 1, minWidth: 0, color: 'var(--ct-text)' }} onClick=${() => s.id === 803 ? setSample('subtarefa') : go('tarefa')}>${s.name}</a>
+          <div style=${{ flex: 1, minWidth: 0 }}>
+            <a className=${'ct-ellipsis ct-taskname' + (s.done ? ' done' : '')} title=${s.name} style=${{ display: 'block', color: 'var(--ct-text)' }} onClick=${() => s.id === 803 ? setSample('subtarefa') : go('tarefa')}>${s.name}</a>
+            ${s.done ? null : html`<${SubtaskMode} id=${s.id} name=${s.name} inherited=${workModeNow.modelo.value} showFree=${workModeNow.par.value}
+              waitsFor=${s.waits && !(subs.find(x => x.id === s.waits) || { done: true }).done ? subs.findIndex(x => x.id === s.waits) + 1 : null} />`}
+          </div>
           <${MoveButtons} name=${s.name} i=${i} last=${subs.length - 1} onMove=${moveSub} />
         </div>`)}
         ${addingSub
@@ -2493,7 +2578,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       </div>
     </div>`;
 
-    if (narrow) return html`<div className=${'ct-page-narrow' + (archived ? ' ct-readonly' : '')}>${archivedBanner}${head}
+    if (narrow) return html`<div className=${'ct-page-narrow' + (archived ? ' ct-readonly' : '')}>${archivedBanner}${sameDirBanner}${head}
       <${Tabs} activeKey=${narrowTab} onChange=${setNarrowTab} items=${[
         { key: 'n', label: 'Notas', children: workspace },
         { key: 't', label: 'Tempo', children: tempoTab },
@@ -2504,7 +2589,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${runModal}
     </div>`;
 
-    return html`<div className=${'ct-page' + (archived ? ' ct-readonly' : '')}>${archivedBanner}${head}
+    return html`<div className=${'ct-page' + (archived ? ' ct-readonly' : '')}>${archivedBanner}${sameDirBanner}${head}
       <${Row} gutter=${16} wrap=${false} style=${{ marginTop: 16 }}>
         <${Col} flex="1 1 0" style=${{ minWidth: 0 }}>${workspace}<//>
         ${wide && inspectorOpen ? html`<${Col} flex=${screens.xxl ? '0 0 420px' : '0 0 380px'} style=${{ minWidth: 0 }}><${Card} size="small" className="ct-inspector" styles=${{ body: { paddingTop: 4 } }}>${inspector}<//><//>` : null}
@@ -3813,6 +3898,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [intent] = useState(() => takeIntent('projeto'));
     const [seq, setSeqState] = useState(SEQUENCE[p.id] || []);
     const setSeq = ids => { SEQUENCE[p.id] = ids; setSeqState(ids); };
+    const [workMode, setWorkModeState] = useState(PROJECT_MODE[p.id] || {});
+    const setWorkMode = v => { PROJECT_MODE[p.id] = v; setWorkModeState(v); };
     const [pinned, setPinned] = useState(null);
     const [, bumpSteps] = useState(0);
     const upcoming = seq.map(id => st.tasks.find(t => t.id === id)).filter(t => t && canAct(t));
@@ -3874,6 +3961,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <//>`}>
         ${p.workingDir ? '…/' + p.workingDir.split('/').slice(-2).join('/') : 'Diretório'}
       <//>
+      <${WorkModePill} own=${workMode} setOwn=${setWorkMode} parents=${[]} />
     </div>`;
 
     const head = html`<div className="ct-taskhead">
