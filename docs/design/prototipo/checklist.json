@@ -3634,7 +3634,8 @@
       "titulo": "Modo de trabalho conferido no app nos dois temas e em janela estreita (nada vaza da pílula, do popover nem da linha da subtarefa) · M3 #1508",
       "check": {
         "tipo": "manual"
-      }
+      },
+      "validado": "2026-12-28"
     }
   ]
 }

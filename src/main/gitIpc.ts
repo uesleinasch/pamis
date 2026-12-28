@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { effectiveWorkingDir } from '@shared/workingDir'
 import { getTask } from './database'
 import { readDiff, readStatus } from './git'
+import { repoNeighbors } from './repoNeighbors'
 import { commit, fetchRemote, publish, pull, push, stage, unstage } from './gitWrite'
 
 const ID = z.number().int().positive()
@@ -28,6 +29,7 @@ export function resolveRepo(taskId: number): string | null {
 
 export function registerGitIpc(): void {
   ipcMain.handle('git:status', (_, taskId: unknown) => readStatus(resolveRepo(ID.parse(taskId))))
+  ipcMain.handle('git:neighbors', (_, taskId: unknown) => repoNeighbors(ID.parse(taskId)))
   ipcMain.handle('git:diff', (_, taskId: unknown, request: unknown) =>
     readDiff(resolveRepo(ID.parse(taskId)), DIFF_REQUEST.parse(request))
   )

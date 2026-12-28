@@ -1,7 +1,13 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
 import type { DrawingRenderPayload, DrawingRenderResult } from '@shared/drawingRender'
 import type { MentionGroup, MentionType } from '@shared/mentions'
-import type { GitDiffRequest, GitDiffResult, GitOpResult, GitStatusResult } from '@shared/gitTypes'
+import type {
+  GitDiffRequest,
+  GitDiffResult,
+  GitOpResult,
+  GitStatusResult,
+  RepoNeighbor
+} from '@shared/gitTypes'
 import type {
   FileReadResult,
   FilesCountResult,
@@ -311,6 +317,7 @@ interface API {
   answerFeed: (id: number, answer: string) => Promise<FeedItem>
   onFeedRefresh: (callback: () => void) => () => void
   gitStatus: (taskId: number) => Promise<GitStatusResult>
+  gitNeighbors: (taskId: number) => Promise<RepoNeighbor[]>
   gitDiff: (taskId: number, request: GitDiffRequest) => Promise<GitDiffResult>
   gitStage: (taskId: number, paths: string[] | null) => Promise<GitOpResult>
   gitUnstage: (taskId: number, paths: string[] | null) => Promise<GitOpResult>

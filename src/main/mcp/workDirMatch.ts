@@ -67,7 +67,7 @@ export function matchByDirectory<T extends DirTask, P extends DirProject>(
 }
 
 // A task pai fica em executando junto com a subtarefa em andamento; a sessão é da subtarefa.
-function withoutParentsOf<T extends DirTask>(tasks: T[]): T[] {
+export function withoutParentsOf<T extends DirTask>(tasks: T[]): T[] {
   const parentIds = new Set(tasks.map((task) => task.parent_task_id).filter(Boolean))
   return tasks.filter((task) => !parentIds.has(task.id))
 }

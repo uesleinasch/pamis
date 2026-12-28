@@ -70,6 +70,14 @@ na aba Desenho) e cresce com o conteúdo.
   (fica na tela; o menu passa a oferecer Desarquivar) ou Desarquivar, Excluir tarefa… (confirmação que cita notas, desenho, Notion e
   Google e, se houver, quantas execuções de workflow ainda não encerradas são canceladas).
 
+### Aviso de outra tarefa no mesmo repositório — `SameRepoBanner`
+
+`Alert` âmbar no topo, só com a tarefa em Executando e o trabalho paralelo desligado: "Outra tarefa
+está em andamento neste diretório" ("neste repositório", quando a outra está em outro worktree ou há mais de uma), com
+link para cada uma, fechável, e **Trabalhar em paralelo**, que liga a opção no modo de trabalho da
+tarefa. Vem de `git:neighbors` (`repoNeighbors.ts`), relido em `tasks:refresh`. A tarefa pai, as
+subtarefas dela e as que trabalham em paralelo não contam.
+
 ### Barra de propriedades — `TaskPropertyBar`
 
 As pílulas moram em `tasks/propertyPills.tsx`, com `value`/`onChange`, e o modal Nova tarefa usa as

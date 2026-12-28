@@ -28,6 +28,7 @@ import { compactTask } from '../taskView'
 import { notesToMarkdown } from './notes'
 import { nextInSequence } from './sequence'
 import { taskReadingFor } from './tasks'
+import { repoNeighbors } from '../../repoNeighbors'
 import { chooseDirectoryStart, matchByDirectory } from '../workDirMatch'
 
 const RESUME_ENTRIES = 15
@@ -35,6 +36,9 @@ const text = z.string().max(TASK_HISTORY_TEXT_LIMIT)
 const CANDIDATE_LIMIT = 20
 const PARENT_LEFT_OPEN_HINT =
   'Todas as subtarefas estão concluídas, mas a task pai continua aberta. Se o trabalho dela acabou, conclua com work_session finish; se virão novas subtarefas, crie-as ou pause a pai com work_session pause.'
+
+const SAME_REPO_HINT =
+  'Outra task está em andamento neste repositório. Avise o usuário antes de escrever e pergunte se quer trabalhar em paralelo: ligue com update_task (work_mode: { parallel: true }) e use um git worktree só desta task. same_dir=false: a outra já está em outro worktree.'
 
 const PARENT_FINISHED_HINT =
   'A task pai está finalizada e continua assim. Se o trabalho dela voltou, reabra com update_task (status).'
@@ -194,6 +198,10 @@ export function registerWorkSessionTools(server: McpServer): void {
         }
         afterTaskWrite(task_id)
         const current = getTask(task_id)!
+        const neighbors = await repoNeighbors(task_id).catch((error) => {
+          console.error('[mcp] tasks no mesmo repositório:', error)
+          return []
+        })
 
         return ok({
           task: brief(getTask(task_id)!),
@@ -223,6 +231,9 @@ export function registerWorkSessionTools(server: McpServer): void {
           })),
           notes_markdown: current.notes ? notesToMarkdown(current.notes) : null,
           ...taskReadingFor(current),
+          ...(neighbors.length > 0 && {
+            same_repo_tasks: { tasks: neighbors, hint: SAME_REPO_HINT }
+          }),
           other_timers: listRunningTasks()
             .filter((running) => running.id !== task_id)
             .map(brief)

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { App, Button, Card, ConfigProvider, Drawer, Empty, Flex, Grid, Spin } from 'antd'
+import { SameRepoBanner } from '@renderer/components/tasks/SameRepoBanner'
 import { ArchivedTaskBanner } from '@renderer/components/tasks/ArchivedTaskBanner'
 import { ArrowLeft } from 'lucide-react'
 import type { TaskStatus, UpdateTaskInput, Workflow } from '@shared/types'
@@ -92,6 +93,7 @@ export function SingleTaskPage(): React.JSX.Element {
   const [inspectorOpen, setInspectorOpen] = usePersistedState('ticktask:taskInspectorOpen', true)
   const [inspectorDrawer, setInspectorDrawer] = useState(false)
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('tempo')
+  const [closedRepoNotice, setClosedRepoNotice] = useState<number | null>(null)
   const [narrowTab, setNarrowTab] = useState<DetailTab>('notas')
   const [focus, setFocus] = useState(false)
   const [jiraFieldsOpen, setJiraFieldsOpen] = useState(false)
@@ -386,7 +388,16 @@ export function SingleTaskPage(): React.JSX.Element {
     readOnly ? <ConfigProvider componentDisabled>{node}</ConfigProvider> : node
   const banner = readOnly ? (
     <ArchivedTaskBanner archivedAt={task.archived_at} onUnarchive={() => void handleUnarchive()} />
-  ) : null
+  ) : (
+    <SameRepoBanner
+      key={task.id}
+      task={task}
+      narrow={narrow}
+      closed={closedRepoNotice === task.id}
+      onClose={() => setClosedRepoNotice(task.id)}
+      update={updateTask}
+    />
+  )
 
   const header = (
     <TaskHeader

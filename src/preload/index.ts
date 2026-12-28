@@ -2,7 +2,13 @@ import type { DrawingRenderPayload, DrawingRenderResult } from '@shared/drawingR
 import type { MentionGroup, MentionType } from '@shared/mentions'
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
-import type { GitDiffRequest, GitDiffResult, GitOpResult, GitStatusResult } from '@shared/gitTypes'
+import type {
+  GitDiffRequest,
+  GitDiffResult,
+  GitOpResult,
+  GitStatusResult,
+  RepoNeighbor
+} from '@shared/gitTypes'
 import type {
   FileReadResult,
   FilesCountResult,
@@ -410,6 +416,8 @@ const api = {
   },
 
   gitStatus: (taskId: number): Promise<GitStatusResult> => ipcRenderer.invoke('git:status', taskId),
+  gitNeighbors: (taskId: number): Promise<RepoNeighbor[]> =>
+    ipcRenderer.invoke('git:neighbors', taskId),
   gitDiff: (taskId: number, request: GitDiffRequest): Promise<GitDiffResult> =>
     ipcRenderer.invoke('git:diff', taskId, request),
   gitStage: (taskId: number, paths: string[] | null): Promise<GitOpResult> =>
