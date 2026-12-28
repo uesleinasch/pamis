@@ -62,7 +62,10 @@ Uma ligação que volta a um nó anterior passando por uma Condição vira **la�
   as outras esperam na fila.
 - **Pasta**: a da tarefa (ou do projeto dela), depois a do workflow, a do projeto do workflow, a do
   time e por fim a pasta pessoal. O modal Rodar mostra a que vale, e "Copiar comando" abre o
-  `claude --resume` nessa pasta.
+  `claude --resume` nessa pasta. Com o [trabalho paralelo](trabalho-paralelo.md) ligado na tarefa, a
+  execução roda na cópia dela.
+- **Modelo**: vale o do nó, depois o do agente, o da tarefa, o do workflow e o do time. Escolha sempre
+  a versão, como Opus 5.6; `opus` é recusado.
 - **Permissões**: Restrita (padrão: só as ferramentas liberadas) ou Acesso total, que pede
   confirmação a cada execução. Na Restrita, quando o passo precisa de uma ferramenta fora da lista,
   ele pergunta no **Feed** e espera: Permitir libera só aquela vez, Negar faz o passo seguir sem

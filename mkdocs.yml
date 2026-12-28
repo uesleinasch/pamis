@@ -70,6 +70,7 @@ nav:
       - Notas e desenho: guias/notas-e-desenho.md
       - Cadernos: guias/cadernos.md
       - Terminal embutido: guias/terminal.md
+      - Vários agentes no mesmo projeto: guias/trabalho-paralelo.md
       - "Workflows e times: primeiros passos": guias/workflows-primeiros-passos.md
       - Workflows e times: guias/workflows-e-times.md
       - Feed: guias/feed.md
