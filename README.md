@@ -75,8 +75,8 @@ npm run build:linux  # gera .deb e AppImage em dist/
 
 Documentação local: `uvx --with mkdocs-material mkdocs serve`.
 
-Arquitetura, convenções e fluxo de trabalho: [CLAUDE.md](CLAUDE.md) e
-[guia de contribuição](.github/CONTRIBUTING.md).
+Arquitetura, convenções e fluxo de trabalho: [CLAUDE.md](CLAUDE.md),
+[regras por área](.claude/rules) e [guia de contribuição](.github/CONTRIBUTING.md).
 
 ## Fluxo de contribuição (resumo)
 
