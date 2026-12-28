@@ -279,7 +279,8 @@ function EnvironmentSection({ task, refreshTask }: TaskDetailsPanelProps): React
         </Field>
       ) : (
         resolveWorkMode(task).parallel.value &&
-        task.status !== 'finalizada' && (
+        task.status !== 'finalizada' &&
+        !task.is_archived && (
           <Field label="Worktree">
             <Typography.Text type="secondary">Criado quando o trabalho começar</Typography.Text>
           </Field>

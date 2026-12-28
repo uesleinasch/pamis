@@ -61,14 +61,17 @@ function errorText(error: unknown, fallback: string): string {
 function SubtaskTurn({ waitsFor }: { waitsFor: string }): React.JSX.Element {
   const { token } = theme.useToken()
   const Icon = waitsFor ? Lock : GitBranch
+  const text = waitsFor ? `Espera a ${waitsFor}` : 'Livre'
   return (
     <Flex
       gap={4}
       align="center"
-      style={{ flexShrink: 0, fontSize: 12, color: token.colorTextSecondary }}
+      style={{ minWidth: 0, fontSize: 12, color: token.colorTextSecondary }}
     >
-      <Icon {...ICON} />
-      {waitsFor ? `Espera a ${waitsFor}` : 'Livre'}
+      <Icon {...ICON} style={{ flexShrink: 0 }} />
+      <span className="ct-ellipsis" title={text}>
+        {text}
+      </span>
     </Flex>
   )
 }
@@ -283,13 +286,12 @@ function Subtasks({ task, refreshTask }: TaskRelationsPanelProps): React.JSX.Ele
   const list = subtasks ?? []
   const mode = resolveWorkMode(task)
   const inheritedModel = mode.model.value
-  const waitsFor = (subtask: Task): string =>
-    (subtask.blocked_by ?? [])
-      .map((id) => {
-        const step = list.findIndex((item) => item.id === id)
-        return step < 0 ? `#${id}` : String(step + 1)
-      })
-      .join(', ')
+  const waitsFor = (subtask: Task): string => {
+    const blockers = subtask.blocked_by ?? []
+    const steps = list.flatMap(({ id }, index) => (blockers.includes(id) ? [`${index + 1}`] : []))
+    const outside = blockers.filter((id) => !list.some((item) => item.id === id))
+    return [...steps, ...outside.map((id) => `#${id}`)].join(', ')
+  }
   const done = list.filter((s) => s.status === 'finalizada').length
 
   return (

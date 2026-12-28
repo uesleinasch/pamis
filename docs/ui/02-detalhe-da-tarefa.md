@@ -338,9 +338,7 @@ Cada seção usa `Field` (rótulo de 92px à esquerda, controle à direita).
 - **Google Calendar** — só com a conta Google conectada e a agenda permitida: `Switch` que grava `gcal_sync` e sincroniza na
   hora (desligar apaga os eventos da task), o texto "Na agenda Pamis" / "Fora do Google
   Calendar" e, ligado, o botão de ressincronizar (`RefreshCw`).
-- **Ambiente** — com o trabalho paralelo ligado, **Worktree**: pasta e branch em mono, ou "Criado
-  quando o trabalho começar"; o agente grava a pasta pelo MCP (`update_task`, `worktree_dir`), e com
-  pasta gravada o campo aparece sempre. Diretório: o fim do caminho em mono (`…/pasta/repo`, completo no tooltip), etiqueta
+- **Ambiente** — Diretório: o fim do caminho em mono (`…/pasta/repo`, completo no tooltip), etiqueta
   "do projeto" quando herdado, **Escolher/Alterar** (seletor de pasta do sistema,
   `workflow:pickDirectory`, grava na hora com `terminal:setTaskWorkspace`) e, com diretório próprio
   num projeto que também tem um, o botão de voltar a herdar (`Undo2`). Se a tarefa tem execução de
@@ -352,7 +350,9 @@ Cada seção usa `Field` (rótulo de 92px à esquerda, controle à direita).
   (`task:update`, `terminal:setTaskWorkspace`, `terminal:pickDirectory`, `task:bulkMoveToProject`;
   regra em `taskDirChanges`). Mover de projeto pelo menu de contexto ou pela barra de seleção abre o
   mesmo modal (ver `01-lista-de-tarefas.md`). Tarefa com pasta própria: trocar o projeto não muda a pasta e não
-  pergunta. Com diretório, **Comando ao abrir o terminal** (mono, grava
+  pergunta. Com o trabalho paralelo ligado, **Worktree**: "Criado quando o trabalho começar" ou, depois
+  que o agente grava pelo MCP (`update_task`, `worktree_dir`), a pasta e a branch em mono; com pasta
+  gravada, o campo aparece mesmo com o paralelo desligado. Com diretório, **Comando ao abrir o terminal** (mono, grava
   ao sair ou com Enter). **Abrir terminal** mostra o painel de terminal na sessão desta task (sem
   diretório, pede a pasta antes; se o painel já mostra esta task, não fecha). Erros dessas ações
   aparecem como aviso. Diretório e comando são locais: não vão ao Notion nem ao Jira.

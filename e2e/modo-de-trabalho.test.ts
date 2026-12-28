@@ -93,7 +93,7 @@ it('no trabalho paralelo, diz o que está livre e a sessão seguinte volta ao wo
 
   const worktree_dir = join(app.home, 'wt', 'primeira')
   await mcp('update_task', { id: first, worktree_dir, git_branch: 'feature/primeira' })
-  expect((await fail('update_task', { id: first, worktree_dir: '/etc' })).code).toBe('validation')
+  expect((await fail('update_task', { id: first, worktree_dir: '/etc' })).code).toBe('invalid_params')
   const back = await mcp('work_session', { action: 'start', directory: worktree_dir })
   expect(back).toMatchObject({ task: { id: first }, worktree_dir, git_branch: 'feature/primeira' })
   expect(back.work_mode.instructions.join()).toContain(`já tem worktree em ${worktree_dir}`)
