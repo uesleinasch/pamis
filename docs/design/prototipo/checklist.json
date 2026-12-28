@@ -3669,7 +3669,8 @@
       "titulo": "Campo Modelo e aviso amarelo conferidos no app em agente, nó, workflow e time, nos dois temas e em janela estreita · P3 #1511",
       "check": {
         "tipo": "manual"
-      }
+      },
+      "validado": "2026-12-28"
     }
   ]
 }
