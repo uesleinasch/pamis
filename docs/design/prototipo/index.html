@@ -1969,9 +1969,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
   const WORK_MODE_DEFAULT = { orq: false, max: 3, par: false, metodo: 'auto', modelo: '' };
   const PROJECT_MODE = { 13: { orq: true, max: 3 } };
-  const TASK_MODE = { 803: { modelo: 'opus' }, 804: { modelo: 'sonnet' } };
+  const TASK_MODE = { 803: { modelo: 'Opus 5.6' }, 804: { modelo: 'Sonnet 5.6' } };
   const WORK_METHODS = [{ value: 'auto', label: 'Automático' }, { value: 'tdd', label: 'TDD' }, { value: 'sdd', label: 'SDD' }];
-  const WORK_MODELS = ['fable', 'opus', 'sonnet', 'haiku'].map(value => ({ value }));
+  const WORK_MODELS = ['Fable 5.2', 'Opus 5.6', 'Opus 5.5', 'Sonnet 5.6', 'Haiku 5.5'].map(value => ({ value }));
   const resolveMode = chain => Object.fromEntries(Object.keys(WORK_MODE_DEFAULT).map(k => {
     const hit = chain.find(c => c.values && c.values[k] !== undefined);
     return [k, hit ? { value: hit.values[k], from: hit.from } : { value: WORK_MODE_DEFAULT[k], from: 'padrão' }];
@@ -2006,7 +2006,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${m.orq.value ? html`<${WorkModeRow} label="Máximo ao mesmo tempo" ...${row('max')}><${InputNumber} min=${1} max=${10} precision=${0} value=${m.max.value} onChange=${v => v && set('max', v)} style=${{ width: '100%' }} aria-label="Máximo de subagentes ao mesmo tempo" /><//>` : null}
       <${WorkModeRow} label="Trabalho paralelo" ...${row('par')}><${Switch} checked=${m.par.value} onChange=${v => set('par', v)} aria-label="Trabalho paralelo" /><//>
       <${WorkModeRow} label="Método" ...${row('metodo')}><${Select} value=${m.metodo.value} onChange=${v => set('metodo', v)} options=${WORK_METHODS} style=${{ width: '100%' }} aria-label="Método de trabalho" /><//>
-      <${WorkModeRow} label="Modelo" ...${row('modelo')}><${AutoComplete} value=${m.modelo.value} onChange=${v => set('modelo', v || '')} options=${WORK_MODELS} placeholder="Padrão" style=${{ width: '100%' }} aria-label="Modelo" /><//>
+      <${WorkModeRow} label="Modelo" ...${row('modelo')}><${AutoComplete} value=${m.modelo.value} onChange=${v => set('modelo', v || '')} options=${WORK_MODELS} placeholder="Padrão" style=${{ width: '100%' }} aria-label="Modelo e versão" /><//>
       <${Text} type="secondary" style=${{ fontSize: 12, marginTop: 4 }}>No trabalho paralelo, cada tarefa usa a própria cópia do repositório.<//>
     <//>`;
   }
