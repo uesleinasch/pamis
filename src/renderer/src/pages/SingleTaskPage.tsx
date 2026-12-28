@@ -93,6 +93,7 @@ export function SingleTaskPage(): React.JSX.Element {
   const [inspectorOpen, setInspectorOpen] = usePersistedState('ticktask:taskInspectorOpen', true)
   const [inspectorDrawer, setInspectorDrawer] = useState(false)
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('tempo')
+  const [closedRepoNotice, setClosedRepoNotice] = useState<number | null>(null)
   const [narrowTab, setNarrowTab] = useState<DetailTab>('notas')
   const [focus, setFocus] = useState(false)
   const [jiraFieldsOpen, setJiraFieldsOpen] = useState(false)
@@ -388,7 +389,14 @@ export function SingleTaskPage(): React.JSX.Element {
   const banner = readOnly ? (
     <ArchivedTaskBanner archivedAt={task.archived_at} onUnarchive={() => void handleUnarchive()} />
   ) : (
-    <SameRepoBanner key={task.id} task={task} narrow={narrow} update={update} />
+    <SameRepoBanner
+      key={task.id}
+      task={task}
+      narrow={narrow}
+      closed={closedRepoNotice === task.id}
+      onClose={() => setClosedRepoNotice(task.id)}
+      update={updateTask}
+    />
   )
 
   const header = (

@@ -73,7 +73,7 @@ na aba Desenho) e cresce com o conteúdo.
 ### Aviso de outra tarefa no mesmo repositório — `SameRepoBanner`
 
 `Alert` âmbar no topo, só com a tarefa em Executando e o trabalho paralelo desligado: "Outra tarefa
-está em andamento neste diretório" ("neste repositório", quando a outra está em outro worktree), com
+está em andamento neste diretório" ("neste repositório", quando a outra está em outro worktree ou há mais de uma), com
 link para cada uma, fechável, e **Trabalhar em paralelo**, que liga a opção no modo de trabalho da
 tarefa. Vem de `git:neighbors` (`repoNeighbors.ts`), relido em `tasks:refresh`. A tarefa pai, as
 subtarefas dela e as que trabalham em paralelo não contam.
