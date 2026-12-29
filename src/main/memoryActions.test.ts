@@ -144,6 +144,31 @@ describe('guardar e trocar', () => {
     expect(save({ text: 'x1' }, { replaces: global }).kind).toBe('replace')
   })
 
+  it('campo vazio do formulário não apaga sinônimos, pasta nem arquivos do antigo', () => {
+    const id = add({ words: ['tag'], folder: 'src', files: [{ path: 'src/a.ts' }] })
+    save(
+      { text: 'Release sai por tag', source: 'usuario', words: [], folder: '', files: [] },
+      { replaces: id }
+    )
+    expect(get(id)).toMatchObject({
+      text: 'Release sai por tag',
+      words: ['tag'],
+      folder: 'src',
+      files: [{ path: 'src/a.ts', version: hash('um') }]
+    })
+  })
+
+  it('juntar dois fatos leva o fixado e o histórico para o que fica', () => {
+    const other = add({ text: 'Datas em UTC' })
+    const id = add()
+    save({ text: 'Release sai por tag' }, { replaces: id })
+    pinFact(db, id, true)
+    expect(save({ text: 'Datas em UTC' }, { replaces: id })).toEqual({ kind: 'merge', id: other })
+    expect(listMemoryFacts(db)).toMatchObject([
+      { id: other, pinned: true, history: [{ text: RELEASE }] }
+    ])
+  })
+
   it('trocar um fato que vale para todos continua valendo para todos', () => {
     const global = add({ project_id: null })
     const next = { text: 'Release sai por tag', folder: 'src', files: [{ path: 'src/a.ts' }] }
@@ -288,7 +313,7 @@ describe('fila para revisar', () => {
     const loose = suggest('Lotes de cem pedidos')
     const close = suggest(NEAR)
     expect(listSuggestions(db)).toMatchObject([
-      { id: close, words: ['tag'], similar: { id: near, text: RELEASE } },
+      { id: close, words: ['tag'], similar: { id: near, text: RELEASE, scope: 'projeto' } },
       { id: loose, similar: null }
     ])
     expect(countSuggestions(db)).toBe(2)

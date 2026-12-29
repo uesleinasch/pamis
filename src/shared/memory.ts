@@ -54,6 +54,8 @@ export interface MemoryFact {
   ratings: Record<MemoryRating, number>
 }
 
+export type SimilarFact = Pick<MemoryFact, 'id' | 'text' | 'scope'>
+
 export interface MemoryFactInput {
   text: string
   words?: string[]
@@ -103,7 +105,7 @@ export type MemorySaveResult =
   | { kind: 'saved'; id: number }
   /** Já existia um fato igual: nada foi gravado. */
   | { kind: 'same'; id: number }
-  | { kind: 'similar'; fact: { id: number; text: string } }
+  | { kind: 'similar'; fact: SimilarFact }
 
 export interface MemorySuggestion {
   id: number
@@ -120,5 +122,5 @@ export interface MemorySuggestion {
 }
 
 export interface MemorySuggestionView extends MemorySuggestion {
-  similar: { id: number; text: string } | null
+  similar: SimilarFact | null
 }

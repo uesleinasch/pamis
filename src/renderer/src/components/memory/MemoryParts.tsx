@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Button, Flex, Typography, theme } from 'antd'
 import { CopyPlus, FolderX, Globe, Replace } from 'lucide-react'
-import type { MemoryFactView, MemoryKind } from '@shared/memory'
+import type { MemoryFactView, MemoryKind, SimilarFact } from '@shared/memory'
 import type { Project } from '@shared/types'
 import { chipStyle } from '@renderer/components/chips/chipStyle'
 import { ProjectLabel } from '@renderer/components/tasks/ProjectLabel'
@@ -115,14 +115,14 @@ export function MemoryMarks({ fact }: { fact: MemoryFactView }): React.JSX.Eleme
 }
 
 export function MemorySimilar({
-  text,
+  fact,
   busy,
   takeFocus = false,
   onReplace,
   onKeep,
   children
 }: {
-  text: string
+  fact: SimilarFact
   busy: boolean
   takeFocus?: boolean
   onReplace: () => void
@@ -139,8 +139,11 @@ export function MemorySimilar({
         Já existe um fato parecido
       </Typography.Text>
       <Typography.Text type="secondary" style={{ overflowWrap: 'anywhere' }}>
-        {text}
+        {fact.text}
       </Typography.Text>
+      {fact.scope === 'todos' && (
+        <Typography.Text style={{ fontSize: 13 }}>Vale para todos os projetos</Typography.Text>
+      )}
       <Flex gap={8} wrap>
         <Button
           size="small"

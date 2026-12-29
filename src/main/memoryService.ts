@@ -36,8 +36,8 @@ function resultOf(outcome: actions.SaveOutcome): MemorySaveResult {
     case 'same':
       return { kind: 'same', id: outcome.fact.id }
     case 'similar': {
-      const [{ id, text }] = outcome.facts
-      return { kind: 'similar', fact: { id, text } }
+      const [{ id, text, scope }] = outcome.facts
+      return { kind: 'similar', fact: { id, text, scope } }
     }
     case 'full':
       throw new Error(actions.FULL_MESSAGE)

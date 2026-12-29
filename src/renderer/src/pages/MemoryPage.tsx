@@ -5,7 +5,8 @@ import type {
   MemoryFactView,
   MemorySaveOptions,
   MemorySaveResult,
-  MemorySuggestionView
+  MemorySuggestionView,
+  SimilarFact
 } from '@shared/memory'
 import { ICON } from '@renderer/components/memory/memoryMeta'
 import { MemoryDetail } from '@renderer/components/memory/MemoryDetail'
@@ -38,7 +39,7 @@ interface Editing {
   fields: FactFields
   orphan: boolean
   tried: boolean
-  similar: { id: number; text: string } | null
+  similar: SimilarFact | null
 }
 
 const FORM_TITLE = { new: 'Novo fato', fact: 'Editar fato', suggestion: 'Editar sugestão' }
@@ -284,7 +285,7 @@ export function MemoryPage(): React.JSX.Element {
               {form.similar && (
                 <div style={{ marginTop: 20 }}>
                   <MemorySimilar
-                    text={form.similar.text}
+                    fact={form.similar}
                     busy={busy}
                     takeFocus
                     onReplace={() => save({ replaces: form.similar?.id })}

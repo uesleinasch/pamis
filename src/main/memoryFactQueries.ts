@@ -238,6 +238,12 @@ export function removeMemoryFact(db: SqliteLike, id: number): void {
   db.prepare('DELETE FROM memory_facts WHERE id = ?').run(id)
 }
 
+/** Apaga um fato e deixa o histórico dele em outro. */
+export function absorbMemoryFact(db: SqliteLike, id: number, into: number): void {
+  db.prepare('UPDATE memory_fact_history SET fact_id = ? WHERE fact_id = ?').run(into, id)
+  removeMemoryFact(db, id)
+}
+
 export function recordMemoryUse(
   db: SqliteLike,
   factIds: number[],

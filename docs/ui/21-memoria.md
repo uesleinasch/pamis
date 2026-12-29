@@ -65,6 +65,7 @@ No mesmo `Drawer`: Novo fato, Editar fato ou Editar sugestão.
 ## Fato parecido
 
 Aparece no formulário, ao guardar, e na sugestão que já tem um parecido.
+Se o antigo vale para todos os projetos, a caixa diz isso.
 
 - **Trocar o antigo:** o texto novo toma o lugar do antigo, que vai para "Antes deste". Se o antigo vale
   para todos os projetos, o novo também passa a valer para todos, sem pasta nem arquivos, mesmo que

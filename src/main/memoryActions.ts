@@ -11,11 +11,11 @@ import type {
 } from '@shared/memory'
 import type { HistoryFile } from '@shared/types'
 import {
+  absorbMemoryFact,
   addMemoryFact,
   factsForProject,
   getMemoryFact,
   importMemoryPages,
-  removeMemoryFact,
   updateMemoryFact,
   type AddResult,
   type MemoryImport
@@ -67,9 +67,11 @@ function filesAfter(
   )
 }
 
+const said = <T>(list?: T[]): T[] | undefined => (list?.length ? list : undefined)
+
 /**
  * Grava um fato novo ou, com `replaces`, põe o texto no lugar de outro. O que valia para todos os projetos
- * segue valendo para todos; com `ownOnly`, ele não é trocado.
+ * segue valendo para todos; com `ownOnly`, ele não é trocado. Lista ou pasta vazia não apaga a do antigo.
  */
 export function saveFact(
   db: SqliteLike,
@@ -89,12 +91,22 @@ export function saveFact(
   if (same?.id === old.id) return { kind: 'same', fact: same }
   const forAll = old.scope === 'todos'
   if (same && (!forAll || same.scope === 'todos')) {
-    removeMemoryFact(db, old.id)
+    db.transaction(() => {
+      if (old.pinned && !(ownOnly && same.scope === 'todos')) pinFact(db, same.id, true)
+      absorbMemoryFact(db, old.id, same.id)
+    })()
     return { kind: 'merge', id: same.id }
   }
-  const next = forAll ? { ...draft, project_id: null, folder: '', files: [] } : draft
+  const next = forAll
+    ? { ...draft, words: said(draft.words), project_id: null, folder: '', files: [] }
+    : {
+        ...draft,
+        words: said(draft.words),
+        folder: draft.folder?.trim() || undefined,
+        files: said(draft.files)
+      }
   db.transaction(() => {
-    if (same) removeMemoryFact(db, same.id)
+    if (same) absorbMemoryFact(db, same.id, old.id)
     updateMemoryFact(
       db,
       old.id,
@@ -220,7 +232,10 @@ export function listSuggestions(db: SqliteLike): MemorySuggestionView[] {
   return rows.map((row) => {
     const plan = planFact(facts.get(row.project_id) ?? [], row)
     const near = plan.kind === 'same' ? plan.fact : plan.kind === 'similar' ? plan.facts[0] : null
-    return { ...suggestionOf(row), similar: near && { id: near.id, text: near.text } }
+    return {
+      ...suggestionOf(row),
+      similar: near && { id: near.id, text: near.text, scope: near.scope }
+    }
   })
 }
 

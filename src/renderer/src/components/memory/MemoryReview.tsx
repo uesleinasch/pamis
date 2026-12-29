@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Button, Empty, Flex } from 'antd'
 import { Check, Pencil, X } from 'lucide-react'
 import type { MemorySuggestionView } from '@shared/memory'
@@ -57,7 +58,7 @@ function MemoryReviewItem({
       </Flex>
       {similar ? (
         <MemorySimilar
-          text={similar.text}
+          fact={similar}
           busy={busy}
           onReplace={() => onReplace(suggestion, similar.id)}
           onKeep={() => onAccept(suggestion)}
@@ -111,19 +112,28 @@ export function MemoryReview({
   suggestions,
   ...actions
 }: MemoryReviewActions & { suggestions: MemorySuggestionView[] }): React.JSX.Element {
-  if (suggestions.length === 0)
-    return (
-      <Empty
-        image={Empty.PRESENTED_IMAGE_SIMPLE}
-        style={{ marginTop: 48 }}
-        description="Nada para revisar. Novas sugestões chegam quando uma tarefa é concluída."
-      />
-    )
+  const list = useRef<HTMLDivElement>(null)
+  const shown = useRef(suggestions.length)
+  useEffect(() => {
+    const removed = suggestions.length < shown.current
+    shown.current = suggestions.length
+    if (removed && document.activeElement === document.body) list.current?.focus()
+  }, [suggestions.length])
   return (
-    <div className="ct-mem-reviews">
-      {suggestions.map((suggestion) => (
-        <MemoryReviewItem key={suggestion.id} suggestion={suggestion} {...actions} />
-      ))}
+    <div ref={list} tabIndex={-1} role="group" aria-label="Sugestões para revisar">
+      {suggestions.length === 0 ? (
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          style={{ marginTop: 48 }}
+          description="Nada para revisar. Novas sugestões chegam quando uma tarefa é concluída."
+        />
+      ) : (
+        <div className="ct-mem-reviews">
+          {suggestions.map((suggestion) => (
+            <MemoryReviewItem key={suggestion.id} suggestion={suggestion} {...actions} />
+          ))}
+        </div>
+      )}
     </div>
   )
 }

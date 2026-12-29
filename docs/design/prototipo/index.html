@@ -11127,6 +11127,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     return html`<div className="ct-mem-similar" role="group" aria-label="Fato parecido">
       <${Text} strong style=${{ fontSize: 13 }}>Já existe um fato parecido<//>
       <span style=${{ overflowWrap: 'anywhere', color: 'var(--ct-text-2)' }}>${old.text}</span>
+      ${old.project ? null : html`<${Text} style=${{ fontSize: 13 }}>Vale para todos os projetos<//>`}
       <${Flex} gap=${8} wrap="wrap">
         <${Button} size="small" type="primary" icon=${lu('Replace')} onClick=${onReplace}>Trocar o antigo<//>
         <${Button} size="small" icon=${lu('CopyPlus')} onClick=${onKeep}>Guardar os dois<//>
