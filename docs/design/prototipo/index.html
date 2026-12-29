@@ -573,6 +573,36 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 .ct-nt-title { font-weight: 500; color: var(--ct-text); }
 .ct-nt-item.unread .ct-nt-title { font-weight: 600; }
 .ct-nt-tool { border: 1px solid var(--ct-border); border-radius: 8px; padding: 8px 10px; background: var(--ct-bg); font-family: var(--ct-mono); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; min-width: 0; }
+.ct-mem-type, .ct-mem-all, .ct-mem-tab { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ct-mem-type { font-size: 13px; }
+.ct-mem-type .ct-lu, .ct-mem-all .ct-lu, .ct-mem-tab .ct-lu { color: var(--ct-text-3); }
+.ct-mem-count { font-size: 12px; color: var(--ct-text-3); background: var(--ct-bg); border-radius: 6px; padding: 0 6px; border: 1px solid var(--ct-border); }
+.ct-mem-scope { display: inline-flex; align-items: center; gap: 4px 10px; min-width: 0; max-width: 100%; font-size: 13px; }
+.ct-mem-scope.stacked { flex-direction: column; align-items: flex-start; }
+.ct-mem-path { font-size: 12px; color: var(--ct-text-2); }
+.ct-mem-use { display: inline-flex; flex-wrap: wrap; gap: 0 8px; font-size: 13px; }
+.ct-mem-use b { font-weight: 500; }
+.ct-mem-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.ct-mem-open { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; font-weight: 500; line-height: 1.45; color: var(--ct-text); text-align: left; cursor: pointer; border-radius: 4px; }
+.ct-mem-open:hover { color: var(--ct-primary); }
+.ct-mem-open:focus-visible { outline: 2px solid var(--ct-primary); outline-offset: 2px; }
+.ct-mem-table td { vertical-align: top; }
+.ct-mem-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--ct-border); border-radius: 12px; background: var(--ct-surface); cursor: pointer; transition: border-color .15s ease-out; }
+.ct-mem-card:hover { border-color: var(--ct-border-strong); }
+.ct-mem-cardfoot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: auto; padding-top: 4px; min-width: 0; }
+.ct-mem-reviews { display: flex; flex-direction: column; max-width: 820px; }
+.ct-mem-review { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 18px 0; border-bottom: 1px solid var(--ct-border); }
+.ct-mem-review:first-child { padding-top: 6px; }
+.ct-mem-review:last-child { border-bottom: 0; }
+.ct-mem-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-width: 0; font-size: 13px; color: var(--ct-text-2); }
+.ct-mem-meta > a { flex: 0 1 auto; min-width: 0; max-width: 340px; }
+.ct-mem-left { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.ct-mem-text { font-size: 15px; font-weight: 500; line-height: 1.5; max-width: 68ch; overflow-wrap: anywhere; }
+.ct-mem-similar { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--ct-border-strong); border-radius: 8px; background: var(--ct-bg); }
+.ct-mem-files { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ct-mem-file { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
+.ct-mem-file .ct-ellipsis { flex: 1 1 auto; }
+.ct-mem-old { display: flex; flex-direction: column; gap: 2px; color: var(--ct-text-2); font-size: 13px; }
 </style>
 <div id="root"><div class="ct-boot">Carregando protótipo…</div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
@@ -857,6 +887,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     ] },
     { type: 'group', label: 'Conhecimento', children: [
       { key: 'cadernos', icon: 'BookOutlined', label: 'Cadernos', route: '/notebooks' },
+      { key: 'memoria', lu: 'Brain', icon: 'BulbOutlined', label: 'Memória', route: '/memory', count: 3, countTitle: '3 sugestões para revisar' },
       { key: 'dashboard', icon: 'BarChartOutlined', label: 'Dashboard', route: '/dashboard' }
     ] },
     { type: 'group', label: 'Automação', children: [
@@ -873,8 +904,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   ];
   const ROUTE_DOCS = { janelas: '12-janelas-auxiliares', calendario: '04-calendario', revisao: '07-revisao-semanal', horizontes: '06-horizontes', rotulos: '09-contextos-e-tags', cadernos: '17-cadernos', dashboard: '08-dashboard', arquivo: '10-arquivadas', ajustes: '11-configuracoes' };
   const ROUTE_OF = Object.fromEntries(NAV.flatMap(g => g.children).concat(NAV_FOOT).map(i => [i.key, i]));
-  const TITLES = { tarefas: 'Tarefas', tarefa: 'Tarefa', hoje: 'Hoje', projetos: 'Projetos', projeto: 'Projeto', ajustes: 'Configurações', horizontes: 'Horizontes', rotulos: 'Contextos e tags', identidade: 'Identidade visual', janelas: 'Janelas auxiliares', dashboard: 'Dashboard', revisao: 'Revisão semanal', calendario: 'Calendário', arquivo: 'Arquivo', cadernos: 'Cadernos', times: 'Times', time: 'Time', workflows: 'Workflows', catalogo: 'Agentes e Skills', workflow: 'Workflow', execucao: 'Execução', agente: 'Agente', skill: 'Skill', 'wf-icones': 'Workflows: ícones', feed: 'Feed' };
-  const BUILT = ['tarefas', 'tarefa', 'hoje', 'projetos', 'projeto', 'ajustes', 'horizontes', 'rotulos', 'dashboard', 'revisao', 'calendario', 'arquivo', 'cadernos', 'identidade', 'janelas', 'times', 'time', 'workflows', 'catalogo', 'workflow', 'execucao', 'agente', 'skill', 'wf-icones', 'feed'];
+  const TITLES = { tarefas: 'Tarefas', tarefa: 'Tarefa', hoje: 'Hoje', projetos: 'Projetos', projeto: 'Projeto', ajustes: 'Configurações', horizontes: 'Horizontes', rotulos: 'Contextos e tags', identidade: 'Identidade visual', janelas: 'Janelas auxiliares', dashboard: 'Dashboard', revisao: 'Revisão semanal', calendario: 'Calendário', arquivo: 'Arquivo', cadernos: 'Cadernos', memoria: 'Memória', times: 'Times', time: 'Time', workflows: 'Workflows', catalogo: 'Agentes e Skills', workflow: 'Workflow', execucao: 'Execução', agente: 'Agente', skill: 'Skill', 'wf-icones': 'Workflows: ícones', feed: 'Feed' };
+  const BUILT = ['tarefas', 'tarefa', 'hoje', 'projetos', 'projeto', 'ajustes', 'horizontes', 'rotulos', 'dashboard', 'revisao', 'calendario', 'arquivo', 'cadernos', 'memoria', 'identidade', 'janelas', 'times', 'time', 'workflows', 'catalogo', 'workflow', 'execucao', 'agente', 'skill', 'wf-icones', 'feed'];
 
   function toMenu(items, collapsed) {
     return items.map(it => it.type === 'group'
@@ -940,6 +971,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [notifOpen, setNotifOpen] = useState(false);
     const notifs = useNotifs();
     const nPending = notifs.filter(isPending).length;
+    const [memPending, setMemPending] = useState(MEM_REVIEW.length);
+    ROUTE_OF.memoria.count = memPending;
+    ROUTE_OF.memoria.countTitle = memPending ? plural(memPending, 'sugestão para revisar', 'sugestões para revisar') : '';
     ROUTE_OF.feed.count = nPending;
     ROUTE_OF.feed.countTitle = nPending ? plural(nPending, 'precisa de você', 'precisam de você') : '';
     const wfWaiting = notifs.filter(n => isPending(n) && n.origin === 'workflow' && n.ctx && n.ctx.run).length;
@@ -1007,6 +1041,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       : route === 'horizontes' ? html`<${HorizonsPage} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} openProject=${openProject} />`
       : route === 'rotulos' ? html`<${LabelsPage} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} />`
       : route === 'cadernos' ? html`<${NotebooksPage} mode=${mode} isMobile=${isMobile} screens=${screens} />`
+      : route === 'memoria' ? html`<${MemoryPage} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} onPending=${setMemPending} />`
       : route === 'arquivo' ? html`<${ArchivePage} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} />`
       : route === 'calendario' ? html`<${CalendarPage} key=${screens.lg ? 'w' : screens.md ? 'm' : 's'} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} compact=${compact} />`
       : route === 'revisao' ? html`<${WeeklyReviewPage} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} openProject=${openProject} />`
@@ -1293,7 +1328,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const cmds = [
       { k: 'tarefas', t: 'Ir para Tarefas', i: 'CheckSquareOutlined' }, { k: 'hoje', t: 'Ir para Hoje', i: 'ScheduleOutlined' },
       { k: 'projetos', t: 'Ir para Projetos', i: 'FolderOutlined' }, { k: 'times', t: 'Ir para Times', lu: 'UsersRound' }, { k: 'time', t: 'Time Jacto · organograma', lu: 'Network', intent: { team: 1, tab: 'org' } }, { k: 'time', t: 'Time Jacto · tarefas', lu: 'ListTodo', intent: { team: 1, tab: 'tarefas' } }, { k: 'time', t: 'Time Jacto · fila', lu: 'ListOrdered', intent: { team: 1, tab: 'fila' } }, { k: 'tarefas', t: 'Tarefas do time Jacto', lu: 'UsersRound', intent: { status: 'all', team: 1 } },
-      { k: 'workflows', t: 'Ir para Workflows', lu: 'Waypoints' }, { k: 'execucao', t: 'Execução #59 · Revisar PR (rodando)', lu: 'CirclePlay' }, { k: 'execucao', t: 'Execução #62 · Implementar com o time (rodando)', lu: 'CirclePlay', intent: { run: 62 } }, { k: 'identidade', t: 'Abrir identidade visual', i: 'BgColorsOutlined' }, { k: 'janelas', t: 'Abrir janelas auxiliares', i: 'BlockOutlined' },
+      { k: 'memoria', t: 'Ir para Memória', lu: 'Brain' }, { k: 'workflows', t: 'Ir para Workflows', lu: 'Waypoints' }, { k: 'execucao', t: 'Execução #59 · Revisar PR (rodando)', lu: 'CirclePlay' }, { k: 'execucao', t: 'Execução #62 · Implementar com o time (rodando)', lu: 'CirclePlay', intent: { run: 62 } }, { k: 'identidade', t: 'Abrir identidade visual', i: 'BgColorsOutlined' }, { k: 'janelas', t: 'Abrir janelas auxiliares', i: 'BlockOutlined' },
       { k: 'tarefa', t: '#711 Criação de projeto para refatoração visual', i: 'FileTextOutlined' },
       { k: 'tarefa', t: '#731 Corrigir rolagem do terminal ao redimensionar', i: 'FileTextOutlined' }
     ].filter(c => c.t.toLowerCase().includes(q.toLowerCase()));
@@ -10979,6 +11014,316 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <span style=${{ display: 'inline-flex' }}><${Button} size="small" danger icon=${lu('Trash2')} disabled=${selBlocked} onClick=${() => del(selItems, () => setSel([]))}>Apagar<//></span>
         <//>
       </div></div>` : null}
+    </div>`;
+  }
+
+  const MEM_TYPE = {
+    regra: { label: 'Regra', plural: 'Regras', icon: 'Scale', hint: 'Como o trabalho deve ser feito' },
+    armadilha: { label: 'Armadilha', plural: 'Armadilhas', icon: 'TriangleAlert', hint: 'O que já deu errado e volta a dar' },
+    decisao: { label: 'Decisão', plural: 'Decisões', icon: 'Signpost', hint: 'O que foi escolhido e por quê' }
+  };
+  const MEM_SOURCE = {
+    voce: { label: 'Você', icon: 'UserRound' },
+    prova: { label: 'Agente, com prova', icon: 'BadgeCheck' },
+    semprova: { label: 'Agente, sem prova', icon: 'CircleDashed' }
+  };
+  const MEM_MAX = 240;
+  const MEM_STATE = {
+    conferir: { label: 'A conferir', icon: 'FileClock', light: STATUS.aguardando.light, dark: STATUS.aguardando.dark },
+    semprova: { label: 'Sem prova', icon: 'CircleDashed', light: STATUS.inbox.light, dark: STATUS.inbox.dark }
+  };
+  const MEM_FACTS = [
+    { id: 41, text: 'Release só sai quando o usuário pedir: depois do merge, o agente para e não cria tag.', type: 'regra', project: 13, folder: '', source: 'voce', pinned: true, files: [], task: null, date: '2026-11-12', sent: 38, useful: 21, last: '2026-11-17', history: [] },
+    { id: 38, text: 'O sync do Notion passa por uma fila única. Em paralelo, duas páginas criam a mesma seção duas vezes.', type: 'armadilha', project: 13, folder: 'src/main', source: 'prova', pinned: true, files: [{ path: 'src/main/notebookIpc.ts' }, { path: 'src/main/debouncedSerialQueue.ts' }], task: 707, date: '2026-11-10', sent: 14, useful: 9, last: '2026-11-16', history: [] },
+    { id: 44, text: 'Status de tarefa muda só por applyStatusChange, nunca direto na coluna.', type: 'regra', project: 13, folder: 'src/main', source: 'prova', pinned: false, files: [{ path: 'src/main/taskStatusService.ts', state: 'mudou' }], task: 711, date: '2026-11-08', sent: 22, useful: 15, last: '2026-11-17',
+      history: [{ text: 'Status de tarefa muda só pelo handler task:update.', until: '2026-11-08', why: 'O MCP também muda status e não passa pelo handler.' }] },
+    { id: 47, text: 'O protótipo é a fonte da verdade da interface: recurso novo é desenhado e aprovado nele antes do código.', type: 'decisao', project: 13, folder: '', source: 'voce', pinned: false, files: [{ path: 'docs/design/prototipo/index.html' }], task: 711, date: '2026-11-15', sent: 11, useful: 8, last: '2026-11-17', history: [] },
+    { id: 49, text: 'O teste do terminal falha quando a janela abre minimizada.', type: 'armadilha', project: 13, folder: 'src/main/terminal', source: 'semprova', pinned: false, files: [{ path: 'src/main/terminal/ptySession.ts', state: 'sumiu' }], task: 731, date: '2026-11-16', sent: 0, useful: 0, last: null, history: [] },
+    { id: 33, text: 'Pedidos com mais de 200 itens vão em lotes de 100: o ERP corta a conexão acima disso.', type: 'armadilha', project: 4, folder: 'src/lotes', source: 'prova', pinned: false, files: [{ path: 'src/lotes/enviar.ts' }], task: 740, date: '2026-11-13', sent: 6, useful: 5, last: '2026-11-17', history: [] },
+    { id: 29, text: 'Comentário no código só quando ele não consegue mostrar a restrição.', type: 'regra', project: null, folder: '', source: 'voce', pinned: false, files: [], task: null, date: '2026-10-30', sent: 41, useful: 0, last: '2026-11-17', history: [] }
+  ];
+  const MEM_REVIEW = [
+    { id: 'r1', from: 'achado', text: 'Status de tarefa muda só por applyStatusChange: o timer e a recorrência dependem dela.', type: 'regra', project: 13, folder: 'src/main', files: [{ path: 'src/main/taskStatusService.ts' }], task: 711, date: '2026-11-17', similar: 44, left: 30 },
+    { id: 'r2', from: 'decisao', text: 'O separador do CSV exportado é ponto e vírgula, para abrir direto no Excel em português.', type: 'decisao', project: 13, folder: '', files: [], task: 698, date: '2026-11-14', left: 27 },
+    { id: 'r3', from: 'correcao', text: 'Lote do ERP vai de um em um, nunca em paralelo.', type: 'regra', project: 4, folder: 'src/lotes', files: [{ path: 'src/lotes/enviar.ts' }], task: 740, date: '2026-10-22', left: 4 }
+  ];
+  const MEM_FROM = {
+    achado: { label: 'Achado comprovado', icon: 'BadgeCheck', source: 'prova' },
+    decisao: { label: 'Decisão de um checkpoint', icon: 'Signpost', source: 'prova' },
+    correcao: { label: 'Correção sua', icon: 'UserRound', source: 'voce' }
+  };
+  const MEM_SECRET = /(sk-[\w-]{8,}|ghp_\w{8,}|AKIA\w{8,}|(senha|password|token)\s*[:=]\s*\S+)/i;
+  const memChanged = f => f.files.some(x => x.state);
+  const memWords = s => new Set(s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 3));
+  const memSimilar = (facts, text, skip) => {
+    const a = memWords(text);
+    if (a.size < 3) return null;
+    return facts.find(f => { if (f.id === skip) return false; const b = memWords(f.text); const n = [...a].filter(w => b.has(w)).length; return 2 * n / (a.size + b.size) >= .6; }) || null;
+  };
+
+  function MemType({ type }) {
+    const d = MEM_TYPE[type];
+    return html`<span className="ct-mem-type"><${Lu} n=${d.icon} />${d.label}</span>`;
+  }
+  function MemScope({ f, stacked }) {
+    return html`<span className=${'ct-mem-scope' + (stacked ? ' stacked' : '')}>
+      ${f.project ? html`<${ProjectLabel} id=${f.project} />` : html`<span className="ct-mem-all"><${Lu} n="Globe" />Todos os projetos</span>`}
+      ${f.folder ? html`<span className="ct-ellipsis ct-mono ct-mem-path" title=${f.folder}>${f.folder}/</span>` : null}
+    </span>`;
+  }
+  function MemUse({ f }) {
+    if (!f.sent) return html`<${Text} type="secondary">Nunca entregue<//>`;
+    return html`<span className="ct-mem-use"><span><b className="ct-mono">${f.sent}</b> ${f.sent === 1 ? 'entrega' : 'entregas'}</span><${Text} type="secondary">${f.useful ? html`útil em <span className="ct-mono">${f.useful}</span>` : 'nenhuma útil'}<//></span>`;
+  }
+  function MemMarks({ f, mode }) {
+    return html`<${React.Fragment}>
+      ${memChanged(f) ? html`<${LChip} def=${MEM_STATE.conferir} mode=${mode} />` : null}
+      ${f.source === 'semprova' ? html`<${LChip} def=${MEM_STATE.semprova} mode=${mode} />` : null}
+    <//>`;
+  }
+  function MemSimilar({ old, onReplace, onKeep, children }) {
+    return html`<div className="ct-mem-similar" role="group" aria-label="Fato parecido">
+      <${Text} strong style=${{ fontSize: 13 }}>Já existe um fato parecido<//>
+      <span style=${{ overflowWrap: 'anywhere', color: 'var(--ct-text-2)' }}>${old.text}</span>
+      <${Flex} gap=${8} wrap="wrap">
+        <${Button} size="small" type="primary" icon=${lu('Replace')} onClick=${onReplace}>Trocar o antigo<//>
+        <${Button} size="small" icon=${lu('CopyPlus')} onClick=${onKeep}>Guardar os dois<//>
+        ${children}
+      <//>
+    </div>`;
+  }
+
+  function MemForm({ draft, setDraft, facts, tried }) {
+    const secret = MEM_SECRET.test(draft.text);
+    const set = p => setDraft({ ...draft, ...p });
+    const before = draft.id ? facts.find(f => f.id === draft.id) : null;
+    const rewritten = before && before.text !== draft.text.trim();
+    return html`<${Form} layout="vertical" requiredMark=${false}>
+      <${Form.Item} label="Fato" htmlFor="mem-text" validateStatus=${secret || (tried && !draft.text.trim()) ? 'error' : undefined}
+        help=${secret ? 'Parece ter uma senha ou um token. Tire esse trecho para salvar.' : tried && !draft.text.trim() ? 'Escreva o fato.' : undefined}>
+        <${Input.TextArea} id="mem-text" autoFocus autoSize=${{ minRows: 3, maxRows: 8 }} maxLength=${MEM_MAX} showCount value=${draft.text} onChange=${e => set({ text: e.target.value })} placeholder="Uma frase que valha para as próximas tarefas" />
+      <//>
+      ${rewritten ? html`<${Form.Item} label="Por que mudou" htmlFor="mem-why"><${Input} id="mem-why" value=${draft.why} onChange=${e => set({ why: e.target.value })} placeholder="Opcional" /><//>` : null}
+      <${Form.Item} label="Tipo" extra=${MEM_TYPE[draft.type].hint}>
+        <${Segmented} block value=${draft.type} onChange=${type => set({ type })} options=${Object.entries(MEM_TYPE).map(([value, d]) => ({ value, icon: lu(d.icon), label: d.label }))} />
+      <//>
+      <${Form.Item} label="Vale para" htmlFor="mem-project">
+        <${Select} id="mem-project" value=${draft.project || 0} onChange=${v => set({ project: v || null, folder: v ? draft.folder : '', files: v ? draft.files : [] })} options=${[{ value: 0, label: 'Todos os projetos' }].concat(PROJECTS.filter(p => p.status === 'active').map(p => ({ value: p.id, label: p.name })))} />
+      <//>
+      ${draft.project ? html`<${Form.Item} label="Pasta" htmlFor="mem-folder" extra="Vazio vale para o projeto inteiro.">
+        <${Input} id="mem-folder" className="ct-mono" value=${draft.folder} onChange=${e => set({ folder: e.target.value })} placeholder="src/main" />
+      <//>
+      <${Form.Item} label="Arquivos" htmlFor="mem-files" extra="Se um deles mudar, o fato fica marcado para você conferir.">
+        <${Select} id="mem-files" mode="tags" open=${false} suffixIcon=${null} value=${draft.files.map(x => x.path)} onChange=${v => set({ files: v.map(path => draft.files.find(x => x.path === path) || { path }) })} placeholder="src/main/index.ts" />
+      <//>` : null}
+      <${Flex} align="center" justify="space-between" gap=${12}><label htmlFor="mem-pin">Fixar no topo<//><${Switch} id="mem-pin" checked=${draft.pinned} onChange=${pinned => set({ pinned })} /><//>
+    <//>`;
+  }
+
+  function MemDetail({ f, mode, go, onEdit, onPin, onDelete, onChecked, onProve }) {
+    const t = f.task ? TASKS.find(x => x.id === f.task) : null;
+    const s = MEM_SOURCE[f.source];
+    return html`<${Flex} vertical gap=${18} style=${{ minWidth: 0 }}>
+      <div style=${{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+        <${Flex} gap=${8} wrap="wrap" align="center"><${MemType} type=${f.type} /><${MemMarks} f=${f} mode=${mode} /><//>
+        <div style=${{ fontSize: 16, fontWeight: 500, lineHeight: 1.45, overflowWrap: 'anywhere' }}>${f.text}</div>
+      </div>
+      ${memChanged(f) ? html`<${Alert} type="warning" showIcon icon=${lu('FileClock')} message="Este fato ainda vale?" description=${f.files.some(x => x.state === 'sumiu') ? 'Um arquivo citado não existe mais.' : 'Um arquivo citado mudou depois que o fato foi gravado.'}
+        action=${html`<${Flex} vertical gap=${6}><${Button} size="small" type="primary" onClick=${onChecked}>Ainda vale<//><${Button} size="small" onClick=${onEdit}>Corrigir<//><//>`} />` : null}
+      ${f.source === 'semprova' && !memChanged(f) ? html`<${Alert} type="info" showIcon icon=${lu('CircleDashed')} message="O agente gravou sem prova" description="Só chega a outros agentes quando eles procuram por ele." action=${html`<${Button} size="small" onClick=${onProve}>Confirmar<//>`} />` : null}
+      <${Section} icon=${lu('MapPin')} title="Onde vale">
+        <${Field} label="Projeto">${f.project ? html`<${ProjectLabel} id=${f.project} />` : 'Todos os projetos'}<//>
+        ${f.folder ? html`<${Field} label="Pasta"><span className="ct-ellipsis ct-mono" title=${f.folder} style=${{ fontSize: 13 }}>${f.folder}/</span><//>` : null}
+        ${f.files.length ? html`<div className="ct-mem-files">${f.files.map(x => html`<div key=${x.path} className="ct-mem-file"><${Lu} n=${x.state === 'sumiu' ? 'FileX' : x.state ? 'FileClock' : 'FileCheck'} style=${{ color: x.state ? 'var(--ct-warning)' : 'var(--ct-text-3)' }} />
+          <span className="ct-ellipsis ct-mono" title=${x.path}>${x.path}</span><span style=${{ fontSize: 12, color: 'var(--ct-text-2)', flex: 'none' }}>${x.state === 'sumiu' ? 'não existe mais' : x.state ? 'mudou' : 'igual'}</span></div>`)}</div>` : null}
+      <//>
+      <${Section} icon=${lu('Fingerprint')} title="De onde veio">
+        <${Field} label="Origem"><span style=${{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><${Lu} n=${s.icon} style=${{ color: 'var(--ct-text-2)' }} />${s.label}</span><//>
+        ${t ? html`<${Field} label="Tarefa"><a className="ct-ellipsis" title=${t.name} onClick=${() => go('tarefa')}><span className="ct-mono">#${t.id}</span> ${t.name}</a><//>` : null}
+        <${Field} label="Gravado em"><span className="ct-mono" style=${{ fontSize: 13 }}>${fmtDate(f.date)}</span><//>
+      <//>
+      <${Section} icon=${lu('Send')} title="Uso">
+        <${Field} label="Entregas"><${MemUse} f=${f} /><//>
+        ${f.last ? html`<${Field} label="Última"><span className="ct-mono" style=${{ fontSize: 13 }}>${fmtDate(f.last)}</span><//>` : null}
+      <//>
+      ${f.history.length ? html`<${Section} icon=${lu('History')} title="Antes deste">
+        ${f.history.map((h, i) => html`<div key=${i} className="ct-mem-old">
+          <span style=${{ overflowWrap: 'anywhere' }}>${h.text}</span>
+          <${Text} type="secondary" style=${{ fontSize: 12, overflowWrap: 'anywhere' }}>Valeu até <span className="ct-mono">${fmtDate(h.until)}</span>${h.why ? '. ' + h.why : ''}<//>
+        </div>`)}
+      <//>` : null}
+      <${Flex} gap=${8} wrap="wrap">
+        <${Button} icon=${lu('Pencil')} onClick=${onEdit}>Editar<//>
+        <${Button} icon=${lu(f.pinned ? 'PinOff' : 'Pin')} onClick=${onPin}>${f.pinned ? 'Desafixar' : 'Fixar'}<//>
+        <${Button} danger icon=${lu('Trash2')} style=${{ marginInlineStart: 'auto' }} onClick=${onDelete}>Apagar<//>
+      <//>
+    <//>`;
+  }
+
+  function MemReviewItem({ r, old, onAccept, onEdit, onReplace, onRefuse, go }) {
+    const from = MEM_FROM[r.from];
+    const t = TASKS.find(x => x.id === r.task);
+    return html`<article className="ct-mem-review">
+      <div className="ct-mem-meta">
+        <span style=${{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><${Lu} n=${from.icon} />${from.label}</span>
+        ${t ? html`<a className="ct-ellipsis" title=${t.name} onClick=${() => go('tarefa')}><span className="ct-mono">#${t.id}</span> ${t.name}</a>` : null}
+        <span className="ct-mem-left" style=${r.left <= 7 ? { color: 'var(--ct-text)', fontWeight: 500 } : undefined}>Expira em <span className="ct-mono">${r.left}</span> ${r.left === 1 ? 'dia' : 'dias'}</span>
+      </div>
+      <div className="ct-mem-text">${r.text}</div>
+      <${Flex} gap="6px 12px" wrap="wrap" align="center" style=${{ minWidth: 0 }}><${MemType} type=${r.type} /><${MemScope} f=${r} /><//>
+      ${old ? html`<${MemSimilar} old=${old} onReplace=${onReplace} onKeep=${onAccept}>
+          <${Button} size="small" icon=${lu('Pencil')} onClick=${onEdit}>Editar<//>
+          <${Button} size="small" type="text" icon=${lu('X')} onClick=${onRefuse}>Recusar<//>
+        <//>`
+        : html`<${Flex} gap=${8} wrap="wrap">
+          <${Button} type="primary" icon=${lu('Check')} onClick=${onAccept}>Aceitar<//>
+          <${Button} icon=${lu('Pencil')} onClick=${onEdit}>Editar<//>
+          <${Button} type="text" icon=${lu('X')} onClick=${onRefuse}>Recusar<//>
+        <//>`}
+    </article>`;
+  }
+
+  const MEM_NEW = { text: '', type: 'regra', project: 13, folder: '', files: [], pinned: false, why: '' };
+  function MemoryPage({ mode, go, screens, isMobile, onPending }) {
+    const { message, modal } = AntApp.useApp();
+    const [facts, setFacts] = useState(MEM_FACTS);
+    const [review, setReview] = useState(MEM_REVIEW);
+    const [tab, setTab] = useState('fatos');
+    const [q, setQ] = useState('');
+    const [project, setProject] = useState('all');
+    const [type, setType] = useState('all');
+    const [only, setOnly] = useState('all');
+    const [view, setView] = useState('tabela');
+    const [openId, setOpenId] = useState(null);
+    const [draft, setDraft] = useState(null);
+    const [tried, setTried] = useState(false);
+    const [clash, setClash] = useState(null);
+    const [ex, setEx] = useState('lista');
+    useEffect(() => { onPending(review.length); }, [review.length]);
+
+    const cur = facts.find(f => f.id === openId) || null;
+    const patch = (id, p) => setFacts(fs => fs.map(f => f.id === id ? { ...f, ...p } : f));
+    const closeForm = () => { setDraft(null); setTried(false); setClash(null); };
+    const edit = f => { setClash(null); setTried(false); setDraft({ ...MEM_NEW, ...f, why: '' }); };
+    const settle = f => f.files.filter(x => x.state !== 'sumiu').map(({ path }) => ({ path }));
+    const fresh = d => ({ id: Math.max(0, ...facts.map(f => f.id)) + 1, text: d.text.trim(), type: d.type, project: d.project, folder: d.folder.trim().replace(/\/+$/, ''), files: settle(d), pinned: !!d.pinned, source: d.source || 'voce', task: d.task || null, date: TODAY, sent: 0, useful: 0, last: null, history: [] });
+    const replace = (old, d, why) => {
+      const { id, sent, useful, last, history, ...next } = fresh(d);
+      patch(old.id, { ...next, pinned: old.pinned || next.pinned, history: [{ text: old.text, until: TODAY, why }].concat(old.history) });
+    };
+    const dropReview = id => setReview(rs => rs.filter(r => r.id !== id));
+    const save = how => {
+      setTried(true);
+      if (!draft.text.trim() || MEM_SECRET.test(draft.text)) return;
+      const old = !how && !draft.id ? memSimilar(facts, draft.text) : null;
+      if (old) { setClash(old); return; }
+      if (draft.id) {
+        const before = facts.find(f => f.id === draft.id);
+        const text = draft.text.trim();
+        patch(draft.id, { text, type: draft.type, project: draft.project, folder: draft.folder.trim().replace(/\/+$/, ''), files: text === before.text ? draft.files : settle(draft), pinned: draft.pinned, source: text === before.text ? before.source : 'voce',
+          history: text === before.text ? before.history : [{ text: before.text, until: TODAY, why: draft.why.trim() }].concat(before.history) });
+      } else if (how === 'trocar') replace(clash, draft, '');
+      else setFacts(fs => [fresh(draft)].concat(fs));
+      if (draft.reviewId) dropReview(draft.reviewId);
+      message.success(draft.id ? 'Fato atualizado' : how === 'trocar' ? 'Fato antigo trocado' : 'Fato guardado');
+      closeForm();
+    };
+    const del = f => modal.confirm({ title: 'Apagar este fato?', content: html`<span style=${{ overflowWrap: 'anywhere' }}>${f.text}</span>`, okText: 'Apagar', okButtonProps: { danger: true }, cancelText: 'Cancelar', onOk: () => { setFacts(fs => fs.filter(x => x.id !== f.id)); setOpenId(null); message.success('Fato apagado'); } });
+    const pin = f => { patch(f.id, { pinned: !f.pinned }); message.success(f.pinned ? 'Fato desafixado' : 'Fato fixado'); };
+    const asFact = r => ({ ...r, source: MEM_FROM[r.from].source });
+    const example = v => {
+      setEx(v); setFacts(v === 'vazio' ? [] : MEM_FACTS); setReview(v === 'vazio' ? [] : MEM_REVIEW); setOpenId(null); closeForm(); setQ(''); setProject('all'); setType('all'); setOnly('all');
+      setTab(v === 'revisar' ? 'revisar' : 'fatos');
+      if (v === 'mudou') setOpenId(44);
+      if (v === 'semprova') { setFacts(MEM_FACTS.map(f => f.id === 49 ? { ...f, files: [] } : f)); setOpenId(49); }
+      if (v === 'segredo') setDraft({ ...MEM_NEW, text: 'Para publicar, use o token: ghp_exemplo00000000' });
+      if (v === 'parecido') { setDraft({ ...MEM_NEW, text: 'Release só sai quando o usuário pedir: depois do merge, o agente para e avisa.' }); setClash(MEM_FACTS[0]); }
+    };
+
+    const needle = q.trim().toLowerCase();
+    const toCheck = facts.filter(memChanged).length;
+    const rows = facts.filter(f => (project === 'all' || (project === 0 ? !f.project : f.project === project)) && (type === 'all' || f.type === type)
+      && (only === 'all' || (only === 'conferir' ? memChanged(f) : only === 'semprova' ? f.source === 'semprova' : f.sent > 0 && !f.useful))
+      && (!needle || (f.text + ' ' + f.folder + ' ' + f.files.map(x => x.path).join(' ')).toLowerCase().includes(needle)));
+    const groups = [{ key: 'pin', name: 'Fixados', icon: 'Pin', items: rows.filter(f => f.pinned) }, { key: 'rest', name: 'Outros fatos', icon: 'Brain', items: rows.filter(f => !f.pinned) }].filter(g => g.items.length);
+    const filtered = q || project !== 'all' || type !== 'all' || only !== 'all';
+    const clear = () => { setQ(''); setProject('all'); setType('all'); setOnly('all'); };
+    const menu = f => ({
+      items: [{ key: 'edit', icon: lu('Pencil'), label: 'Editar' }, { key: 'pin', icon: lu(f.pinned ? 'PinOff' : 'Pin'), label: f.pinned ? 'Desafixar' : 'Fixar' }, { type: 'divider' }, { key: 'del', icon: lu('Trash2'), label: 'Apagar…', danger: true }],
+      onClick: ({ key, domEvent }) => { domEvent.stopPropagation(); if (key === 'edit') edit(f); if (key === 'pin') pin(f); if (key === 'del') del(f); }
+    });
+    const more = f => html`<${Dropdown} menu=${menu(f)} trigger=${['click']} placement="bottomRight"><${Button} size="small" type="text" aria-label=${'Mais ações: ' + f.text} icon=${lu('Ellipsis')} onClick=${e => e.stopPropagation()} /><//>`;
+    const title = f => html`<button type="button" className="ct-mem-open" onClick=${e => { e.stopPropagation(); setOpenId(f.id); }}><span className="ct-clamp2">${f.text}</span></button>`;
+
+    const cols = [
+      { title: 'Fato', key: 'text', render: (_, f) => html`<div className="ct-mem-cell">${title(f)}
+          ${memChanged(f) || f.source === 'semprova' ? html`<${Flex} gap=${6} wrap="wrap"><${MemMarks} f=${f} mode=${mode} /><//>` : null}</div>` },
+      { title: 'Tipo', key: 'type', width: 124, render: (_, f) => html`<${MemType} type=${f.type} />` },
+      { title: 'Vale para', key: 'scope', width: 190, render: (_, f) => html`<div style=${{ maxWidth: 174 }}><${MemScope} f=${f} stacked /></div>` },
+      screens.xl ? { title: 'Origem', key: 'source', width: 172, render: (_, f) => html`<span className="ct-mem-type"><${Lu} n=${MEM_SOURCE[f.source].icon} />${MEM_SOURCE[f.source].label}</span>` } : null,
+      screens.lg ? { title: 'Uso', key: 'use', width: 128, render: (_, f) => html`<${MemUse} f=${f} />` } : null,
+      { title: '', key: 'act', width: 48, render: (_, f) => more(f) }
+    ].filter(Boolean);
+    const groupHeader = g => html`<${Flex} align="center" gap=${8}><${Lu} n=${g.icon} style=${{ color: 'var(--ct-text-3)' }} /><${Text} strong>${g.name}<//><${Text} type="secondary" className="ct-mono">${g.items.length}<//><//>`;
+    const columns = cols.map((c, i) => ({ ...c, render: (v, r, idx) => r.isGroup ? (i === 0 ? groupHeader(r.group) : null) : c.render(v, r, idx), onCell: r => r.isGroup ? { colSpan: i === 0 ? cols.length : 0 } : {} }));
+    const data = groups.flatMap(g => [{ id: 'g:' + g.key, isGroup: true, group: g }].concat(g.items));
+    const card = f => html`<div key=${f.id} className="ct-mem-card" onClick=${() => setOpenId(f.id)}>
+      <${Flex} align="center" gap=${8}><${MemType} type=${f.type} /><span style=${{ flex: 1 }}></span>${more(f)}<//>
+      ${title(f)}
+      <${Flex} gap=${6} wrap="wrap"><${MemMarks} f=${f} mode=${mode} /><//>
+      <div className="ct-mem-cardfoot"><${MemScope} f=${f} /><${MemUse} f=${f} /></div>
+    </div>`;
+
+    const effView = screens.md ? view : 'cards';
+    const list = !facts.length
+      ? html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} style=${{ marginTop: 48 }} description=${html`<span style=${{ display: 'inline-block', maxWidth: 420 }}>Guarde aqui o que os agentes precisam saber e o código não mostra. Ao concluir tarefas, a Pamis sugere fatos para você revisar.</span>`}><${Button} type="primary" icon=${lu('Plus')} onClick=${() => setDraft(MEM_NEW)}>Novo fato<//><//>`
+      : !rows.length ? html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum fato com esses filtros."><${Button} onClick=${clear}>Limpar filtros<//><//>`
+      : effView === 'tabela' ? html`<${Table} className="ct-mem-table" rowKey="id" size=${screens.xxl ? 'middle' : 'small'} tableLayout="fixed" columns=${columns} dataSource=${data} pagination=${false}
+          onRow=${r => r.isGroup ? {} : { onClick: e => { if (!e.target.closest('button, a, .ant-dropdown')) setOpenId(r.id); }, style: { cursor: 'pointer' } }} rowClassName=${r => r.isGroup ? 'ct-grouprow' : ''} />`
+      : groups.map(g => html`<div key=${g.key} style=${{ marginBottom: 16 }}><div style=${{ padding: '4px 0 8px' }}>${groupHeader(g)}</div><div className="ct-grid-auto wide">${g.items.map(card)}</div></div>`);
+
+    const w = screens.sm ? 'auto' : '100%';
+    const factsTab = html`<div>
+      ${facts.length ? html`<${Flex} gap=${8} wrap="wrap" align="center" style=${{ marginBottom: 12 }}>
+        <${Input} allowClear placeholder="Buscar no fato, pasta e arquivo" prefix=${lu('Search')} value=${q} onChange=${e => setQ(e.target.value)} style=${{ flex: '1 1 220px', maxWidth: screens.sm ? 320 : 'none' }} aria-label="Buscar na memória" />
+        <${Select} value=${project} onChange=${setProject} style=${{ width: screens.sm ? 190 : '100%' }} aria-label="Projeto" popupMatchSelectWidth=${false} options=${[{ value: 'all', label: 'Qualquer projeto' }, { value: 0, label: 'Só os que valem para todos' }].concat(PROJECTS.filter(p => facts.some(f => f.project === p.id)).map(p => ({ value: p.id, label: p.name })))} />
+        <${Select} value=${type} onChange=${setType} style=${{ width: screens.sm ? 150 : 'calc(50% - 4px)' }} aria-label="Tipo" options=${[{ value: 'all', label: 'Todos os tipos' }].concat(Object.entries(MEM_TYPE).map(([value, d]) => ({ value, label: d.plural })))} />
+        <${Select} value=${only} onChange=${setOnly} style=${{ width: screens.sm ? 160 : 'calc(50% - 4px)' }} aria-label="Situação" options=${[{ value: 'all', label: 'Qualquer situação' }, { value: 'conferir', label: 'A conferir' }, { value: 'semprova', label: 'Sem prova' }, { value: 'inutil', label: 'Nunca úteis' }]} />
+        <div style=${{ flex: 1 }}></div>
+        ${screens.md ? html`<${Segmented} value=${view} onChange=${setView} options=${[{ value: 'cards', icon: lu('LayoutGrid'), label: screens.lg ? 'Cards' : null, title: 'Cards' }, { value: 'tabela', icon: lu('Table2'), label: screens.lg ? 'Tabela' : null, title: 'Tabela' }]} aria-label="Visualização" />` : null}
+        <${Button} type="primary" icon=${lu('Plus')} style=${{ width: w }} onClick=${() => setDraft({ ...MEM_NEW, project: typeof project === 'number' ? project || null : 13 })}>Novo fato<//>
+      <//>` : null}
+      ${toCheck && only !== 'conferir' ? html`<${Alert} type="warning" showIcon icon=${lu('FileClock')} style=${{ marginBottom: 12 }} message=${plural(toCheck, 'fato cita arquivo que mudou', 'fatos citam arquivos que mudaram')} action=${html`<${Button} size="small" onClick=${() => setOnly('conferir')}>Conferir<//>`} />` : null}
+      ${list}
+    </div>`;
+    const reviewTab = review.length
+      ? html`<div className="ct-mem-reviews">${review.map(r => html`<${MemReviewItem} key=${r.id} r=${r} go=${go} old=${r.similar ? facts.find(f => f.id === r.similar) : null}
+          onAccept=${() => { setFacts(fs => [fresh(asFact(r))].concat(fs)); dropReview(r.id); message.success('Fato guardado'); }}
+          onReplace=${() => { replace(facts.find(f => f.id === r.similar), asFact(r), 'Trocado na revisão.'); dropReview(r.id); message.success('Fato antigo trocado'); }}
+          onEdit=${() => { const { id, similar, left, from, ...d } = r; setDraft({ ...MEM_NEW, ...d, source: MEM_FROM[from].source, reviewId: id }); }}
+          onRefuse=${() => { dropReview(r.id); message.info('Sugestão recusada'); }} />`)}</div>`
+      : html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} style=${{ marginTop: 48 }} description="Nada para revisar. Novas sugestões chegam quando uma tarefa é concluída." />`;
+
+    const countTag = n => html`<span className="ct-mono ct-mem-count">${n}</span>`;
+    const form = !!draft;
+    return html`<div className=${isMobile ? 'ct-page-narrow' : 'ct-page'}>
+      <${Flex} align="center" gap=${8} style=${{ marginBottom: 4, minWidth: 0 }}>
+        <${Text} type="secondary" style=${{ fontSize: 12, flex: 'none' }}>Exemplo:<//>
+        <div className="ct-hscroll"><${Segmented} size="small" value=${ex} onChange=${example} options=${[{ value: 'lista', label: 'Lista' }, { value: 'mudou', label: 'Arquivo mudou' }, { value: 'semprova', label: 'Sem prova' }, { value: 'revisar', label: 'Para revisar' }, { value: 'parecido', label: 'Fato parecido' }, { value: 'segredo', label: 'Senha no texto' }, { value: 'vazio', label: 'Vazio' }]} /></div>
+      <//>
+      <${Tabs} activeKey=${tab} onChange=${setTab} items=${[
+        { key: 'fatos', label: html`<span className="ct-mem-tab"><${Lu} n="Brain" />Fatos${countTag(facts.length)}</span>`, children: factsTab },
+        { key: 'revisar', label: html`<span className="ct-mem-tab"><${Lu} n="ListChecks" />Para revisar${countTag(review.length)}</span>`, children: reviewTab }
+      ]} />
+      <${Drawer} placement="right" width=${screens.sm ? 460 : '100%'} open=${form || !!cur} onClose=${() => form ? closeForm() : setOpenId(null)}
+        title=${!form ? 'Fato' : draft.id ? 'Editar fato' : draft.reviewId ? 'Editar sugestão' : 'Novo fato'}
+        footer=${form && !clash ? html`<${Flex} gap=${8} justify="flex-end"><${Button} onClick=${closeForm}>Cancelar<//><${Button} type="primary" onClick=${() => save()}>${draft.id ? 'Salvar' : 'Guardar fato'}<//><//>` : null}>
+        ${form ? html`<div><${MemForm} draft=${draft} setDraft=${d => { setDraft(d); setClash(null); }} facts=${facts} tried=${tried} />
+            ${clash ? html`<div style=${{ marginTop: 20 }}><${MemSimilar} old=${clash} onReplace=${() => save('trocar')} onKeep=${() => save('dois')}><${Button} size="small" type="text" onClick=${closeForm}>Cancelar<//><//></div>` : null}</div>`
+          : cur ? html`<${MemDetail} f=${cur} mode=${mode} go=${go} onEdit=${() => edit(cur)} onPin=${() => pin(cur)} onDelete=${() => del(cur)}
+              onChecked=${() => { patch(cur.id, { files: settle(cur), source: cur.source === 'semprova' ? 'voce' : cur.source }); message.success(cur.files.some(x => x.state === 'sumiu') ? 'Fato confirmado, sem o arquivo que não existe' : 'Fato confirmado'); }}
+              onProve=${() => { patch(cur.id, { source: 'voce' }); message.success('Fato confirmado'); }} />` : null}
+      <//>
     </div>`;
   }
 

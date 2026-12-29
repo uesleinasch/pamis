@@ -16,7 +16,8 @@
     "N": "Feed",
     "G": "Git e arquivos da tarefa",
     "C": "Modo código do MCP",
-    "M": "Modo de trabalho"
+    "M": "Modo de trabalho",
+    "K": "Memória do projeto"
   },
   "itens": [
     {
@@ -3700,6 +3701,64 @@
         "tipo": "manual"
       },
       "validado": "2026-12-28"
+    },
+    {
+      "id": "K.1",
+      "fase": "K",
+      "titulo": "Tela Memória com as abas Fatos e Para revisar · M3 #1527",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Buscar\\s+na\\s+memória",
+          "Para\\s+revisar",
+          "Novo\\s+fato"
+        ]
+      }
+    },
+    {
+      "id": "K.2",
+      "fase": "K",
+      "titulo": "Detalhe do fato: a conferir, origem, uso e texto anterior · M3 #1527",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Este\\s+fato\\s+ainda\\s+vale",
+          "Antes\\s+deste",
+          "Valeu\\s+até"
+        ]
+      }
+    },
+    {
+      "id": "K.3",
+      "fase": "K",
+      "titulo": "Fato parecido e texto com senha ou token · M3 #1527",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Já\\s+existe\\s+um\\s+fato\\s+parecido",
+          "Parece\\s+ter\\s+uma\\s+senha"
+        ]
+      }
+    },
+    {
+      "id": "K.4",
+      "fase": "K",
+      "titulo": "Tela Memória conferida no app nos dois temas e em janela estreita · M3 #1527",
+      "check": {
+        "tipo": "manual"
+      }
     }
   ]
 }

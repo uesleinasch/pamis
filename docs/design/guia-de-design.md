@@ -352,6 +352,7 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
   | Organizar    | Horizontes                          | `Mountain`                         | `/horizons`                                              | —                                          |
   | Organizar    | Contextos e tags                    | `Tags`                             | `/contexts` (abas Contextos e Tags; `/tags` redireciona) | —                                          |
   | Conhecimento | Cadernos                            | `NotebookTabs`                     | `/notebooks`                                             | —                                          |
+  | Conhecimento | Memória                             | `Brain`                            | `/memory`                                                | sugestões para revisar                     |
   | Conhecimento | Dashboard                           | `BarChart3`                        | `/dashboard`                                             | —                                          |
   | Automação    | Times                               | `UsersRound`                       | `/teams` (e a tela do time)                              | tarefas do time andando ou esperando       |
   | Automação    | Workflows                           | `Waypoints`                        | `/workflows` (editor e execução também)                  | execuções pausadas ou aguardando sua resposta |
@@ -936,6 +937,25 @@ Variante de altura total (§5), em colunas que ocupam a altura da área, sem rol
   destino. No Notion, as páginas vão para o arquivo só com o envio automático ligado.
 - A árvore de páginas e o editor ficam cada um num `RegionBoundary` (os editores de notas e de
   desenho já têm o seu).
+
+### Memória
+
+Fatos curtos que os agentes precisam saber e o código não mostra. Substitui o caderno "Memória dos
+projetos". Protótipo `#memoria`.
+
+- **Duas abas:** Fatos e Para revisar, cada uma com contador. O contador do menu é o de Para revisar.
+- **Fatos:** tabela ou cards (só cards abaixo de `md`), em dois grupos: Fixados e Outros fatos. Filtros por
+  texto, projeto, tipo e situação (a conferir, sem prova, nunca úteis).
+- **Tipo** (Regra `Scale`, Armadilha `TriangleAlert`, Decisão `Signpost`) tem ícone e texto, sem cor: cor fica para o
+  que pede ação.
+- **A conferir** (`FileClock`, âmbar): um arquivo citado mudou ou sumiu. O aviso acima da lista filtra esses fatos; no
+  detalhe, Ainda vale ou Corrigir. Ainda vale tira do fato o arquivo que sumiu e também confirma o fato sem prova.
+- **Sem prova** (`CircleDashed`, neutro): gravado por agente sem prova. O detalhe oferece Confirmar.
+- **Detalhe e formulário** no mesmo Drawer: onde vale, de onde veio, uso e o texto anterior com data e motivo.
+- **Para revisar:** lista separada por linha, sem card. Aceitar, Editar ou Recusar; mostra em quantos dias a sugestão expira.
+- **Fato parecido:** mostra o antigo e pede Trocar o antigo ou Guardar os dois, na revisão e no formulário.
+- Mudar o texto passa a origem para Você; mudar só tipo, lugar ou fixado mantém a origem.
+- Texto com senha ou token não é salvo; o erro fica no campo.
 
 ### Arquivo
 
