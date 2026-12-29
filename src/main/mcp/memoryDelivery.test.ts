@@ -22,6 +22,9 @@ const fact = (id: number, patch: Partial<DeliverableFact> = {}): DeliverableFact
   files: [],
   task_id: null,
   pinned: false,
+  last_useful_at: null,
+  idle: false,
+  disliked: false,
   ...patch
 })
 const many = (length: number, patch: Partial<DeliverableFact> = {}): DeliverableFact[] =>
@@ -55,14 +58,14 @@ describe('memoryBlock', () => {
       const { text, shown } = block(facts, max, () => false)
       expect(text.length).toBeLessThanOrEqual(max)
       if (max >= FILE_MEMORY_LIMIT) expect(shown.length).toBeGreaterThan(0)
-      expect(text).toContain(`#${facts[shown.length].id}, `)
-      expect(text).toContain(`e outros ${100 - shown.length - 8} (project_memory action=get`)
+      expect(text).toContain('(project_memory action=get id=<id>)')
+      expect(text).toMatch(/\nMais: #\d+, .* e outros \d+/)
       expect(shown.map(({ id }) => id)).not.toContain(facts[shown.length].id)
     }
   )
 
   it('sem espaço para um texto, só os ids; sem espaço nem para eles, nada', () => {
-    const ids = block(many(2), 160)
+    const ids = block(many(2), 130)
     expect(ids.shown).toEqual([])
     expect(ids.text).toMatch(/^Mem[^\n]*\nMais: #9999000, #9999001 \([^\n]*\)\.$/)
     expect(block(many(2), 40)).toEqual({ text: '', shown: [] })
@@ -82,10 +85,31 @@ describe('memoryBlock', () => {
     expect(emoji.isWellFormed()).toBe(true)
   })
 
+  it('o que não cabe inteiro sai numa linha curta, cortada em palavra, e só depois como id', () => {
+    const facts = many(9, { text: 'palavra '.repeat(28).trim() })
+    const { text, shown } = block(facts, 900)
+    const lines = text.split('\n')
+    const at = lines.indexOf('Em resumo (project_memory action=get id=<id>):')
+    expect(at).toBe(shown.length + 1)
+    const short = lines.slice(at + 1).filter((line) => line.startsWith('- '))
+    expect(short.length).toBeGreaterThan(0)
+    for (const line of short) expect(line).toMatch(/^- #\d+ \[regra\] (palavra ){7}palavra…$/)
+    expect(shown.map(({ id }) => id)).toEqual(facts.slice(0, shown.length).map(({ id }) => id))
+    const rest = facts.slice(shown.length + short.length).map(({ id }) => `#${id}`)
+    expect(lines.at(-2)).toBe(`Mais: ${rest.join(', ')}.`)
+    expect(idsIn({ text, shown }, text)).toHaveLength(shown.length)
+  })
+
+  it('esquecido vai para o fim, marcado, mesmo sendo o de ligação mais forte', () => {
+    const { text } = block([fact(1, { idle: true }), fact(2)])
+    expect(text).toMatch(/- #2 \[regra\] Fato 2\n- #1 \[regra, a conferir\] Fato 1\n/)
+  })
+
   it('só confere os arquivos do que está entrando no texto', () => {
     const isCurrent = vi.fn(() => true)
-    const { shown } = block(many(200, { text: 'y'.repeat(240) }), 600, isCurrent)
-    expect(isCurrent).toHaveBeenCalledTimes(shown.length + 1)
+    const { text } = block(many(200, { text: 'y'.repeat(240) }), 600, isCurrent)
+    const tried = text.split('\n').filter((line) => line.startsWith('- ')).length + 2
+    expect(isCurrent).toHaveBeenCalledTimes(tried)
   })
 
   it('só conta como entregue a linha que chegou inteira', () => {
@@ -115,6 +139,20 @@ describe('escolha', () => {
     expect(factsOfFile(facts, 'src/main/a.ts').map(({ id }) => id)).toEqual([1, 3, 2])
     const may = facts.filter((item) => mayConcern(item, ['/repo/src/main/a.ts']))
     expect(may.map(({ id }) => id)).toEqual([2, 6, 3, 1])
+  })
+
+  it('do arquivo e fixados: a nota desempata dentro do grupo', () => {
+    const files = [{ path: 'src/a.ts' }]
+    const last_useful_at = '2026-12-01 10:00:00'
+    const facts = [
+      fact(1, { files, disliked: true }),
+      fact(2, { files }),
+      fact(3, { files, last_useful_at }),
+      fact(4, { folder: 'src', last_useful_at })
+    ]
+    expect(factsOfFile(facts, 'src/a.ts').map(({ id }) => id)).toEqual([3, 2, 1, 4])
+    const pinned = facts.map((item) => ({ ...item, pinned: true }))
+    expect(pinnedFirst(pinned, []).map(({ id }) => id)).toEqual([3, 4, 2, 1])
   })
 
   it('fixados antes dos ligados, sem repetir', () => {

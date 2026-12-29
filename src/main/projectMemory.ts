@@ -136,12 +136,22 @@ export interface MemoryContext {
 const sameFile = (a: string, b: string): boolean =>
   a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`)
 
+interface Merit {
+  disliked?: boolean
+  last_useful_at?: string | null
+}
+
+/** Entre fatos com a mesma ligação: o que ajudou há menos tempo antes, e o de nota ruim por último. */
+export const byMerit = (a: Merit, b: Merit): number =>
+  Number(a.disliked ?? false) - Number(b.disliked ?? false) ||
+  (b.last_useful_at ?? '').localeCompare(a.last_useful_at ?? '')
+
 /**
  * Ligado, nesta ordem: nasceu na família da task, cita um arquivo dela, nasceu numa task vizinha ou divide duas
  * palavras com nome e objetivo. `neighbor` marca o que só entrou pela vizinhança.
  */
 export function linkedFacts<
-  T extends { text: string; task_id: number | null; files?: { path: string }[] }
+  T extends Merit & { text: string; task_id: number | null; files?: { path: string }[] }
 >(facts: T[], context: MemoryContext): (T & { neighbor?: boolean })[] {
   const about = wordsOf(context.about)
   const files = context.files.map((path) => path.replace(/^\.\//, ''))
@@ -154,11 +164,12 @@ export function linkedFacts<
         files.some((file) => sameFile(path.replace(/^\.\//, ''), file))
       )
       const near = fact.task_id !== null && context.neighbors?.includes(fact.task_id)
-      const score = (family ? 1000 : 0) + (cited ? 500 : 0) + (shared >= 2 ? shared : 0)
-      if (!near) return { fact, score }
-      return { fact: score === 0 ? { ...fact, neighbor: true } : fact, score: score + 250 }
+      const words = shared >= 2 ? shared : 0
+      const reason = family ? 4 : cited ? 3 : near ? 2 : words ? 1 : 0
+      const score = (cited ? 500 : 0) + (near ? 250 : 0) + words
+      return { fact: reason === 2 && !words ? { ...fact, neighbor: true } : fact, reason, score }
     })
-    .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score)
+    .filter(({ reason }) => reason > 0)
+    .sort((a, b) => b.reason - a.reason || byMerit(a.fact, b.fact) || b.score - a.score)
     .map(({ fact }) => fact)
 }

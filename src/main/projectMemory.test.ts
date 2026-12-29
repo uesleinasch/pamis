@@ -148,6 +148,29 @@ describe('ligados à task', () => {
     expect(linkedFacts([facts.near], { ...context, neighbors: [] })).toEqual([])
   })
 
+  it('a nota desempata só dentro da mesma ligação', () => {
+    const at = (day: number): string => `2026-12-0${day} 10:00:00`
+    const make = (text: string, task_id: number, merit = {}): Fact => ({
+      ...fact(text, { task_id }),
+      ...merit
+    })
+    const facts = [
+      make('Ruim', 7, { disliked: true, last_useful_at: at(9) }),
+      make('Sem nota', 7),
+      make('Útil antes', 7, { last_useful_at: at(1) }),
+      make('Útil depois', 7, { last_useful_at: at(2) }),
+      make('Relatório de vendas aprovado', 9, { last_useful_at: at(9) })
+    ]
+    const linked = linkedFacts(facts, { ...none, family: [7], about: 'Relatório de vendas' })
+    expect(linked.map(({ text }) => text)).toEqual([
+      'Útil depois',
+      'Útil antes',
+      'Sem nota',
+      'Ruim',
+      'Relatório de vendas aprovado'
+    ])
+  })
+
   it('sem ligação, nada', () => {
     expect(linkedFacts([fact('Datas em UTC', { task_id: 7 })], none)).toEqual([])
     expect(

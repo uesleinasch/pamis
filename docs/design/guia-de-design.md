@@ -949,8 +949,9 @@ projetos". Protótipo `#memoria`.
   texto, projeto, tipo e situação (a conferir, sem prova, nunca úteis).
 - **Tipo** (Regra `Scale`, Armadilha `TriangleAlert`, Decisão `Signpost`) tem ícone e texto, sem cor: cor fica para o
   que pede ação.
-- **A conferir** (`FileClock`, âmbar): um arquivo citado mudou ou sumiu. O aviso acima da lista filtra esses fatos; no
-  detalhe, Ainda vale ou Corrigir. Ainda vale tira do fato o arquivo que sumiu e também confirma o fato sem prova.
+- **A conferir** (`FileClock`, âmbar): um arquivo citado mudou ou sumiu, ou o fato foi esquecido: sem fixar, 90 dias sem edição
+  do texto, confirmação ou nota útil de um agente. Ser entregue não conta. O aviso acima da lista (N fatos para conferir) filtra
+  esses fatos; no detalhe, o motivo (o do arquivo tem prioridade) e Ainda vale ou Corrigir. Ainda vale tira do fato o arquivo que sumiu e também confirma o fato sem prova.
 - **Sem prova** (`CircleDashed`, neutro): gravado por agente sem prova. O detalhe oferece Confirmar.
 - **Detalhe e formulário** no mesmo Drawer: onde vale, de onde veio, uso e o texto anterior com data e motivo.
 - **Para revisar:** lista separada por linha, sem card. Aceitar, Editar ou Recusar; mostra em quantos dias a sugestão expira.

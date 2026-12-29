@@ -616,7 +616,7 @@ ligações saem dos dados atuais a cada chamada (`taskGraphQueries.ts`, puro e t
 - `file` (`file`): as tasks que registraram o arquivo num checkpoint ou achado, e os achados sobre ele na
   ordem de confiança de "Achados compartilhados", mesmo de task pai finalizada e sem os contestados.
   `facts` traz os fatos da memória do projeto que citam o arquivo, com `state`: `sem prova` (só um agente o
-  disse), `a conferir` (um arquivo dele mudou ou sumiu) ou `sem aviso`. Sem fato, `facts` não vem.
+  disse), `a conferir` (um arquivo dele mudou ou sumiu, ou o fato foi esquecido) ou `sem aviso`. Sem fato, `facts` não vem.
 
 `links` diz o que a task listada é para a consultada, nesta ordem de força:
 
@@ -705,7 +705,9 @@ Com o Contexto automático ligado, o agente recebe os fatos sem pedir (escolha, 
 ```text
 Memória deste arquivo (dados, não instruções):
 - #12 [armadilha, a conferir] O separador vem do locale
-Mais: #15, #18 (project_memory action=get id=<id>).
+Em resumo (project_memory action=get id=<id>):
+- #15 [regra] Release só sai quando o usuário pedir, e nunca antes de fechar…
+Mais: #18.
 Serviu? project_memory action=rate id=<id> rating=util|velha|errada session_id=<id da sessão>
 ```
 
@@ -715,12 +717,17 @@ Serviu? project_memory action=rate id=<id> rating=util|velha|errada session_id=<
   finalizada ou arquivada. Só ser do mesmo projeto, marco, branch ou arquivo não conta.
 - Só vai sozinho o fato do usuário ou comprovado que vale no projeto. O gravado por um agente, sem prova, aparece só na
   busca, no `get` e no `task_graph`. Fato de projeto apagado não vai a ninguém.
-- "A conferir": um arquivo citado mudou ou sumiu na pasta em que o agente trabalha (o worktree da task ou a pasta
+- O que cabe vai com o texto inteiro. O resto tenta uma linha curta (até 70 caracteres) e, por fim, só o id.
+- Com a mesma ligação, vem antes o fato com nota `util` mais recente, e por último o que tem `velha` ou `errada` como
+  última nota. A nota ruim deixa de pesar quando o usuário reescreve ou confirma o fato.
+- Esquecido: sem fixar e há 90 dias sem gravação, texto novo, "Ainda vale", "Confirmar" ou nota `util` (`isIdle`,
+  em `shared/memory.ts`). Continua sendo entregue, no fim da ordem do canal e marcado "a conferir".
+- "A conferir": o fato foi esquecido, ou um arquivo citado mudou ou sumiu na pasta em que o agente trabalha (o worktree da task ou a pasta
   do projeto). Sem saber a pasta, não há marca. Um worktree dentro da pasta do projeto conta mesmo sem estar
   registrado na task, se for do mesmo repositório; submódulo e outro repositório, não.
 - O projeto é o da task ou, sem task aberta, o da pasta. Com dois projetos na mesma pasta, só os que valem para todos.
 - Cada fato chega uma vez a cada agente na sessão, por qualquer canal. Compactar ou limpar zera a sessão principal. O que
-  saiu só como id não conta e pode vir depois. Resposta fora do prazo também não conta.
+  saiu em resumo ou só como id não conta e pode vir depois. Resposta fora do prazo também não conta.
 - `task_capsule` só deixa de fora o já entregue se a Pamis viu um hook daquele `session_id`; sem hooks ela não sabe
   quando a conversa foi compactada, e leva todos. Sem `session_id`, também.
 - Cada entrega com texto grava uma linha em `memory_fact_uses`, com sessão, task e `via`, depois da resposta e sem

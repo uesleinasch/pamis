@@ -4,7 +4,7 @@ import type { MemoryFactView } from '@shared/memory'
 import type { Project } from '@shared/types'
 import { ICON, SOURCE_META } from './memoryMeta'
 import { MemoryKindLabel, MemoryMarks, MemoryScope, MemoryUse } from './MemoryParts'
-import { isChanged, isOrphan, isUnproven, type MemoryGroup } from './memoryView'
+import { isDoubtful, isOrphan, isUnproven, type MemoryGroup } from './memoryView'
 
 type Row =
   | { kind: 'group'; key: string; group: MemoryGroup }
@@ -110,7 +110,7 @@ export function MemoryList({
   )
 
   const marks = (fact: MemoryFactView): React.ReactNode =>
-    (isChanged(fact) || isUnproven(fact)) && (
+    (isDoubtful(fact) || isUnproven(fact)) && (
       <Flex gap={6} wrap>
         <MemoryMarks fact={fact} />
       </Flex>

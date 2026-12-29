@@ -1,5 +1,6 @@
 import {
   hasSecret,
+  isIdle,
   type MemoryDraft,
   type MemoryFactView,
   type MemoryFileState,
@@ -38,6 +39,10 @@ export const needsCheck = (state: MemoryFileState): boolean =>
 export const isChanged = (fact: MemoryFactView): boolean =>
   fact.files.some((file) => needsCheck(file.state))
 
+/** A conferir: um arquivo mudou ou sumiu, ou o fato foi esquecido. */
+export const isDoubtful = (fact: MemoryFactView, now = new Date()): boolean =>
+  isChanged(fact) || isIdle(fact, now)
+
 export const isMissingFile = (fact: MemoryFactView): boolean =>
   fact.files.some((file) => file.state === 'sumiu')
 
@@ -46,21 +51,25 @@ export const isUnproven = (fact: MemoryFactView): boolean => fact.source === 'ag
 export const isOrphan = (fact: Pick<MemoryFactView, 'scope' | 'project_id'>): boolean =>
   fact.scope === 'projeto' && fact.project_id === null
 
-const SITUATION: Record<MemorySituation, (fact: MemoryFactView) => boolean> = {
+const SITUATION: Record<MemorySituation, (fact: MemoryFactView, now?: Date) => boolean> = {
   all: () => true,
-  conferir: isChanged,
+  conferir: isDoubtful,
   semprova: isUnproven,
   inutil: (fact) => fact.delivered > 0 && fact.ratings.util === 0
 }
 
-export function filterFacts(facts: MemoryFactView[], filters: MemoryFilters): MemoryFactView[] {
+export function filterFacts(
+  facts: MemoryFactView[],
+  filters: MemoryFilters,
+  now?: Date
+): MemoryFactView[] {
   const { query, project, kind, situation } = filters
   return facts.filter(
     (fact) =>
       (project === 'all' ||
         (project === null ? fact.scope === 'todos' : fact.project_id === project)) &&
       (kind === 'all' || fact.kind === kind) &&
-      SITUATION[situation](fact) &&
+      SITUATION[situation](fact, now) &&
       matchesQuery(
         [fact.text, ...fact.words, fact.folder, ...fact.files.map((file) => file.path)].join(' '),
         query

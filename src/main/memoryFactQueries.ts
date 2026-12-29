@@ -4,6 +4,7 @@ import {
   MEMORY_RATINGS,
   MEMORY_SOURCES,
   hasSecret,
+  isIdle,
   type MemoryFact,
   type MemoryFactInput,
   type MemoryOldText,
@@ -98,7 +99,14 @@ export function ensureMemoryFactSchema(db: SqliteLike): void {
 
 type FactRow = Omit<
   MemoryFact,
-  'words' | 'files' | 'pinned' | 'history' | 'delivered' | 'last_delivered_at' | 'ratings'
+  | 'words'
+  | 'files'
+  | 'pinned'
+  | 'history'
+  | 'delivered'
+  | 'last_delivered_at'
+  | 'last_useful_at'
+  | 'ratings'
 > & { words: string; files: string; pinned: number }
 
 function readMemory(db: SqliteLike, where: string, params: SqliteParam[]): MemoryFact[] {
@@ -142,6 +150,7 @@ function readMemory(db: SqliteLike, where: string, params: SqliteParam[]): Memor
       })),
       delivered: count('entrega')?.total ?? 0,
       last_delivered_at: count('entrega')?.last ?? null,
+      last_useful_at: count('util')?.last ?? null,
       ratings: {
         util: count('util')?.total ?? 0,
         velha: count('velha')?.total ?? 0,
@@ -159,25 +168,50 @@ export const factsForProject = (db: SqliteLike, projectId: number | null): Memor
 
 export type DeliverableFact = Pick<
   MemoryFact,
-  'id' | 'text' | 'kind' | 'folder' | 'files' | 'task_id' | 'pinned'
+  'id' | 'text' | 'kind' | 'folder' | 'files' | 'task_id' | 'pinned' | 'last_useful_at'
 > & {
+  idle: boolean
+  /** A última nota desde o último sinal de vida é 'velha' ou 'errada'. */
+  disliked: boolean
   /** Só entrou por ter nascido numa task vizinha. */
   neighbor?: boolean
 }
 
 /** Os que podem chegar ao agente sem ele pedir: com prova ou do usuário, e que valem no projeto. */
-export function deliverableFacts(db: SqliteLike, projectId: number | null): DeliverableFact[] {
+export function deliverableFacts(
+  db: SqliteLike,
+  projectId: number | null,
+  now = new Date()
+): DeliverableFact[] {
   const rows = db
     .prepare(
-      `SELECT id, text, kind, folder, files, task_id, pinned FROM memory_facts
+      `SELECT id, text, kind, folder, files, task_id, pinned, updated_at,
+              (SELECT MAX(created_at) FROM memory_fact_uses
+               WHERE fact_id = f.id AND kind = 'util') AS last_useful_at,
+              (SELECT kind FROM memory_fact_uses
+               WHERE fact_id = f.id AND kind IN (${oneOf(MEMORY_RATINGS)})
+                 AND created_at >= f.updated_at
+               ORDER BY id DESC LIMIT 1) AS rating
+       FROM memory_facts f
        WHERE source <> 'agente' AND (scope = 'todos' OR project_id = ?)
        ORDER BY pinned DESC, id DESC`
     )
-    .all(projectId) as (Omit<DeliverableFact, 'files' | 'pinned'> & {
+    .all(projectId) as (Omit<DeliverableFact, 'files' | 'pinned' | 'idle' | 'disliked'> & {
     files: string
     pinned: number
+    updated_at: string
+    rating: MemoryRating | null
   })[]
-  return rows.map((row) => ({ ...row, files: JSON.parse(row.files), pinned: row.pinned === 1 }))
+  return rows.map(({ updated_at, rating, ...row }) => {
+    const pinned = row.pinned === 1
+    return {
+      ...row,
+      files: JSON.parse(row.files),
+      pinned,
+      idle: isIdle({ pinned, updated_at, last_useful_at: row.last_useful_at }, now),
+      disliked: rating === 'velha' || rating === 'errada'
+    }
+  })
 }
 
 export const getMemoryFact = (db: SqliteLike, id: number): MemoryFact | undefined =>
@@ -219,11 +253,11 @@ export function addMemoryFact(
   return plan.kind === 'add' ? { kind: 'add', id: insertFact(db, fact) } : plan
 }
 
-/** Muda só os campos dados; se o texto mudou, o antigo vai para o histórico. */
+/** Muda só os campos dados; se o texto mudou, o antigo vai para o histórico. Texto novo ou `renew` é sinal de vida. */
 export function updateMemoryFact(
   db: SqliteLike,
   id: number,
-  patch: Partial<MemoryFactInput>,
+  { renew = false, ...patch }: Partial<MemoryFactInput> & { renew?: boolean },
   why?: string
 ): MemoryFact | undefined {
   const before = getMemoryFact(db, id)
@@ -259,7 +293,8 @@ export function updateMemoryFact(
     db.prepare(
       `UPDATE memory_facts
        SET text = ?, words = ?, kind = ?, source = ?, scope = ?, project_id = ?, folder = ?,
-           files = ?, task_id = ?, pinned = ?, updated_at = CURRENT_TIMESTAMP
+           files = ?, task_id = ?, pinned = ?,
+           updated_at = CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE updated_at END
        WHERE id = ?`
     ).run(
       fact.text,
@@ -272,6 +307,7 @@ export function updateMemoryFact(
       JSON.stringify(fact.files),
       fact.task_id,
       fact.pinned ? 1 : 0,
+      renew || before.text !== fact.text ? 1 : 0,
       id
     )
   })()

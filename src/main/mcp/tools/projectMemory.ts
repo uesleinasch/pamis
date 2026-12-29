@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { localDateString } from '@shared/dueState'
 import { parseSqlTime } from '@shared/healthLimits'
-import { MEMORY_KINDS, MEMORY_RATINGS, type MemoryFact } from '@shared/memory'
+import { MEMORY_KINDS, MEMORY_RATINGS, isIdle, type MemoryFact } from '@shared/memory'
 import type { Task } from '@shared/types'
 import { homedir } from 'node:os'
 import { z } from 'zod'
@@ -190,7 +190,9 @@ function whole(fact: MemoryFact, task: Task | undefined): Record<string, unknown
     })),
     delivered: fact.delivered,
     last_delivered_at: fact.last_delivered_at,
+    last_useful_at: fact.last_useful_at,
     ratings: fact.ratings,
+    ...(isIdle(fact, new Date()) && { idle: true }),
     history_total: fact.history.length,
     history
   }

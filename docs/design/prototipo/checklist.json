@@ -3803,6 +3803,29 @@
         "tipo": "manual"
       },
       "validado": "2026-12-29"
+    },
+    {
+      "id": "K.8",
+      "fase": "K",
+      "titulo": "Fato esquecido em A conferir, no aviso e no detalhe · M7 #1531",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/memory/*.tsx"
+        ],
+        "padroes": [
+          "fatos\\s+para\\s+conferir",
+          "Nenhum\\s+agente\\s+achou\\s+este\\s+fato\\s+útil\\s+nos\\s+últimos\\s+90\\s+dias"
+        ]
+      }
+    },
+    {
+      "id": "K.9",
+      "fase": "K",
+      "titulo": "Fato esquecido conferido no app nos dois temas · M7 #1531",
+      "check": {
+        "tipo": "manual"
+      }
     }
   ]
 }

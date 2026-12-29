@@ -8,7 +8,7 @@ import { ProjectLabel } from '@renderer/components/tasks/ProjectLabel'
 import { STATUS_COLORS } from '@renderer/theme/semantic'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { ICON, KIND_META, MARK_META } from './memoryMeta'
-import { isChanged, isUnproven } from './memoryView'
+import { isDoubtful, isUnproven } from './memoryView'
 
 export function MemoryKindLabel({ kind }: { kind: MemoryKind }): React.JSX.Element {
   const { label, icon: Icon } = KIND_META[kind]
@@ -96,7 +96,7 @@ export function MemoryMarks({ fact }: { fact: MemoryFactView }): React.JSX.Eleme
   const { token } = theme.useToken()
   const { mode } = useThemeSettings()
   const marks = [
-    ...(isChanged(fact) ? [MARK_META.conferir] : []),
+    ...(isDoubtful(fact) ? [MARK_META.conferir] : []),
     ...(isUnproven(fact) ? [MARK_META.semprova] : [])
   ]
   return (

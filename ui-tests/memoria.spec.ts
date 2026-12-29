@@ -91,7 +91,7 @@ test('UI-MEM-03 arquivo que mudou pede conferência e "Ainda vale" resolve', asy
   await call('createMemory', { text: 'O arquivo a manda', project_id: project, files: ['a.ts'] })
   writeFileSync(join(repo, 'a.ts'), 'dois')
   await pamis.goto('/memory', 'Memória')
-  await expect(pamis.page.getByText('1 fato cita arquivo que mudou')).toBeVisible()
+  await expect(pamis.page.getByText('1 fato para conferir')).toBeVisible()
   await button('Conferir').click()
   await button('O arquivo a manda').press('Enter')
   await expect(drawer('Fato')).toContainText('Este fato ainda vale?')
@@ -166,4 +166,29 @@ test('UI-MEM-06 janela estreita: só cards, e o texto não vaza', async () => {
   } finally {
     await pamis.setSize(1440, 900)
   }
+})
+
+test('UI-MEM-07 fato esquecido: aviso, motivo no detalhe e "Ainda vale" renova', async () => {
+  await call('createMemory', { text: 'Ninguém lembra deste', project_id: null })
+  await call('createMemory', { text: 'Este é novo', project_id: null })
+  await pamis.goto('/')
+  pamis.sql(
+    "UPDATE memory_facts SET updated_at = datetime('now', '-91 days') WHERE text = 'Ninguém lembra deste'"
+  )
+  await pamis.goto('/memory', 'Memória')
+  const notice = pamis.page.getByText('1 fato para conferir')
+  await expect(notice).toBeVisible()
+  await button('Conferir').click()
+  await expect(button('Este é novo')).toBeHidden()
+  await button('Ninguém lembra deste').press('Enter')
+  await expect(drawer('Fato')).toContainText('A conferir')
+  await expect(drawer('Fato')).toContainText(
+    'Nenhum agente achou este fato útil nos últimos 90 dias.'
+  )
+  await button('Ainda vale').click()
+  await expect(drawer('Fato')).not.toContainText('Este fato ainda vale?')
+  await pamis.goto('/')
+  await pamis.goto('/memory', 'Memória')
+  await expect(button('Este é novo')).toBeVisible()
+  await expect(notice).toBeHidden()
 })

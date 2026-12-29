@@ -54,6 +54,7 @@ canal), uma vez por agente em qualquer canal. Fato de origem `agente` nunca sai 
 arquivos só é calculado para o fato que está entrando no texto. A contagem (`countDelivery`) roda depois da
 resposta e sem `broadcastRefresh`. `task_capsule` só filtra o já entregue quando `notices.knows` a sessão: sem hook
 ninguém avisa que a conversa foi compactada.
+O esquecido (`isIdle`) vai para o fim, marcado "a conferir". O que não cabe inteiro sai numa linha curta e depois só como id; nenhum dos dois conta como entrega.
 Fato de task vizinha (dependência ou menção) sai de `neighborTasks` (`citationQueries.ts`), nunca do grafo inteiro, que é caro.
 `PAMIS_MEMORY_OFF` no ambiente da Pamis (`arquivo`, `inicio`, `subagente`, `capsula`, `vizinha`, por vírgula) desliga partes para a medição.
 `mcp-bridge.js finding` (`mcp-bridge/finding.ts`) grava um achado pela rota `/mcp`; nele a falha aparece

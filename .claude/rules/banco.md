@@ -101,6 +101,8 @@ paths:
   `SqliteLike`, tested). Every write goes through `cleanFact` (limits, folder inside the project, no password or token).
   Replacing the text keeps the old one in `memory_fact_history`; `memory_fact_uses` has one row per delivery (`via` says the channel)
   or rating (one per session and fact; `via` is null); `neighbor = 1` is a delivery made only because the fact was born in a linked task.
+  `updated_at` is the last sign of life, not the last write: only new text, `keepFact` and `confirmFact` move it (`renew`), never a pin or
+  another field. `isIdle` (`shared/memory.ts`, 90 days) is the only rule for a forgotten fact, used by the delivery and the screen.
   A deleted project leaves its facts with `scope = 'projeto'` and no project, which match nobody: never treat a null
   `project_id` alone as "all projects". Stored file versions survive an edit that keeps the text; the file state is
   derived on read (`fileState`), and a missing project folder means `desconhecido`, never `sumiu`.
