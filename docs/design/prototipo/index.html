@@ -11127,6 +11127,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     return html`<div className="ct-mem-similar" role="group" aria-label="Fato parecido">
       <${Text} strong style=${{ fontSize: 13 }}>Já existe um fato parecido<//>
       <span style=${{ overflowWrap: 'anywhere', color: 'var(--ct-text-2)' }}>${old.text}</span>
+      ${old.project ? null : html`<${Text} style=${{ fontSize: 13 }}>Vale para todos os projetos<//>`}
       <${Flex} gap=${8} wrap="wrap">
         <${Button} size="small" type="primary" icon=${lu('Replace')} onClick=${onReplace}>Trocar o antigo<//>
         <${Button} size="small" icon=${lu('CopyPlus')} onClick=${onKeep}>Guardar os dois<//>
@@ -11256,7 +11257,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const fresh = d => ({ id: Math.max(0, ...facts.map(f => f.id)) + 1, text: d.text.trim(), words: d.words, type: d.type, project: d.project, folder: d.folder.trim().replace(/\/+$/, ''), files: settle(d), pinned: !!d.pinned, source: d.source || 'voce', task: d.task || null, date: TODAY, sent: 0, useful: 0, last: null, history: [] });
     const replace = (old, d, why) => {
       const { id, sent, useful, last, history, ...next } = fresh(d);
-      patch(old.id, { ...next, pinned: old.pinned || next.pinned, history: [{ text: old.text, until: TODAY, why }].concat(old.history) });
+      patch(old.id, { ...next, ...(old.project ? {} : { project: null, folder: '', files: [] }), pinned: old.pinned || next.pinned, history: [{ text: old.text, until: TODAY, why }].concat(old.history) });
     };
     const dropReview = id => setReview(rs => rs.filter(r => r.id !== id));
     const save = how => {

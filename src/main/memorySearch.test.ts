@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { searchMemory, stem } from './memorySearch'
+import { matchedWords, searchMemory, stem } from './memorySearch'
 
 interface Cases {
   facts: { key: string; text: string; words: string[] }[]
@@ -44,6 +44,16 @@ describe('searchMemory', () => {
     expect(keys(list, '  ')).toHaveLength(3)
     expect(keys(list, 'kubernetes')).toEqual([])
   })
+})
+
+it('matchedWords: as palavras da busca como foram escritas, no texto ou nos sinônimos', () => {
+  const release = fact('release', 'Release só sai quando o usuário pedir', ['publicar', 'versão'])
+  expect(matchedWords(release, 'a publicação da VERSÃO, do usuário no kubernetes')).toEqual([
+    'publicação',
+    'VERSÃO',
+    'usuário'
+  ])
+  expect(matchedWords(release)).toEqual([])
 })
 
 describe('prova da busca', () => {

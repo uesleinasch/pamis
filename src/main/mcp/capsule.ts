@@ -49,7 +49,7 @@ export interface CapsuleInput {
   files: { task_id: number; items: Array<HistoryFile & { mark?: FileMark }> } | null
   findings: RankedFinding[]
   /** Só os fatos do projeto ligados à task. */
-  memory: Fact[]
+  memory: Omit<Fact, 'id'>[]
   blockers: Array<{ id: number; name: string }>
   openSubtasks: CapsuleTask[]
   mustRead: string[]
@@ -125,7 +125,7 @@ const MARKS: Record<FileMark, string> = {
   changed: ' (mudou depois)'
 }
 
-function factLine({ text, task_id, date }: Fact): string {
+function factLine({ text, task_id, date }: Omit<Fact, 'id'>): string {
   const source = [task_id && `#${task_id}`, date].filter(Boolean).join(', ')
   return `- ${field(text, FACT_LIMIT)}${source && ` (${source})`}`
 }

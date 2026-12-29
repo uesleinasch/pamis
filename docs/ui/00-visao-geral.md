@@ -153,6 +153,7 @@ extenso no `title`) e quatro grupos, como no guia de design §7. Itens e rotas e
 | Organizar | Horizontes | `Mountain` | `/horizons` | — |
 | Organizar | Contextos e tags | `Tags` | `/contexts` (e `/tags`) | — |
 | Conhecimento | Cadernos | `NotebookTabs` | `/notebooks` | — |
+| Conhecimento | Memória | `Brain` | `/memory` | sugestões para revisar |
 | Conhecimento | Dashboard | `BarChart3` | `/dashboard` | — |
 | Automação | Times | `UsersRound` | `/teams` (e `/teams/:id`) | — |
 | Automação | Workflows | `Waypoints` | `/workflows` (e `/workflows/...`) | execuções pausadas ou aguardando sua resposta |
@@ -164,8 +165,8 @@ extenso no `title`) e quatro grupos, como no guia de design §7. Itens e rotas e
 | Rodapé | Recolher menu | `PanelLeftClose` | alterna 232px ⇄ 64px (`ticktask:siderCollapsed`) | — |
 
 Os contadores (`useNavCounts`) são relidos a cada troca de rota e a cada `tasks:refresh`; o de
-Workflows, a cada `workflows:refresh` e a cada mudança de estado de uma execução; o do Feed, a cada
-`feed:refresh`.
+Memória, só a cada `tasks:refresh`; o de Workflows, a cada `workflows:refresh` e a cada mudança de
+estado de uma execução; o do Feed, a cada `feed:refresh`.
 
 ### Header (`components/shell/ShellHeader.tsx`)
 
@@ -247,6 +248,7 @@ Claude Code), a linha sai sem ação. Configurações → Sobre reabre o mesmo a
 | `/today` | Plano do dia | [03](03-plano-do-dia.md) | sim |
 | `/calendar` | Calendário | [04](04-calendario.md) | sim |
 | `/notebooks` | Cadernos | [17](17-cadernos.md) | sim |
+| `/memory` | Memória | [21](21-memoria.md) | sim |
 | `/workflows` | Central de Workflows (`?tab=runs` para Execuções) | [18](18-workflows.md) | sim |
 | `/workflows/:id` | Editor do workflow | [18](18-workflows.md) | sim |
 | `/workflows/runs/:id` | Execução | [18](18-workflows.md) | sim |
@@ -413,6 +415,7 @@ Chaves em `localStorage`, quase todas via `usePersistedState`:
 | `ticktask:projectListViewMode` | `'cards'` | Cards ou tabela em Projetos |
 | `ticktask:projects-sort` | `'due'` | Ordenação de Projetos |
 | `ticktask:labelsView` | `'cards'` | Cards ou tabela em Contextos e tags |
+| `pamis:memoryView` | `'tabela'` | Cards ou tabela em Memória |
 | `ticktask:taskInspectorOpen` | `true` | Inspetor aberto no detalhe da tarefa (a partir de `xl`) |
 | `ticktask:calendar-show` | todas | O que o Calendário mostra (menu Mostrar) |
 | `ticktask:projects-by-area` | `false` | Agrupar Projetos por área |

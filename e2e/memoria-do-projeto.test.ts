@@ -28,7 +28,6 @@ const capsule = async (task_id: number): Promise<string> =>
 describe('Memória do projeto', () => {
   const dir = tempDir()
   let origin = 0
-  let pageId = 0
 
   beforeAll(async () => {
     mkdirSync(join(dir, 'src'))
@@ -37,28 +36,50 @@ describe('Memória do projeto', () => {
     origin = await create('Publicar versão', { project: 'Loja' })
   })
 
-  it('o primeiro fato cria o caderno e a página; o igual não repete', async () => {
+  it('grava com sinônimo, tipo, pasta e versão do arquivo; o igual não repete', async () => {
     expect(await memory({ action: 'search', task_id: origin })).toMatchObject({
-      page_id: null,
-      total: 0
+      total: 0,
+      facts: []
     })
     const text = 'O deploy sai só por tag em production'
-    const added = await memory({ action: 'add', task_id: origin, text })
-    pageId = added.page_id
-    expect(added).toMatchObject({ created: true, project: { name: 'Loja' } })
-    expect(await mcp('read_page', { page_id: pageId })).toMatchObject({
-      title: 'Loja',
-      notebook: { name: 'Memória dos projetos' }
+    const added = await memory({
+      action: 'add',
+      task_id: origin,
+      text,
+      words: ['publicar', 'versão'],
+      kind: 'decisao',
+      folder: 'src/',
+      files: ['src/csv.ts']
     })
-    expect(await markdownOf(pageId)).toMatch(
-      new RegExp(`- ${text} \\(@\\[Publicar versão\\]\\(task:${origin}\\), \\d{4}-\\d\\d-\\d\\d\\)`)
-    )
+    expect(added).toMatchObject({ created: true, project: { name: 'Loja' } })
+    expect(added.id).toEqual(expect.any(Number))
     const again = await memory({ action: 'add', project: 'Loja', text: `${text}.` })
     expect(again).toMatchObject({ created: false, id: added.id })
-    const { facts } = await memory({ action: 'search', directory: join(dir, 'src') })
-    expect(facts).toEqual([{ id: added.id, text, task_id: origin, date: facts[0].date }])
-    const { results } = await mcp('search_pages', { query: 'só por tag' })
-    expect(results.map((page: Json) => page.id)).toContain(pageId)
+    const { facts } = await memory({
+      action: 'search',
+      directory: join(dir, 'src'),
+      query: 'como faço a publicação?'
+    })
+    expect(facts).toEqual([
+      {
+        id: added.id,
+        text,
+        kind: 'decisao',
+        source: 'agente',
+        words: ['publicar', 'versão'],
+        folder: 'src',
+        files: ['src/csv.ts'],
+        task_id: origin,
+        date: expect.stringMatching(/^\d{4}-\d\d-\d\d$/),
+        matched: ['publicação']
+      }
+    ])
+    const [row] = app.query('SELECT files FROM memory_facts WHERE id = ?', [added.id])
+    expect(JSON.parse(row.files)).toEqual([
+      { path: 'src/csv.ts', version: expect.stringMatching(/^[0-9a-f]{40}$/) }
+    ])
+    const { notebooks } = await mcp('list_notebooks', {})
+    expect(notebooks).toEqual([])
   })
 
   it('parecido não grava: pede para trocar ou dizer que é outro', async () => {
@@ -72,19 +93,26 @@ describe('Memória do projeto', () => {
       text,
       replaces: asked.similar[0].id
     })
-    expect(swapped).toMatchObject({ created: true, replaced: asked.similar[0].id })
+    const { id } = asked.similar[0]
+    expect(swapped).toMatchObject({ created: true, id, replaced: id })
     expect(await texts({ project: 'Loja' })).toEqual([text])
+    expect(app.query('SELECT text FROM memory_fact_history WHERE fact_id = ?', [id])).toEqual([
+      { text: 'O deploy sai só por tag em production' }
+    ])
     const other = 'O deploy sai só por merge em homologação'
     expect(await memory({ action: 'add', project: 'Loja', text: other })).toMatchObject({
       created: false
     })
     await memory({ action: 'add', project: 'Loja', text: other, distinct: true })
     expect(await texts({ project: 'Loja' })).toEqual([other, text])
-    const gone = await refused({ action: 'add', project: 'Loja', text, replaces: 'deadbeef' })
+    const gone = await refused({ action: 'add', project: 'Loja', text, replaces: 9999 })
     expect(gone.code).toBe('not_found')
+    const merged = await memory({ action: 'add', project: 'Loja', text: other, replaces: id })
+    expect(merged).toMatchObject({ created: false, replaced: id })
+    expect(await texts({ project: 'Loja' })).toEqual([other])
   })
 
-  it('dois add ao mesmo tempo: nenhum se perde, nem criando a página', async () => {
+  it('dois add ao mesmo tempo: nenhum se perde', async () => {
     await project('Paralelo')
     const facts = [
       'Datas gravadas em UTC',
@@ -92,46 +120,63 @@ describe('Memória do projeto', () => {
       'Fila roda no Redis',
       'Senhas ficam no cofre'
     ]
-    const added = await Promise.all(
-      facts.map((text) => memory({ action: 'add', project: 'Paralelo', text }))
-    )
-    expect(new Set(added.map((item) => item.page_id)).size).toBe(1)
+    await Promise.all(facts.map((text) => memory({ action: 'add', project: 'Paralelo', text })))
     expect((await texts({ project: 'Paralelo' })).sort()).toEqual([...facts].sort())
-    const { notebooks } = await mcp('list_notebooks', {})
-    const names = notebooks.map((item: Json) => item.name)
-    expect(names.filter((name: string) => name === 'Memória dos projetos')).toHaveLength(1)
   })
 
-  it('o que entra por write_page no meio fica: texto solto e item sem origem', async () => {
-    await mcp('write_page', {
-      page_id: pageId,
-      markdown: '## Combinado\n\nTexto **meu**, fora da lista.\n\n- Reunião toda terça'
-    })
-    const before = await markdownOf(pageId)
-    const { facts } = await memory({ action: 'search', task_id: origin, query: 'reunião' })
-    expect(facts).toEqual([{ id: facts[0].id, text: 'Reunião toda terça' }])
+  it('a busca devolve até 5 e diz o total; remove tira só fato do projeto', async () => {
+    const colors = ['azul', 'verde', 'roxa', 'preta', 'cinza', 'rosa']
+    for (const color of colors) {
+      await memory({
+        action: 'add',
+        project: 'Paralelo',
+        text: `Etiqueta ${color}: vai ao setor ${color}`,
+        distinct: true
+      })
+    }
+    const found = await memory({ action: 'search', project: 'Paralelo', query: 'etiquetas' })
+    expect(found).toMatchObject({ total: 6, message: expect.stringContaining('5 de 6') })
+    expect(found.facts).toHaveLength(5)
+
     const { id } = await memory({ action: 'add', task_id: origin, text: 'Logs vão para o Loki' })
-    expect((await markdownOf(pageId)).startsWith(before.trimEnd())).toBe(true)
+    expect((await refused({ action: 'remove', project: 'Paralelo', id })).code).toBe('not_found')
     const { removed } = await memory({ action: 'remove', task_id: origin, id })
     expect(removed).toMatchObject({ text: 'Logs vão para o Loki', task_id: origin })
-    expect(await markdownOf(pageId)).toBe(before)
     expect((await refused({ action: 'remove', task_id: origin, id })).code).toBe('not_found')
   })
 
-  it('projeto renomeado e página movida: a mesma página', async () => {
+  it('fato que vale para todos aparece no projeto, mas ele não troca nem tira', async () => {
+    await app.stop()
+    app.sql(
+      "INSERT INTO memory_facts (id, text, kind, source, scope) VALUES (500, 'Mensagens de erro em português', 'regra', 'usuario', 'todos')"
+    )
+    await app.start()
+    const { facts } = await memory({ action: 'search', task_id: origin, query: 'mensagens' })
+    expect(facts[0]).toMatchObject({ id: 500, all_projects: true, source: 'usuario' })
+    const text = 'Mensagens de erro em inglês'
+    const swap = await refused({ action: 'add', task_id: origin, text, replaces: 500 })
+    expect(swap.message).toContain('vale para todos os projetos')
+    const gone = await refused({ action: 'remove', task_id: origin, id: 500 })
+    expect(gone.message).toContain('vale para todos os projetos')
+    expect(await texts({ project: 'Paralelo', query: 'mensagens' })).toEqual([
+      'Mensagens de erro em português'
+    ])
+  })
+
+  it('projeto renomeado: a mesma memória', async () => {
     await mcp('manage_structure', {
       entity: 'project',
       action: 'update',
       target: 'Loja',
       name: 'Loja nova'
     })
-    await mcp('manage_notebooks', { entity: 'page', action: 'update', id: pageId, name: 'Fatos' })
     const added = await memory({
       action: 'add',
       task_id: origin,
       text: 'Frete grátis acima de 200'
     })
-    expect(added).toMatchObject({ page_id: pageId, project: { name: 'Loja nova' } })
+    expect(added.project.name).toBe('Loja nova')
+    expect(await texts({ project: 'Loja nova', query: 'homologação' })).toHaveLength(1)
   })
 
   it('só achado comprovado é promovido, e finish da pai oferece os que faltam', async () => {
@@ -170,9 +215,13 @@ describe('Memória do projeto', () => {
       { id: proved, text: 'O arquivo do cliente vem em latin1' }
     ])
     const added = await memory({ action: 'add', task_id: parent, finding_id: proved })
-    expect(added).toMatchObject({ created: true, page_id: pageId })
+    expect(added).toMatchObject({ created: true })
     const { facts } = await memory({ action: 'search', task_id: parent, query: 'latin1' })
-    expect(facts[0]).toMatchObject({ text: 'O arquivo do cliente vem em latin1', task_id: child })
+    expect(facts[0]).toMatchObject({
+      text: 'O arquivo do cliente vem em latin1',
+      task_id: child,
+      source: 'comprovado'
+    })
     const again = await mcp('work_session', {
       action: 'finish',
       task_id: parent,
@@ -195,16 +244,65 @@ describe('Memória do projeto', () => {
     expect(await capsule(origin)).toContain('- Frete grátis acima de 200')
   })
 
-  it('página apagada: a memória fica vazia e o próximo fato cria outra', async () => {
-    const { confirm_token } = await app.fail('delete_page', { page_id: pageId })
-    await mcp('delete_page', { page_id: pageId, confirm_token })
-    expect(await memory({ action: 'search', task_id: origin })).toMatchObject({
-      page_id: null,
-      facts: []
+  it('abrir o app importa a página antiga uma vez, avisa nela e no Feed', async () => {
+    await mcp('manage_notebooks', {
+      entity: 'notebook',
+      action: 'create',
+      name: 'Memória dos projetos'
     })
-    const added = await memory({ action: 'add', task_id: origin, text: 'Recomeço da memória' })
-    expect(added.page_id).not.toBe(pageId)
-    expect((await mcp('read_page', { page_id: added.page_id })).title).toBe('Loja nova')
+    const [{ id: section_id }] = app.query('SELECT id FROM notebook_sections')
+    const newPage = async (title: string, markdown: string): Promise<number> => {
+      const { page_id } = await mcp('create_page', { section_id, title, markdown })
+      return page_id
+    }
+    const good = await newPage(
+      'Antigo',
+      `Texto **meu**.\n\n- Reunião toda terça\n- Leia src/csv.ts (@[Publicar versão](task:${origin}), 2026-12-01)\n- senha: abacate123`
+    )
+    const broken = await newPage('Quebrado', 'nada')
+    const before = await markdownOf(good)
+    const {
+      created: { id: old }
+    } = await project('Antigo', dir)
+    const {
+      created: { id: other }
+    } = await project('Quebrado')
+    await app.stop()
+    app.sql(`UPDATE notebook_pages SET memory_project_id = ${old} WHERE id = ${good}`)
+    app.sql(
+      `UPDATE notebook_pages SET memory_project_id = ${other}, notes = '{"type":' WHERE id = ${broken}`
+    )
+    await app.start()
+
+    const { facts } = await memory({ action: 'search', project: 'Antigo', query: 'reunião leia' })
+    expect(facts).toMatchObject([
+      {
+        text: 'Leia src/csv.ts',
+        source: 'agente',
+        task_id: origin,
+        date: '2026-12-01',
+        files: ['src/csv.ts']
+      },
+      { text: 'Reunião toda terça', source: 'usuario' }
+    ])
+    const after = await markdownOf(good)
+    expect(after).toMatch(/^\*\*Esta página não vale mais/)
+    expect(after.endsWith(before)).toBe(true)
+    const notes = (): Json[] => app.query('SELECT notes FROM notebook_pages WHERE id = ?', [broken])
+    expect(notes()).toEqual([{ notes: '{"type":' }])
+    const notices = (): Json[] =>
+      app.query("SELECT title, route FROM feed_items WHERE title LIKE '%emória%' ORDER BY id")
+    expect(notices()).toEqual([
+      { title: '1 fato ficou fora da Memória', route: `/notebooks?page=${good}` },
+      { title: 'Uma página de memória não pôde ser lida', route: `/notebooks?page=${broken}` }
+    ])
+
+    await memory({ action: 'remove', project: 'Antigo', id: facts[1].id })
+    const total = app.query('SELECT COUNT(*) AS n FROM memory_facts')
+    await app.restart()
+    expect(app.query('SELECT COUNT(*) AS n FROM memory_facts')).toEqual(total)
+    expect(await markdownOf(good)).toBe(after)
+    expect(notices()).toHaveLength(2)
   })
 
   it('recusa sem projeto, projeto trocado, frase longa e ação incompleta', async () => {
@@ -221,5 +319,9 @@ describe('Memória do projeto', () => {
     expect((await refused({ action: 'add', task_id: origin })).message).toContain('exige text')
     const long = await refused({ action: 'add', task_id: origin, text: 'x'.repeat(241) })
     expect(long.code).toBe('invalid_params')
+    const secret = await refused({ action: 'add', task_id: origin, text: 'senha: abacate123' })
+    expect(secret.message).toContain('senha')
+    const outside = await refused({ action: 'add', task_id: origin, text, files: ['../x.ts'] })
+    expect(outside.message).toContain('fora da pasta')
   })
 })

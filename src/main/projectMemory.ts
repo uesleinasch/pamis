@@ -1,11 +1,9 @@
 import { createHash } from 'node:crypto'
 import type { PMDoc, PMNode } from '@shared/markdownToProsemirror'
+import { MEMORY_TEXT_MAX } from '@shared/memory'
 import { citedFiles } from './mcp/capsule'
 
-export const MEMORY_LIMITS = { text: 240, facts: 100, similar: 5 }
-
-export const MEMORY_INTRO =
-  'O que vale para o projeto todo e não está no repositório. Cada item de lista é um fato: corrija, apague ou acrescente à vontade.'
+export const MEMORY_LIMITS = { text: MEMORY_TEXT_MAX, facts: 100, similar: 5 }
 
 export interface Fact {
   /** Derivado da frase: muda quando ela é editada. */
@@ -15,12 +13,8 @@ export interface Fact {
   date: string | null
 }
 
-const LISTS: Record<string, string> = {
-  bulletList: 'listItem',
-  orderedList: 'listItem',
-  taskList: 'taskItem'
-}
-const isList = (node: PMNode): boolean => node.type in LISTS
+const isList = (node: PMNode): boolean =>
+  ['bulletList', 'orderedList', 'taskList'].includes(node.type)
 
 // Marca de menção a task dentro do texto corrido: caractere de uso privado, que ninguém digita.
 const MARK = '\uE000'
@@ -45,7 +39,7 @@ function flatten(node: PMNode): string {
 
 const flat = (value: string): string => value.replace(/\s+/g, ' ').trim()
 
-// Sem as marcas do Markdown: reescrever a página por write_page não pode trocar o id dos fatos.
+// Sem as marcas do Markdown: a mesma frase com e sem elas é o mesmo fato.
 export function factId(text: string): string {
   const key = flat(
     text
@@ -90,67 +84,6 @@ export function readFacts(doc: PMDoc): Fact[] {
     .filter((fact) => fact !== null)
 }
 
-export function factNode(
-  text: string,
-  task: { id: number; name: string } | null,
-  date: string
-): PMNode {
-  if (!task) return { type: 'paragraph', content: [{ type: 'text', text: `${text} (${date})` }] }
-  return {
-    type: 'paragraph',
-    content: [
-      { type: 'text', text: `${text} (` },
-      { type: 'mention', attrs: { id: task.id, label: task.name, entityType: 'task' } },
-      { type: 'text', text: `, ${date})` }
-    ]
-  }
-}
-
-export function appendFact(doc: PMDoc, fact: PMNode): PMDoc {
-  const item: PMNode = { type: 'listItem', content: [fact] }
-  const at = doc.content.findLastIndex((node) => node.type === 'bulletList')
-  if (at < 0) {
-    return { ...doc, content: [...doc.content, { type: 'bulletList', content: [item] }] }
-  }
-  const list = doc.content[at]
-  return {
-    ...doc,
-    content: doc.content.with(at, { ...list, content: [...(list.content ?? []), item] })
-  }
-}
-
-/** Troca o fato no lugar dele, ou o tira sem `next`; a lista aninhada no item fica. */
-export function changeFact(doc: PMDoc, id: string, next?: PMNode): PMDoc {
-  let pending = next
-  const edit = (nodes: PMNode[]): PMNode[] =>
-    nodes.flatMap((node) => {
-      if (!isList(node) || !node.content) return [node]
-      const content = node.content.flatMap((item) => {
-        const found = factOf(item)?.id === id
-        const replacement = found ? pending : undefined
-        if (found) pending = undefined
-        const inner = edit(item.content ?? [])
-        if (!found) return [item.content ? { ...item, content: inner } : item]
-        const nested = inner.filter(isList)
-        if (replacement) return [{ ...item, content: [replacement, ...nested] }]
-        return nested
-          .flatMap((list) => list.content ?? [])
-          .map((child) => sameKind(child, LISTS[node.type]))
-      })
-      return content.length > 0 ? [{ ...node, content }] : []
-    })
-  return { ...doc, content: edit(doc.content) }
-}
-
-function sameKind(item: PMNode, type: string): PMNode {
-  if (item.type === type) return item
-  return {
-    type,
-    ...(type === 'taskItem' && { attrs: { checked: false } }),
-    content: item.content
-  }
-}
-
 const STOPWORDS = new Set(
   'a o e as os um uma uns umas de do da dos das em no na nos nas ao aos por pelo pela para pra com sem que se ou mas nao so ja mais como quando onde qual ser sao foi tem ter ha esta este esse essa isso isto ele ela eles elas seu sua sempre nunca deve the of and to in is'.split(
     ' '
@@ -190,39 +123,6 @@ export function similarFacts<T extends { text: string }>(facts: T[], text: strin
     .map(({ fact }) => fact)
 }
 
-export type AddPlan =
-  | { kind: 'add' | 'replace' | 'missing' | 'full' }
-  | { kind: 'same'; fact: Fact }
-  /** A frase nova já existe em outro item: o substituído sai e nada é repetido. */
-  | { kind: 'merge'; fact: Fact }
-  | { kind: 'similar'; facts: Fact[] }
-
-export function planAdd(
-  facts: Fact[],
-  text: string,
-  { replaces, distinct }: { replaces?: string; distinct?: boolean } = {}
-): AddPlan {
-  if (replaces && !facts.some((fact) => fact.id === replaces)) return { kind: 'missing' }
-  const same = facts.find((fact) => fact.id === factId(text))
-  if (same) return { kind: replaces && replaces !== same.id ? 'merge' : 'same', fact: same }
-  if (replaces) return { kind: 'replace' }
-  const similar = distinct ? [] : similarFacts(facts, text)
-  if (similar.length > 0) return { kind: 'similar', facts: similar }
-  return { kind: facts.length >= MEMORY_LIMITS.facts ? 'full' : 'add' }
-}
-
-/** Sem query, todos, do mais recente para o mais antigo na página; com ela, por palavras em comum. */
-export function searchFacts(facts: Fact[], query?: string): Fact[] {
-  const newest = facts.toReversed()
-  if (!query?.trim()) return newest
-  const words = wordsOf(query)
-  return newest
-    .map((fact) => ({ fact, hits: common(words, wordsOf(fact.text)) }))
-    .filter(({ hits }) => hits > 0)
-    .sort((a, b) => b.hits - a.hits)
-    .map(({ fact }) => fact)
-}
-
 export interface MemoryContext {
   /** A task pai (ou a própria, se solta) e as subtarefas dela. */
   family: number[]
@@ -235,11 +135,13 @@ const sameFile = (a: string, b: string): boolean =>
   a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`)
 
 /** Ligado: nasceu na família da task, cita um arquivo dela ou divide duas palavras com nome e objetivo. */
-export function linkedFacts(facts: Fact[], context: MemoryContext): Fact[] {
+export function linkedFacts<T extends { text: string; task_id: number | null }>(
+  facts: T[],
+  context: MemoryContext
+): T[] {
   const about = wordsOf(context.about)
   const files = context.files.map((path) => path.replace(/^\.\//, ''))
   return facts
-    .toReversed()
     .map((fact) => {
       const shared = common(about, wordsOf(fact.text))
       const family = fact.task_id !== null && context.family.includes(fact.task_id)

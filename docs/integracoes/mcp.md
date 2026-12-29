@@ -119,9 +119,9 @@ São 51 ferramentas. Além de `server_info` (confirma que o app está respondend
 agrupam em: tarefas (`search_tasks`, `get_task`, `create_task`, `update_task`,
 `bulk_update_tasks`, `delete_tasks`, `task_graph`), organização (`organize_overview`, `list_structure`,
 `manage_structure`), tempo (`timer`, `time_report`), notas e desenho (`read_notes`, `write_notes`,
-`read_drawing`), planejamento (`agenda`, `plan_day`, `weekly_review`) e cadernos
-(`list_notebooks`, `search_pages`, `read_page`, `create_page`, `write_page`, `delete_page`,
-`project_memory`). Lista completa em [Ferramentas MCP](../comandos/ferramentas-mcp.md).
+`read_drawing`), planejamento (`agenda`, `plan_day`, `weekly_review`), cadernos
+(`list_notebooks`, `search_pages`, `read_page`, `create_page`, `write_page`, `delete_page`) e
+memória (`project_memory`). Lista completa em [Ferramentas MCP](../comandos/ferramentas-mcp.md).
 
 ## Contexto automático da tarefa
 

@@ -14,19 +14,27 @@ export function stem(word: string): string {
 
 const stems = (text: string): Set<string> => new Set([...wordsOf(text)].map(stem))
 
+interface Searchable {
+  text: string
+  words: string[]
+}
+
+const stemsOf = (fact: Searchable): Set<string> => stems([fact.text, ...fact.words].join(' '))
+
+/** As palavras da busca, como foram escritas, que estão no fato ou nos sinônimos dele. */
+export function matchedWords(fact: Searchable, query = ''): string[] {
+  const found = stemsOf(fact)
+  const asked = query.normalize('NFC').split(/[^\p{L}\p{N}]+/u)
+  return [...new Set(asked)].filter((word) => [...stems(word)].some((item) => found.has(item)))
+}
+
 /**
  * Os fatos com alguma palavra da busca, no texto ou nos sinônimos. Palavra presente em poucos fatos pesa
  * mais; no empate, vale a ordem recebida. Sem busca, devolve todos.
  */
-export function searchMemory<T extends { text: string; words: string[] }>(
-  facts: T[],
-  query?: string
-): T[] {
+export function searchMemory<T extends Searchable>(facts: T[], query?: string): T[] {
   if (!query?.trim()) return facts
-  const indexed = facts.map((fact) => ({
-    fact,
-    found: stems([fact.text, ...fact.words].join(' '))
-  }))
+  const indexed = facts.map((fact) => ({ fact, found: stemsOf(fact) }))
   const weights = [...stems(query)].map((word) => {
     const seen = indexed.filter(({ found }) => found.has(word)).length
     return { word, weight: seen ? Math.log(1 + facts.length / seen) : 0 }

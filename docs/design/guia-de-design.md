@@ -955,6 +955,10 @@ projetos". Protótipo `#memoria`.
 - **Detalhe e formulário** no mesmo Drawer: onde vale, de onde veio, uso e o texto anterior com data e motivo.
 - **Para revisar:** lista separada por linha, sem card. Aceitar, Editar ou Recusar; mostra em quantos dias a sugestão expira.
 - **Fato parecido:** mostra o antigo e pede Trocar o antigo ou Guardar os dois, na revisão e no formulário.
+  Se o antigo vale para todos os projetos, a caixa diz isso e o novo também vale. Campo vazio não apaga sinônimos,
+  pasta nem arquivos do antigo.
+- **Vale para:** num fato novo sem filtro de projeto, o campo começa vazio e é obrigatório. Fato de projeto apagado
+  mostra Projeto apagado (`FolderX`) e não vale para nenhum.
 - **Também chamado de:** sinônimos do fato, em texto no detalhe e em tags no formulário. A busca procura neles também.
 - Mudar o texto passa a origem para Você; mudar só tipo, lugar ou fixado mantém a origem.
 - Texto com senha ou token não é salvo; o erro fica no campo.

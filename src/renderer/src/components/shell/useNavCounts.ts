@@ -3,6 +3,7 @@ import { localDateString } from '@shared/dueState'
 import { teamQueueIndicator } from '@renderer/components/teams/teamWork'
 import { subscribeLive } from '@renderer/hooks/useLiveLoad'
 import { useFeedCounts } from '@renderer/hooks/useFeed'
+import { useMemoryPending } from '@renderer/hooks/useMemory'
 import { isWeeklyReviewOverdue } from './navigation'
 
 export interface NavCounts {
@@ -14,6 +15,7 @@ export interface NavCounts {
   waitingRuns: number
   teamQueue: ReturnType<typeof teamQueueIndicator>
   feedPending: number
+  memoryPending: number
 }
 
 const EMPTY: NavCounts = {
@@ -24,15 +26,19 @@ const EMPTY: NavCounts = {
   pausedRuns: 0,
   waitingRuns: 0,
   teamQueue: null,
-  feedPending: 0
+  feedPending: 0,
+  memoryPending: 0
 }
 
 export function useNavCounts(pathname: string): NavCounts {
   const [counts, setCounts] =
-    useState<Omit<NavCounts, 'pausedRuns' | 'waitingRuns' | 'teamQueue' | 'feedPending'>>(EMPTY)
+    useState<
+      Omit<NavCounts, 'pausedRuns' | 'waitingRuns' | 'teamQueue' | 'feedPending' | 'memoryPending'>
+    >(EMPTY)
   const [stopped, setStopped] = useState({ pausedRuns: 0, waitingRuns: 0 })
   const [teamQueue, setTeamQueue] = useState<NavCounts['teamQueue']>(null)
   const feed = useFeedCounts()
+  const memoryPending = useMemoryPending()
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -84,5 +90,5 @@ export function useNavCounts(pathname: string): NavCounts {
     return subscribeLive({ workflows: true, runs: true }, loadRuns)
   }, [])
 
-  return { ...counts, ...stopped, teamQueue, feedPending: feed?.pending ?? 0 }
+  return { ...counts, ...stopped, teamQueue, feedPending: feed?.pending ?? 0, memoryPending }
 }

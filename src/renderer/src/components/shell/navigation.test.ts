@@ -42,6 +42,7 @@ describe('navegação', () => {
     expect(navKeyFor('/catalog/agents/3')).toBe('catalog')
     expect(navKeyFor('/teams')).toBe('teams')
     expect(navKeyFor('/teams/2')).toBe('teams')
+    expect(navKeyFor('/memory')).toBe('memory')
     expect(navKeyFor('/float')).toBeNull()
   })
 
@@ -54,6 +55,7 @@ describe('navegação', () => {
     expect(screenTitle('/catalog/agents/3')).toBe('Agente')
     expect(screenTitle('/catalog/skills/claude')).toBe('Skill')
     expect(screenTitle('/catalog')).toBe('Agentes e Skills')
+    expect(screenTitle('/memory')).toBe('Memória')
     expect(screenTitle('/contexts')).toBe('Contextos e tags')
     expect(screenTitle('/archived')).toBe('Arquivo')
     expect(screenTitle('/workflows')).toBe('Workflows')

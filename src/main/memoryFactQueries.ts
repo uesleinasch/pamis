@@ -2,16 +2,19 @@ import {
   MEMORY_KINDS,
   MEMORY_RATINGS,
   MEMORY_SOURCES,
+  hasSecret,
   type MemoryFact,
   type MemoryFactInput,
   type MemoryOldText,
   type MemoryRating
 } from '@shared/memory'
 import type { PMDoc } from '@shared/markdownToProsemirror'
+import type { HistoryFile } from '@shared/types'
 import { citedFiles } from './mcp/capsule'
-import { cleanFact, hasSecret, planFact, type FactPlan } from './memoryRules'
+import { cleanFact, flat, planFact, type FactPlan } from './memoryRules'
 import { factId, readFacts } from './projectMemory'
 import type { SqliteLike, SqliteParam } from './tagQueries'
+import { WORK_FILE_LIMITS, filesToSave, refreshFiles } from './workFiles'
 import { readRaw, writeRaw } from './workflowPrefsStore'
 
 const IMPORTED_KEY = 'memory_imported_pages'
@@ -50,6 +53,19 @@ export function ensureMemoryFactSchema(db: SqliteLike): void {
        session_id TEXT,
        task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+     )`,
+    `CREATE TABLE IF NOT EXISTS memory_suggestions (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       text TEXT NOT NULL,
+       words TEXT NOT NULL DEFAULT '[]',
+       kind TEXT NOT NULL CHECK (kind IN (${oneOf(MEMORY_KINDS)})),
+       source TEXT NOT NULL CHECK (source IN ('comprovado', 'agente')),
+       project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+       folder TEXT NOT NULL DEFAULT '',
+       files TEXT NOT NULL DEFAULT '[]',
+       task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
+       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+       expires_at DATETIME NOT NULL
      )`,
     'CREATE INDEX IF NOT EXISTS idx_memory_facts_project ON memory_facts(project_id)',
     'CREATE INDEX IF NOT EXISTS idx_memory_fact_history_fact ON memory_fact_history(fact_id)',
@@ -159,18 +175,37 @@ export function addMemoryFact(
   return plan.kind === 'add' ? { kind: 'add', id: insertFact(db, fact) } : plan
 }
 
-/** Grava o fato inteiro no lugar do atual; se o texto mudou, o antigo vai para o histórico. */
+/** Muda só os campos dados; se o texto mudou, o antigo vai para o histórico. */
 export function updateMemoryFact(
   db: SqliteLike,
   id: number,
-  input: MemoryFactInput,
+  patch: Partial<MemoryFactInput>,
   why?: string
 ): MemoryFact | undefined {
-  const fact = cleanFact(input)
-  const reason = why?.replace(/\s+/g, ' ').trim() || null
-  if (hasSecret(reason)) throw new Error('O motivo parece ter uma senha ou um token.')
   const before = getMemoryFact(db, id)
   if (!before) return undefined
+  const scope =
+    patch.project_id === undefined ? before.scope : patch.project_id === null ? 'todos' : 'projeto'
+  const project_id = patch.project_id === undefined ? before.project_id : patch.project_id
+  const fact = cleanFact(
+    {
+      text: patch.text ?? before.text,
+      words: patch.words ?? before.words,
+      kind: patch.kind ?? before.kind,
+      source: patch.source ?? before.source,
+      project_id,
+      folder: patch.folder ?? before.folder,
+      files: patch.files ?? before.files,
+      task_id: patch.task_id === undefined ? before.task_id : patch.task_id,
+      pinned: patch.pinned ?? before.pinned
+    },
+    {
+      sameText: patch.text === undefined || flat(patch.text) === before.text,
+      orphan: scope === 'projeto' && project_id === null
+    }
+  )
+  const reason = why?.replace(/\s+/g, ' ').trim() || null
+  if (hasSecret(reason)) throw new Error('O motivo parece ter uma senha ou um token.')
   db.transaction(() => {
     if (before.text !== fact.text) {
       db.prepare(
@@ -187,7 +222,7 @@ export function updateMemoryFact(
       JSON.stringify(fact.words),
       fact.kind,
       fact.source,
-      fact.project_id === null ? 'todos' : 'projeto',
+      scope,
       fact.project_id,
       fact.folder,
       JSON.stringify(fact.files),
@@ -201,6 +236,12 @@ export function updateMemoryFact(
 
 export function removeMemoryFact(db: SqliteLike, id: number): void {
   db.prepare('DELETE FROM memory_facts WHERE id = ?').run(id)
+}
+
+/** Apaga um fato e deixa o histórico dele em outro. */
+export function absorbMemoryFact(db: SqliteLike, id: number, into: number): void {
+  db.prepare('UPDATE memory_fact_history SET fact_id = ? WHERE fact_id = ?').run(into, id)
+  removeMemoryFact(db, id)
 }
 
 export function recordMemoryUse(
@@ -225,26 +266,44 @@ export interface MemoryPageSource {
   project_id: number
   /** `null` quando o corpo não dá para ler: a página fica para uma próxima vez. */
   doc: PMDoc | null
+  /** A pasta do projeto, para achar os arquivos citados. */
+  root?: string | null
 }
 
-/**
- * Copia os fatos das páginas de caderno, uma vez por página, sem mexer nelas. Texto longo entra inteiro;
- * o que parece ter senha fica só na página e volta em `refused`.
- */
-export function importMemoryPages(
-  db: SqliteLike,
-  pages: MemoryPageSource[]
-): { imported: number; refused: number; unread: number[] } {
+/** Os arquivos citados que ficam na pasta do projeto; sem ela no disco, os de caminho relativo. */
+function filesCited(text: string, root: string | null): HistoryFile[] {
+  const files = citedFiles([text]).flatMap((path) => {
+    try {
+      return filesToSave({ project_working_dir: root }, [{ path }])
+    } catch {
+      return []
+    }
+  })
+  return refreshFiles(root, files).slice(0, WORK_FILE_LIMITS.files)
+}
+
+export interface MemoryImport {
+  imported: number
+  /** Páginas lidas agora. */
+  done: number[]
+  /** A página de cada fato que ficou de fora por parecer ter senha. */
+  refused: number[]
+  unread: number[]
+}
+
+/** Copia os fatos das páginas de caderno, uma vez por página, sem mexer nelas. Texto longo entra inteiro. */
+export function importMemoryPages(db: SqliteLike, pages: MemoryPageSource[]): MemoryImport {
   const done = new Set((readRaw(db, IMPORTED_KEY) as number[] | null) ?? [])
   const pending = pages.filter((page) => !done.has(page.page_id))
-  const result = {
+  const result: MemoryImport = {
     imported: 0,
-    refused: 0,
+    done: [],
+    refused: [],
     unread: pending.filter((page) => !page.doc).map((page) => page.page_id)
   }
   const taskExists = db.prepare('SELECT 1 FROM tasks WHERE id = ?')
   db.transaction(() => {
-    for (const { page_id, project_id, doc } of pending) {
+    for (const { page_id, project_id, doc, root } of pending) {
       if (!doc) continue
       const known = new Set(
         factsForProject(db, project_id).flatMap((fact) =>
@@ -255,7 +314,7 @@ export function importMemoryPages(
         if (known.has(fact.id)) continue
         known.add(fact.id)
         if (hasSecret(fact.text)) {
-          result.refused++
+          result.refused.push(page_id)
           continue
         }
         const task = fact.task_id && taskExists.get(fact.task_id) ? fact.task_id : null
@@ -269,7 +328,7 @@ export function importMemoryPages(
             source: fact.date || fact.task_id ? 'agente' : 'usuario',
             project_id,
             folder: '',
-            files: citedFiles([fact.text]).map((path) => ({ path })),
+            files: filesCited(fact.text, root ?? null),
             task_id: task,
             pinned: false
           },
@@ -277,9 +336,9 @@ export function importMemoryPages(
         )
         result.imported++
       }
-      done.add(page_id)
+      result.done.push(page_id)
     }
-    writeRaw(db, IMPORTED_KEY, [...done])
+    writeRaw(db, IMPORTED_KEY, [...done, ...result.done])
   })()
   return result
 }

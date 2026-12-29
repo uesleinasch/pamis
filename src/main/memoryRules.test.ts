@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { MemoryFactInput } from '@shared/memory'
-import { FACT_LIMITS, cleanFact, hasSecret } from './memoryRules'
+import { hasSecret, type MemoryFactInput } from '@shared/memory'
+import { FACT_LIMITS, cleanFact } from './memoryRules'
 
 const input = (patch: Partial<MemoryFactInput> = {}): MemoryFactInput => ({
   text: 'Release só sai quando o usuário pedir',

@@ -56,6 +56,15 @@ describe('[APP-23] validação na fronteira IPC', () => {
     expect(() => parseIpcArgs('task:inventado', [])).toThrow('Canal sem validação')
   })
 
+  it('a janela não escolhe a origem de um fato da memória', () => {
+    const draft = { text: 'Datas em UTC', project_id: null }
+    ok('memory:create', draft, undefined)
+    ok('memory:accept', 3, { edit: { text: 'Outro' }, distinct: true })
+    refused('memory:create', { ...draft, source: 'comprovado' }, undefined)
+    refused('memory:create', { text: 'Sem projeto' }, undefined)
+    refused('memory:update', 3, { kind: 'outro' })
+  })
+
   it('tempo negativo, NaN ou texto não chega ao banco', () => {
     for (const seconds of [-5, Number.NaN, Infinity, '60', null]) {
       refused('task:setTotalTime', 1, seconds)

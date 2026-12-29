@@ -3,6 +3,15 @@ import type { MentionGroup, MentionType } from '@shared/mentions'
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type {
+  MemoryAcceptOptions,
+  MemoryDraft,
+  MemoryEdit,
+  MemoryFactView,
+  MemorySaveOptions,
+  MemorySaveResult,
+  MemorySuggestionView
+} from '@shared/memory'
+import type {
   GitDiffRequest,
   GitDiffResult,
   GitOpResult,
@@ -415,6 +424,23 @@ const api = {
     ipcRenderer.on('feed:refresh', handler)
     return () => ipcRenderer.removeListener('feed:refresh', handler)
   },
+
+  listMemory: (): Promise<MemoryFactView[]> => ipcRenderer.invoke('memory:list'),
+  createMemory: (draft: MemoryDraft, options?: MemorySaveOptions): Promise<MemorySaveResult> =>
+    ipcRenderer.invoke('memory:create', draft, options),
+  updateMemory: (id: number, edit: MemoryEdit): Promise<void> =>
+    ipcRenderer.invoke('memory:update', id, edit),
+  pinMemory: (id: number, pinned: boolean): Promise<void> =>
+    ipcRenderer.invoke('memory:pin', id, pinned),
+  keepMemory: (id: number): Promise<void> => ipcRenderer.invoke('memory:keep', id),
+  confirmMemory: (id: number): Promise<void> => ipcRenderer.invoke('memory:confirm', id),
+  deleteMemory: (id: number): Promise<void> => ipcRenderer.invoke('memory:delete', id),
+  listMemorySuggestions: (): Promise<MemorySuggestionView[]> =>
+    ipcRenderer.invoke('memory:suggestions'),
+  countMemorySuggestions: (): Promise<number> => ipcRenderer.invoke('memory:countSuggestions'),
+  acceptMemorySuggestion: (id: number, options?: MemoryAcceptOptions): Promise<MemorySaveResult> =>
+    ipcRenderer.invoke('memory:accept', id, options),
+  refuseMemorySuggestion: (id: number): Promise<void> => ipcRenderer.invoke('memory:refuse', id),
 
   gitStatus: (taskId: number): Promise<GitStatusResult> => ipcRenderer.invoke('git:status', taskId),
   gitNeighbors: (taskId: number): Promise<RepoNeighbor[]> =>
