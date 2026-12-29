@@ -255,3 +255,23 @@ export function taskGraph(
     onlyDone: open && ofKind.some(({ status }) => status === 'finalizada')
   }
 }
+
+/** Tarefas finalizadas ligadas ao nó que só "Só tarefas abertas" tira da tela. */
+export function hiddenDone(
+  view: GraphView,
+  { projects, kinds, links, open }: GraphFilters,
+  id: string
+): number {
+  if (!open || !kinds.includes('tarefa')) return 0
+  const near = new Set(
+    view.edges
+      .filter(({ from, to, kind }) => links.includes(kind) && (from === id || to === id))
+      .map(({ from, to }) => (from === id ? to : from))
+  )
+  return view.nodes.filter(
+    (node) =>
+      node.status === 'finalizada' &&
+      near.has(node.id) &&
+      (projects.length === 0 || (node.project_id !== null && projects.includes(node.project_id)))
+  ).length
+}

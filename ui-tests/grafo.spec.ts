@@ -119,6 +119,20 @@ test('UI-GRF-02 filtros: finalizadas, tipos de nó e de ligação, com a legenda
   await expect(legend).not.toContainText('Dependência')
 })
 
+test('UI-GRF-18 painel diz quantas finalizadas estão escondidas e as mostra', async () => {
+  await openTasks()
+  await node('Escrever as notas').click()
+  await expect(button('Mostrar finalizadas')).toHaveCount(0)
+  await node('Épico da versão').click()
+  await expect(panel()).toContainText('1 tarefa finalizada escondida')
+  await panel().getByRole('button', { name: 'Mostrar finalizadas' }).press('Enter')
+  await expect(panel()).toBeFocused()
+  await expect(node('Preparar o ambiente')).toBeVisible()
+  await expect(node('Épico da versão')).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel().getByRole('button', { name: /Preparar o ambiente/ })).toBeVisible()
+  await expect(panel()).not.toContainText('escondida')
+})
+
 test('UI-GRF-03 nó escolhido: relações, só o que está perto e caminho', async () => {
   await openTasks()
   await node('Escrever as notas').click()
