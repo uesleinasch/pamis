@@ -95,6 +95,8 @@ import {
 } from './workflowPrefsStore'
 import type { AppPrefs } from '@shared/appPrefs'
 import type { WorkflowPrefs } from '@shared/workflowPrefs'
+import type { GraphView } from '@shared/graphView'
+import { loadGraphView } from './graphView'
 import { getProjectQuery, listProjectsQuery } from './projectQueries'
 import { ensureStatusChangedAt, healthIndicatorsQuery } from './healthQueries'
 import { notesPlainText } from './notesPlainText'
@@ -735,6 +737,10 @@ export function getTaskGraph(options: { include?: number[]; archived?: boolean }
 
 export function getNeighborTasks(own: number[], among: number[]): number[] {
   return neighborTasks(tagDb(), own, among)
+}
+
+export function getGraphView(): GraphView {
+  return loadGraphView(tagDb(), homedir())
 }
 
 export function saveFinding(input: NewFinding): { id: number; created: boolean } {

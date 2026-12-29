@@ -13,6 +13,7 @@ e o que o formulário envia ficam em `memoryView.ts` (puro, testado). As regras 
 
 - Sidebar, grupo **Conhecimento**, item **Memória** (`Brain`), com o número de sugestões para
   revisar; "Ir para Memória" na paleta (`Ctrl+K`).
+- `/memory?fact=<id>` abre já no detalhe do fato (é o **Abrir fato** do Grafo).
 - Duas abas com contador: **Fatos** (`Brain`) e **Para revisar** (`ListChecks`).
 - Carregando: `Spin`. Falha na primeira leitura: aviso com **Tentar de novo**.
 
@@ -46,7 +47,8 @@ e o que o formulário envia ficam em `memoryView.ts` (puro, testado). As regras 
 - **De onde veio:** origem, tarefa (some se ela não existe mais) e data.
 - **Uso:** entregas, em quantas foi útil e a última.
 - **Antes deste:** textos anteriores, com a data e o motivo da troca.
-- **Editar**, **Fixar** ou **Desafixar** e **Apagar**.
+- **Editar**, **Fixar** ou **Desafixar**, **Ver no grafo** (abre o [Grafo](22-grafo.md) já neste fato) e
+  **Apagar**.
 
 ## Formulário (`MemoryForm.tsx`)
 

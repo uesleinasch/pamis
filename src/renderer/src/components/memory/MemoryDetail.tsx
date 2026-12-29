@@ -1,5 +1,6 @@
 import { Alert, Button, Flex, Typography, theme } from 'antd'
 import {
+  ChartNetwork,
   CircleDashed,
   File,
   FileCheck,
@@ -15,6 +16,7 @@ import {
   Trash2,
   type LucideIcon
 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import type { MemoryFactView, MemoryFileState } from '@shared/memory'
 import type { Project } from '@shared/types'
 import { Field, Section } from '@renderer/components/shell/SectionHeader'
@@ -55,6 +57,7 @@ export function MemoryDetail({
   onConfirm
 }: MemoryDetailProps): React.JSX.Element {
   const { token } = theme.useToken()
+  const navigate = useNavigate()
   const task = useParentTask(fact.task_id)
   const changed = isChanged(fact)
   const { icon: SourceIcon, label: sourceLabel } = SOURCE_META[fact.source]
@@ -198,6 +201,16 @@ export function MemoryDetail({
         </Button>
         <Button icon={<PinIcon {...ICON} />} disabled={busy} onClick={onPin}>
           {fact.pinned ? 'Desafixar' : 'Fixar'}
+        </Button>
+        <Button
+          icon={<ChartNetwork {...ICON} />}
+          onClick={() =>
+            void navigate(
+              `/graph?node=f${fact.id}${fact.project_id ? `&project=${fact.project_id}` : ''}`
+            )
+          }
+        >
+          Ver no grafo
         </Button>
         <Button
           danger

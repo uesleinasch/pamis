@@ -975,14 +975,21 @@ Relações entre projetos, tarefas, fatos, páginas de caderno e arquivos. Prot�
 - **Nós:** tarefa com o ícone e a cor do status; fato com `Brain`, na cor primária; arquivo com `File`, quadrado; página com
   `NotebookText`, canto esquerdo reto como a lombada de um caderno. Página que cita um projeto só fica na moldura dele; com
   vários ou nenhum, na moldura Fora de um projeto. O painel mostra o caderno e a seção.
+  Arquivo só aparece se uma tarefa ou um fato do filtro o usa. Fato de projeto apagado fica em Fora de um projeto e o
+  painel diz Projeto apagado.
 - **Ligações:** cada tipo tem traço próprio e a seta diz o sentido. A legenda mostra só os tipos visíveis. Estar no
-  mesmo projeto é a moldura, nunca uma linha.
+  mesmo projeto é a moldura, nunca uma linha. Duas ligações do mesmo par saem lado a lado. Mais de 12 tarefas na mesma
+  branch ou PR ligam-se a uma só, e o painel diz que ela não é a principal.
 - **Filtros:** projetos (vários), tipos de nó, tipos de ligação e Só tarefas abertas, que começa ligado. Projeto grande
-  mostra as tarefas mexidas por último e diz quantas ficaram de fora.
+  mostra no máximo 150 nós de cada tipo (tarefas, fatos e páginas mexidos por último, arquivos com mais ligações) e um
+  aviso diz quantos havia.
 - **Nó escolhido:** o resto esmaece. O painel lista as relações, abre a tarefa ou o fato, mostra só o que está perto (1 a
   3 passos, sempre a partir do nó escolhido) e acha o caminho até outro nó. Painel ao lado a partir de `xl`; abaixo, Drawer.
-- **Mover:** arrastar fundo e nós, roda do mouse para zoom, setas, `+`, `-` e Shift+1. Longe, os rótulos somem.
-- **Lista:** as mesmas ligações em tabela, mais os nós sem ligação, para teclado, leitor de tela e janela estreita.
+- **Mover:** arrastar fundo e nós, roda do mouse para zoom, setas, `+`, `-` e Shift+1. Longe, os rótulos somem e o nome
+  da moldura cresce. O zoom vai até 10%.
+- **Lista:** as mesmas ligações em tabela, mais os nós sem ligação, para teclado, leitor de tela e janela estreita. De 100 em
+  100, nas duas partes.
+- **Voltar à tela** com o app aberto traz nível, filtros, visão e nó escolhido; Ver no grafo vence o que estava guardado.
 
 ### Arquivo
 
