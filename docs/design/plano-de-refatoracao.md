@@ -408,6 +408,8 @@ Servidor. Mockup primeiro: o código da tela só começa depois do "aprovado" no
 | M3 #1527  | Tela Memória | K.1, K.2, K.3, K.4 |
 | M6 #1530  | Sugestões para revisar ao concluir a tarefa (sem tela) | — |
 | M4 #1528  | Entrega dos fatos ao agente (sem tela) | — |
+| M10 #1534 | Fatos de tarefas vizinhas do grafo (sem tela) | — |
+| M7 #1531  | Resumo em camadas e validade (sem tela) | — |
 
 ## Riscos
 
