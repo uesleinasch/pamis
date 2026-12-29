@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Button, Drawer, Empty, Flex, Grid, Spin, Typography } from 'antd'
 import { ListFilter, X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
@@ -6,6 +6,7 @@ import { GraphCanvas } from '@renderer/components/graph/GraphCanvas'
 import { GraphList } from '@renderer/components/graph/GraphList'
 import { GraphPanel } from '@renderer/components/graph/GraphPanel'
 import { GraphToolbar, type GraphMode } from '@renderer/components/graph/GraphToolbar'
+import type { GraphPick } from '@renderer/components/graph/GraphParts'
 import { cutText } from '@renderer/components/graph/graphMeta'
 import {
   NO_GRAPH_FILTERS,
@@ -59,6 +60,10 @@ export function GraphPage(): React.JSX.Element {
   const [kept, setKept] = useState(selected)
   const [focus, setFocus] = useState<number | null>(null)
   const [target, setTarget] = useState<string | null>(null)
+  const panelRef = useRef<HTMLElement>(null)
+  const opener = useRef<{ id: string; el: HTMLElement } | null>(null)
+  /** Depois de renderizar: o painel, ou o id do nó que recebe o foco de volta. */
+  const focusNext = useRef<string | null>(null)
   const center = useRef<(id: string) => void>(() => undefined)
 
   const all = useMemo(() => {
@@ -90,6 +95,31 @@ export function GraphPage(): React.JSX.Element {
     setTarget(null)
     if (!id) setFocus(null)
   }
+  const pick = (id: string, event?: GraphPick): void => {
+    if (event?.detail === 0) {
+      opener.current = { id, el: event.currentTarget }
+      if (id === selected) panelRef.current?.focus()
+      else focusNext.current = 'panel'
+    }
+    select(id)
+  }
+  const close = (): void => {
+    if (panelRef.current?.contains(document.activeElement)) focusNext.current = selected
+    select(null)
+  }
+  useEffect(() => {
+    const next = focusNext.current
+    focusNext.current = null
+    if (next === 'panel') panelRef.current?.focus()
+    else if (next) {
+      const { id, el } = opener.current ?? {}
+      const back =
+        id === next && el?.isConnected
+          ? el
+          : document.querySelector<HTMLElement>(`[data-gid="${CSS.escape(next)}"]`)
+      back?.focus()
+    }
+  }, [selected])
   const find = (id: string): void => {
     select(id)
     setFocus(null)
@@ -135,13 +165,13 @@ export function GraphPage(): React.JSX.Element {
           <Button type="primary" onClick={() => changeFilters({ open: false })}>
             Mostrar finalizadas
           </Button>
-        ) : (
+        ) : data.nodes.length > 0 ? (
           <Button onClick={reset}>Limpar filtros</Button>
-        )}
+        ) : null}
       </Empty>
     )
   else if (view === 'lista')
-    main = <GraphList nodes={nodes} edges={edges} narrow={narrow} onSelect={select} />
+    main = <GraphList nodes={nodes} edges={edges} narrow={narrow} onSelect={pick} />
   else
     main = (
       <RegionBoundary region="Grafo" resetKeys={[data, level, filters]}>
@@ -156,12 +186,17 @@ export function GraphPage(): React.JSX.Element {
           kept={kept}
           narrow={narrow}
           wide={wide}
-          onSelect={(id) => {
-            select(id)
+          onSelect={(id, event) => {
+            if (id) pick(id, event)
+            else select(null)
             if (id && !wide) center.current(id)
           }}
           onOpen={(node) => {
             if (node.kind === 'projeto') showProjects([node.ref])
+            else {
+              select(node.id)
+              if (!wide) center.current(node.id)
+            }
           }}
           centerRef={center}
         />
@@ -181,8 +216,8 @@ export function GraphPage(): React.JSX.Element {
         target={goal}
         onTarget={setTarget}
         path={path}
-        onSelect={(id) => {
-          select(id)
+        onSelect={(id, event) => {
+          pick(id, event)
           center.current(id)
         }}
         onCenter={(id) => center.current(id)}
@@ -226,7 +261,7 @@ export function GraphPage(): React.JSX.Element {
         <div className="ct-gr-layout">
           <div className="ct-gr-main">{main}</div>
           {wide && current && (
-            <aside className="ct-gr-panel" aria-label="Nó escolhido">
+            <aside ref={panelRef} tabIndex={-1} className="ct-gr-panel" aria-label="Nó escolhido">
               <Flex align="center" justify="space-between" style={{ marginBottom: 12 }}>
                 <Typography.Text strong>Nó escolhido</Typography.Text>
                 <Button
@@ -234,7 +269,7 @@ export function GraphPage(): React.JSX.Element {
                   size="small"
                   aria-label="Fechar"
                   icon={<X {...ICON} />}
-                  onClick={() => select(null)}
+                  onClick={close}
                 />
               </Flex>
               {panel}

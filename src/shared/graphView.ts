@@ -27,6 +27,8 @@ export interface GraphViewEdge {
   from: string
   to: string
   kind: GraphLink
+  /** Tamanho do grupo de branch ou PR, quando ele se liga por uma tarefa só. */
+  group?: number
 }
 
 export interface GraphViewProject {

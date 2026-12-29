@@ -19,9 +19,10 @@ export function buildGraphView(
   projects: GraphViewProject[]
 ): GraphView {
   const edges = new Map<string, GraphViewEdge>()
-  const link = (from: string, to: string, kind: GraphLink): void => {
+  const link = (from: string, to: string, kind: GraphLink, group?: number): void => {
     const id = `${from}>${to}>${kind}`
-    edges.set(id, { id, from, to, kind })
+    if (group && edges.has(id)) return
+    edges.set(id, { id, from, to, kind, ...(group && { group }) })
   }
   const tasks = [...graph.tasks.values()].sort((a, b) => a.id - b.id)
   const nodes: GraphViewNode[] = [
@@ -76,10 +77,12 @@ export function buildGraphView(
   for (const members of groups.values()) {
     const ids = members.toSorted((a, b) => a - b)
     const open = ids.find((id) => graph.tasks.get(id)!.status !== 'finalizada')
-    const hubs = ids.length <= FULL_GROUP ? ids : [open ?? ids[0]]
+    const full = ids.length <= FULL_GROUP
+    const hubs = full ? ids : [open ?? ids[0]]
     for (const a of hubs) {
       for (const b of ids) {
-        if (a !== b) link(`t${Math.min(a, b)}`, `t${Math.max(a, b)}`, 'pr')
+        if (a !== b)
+          link(`t${Math.min(a, b)}`, `t${Math.max(a, b)}`, 'pr', full ? undefined : ids.length)
       }
     }
   }

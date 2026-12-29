@@ -53,7 +53,8 @@ limite, alcance e caminho) e `graphLayout.ts` (posição) são puros e testados.
 
 - Estar no mesmo projeto, no mesmo marco ou ter a mesma tarefa pai não vira linha. Duas ligações entre os
   mesmos nós saem lado a lado.
-- Mais de 12 tarefas na mesma branch ou PR ligam-se todas a uma só, a primeira aberta.
+- Mais de 12 tarefas na mesma branch ou PR ligam-se todas a uma só, a primeira aberta; o
+  painel diz quantas são e que ela não é a principal.
 - **Limite:** 150 nós de cada tipo (`KIND_LIMIT`): tarefas, fatos e páginas mexidos por último e os arquivos com mais
   ligações. Um aviso diz quantos havia. O nó pedido por outra tela ou achado na busca, com os vizinhos, passa na frente.
 
@@ -71,7 +72,9 @@ limite, alcance e caminho) e `graphLayout.ts` (posição) são puros e testados.
 ## Nó escolhido (`GraphPanel.tsx`)
 
 Painel de 340px ao lado a partir de `xl`; abaixo, `Drawer` à direita (400px) ou, abaixo de `md`, embaixo
-(70% da altura). O resto do grafo esmaece.
+(70% da altura). O resto do grafo esmaece. Abaixo de `xl` e no nível Projetos, o painel espera 300 ms
+para o duplo clique não cair nele. No painel ao lado, escolher pelo teclado leva o foco a ele, e fechar devolve o
+foco ao nó ou à linha; o clique do mouse não move o foco.
 
 - Tipo, id, status, nome e projeto (na página, caderno e seção).
 - **Abrir tarefa**, **Abrir fato** (`/memory?fact=<id>`) ou **Abrir página** (`/notebooks?page=<id>`).
@@ -82,11 +85,12 @@ Painel de 340px ao lado a partir de `xl`; abaixo, `Drawer` à direita (400px) ou
 
 ## Lista (`GraphList.tsx`)
 
-As mesmas ligações em tabela (De, Ligação, Para; uma coluna só abaixo de `md`), 100 por página, e os nós
-**Sem ligação**. É o caminho completo por teclado e leitor de tela: cada nome é um botão que abre o painel.
+As mesmas ligações em tabela (De, Ligação, Para; uma coluna só abaixo de `md`), e os nós
+**Sem ligação**, as duas partes de 100 em 100. É o caminho completo por teclado e leitor de tela: cada nome é um botão que abre o painel.
 
 ## Vazios
 
 - "Este projeto ainda não tem tarefas nem fatos." ou "Nada aparece com esses filtros.": **Limpar filtros**.
 - "Aqui só há tarefas finalizadas.": **Mostrar finalizadas**.
+- Sem nenhum dado na Pamis, "Ainda não há tarefas nem fatos.", sem botão.
 - "Nenhum projeto ativo.": **Ver as tarefas**.

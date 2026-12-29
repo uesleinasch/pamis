@@ -236,6 +236,12 @@ test('UI-GRF-08 projeto grande: mostra as 150 mexidas por último e a busca acha
   )
   await expect(node('Item 7,')).toHaveAttribute('aria-pressed', 'true')
   await expect(node('Item 7,')).toBeInViewport()
+
+  await segment('Visualização', 'Lista').click()
+  const loose = pamis.page.getByRole('main').getByRole('button', { name: /^#\d+ Item \d+$/ })
+  await expect(loose).toHaveCount(100)
+  await pamis.page.getByRole('listitem', { name: '2' }).click()
+  await expect(loose).toHaveCount(50)
 })
 
 test('UI-GRF-09 janela estreita: painel em Drawer e nenhum texto vaza', async () => {
@@ -267,5 +273,93 @@ test('UI-GRF-09 janela estreita: painel em Drawer e nenhum texto vaza', async ()
     expect(spill).toBe(false)
   } finally {
     await pamis.setSize(1440, 900)
+  }
+})
+
+for (const width of [1440, 1000, 400]) {
+  test(`UI-GRF-10 duplo clique e clique simples a ${width}px`, async () => {
+    const drawer = pamis.page.getByRole('dialog', { name: 'Nó escolhido' })
+    const chosen = width === 1440 ? panel() : drawer
+    try {
+      await pamis.setSize(width, 800)
+      await pamis.goto('/')
+      await pamis.goto('/graph')
+      await node('Site E2E').click()
+      await expect(chosen).toContainText('Projetos ligados')
+      await chosen.getByRole('button', { name: /^(Fechar|Close)$/ }).click()
+      await expect(chosen).toBeHidden()
+
+      await node('Site E2E').dblclick()
+      await expect(node('Traduzir o site')).toBeVisible()
+      await expect(node('Escrever as notas')).toHaveCount(0)
+      await expect(chosen).toBeHidden()
+
+      await node('Traduzir o site').dblclick()
+      await expect(chosen).toContainText('Traduzir o site')
+      await pamis.page.waitForTimeout(400)
+      await expect(chosen).toBeVisible()
+    } finally {
+      await pamis.setSize(1440, 900)
+    }
+  })
+}
+
+test('UI-GRF-11 teclado leva o foco ao painel e o devolve; o mouse não rouba o foco', async () => {
+  await openTasks()
+  await node('Escrever as notas').press('Enter')
+  await expect(panel()).toBeFocused()
+  await panel().getByRole('button', { name: 'Fechar' }).press('Enter')
+  await expect(node('Escrever as notas')).toBeFocused()
+
+  await node('Tarefa solta').click()
+  await expect(panel()).toContainText('Tarefa solta')
+  await expect(panel()).not.toBeFocused()
+  await panel().getByRole('button', { name: 'Fechar' }).click()
+
+  await segment('Visualização', 'Lista').click()
+  const row = pamis.page.getByRole('row').filter({ hasText: 'Subtarefa de' }).first()
+  const from = row.getByRole('button', { name: /Escrever as notas/ })
+  await from.press('Enter')
+  await expect(panel()).toBeFocused()
+  await panel().getByRole('button', { name: 'Fechar' }).press('Enter')
+  await expect(from).toBeFocused()
+
+  await from.press('Enter')
+  await panel()
+    .getByRole('button', { name: /Épico da versão/ })
+    .press('Enter')
+  await expect(panel()).toBeFocused()
+  await expect(panel().getByRole('heading', { level: 2 })).toHaveText('Épico da versão')
+})
+
+test('UI-GRF-12 branch com muitas tarefas: o painel diz que nenhuma é a principal', async () => {
+  const id = (await call('createProject', { name: 'Ramo' })).id
+  pamis.sql(
+    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 13)
+     INSERT INTO tasks (name, status, project_id, git_branch)
+     SELECT 'Ramo ' || i, 'proximas', ?, 'feature/ramo' FROM n`,
+    id
+  )
+  await pamis.goto('/')
+  await pamis.goto(`/graph?node=none&project=${id}`, 'Grafo')
+  await node('Ramo 5,').click()
+  await expect(panel()).toContainText('13 tarefas dividem a mesma branch ou PR.')
+  await expect(panel()).toContainText('ela não é a principal')
+})
+
+test('UI-GRF-13 sem nenhum dado não oferece limpar filtros', async () => {
+  await pamis.goto('/')
+  await pamis.failIpc('graph:load')
+  await pamis.app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('graph:load')
+    ipcMain.handle('graph:load', () => ({ nodes: [], edges: [], projects: [] }))
+  })
+  try {
+    await pamis.goto('/graph', 'Grafo')
+    await segment('Nível', 'Tarefas').click()
+    await expect(pamis.page.getByText('Ainda não há tarefas nem fatos.')).toBeVisible()
+    await expect(button('Limpar filtros')).toHaveCount(0)
+  } finally {
+    await pamis.restoreIpc('graph:load')
   }
 })

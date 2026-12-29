@@ -77,6 +77,7 @@ it('pai, dependência, citação e PR viram ligação; marco, irmã e projeto n�
 it('grupo grande de branch liga por uma tarefa aberta, não todos com todos', () => {
   for (let id = 1; id <= FULL_GROUP + 1; id++)
     task(id, { git_branch: 'epico', status: id === 1 ? 'finalizada' : 'proximas' })
+  expect(load().edges.every(({ group }) => group === FULL_GROUP + 1)).toBe(true)
   const pr = links()
   expect(pr).toHaveLength(FULL_GROUP)
   expect(pr.every((text) => text.split(' ').includes('t2'))).toBe(true)

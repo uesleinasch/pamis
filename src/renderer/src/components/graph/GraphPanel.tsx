@@ -9,7 +9,7 @@ import { Field, Section } from '@renderer/components/shell/SectionHeader'
 import { ProjectLabel } from '@renderer/components/tasks/ProjectLabel'
 import { plural } from '@renderer/components/tasks/bulkActionText'
 import { NODE_META, fullName, linkText } from './graphMeta'
-import { GraphLine, GraphRow } from './GraphParts'
+import { GraphLine, GraphRow, type GraphPick } from './GraphParts'
 import type { PathStep, ProjectNode, ScreenEdge, ScreenNode } from './graphModel'
 
 interface GraphPanelProps {
@@ -22,7 +22,7 @@ interface GraphPanelProps {
   target: string | null
   onTarget: (id: string | null) => void
   path: PathStep[] | null
-  onSelect: (id: string) => void
+  onSelect: (id: string, event: GraphPick) => void
   onCenter: (id: string) => void
   onOpenProjects: (ids: number[]) => void
 }
@@ -74,7 +74,7 @@ function ProjectPanel({
 }: {
   node: ProjectNode
   linked: Relation[]
-  onSelect: (id: string) => void
+  onSelect: (id: string, event: GraphPick) => void
   onOpenProjects: (ids: number[]) => void
 }): React.JSX.Element {
   return (
@@ -123,6 +123,17 @@ function ProjectPanel({
         ))}
       </Section>
     </Flex>
+  )
+}
+
+function SharedGroup({ items }: { items: Relation[] }): React.JSX.Element | null {
+  const size = Math.max(0, ...items.map(({ edge }) => edge.group ?? 0))
+  if (size === 0) return null
+  return (
+    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+      {size} tarefas dividem a mesma branch ou PR. O desenho liga todas a uma só, mas ela não é a
+      principal.
+    </Typography.Text>
   )
 }
 
@@ -225,6 +236,7 @@ export function GraphPanel({
               <GraphRow key={edge.id} node={other} onPick={onSelect} />
             ))}
           </div>
+          <SharedGroup items={items} />
         </Section>
       ))}
       <Section icon={Route} title="Caminho até">

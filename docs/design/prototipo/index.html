@@ -11640,7 +11640,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ${level === 'tarefas' ? html`<${Popover} trigger="click" placement="bottomRight" content=${filters}><${Badge} count=${nFilters} size="small"><${Button} icon=${lu('SlidersHorizontal')}>Mostrar<//><//><//>` : null}
         <${Segmented} value=${view} onChange=${setView} aria-label="Visualização" options=${[{ value: 'grafo', icon: lu('ChartNetwork'), label: screens.lg ? 'Grafo' : null, title: 'Grafo' }, { value: 'lista', icon: lu('List'), label: screens.lg ? 'Lista' : null, title: 'Lista' }]} />
       <//>
-      ${ex === 'muitas' ? html`<${Alert} type="info" showIcon icon=${lu('ListFilter')} style=${{ marginBottom: 12 }} message="Mostrando as 150 tarefas mexidas por último, de 433." />` : null}
+      ${ex === 'muitas' ? html`<${Alert} type="info" showIcon icon=${lu('ListFilter')} style=${{ marginBottom: 12 }} message="Mostrando as 150 tarefas mexidas por último, de 433, e os 150 arquivos com mais ligações, de 612." />` : null}
       <div className="ct-gr-layout">
         <div style=${{ flex: 1, minWidth: 0 }}>${main}</div>
         ${wide && panel ? html`<aside className="ct-gr-panel" aria-label="Nó escolhido"><${Flex} align="center" justify="space-between" style=${{ marginBottom: 12 }}><${Text} strong>Nó escolhido<//><${Button} type="text" size="small" aria-label="Fechar" icon=${lu('X')} onClick=${() => select(null)} /><//>${panel}</aside>` : null}

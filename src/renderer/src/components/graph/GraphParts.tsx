@@ -5,6 +5,9 @@ import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { LINK_META, NODE_META, fullName, shortName } from './graphMeta'
 import type { ScreenNode } from './graphModel'
 
+/** `detail` 0 é teclado: só aí o foco vai para o painel. */
+export type GraphPick = React.MouseEvent<HTMLElement>
+
 export function GraphIcon({ node, size }: { node: ScreenNode; size: number }): React.JSX.Element {
   const Icon =
     node.kind === 'tarefa' && node.status ? STATUS_ICONS[node.status] : NODE_META[node.kind].icon
@@ -33,7 +36,7 @@ export function GraphRow({
 }: {
   node: ScreenNode
   extra?: React.ReactNode
-  onPick: (id: string) => void
+  onPick: (id: string, event: GraphPick) => void
 }): React.JSX.Element {
   const { mode } = useThemeSettings()
   const color =
@@ -43,7 +46,7 @@ export function GraphRow({
       type="button"
       className="ct-gr-row"
       title={fullName(node)}
-      onClick={() => onPick(node.id)}
+      onClick={(event) => onPick(node.id, event)}
     >
       <span className="ct-gr-rowico" style={{ color }}>
         <GraphIcon node={node} size={14} />

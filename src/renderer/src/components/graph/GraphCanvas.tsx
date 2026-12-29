@@ -30,7 +30,7 @@ import { STATUS_COLORS } from '@renderer/theme/semantic'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { boxOf, layoutGraph, regionOf, type Point } from './graphLayout'
 import { LINK_META, NODE_META, fullName, shortName } from './graphMeta'
-import { GraphIcon, GraphLine } from './GraphParts'
+import { GraphIcon, GraphLine, type GraphPick } from './GraphParts'
 import {
   adjacency,
   reach,
@@ -41,6 +41,7 @@ import {
 } from './graphModel'
 
 const NODE_WIDTH = 128
+const DOUBLE_CLICK_MS = 300
 const ZOOM = { min: 0.1, max: 1.8, fit: 1.1, read: 0.9, far: 0.55 }
 const PAN: Record<string, [number, number]> = {
   ArrowLeft: [60, 0],
@@ -60,7 +61,8 @@ type FlowNode = Node<
 >
 
 interface CanvasActions {
-  select: (id: string) => void
+  select: (id: string, event: GraphPick) => void
+  pick: (id: string) => void
   open: (node: ScreenNode) => void
   center: (id: string) => void
 }
@@ -84,13 +86,14 @@ function GraphFlowNode({ data }: NodeProps<FlowNode>): React.JSX.Element {
     <button
       type="button"
       className={`ct-gr-node k-${node.kind}${selected ? ' sel' : ''}${faded ? ' off' : ''}`}
+      data-gid={node.id}
       aria-pressed={selected}
       aria-label={name}
       title={fullName(node)}
       onFocus={(event) => {
         if (event.currentTarget.matches(':focus-visible')) actions?.current.center(node.id)
       }}
-      onClick={() => actions?.current.select(node.id)}
+      onClick={(event) => actions?.current.select(node.id, event)}
       onDoubleClick={() => actions?.current.open(node)}
     >
       <span
@@ -188,7 +191,7 @@ export interface GraphCanvasProps {
   kept: string | null
   narrow: boolean
   wide: boolean
-  onSelect: (id: string | null) => void
+  onSelect: (id: string | null, event?: GraphPick) => void
   onOpen: (node: ScreenNode) => void
   centerRef: RefObject<(id: string) => void>
 }
@@ -281,8 +284,23 @@ function CanvasInner({
     })
   }
 
-  const actions = useRef<CanvasActions>({ select: onSelect, open: onOpen, center })
-  actions.current = { select: onSelect, open: onOpen, center }
+  const waiting = useRef(0)
+  useEffect(() => () => window.clearTimeout(waiting.current), [])
+  // O painel que abre no 1º clique fica por cima do nó e engoliria o 2º.
+  const select = (id: string, event: GraphPick): void => {
+    window.clearTimeout(waiting.current)
+    if (event.detail > 1) return
+    const doubles = level === 'projetos' || !wide
+    if (event.detail === 0 || !doubles) onSelect(id, event)
+    else waiting.current = window.setTimeout(() => actions.current.pick(id), DOUBLE_CLICK_MS)
+  }
+  const open = (node: ScreenNode): void => {
+    window.clearTimeout(waiting.current)
+    onOpen(node)
+  }
+  const latest: CanvasActions = { select, open, center, pick: (id) => onSelect(id) }
+  const actions = useRef(latest)
+  actions.current = latest
   centerRef.current = center
 
   const ready = started && width > 0

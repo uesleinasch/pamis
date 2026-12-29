@@ -1,9 +1,10 @@
-import { Flex, Table, Typography, type TableColumnsType } from 'antd'
+import { useState } from 'react'
+import { Flex, Pagination, Table, Typography, type TableColumnsType } from 'antd'
 import { Unlink } from 'lucide-react'
 import { Section } from '@renderer/components/shell/SectionHeader'
 import { plural } from '@renderer/components/tasks/bulkActionText'
 import { fullName, linkText } from './graphMeta'
-import { GraphLine } from './GraphParts'
+import { GraphLine, type GraphPick } from './GraphParts'
 import type { ScreenEdge, ScreenNode } from './graphModel'
 
 const PAGE = 100
@@ -17,11 +18,13 @@ export function GraphList({
   nodes: ScreenNode[]
   edges: ScreenEdge[]
   narrow: boolean
-  onSelect: (id: string) => void
+  onSelect: (id: string, event: GraphPick) => void
 }): React.JSX.Element {
+  const [page, setPage] = useState(1)
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const linked = new Set(edges.flatMap(({ from, to }) => [from, to]))
   const loose = nodes.filter(({ id }) => !linked.has(id))
+  const at = Math.min(page, Math.max(1, Math.ceil(loose.length / PAGE)))
   const link = (id: string, ellipsis = false): React.JSX.Element => {
     const name = fullName(byId.get(id)!)
     return (
@@ -30,7 +33,8 @@ export function GraphList({
         type="button"
         className={ellipsis ? 'ct-gr-link ct-ellipsis' : 'ct-gr-link'}
         title={name}
-        onClick={() => onSelect(id)}
+        data-gid={id}
+        onClick={(event) => onSelect(id, event)}
       >
         {name}
       </button>
@@ -82,8 +86,18 @@ export function GraphList({
       {loose.length > 0 && (
         <Section icon={Unlink} title="Sem ligação" extra={loose.length}>
           <Flex vertical align="flex-start" gap={6} style={{ minWidth: 0 }}>
-            {loose.map(({ id }) => link(id))}
+            {loose.slice((at - 1) * PAGE, at * PAGE).map(({ id }) => link(id))}
           </Flex>
+          <Pagination
+            size="small"
+            align="end"
+            hideOnSinglePage
+            showSizeChanger={false}
+            pageSize={PAGE}
+            current={at}
+            total={loose.length}
+            onChange={setPage}
+          />
         </Section>
       )}
     </Flex>
