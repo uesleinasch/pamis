@@ -19,9 +19,10 @@ const button = (name: string): Locator => pamis.page.getByRole('button', { name,
 const field = (label: string): Locator => drawer('Novo fato').getByLabel(label, { exact: true })
 const suggest = (text: string, extra: Json = {}): void => {
   pamis.sql(
-    `INSERT INTO memory_suggestions (text, kind, source, project_id, task_id, expires_at)
-     VALUES (?, 'regra', 'comprovado', ?, ?, datetime('now', '+30 days'))`,
+    `INSERT INTO memory_suggestions (text, kind, origin, project_id, task_id, expires_at)
+     VALUES (?, 'regra', ?, ?, ?, datetime('now', '+30 days'))`,
     text,
+    extra.origin ?? 'achado',
     extra.project ?? project,
     extra.task ?? null
   )
@@ -117,8 +118,8 @@ test('UI-MEM-04 menu da linha fixa e apaga sem abrir o detalhe', async () => {
 
 test('UI-MEM-05 Para revisar: contador, tarefa de origem, aceitar, editar e recusar', async () => {
   suggest('Primeira sugestão da fila', { task })
-  suggest('Outro aprendizado qualquer')
-  suggest('Terceiro item descartável')
+  suggest('Outro aprendizado qualquer', { origin: 'decisao' })
+  suggest('Terceiro item descartável', { origin: 'correcao' })
   // O SQL direto não avisa a janela: a tarefa criada pelo MCP emite o tasks:refresh.
   await seedTask(pamis, 'Outra tarefa')
   await pamis.goto('/memory', 'Memória')
@@ -130,6 +131,9 @@ test('UI-MEM-05 Para revisar: contador, tarefa de origem, aceitar, editar e recu
   const first = item('Primeira sugestão da fila')
   await expect(first.getByRole('link', { name: `#${task} Tarefa de origem` })).toBeVisible()
   await expect(first).toContainText('Expira em 30 dias')
+  await expect(first).toContainText('Achado comprovado')
+  await expect(item('Outro aprendizado qualquer')).toContainText('Decisão de um checkpoint')
+  await expect(item('Terceiro item descartável')).toContainText('Correção sua')
   await first.getByRole('button', { name: 'Aceitar' }).click()
   await expect(first).toBeHidden()
 

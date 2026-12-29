@@ -763,7 +763,7 @@ export function getLastCheckpointsFor(taskIds: number[]): Map<number, TaskHistor
 export function getTaskLastCheckpoint(
   taskId: number,
   includeSubtasks = false,
-  having?: 'files' | 'decisions'
+  having?: 'files' | 'decisions' | 'corrections'
 ): TaskHistoryItem | null {
   return getLastCheckpoint(tagDb(), taskId, includeSubtasks, having)
 }

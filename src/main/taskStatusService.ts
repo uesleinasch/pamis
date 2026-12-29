@@ -22,6 +22,8 @@ export interface StatusChangeDeps {
   syncCalendar: (ids: number[]) => void
   autoSync: (id: number) => void
   notifyUnblocked: (id: number, name: string) => void
+  /** `closed`: as tasks que passaram para finalizada nesta conclusão. */
+  suggestMemory: (id: number, closed: number[]) => void
 }
 
 export interface NextOccurrence {
@@ -85,6 +87,17 @@ function stopTimerIfRunning(deps: StatusChangeDeps, task: StatusTask): void {
 }
 
 export function applyStatusChange(deps: StatusChangeDeps, id: number, status: TaskStatus): void {
+  const closed: number[] = []
+  changeStatus(deps, id, status, closed)
+  if (closed.length > 0) deps.suggestMemory(id, closed)
+}
+
+function changeStatus(
+  deps: StatusChangeDeps,
+  id: number,
+  status: TaskStatus,
+  closed: number[]
+): void {
   const task = deps.getTask(id)
   if (!task) return
 
@@ -92,7 +105,8 @@ export function applyStatusChange(deps: StatusChangeDeps, id: number, status: Ta
   if (refusal) throw new Error(refusal)
 
   if (status === 'finalizada') {
-    for (const subtask of openSubtasks(deps, id)) applyStatusChange(deps, subtask.id, 'finalizada')
+    for (const subtask of openSubtasks(deps, id))
+      changeStatus(deps, subtask.id, 'finalizada', closed)
   }
 
   const previousStatus = task.status
@@ -101,6 +115,7 @@ export function applyStatusChange(deps: StatusChangeDeps, id: number, status: Ta
 
   const recurs = Boolean(task.recurrence_rule) && !task.parent_task_id
   if (status === 'finalizada' && previousStatus !== 'finalizada') {
+    closed.push(id)
     if (recurs) {
       const next = deps.createNextRecurrence(id)
       if (next) deps.syncCalendar([next.id])

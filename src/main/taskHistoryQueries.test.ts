@@ -9,6 +9,7 @@ import {
   ensureNotesChangedAt,
   ensureTaskHistorySchema,
   getLastCheckpoint,
+  listLessons,
   getLastSession,
   lastCheckpointsFor,
   listSessionOpenings,
@@ -122,6 +123,26 @@ describe('arquivos e decisões', () => {
     expect(last).not.toHaveProperty('decisions')
     expect(getLastCheckpoint(db, 1, false, 'files')?.summary).toBe('com')
     expect(getLastCheckpoint(db, 1, false, 'decisions')?.summary).toBe('com')
+  })
+
+  it('correções seguem as decisões, e listLessons junta as duas das tasks pedidas', () => {
+    addTaskHistoryEntry(db, { task_id: 1, summary: 'um', decisions: ['Só UTF-8'] }, 'mcp')
+    addTaskHistoryEntry(
+      db,
+      { task_id: 1, summary: 'dois', corrections: [' Um  por vez ', ''] },
+      'mcp'
+    )
+    addTaskHistoryEntry(db, { task_id: 1, summary: 'três' }, 'mcp')
+    expect(getLastCheckpoint(db, 1, false, 'corrections')).toMatchObject({
+      summary: 'dois',
+      corrections: ['Um por vez']
+    })
+    expect(listTaskHistory(db, { taskId: 1 })[0]).not.toHaveProperty('corrections')
+    expect(listLessons(db, [1])).toEqual([
+      { task_id: 1, decisions: [], corrections: ['Um por vez'] },
+      { task_id: 1, decisions: ['Só UTF-8'], corrections: [] }
+    ])
+    expect(listLessons(db, [2])).toEqual([])
   })
 
   it('banco antigo ganha as colunas sem perder entradas', () => {

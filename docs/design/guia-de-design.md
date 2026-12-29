@@ -954,6 +954,8 @@ projetos". Protótipo `#memoria`.
 - **Sem prova** (`CircleDashed`, neutro): gravado por agente sem prova. O detalhe oferece Confirmar.
 - **Detalhe e formulário** no mesmo Drawer: onde vale, de onde veio, uso e o texto anterior com data e motivo.
 - **Para revisar:** lista separada por linha, sem card. Aceitar, Editar ou Recusar; mostra em quantos dias a sugestão expira.
+  Origem com ícone e texto: Achado comprovado (`BadgeCheck`), Decisão de um checkpoint (`Signpost`) e Correção sua (`UserRound`).
+  Decisão e correção aceitas ficam com a origem Você.
 - **Fato parecido:** mostra o antigo e pede Trocar o antigo ou Guardar os dois, na revisão e no formulário.
   Se o antigo vale para todos os projetos, a caixa diz isso e o novo também vale. Campo vazio não apaga sinônimos,
   pasta nem arquivos do antigo.

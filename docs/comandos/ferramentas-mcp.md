@@ -30,7 +30,7 @@ assistente repete a chamada com o `confirm_token` — ele deve mostrar a prévia
 | `task_capsule` | resumo de até 6.000 caracteres para retomar uma tarefa já lida (depois de compactar a conversa ou num subagente); diz o que reler se as notas mudaram |
 | `task_findings` | achados compartilhados: o que os agentes de uma mesma tarefa pai descobriram no código, com arquivos e situação (comprovado, conferido, não conferido, conferir de novo); grava, lista, abre e confirma |
 | `task_graph` | o que já foi feito perto disto: tarefas ligadas a uma tarefa, caminho entre duas tarefas, e quem mexeu num arquivo com os achados sobre ele; inclui as finalizadas |
-| `project_memory` | memória do projeto: grava, busca e remove fatos curtos que valem para todas as tarefas de um projeto, que você lê e corrige na tela Memória |
+| `project_memory` | memória do projeto: grava, busca e remove fatos curtos que valem para todas as tarefas de um projeto, que você lê e corrige na tela Memória. Ao concluir uma tarefa, a Pamis também sugere até 3 fatos, que só entram se você aceitar |
 | `create_task` | cria uma tarefa; projeto/contexto por nome ou id, tags criadas se não existirem; aceita horários e link externo |
 | `update_task` | altera campos; `tags`/`contexts` substituem a lista inteira; `parent_task_id` troca a tarefa pai (`null` solta) |
 | `bulk_update_tasks` | altera status/projeto/arquivamento de várias tarefas — **confirmação** acima de 5 itens |

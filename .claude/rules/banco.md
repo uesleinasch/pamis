@@ -85,8 +85,8 @@ paths:
   never copied into it. MCP tools that write to a task append an `operation` entry by themselves
   (`recordOperation` in `mcp/effects.ts`, texts in `mcp/operationSummary.ts`); the table is not
   pruned. An entry may carry `session_id`, the client session that wrote it; `work_session start`
-  returns the last one (`getLastSession`) so the agent can resume that conversation. `files` and `decisions` are
-  JSON columns (bad JSON reads as absent; `getLastCheckpoint` takes `having` for the last one that has
+  returns the last one (`getLastSession`) so the agent can resume that conversation. `files`, `decisions` and
+  `corrections` are JSON columns (bad JSON reads as absent; `getLastCheckpoint` takes `having` for the last one that has
   the field); paths and versions come from `workFiles.ts` (relative to the work folder, git blob hash). The MCP tool
   `task_history` reads and appends; the task screen shows it in
   the Histórico tab (`TaskHistoryPanel`, IPC `task:history`/`task:addHistory`).
@@ -103,8 +103,10 @@ paths:
   A deleted project leaves its facts with `scope = 'projeto'` and no project, which match nobody: never treat a null
   `project_id` alone as "all projects". Stored file versions survive an edit that keeps the text; the file state is
   derived on read (`fileState`), and a missing project folder means `desconhecido`, never `sumiu`.
-- `memory_suggestions` is the review queue: a fact waiting for the user, with `source` and `expires_at`; accepting or
-  replacing removes the row in the same transaction. Here a null `project_id` does mean all projects (a deleted project
+- `memory_suggestions` is the review queue: a fact waiting for the user, with `origin`, `concluded_id` (the task whose
+  conclusion suggested it) and `expires_at`. Accepting, replacing or refusing only expires the row: never delete it, it
+  is what keeps the same text from being suggested again. `suggestFromTask` (`memorySuggestionService.ts`, over the pure
+  `memorySuggestions.ts`) fills it from `applyStatusChange` (`suggestMemory`), after the commit, and never throws. Here a null `project_id` does mean all projects (a deleted project
   takes its suggestions along).
 - Dashboard period stats (`stats:period`, `StatsPeriod` → `PeriodStats`) come from
   `statsQueries.ts` (pure, tested): sessions clipped to the period and to now, split per local day

@@ -26,14 +26,15 @@ which moves the status by `applyStatusChange` and never opens a second session. 
 `mcp/instructions.ts` is the
 text sent to the client on `initialize` with the task movement rules. `task_capsule`
 (`mcp/capsule.ts`, pure) is the read-only summary, at most 6,000 characters, for resuming a task already
-read; `read_first` asks for the full reading only when the session never opened it or notes changed. Checkpoint `files` and
-`decisions` have their limits in `checkpointSchema.ts`; `filesToSave` refuses a bad path before any effect, and
+read; `read_first` asks for the full reading only when the session never opened it or notes changed. Checkpoint `files`,
+`decisions` and `corrections` (what the user corrected, told by the agent) have their limits in `checkpointSchema.ts`; `filesToSave` refuses a bad path before any effect, and
 the capsule marks files that are gone or changed. `task_findings` (`tools/findings.ts`) shares what agents of
 the same parent task found; its index goes into the capsule and the subagent context, both with a ceiling.
 `task_graph` (`tools/graph.ts` over the pure `taskGraphQueries.ts`) derives task links on read, with no table of its
 own; a file links tasks only inside the same project or work folder. `project_memory` (`tools/projectMemory.ts`
 over `memoryService.ts`) keeps project-wide facts in `memory_facts`; it never writes source `usuario` nor changes a
-fact that is valid for all projects (`ownOnly`), and the capsule gets only the facts linked to the task. See
+fact that is valid for all projects (`ownOnly`), and the capsule gets only the facts linked to the task. Finishing a task suggests facts by itself: `work_session
+finish` writes the status and the checkpoint in one `atomically`, so the suggestion already sees the checkpoint. See
 `docs/mcp-server.md` for the tool list and known limitations. Every tool refuses an unknown parameter at one point
 (`unknownParams.ts`, before any handler), so a new tool needs nothing for it. A list that can grow goes through
 `capList` with `ctx.listMaxChars` (unset in code mode) and says the total and how to get the rest.

@@ -8,7 +8,7 @@ import {
   UserRound,
   type LucideIcon
 } from 'lucide-react'
-import type { MemoryKind, MemorySource, MemorySuggestion } from '@shared/memory'
+import type { MemoryKind, MemoryOrigin, MemorySource } from '@shared/memory'
 
 export const KIND_META: Record<
   MemoryKind,
@@ -45,12 +45,10 @@ export const MARK_META = {
   semprova: { label: 'Sem prova', icon: CircleDashed, colors: 'inbox' }
 } as const
 
-export const SUGGESTION_META: Record<
-  MemorySuggestion['source'],
-  { label: string; icon: LucideIcon }
-> = {
-  comprovado: { label: 'Achado comprovado', icon: BadgeCheck },
-  agente: SOURCE_META.agente
+export const SUGGESTION_META: Record<MemoryOrigin, { label: string; icon: LucideIcon }> = {
+  achado: { label: 'Achado comprovado', icon: BadgeCheck },
+  decisao: { label: 'Decisão de um checkpoint', icon: Signpost },
+  correcao: { label: 'Correção sua', icon: UserRound }
 }
 
 export const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const

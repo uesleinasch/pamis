@@ -15,6 +15,7 @@ import {
   pinFact,
   refuseSuggestion,
   saveFact,
+  suggestFacts,
   withFileStates,
   type FactDraft
 } from './memoryActions'
@@ -292,15 +293,21 @@ describe('situação dos arquivos', () => {
 })
 
 describe('fila para revisar', () => {
-  const suggest = (text: string, days = 30, project: number | null = 1): number =>
+  const suggest = (
+    text: string,
+    days = 30,
+    project: number | null = 1,
+    origin = 'achado'
+  ): number =>
     Number(
       raw
         .prepare(
-          `INSERT INTO memory_suggestions (text, words, kind, source, project_id, files, task_id, expires_at)
-           VALUES (?, '["tag"]', 'decisao', 'comprovado', ?, ?, 12, datetime('now', ?))`
+          `INSERT INTO memory_suggestions (text, words, kind, origin, project_id, files, task_id, expires_at)
+           VALUES (?, '["tag"]', 'decisao', ?, ?, ?, 12, datetime('now', ?))`
         )
         .run(
           text,
+          origin,
           project,
           project ? '[{"path":"src/a.ts","version":"velha"}]' : '[]',
           `${days} days`
@@ -369,6 +376,49 @@ describe('fila para revisar', () => {
     expect(acceptSuggestion(db, folderOf, id, { replaces: 99 }).kind).toBe('missing')
     expect(countSuggestions(db)).toBe(1)
     expect(listMemoryFacts(db)).toEqual([])
+  })
+
+  it('decisão e correção aceitas são do usuário', () => {
+    for (const origin of ['decisao', 'correcao']) {
+      const result = acceptSuggestion(db, folderOf, suggest(`Texto de ${origin}`, 30, 1, origin))
+      if (result.kind !== 'add') throw new Error(result.kind)
+      expect(get(result.id).source).toBe('usuario')
+    }
+  })
+
+  it('sugere com os arquivos e a origem; aceita, recusada ou trocada não volta', () => {
+    const conclude = (...texts: string[]): number =>
+      suggestFacts(db, folderOf, {
+        concluded: 12,
+        closed: [12],
+        candidates: texts.map((text) => ({ origin: 'decisao', text, project_id: 1, task_id: 12 }))
+      })
+    const text = 'Rode src/a.ts, não src/sumiu.ts'
+    expect(conclude(text, 'Datas em UTC')).toBe(2)
+    const [utc, run] = listSuggestions(db)
+    expect(run).toMatchObject({
+      text,
+      origin: 'decisao',
+      kind: 'decisao',
+      project_id: 1,
+      task_id: 12,
+      files: [{ path: 'src/a.ts', version: hash('um') }]
+    })
+    const [{ days }] = raw
+      .prepare("SELECT julianday(expires_at) - julianday('now') AS days FROM memory_suggestions")
+      .all() as { days: number }[]
+    expect(days).toBeCloseTo(30, 1)
+    refuseSuggestion(db, utc.id)
+    acceptSuggestion(db, folderOf, run.id, { edit: { text: 'Rode só o a' }, distinct: true })
+    expect(conclude(text, 'Datas em UTC', 'Rode só o a')).toBe(0)
+    expect(countSuggestions(db)).toBe(0)
+  })
+
+  it('não sugere o texto antigo de um fato', () => {
+    const id = add()
+    save({ text: 'Release sai por tag' }, { replaces: id })
+    const candidates = [{ origin: 'correcao' as const, text: RELEASE, project_id: 1, task_id: 12 }]
+    expect(suggestFacts(db, folderOf, { concluded: 12, closed: [12], candidates })).toBe(0)
   })
 
   it('recusar tira da fila; expirada ou recusada não é aceita', () => {

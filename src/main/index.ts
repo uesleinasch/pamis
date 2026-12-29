@@ -365,6 +365,7 @@ import {
   registerTerminalIpc
 } from './terminal'
 import * as memory from './memoryService'
+import { suggestFromTask } from './memorySuggestionService'
 import { registerNotebookIpc } from './notebookIpc'
 import { registerWorkflowIpc } from './workflowIpc'
 import { registerPackageIpc } from './packageIpc'
@@ -1107,7 +1108,8 @@ const statusChangeDeps: StatusChangeDeps = {
         body: 'Não depende mais de nenhuma tarefa aberta.',
         task_id: id
       })
-    })
+    }),
+  suggestMemory: (id, closed) => afterCommit(() => suggestFromTask(id, closed))
 }
 
 function sendToMain(channel: string, ...args: unknown[]): void {

@@ -20,13 +20,19 @@ export function CheckpointDetails({
   const { token } = theme.useToken()
   const [open, setOpen] = useState(!folded)
   const [all, setAll] = useState(false)
-  const { decisions = [], files = [] } = item
+  const { decisions = [], corrections = [], files = [] } = item
+  const lists = [
+    { title: 'Decisões', items: decisions },
+    { title: 'Correções suas', items: corrections }
+  ].filter(({ items }) => items.length > 0)
   const extras = [
     decisions.length > 0 && plural(decisions.length, 'decisão', 'decisões'),
+    corrections.length > 0 && plural(corrections.length, 'correção', 'correções'),
     files.length > 0 && plural(files.length, 'arquivo', 'arquivos')
   ]
     .filter(Boolean)
-    .join(' e ')
+    .join(', ')
+    .replace(/, ([^,]+)$/, ' e $1')
 
   return (
     <>
@@ -51,16 +57,17 @@ export function CheckpointDetails({
           {`${open ? 'Ocultar' : 'Ver'} ${extras}`}
         </Button>
       )}
-      {open && decisions.length > 0 && (
-        <Text type="secondary" style={{ display: 'block' }}>
-          <b>Decisões:</b>
-          <ul style={LIST} aria-label="Decisões">
-            {decisions.map((decision) => (
-              <li key={decision}>{decision}</li>
-            ))}
-          </ul>
-        </Text>
-      )}
+      {open &&
+        lists.map(({ title, items }) => (
+          <Text key={title} type="secondary" style={{ display: 'block' }}>
+            <b>{title}:</b>
+            <ul style={LIST} aria-label={title}>
+              {items.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          </Text>
+        ))}
       {open && files.length > 0 && (
         <Text type="secondary" style={{ display: 'block' }}>
           <b>Arquivos:</b>

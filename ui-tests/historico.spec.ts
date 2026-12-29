@@ -27,6 +27,12 @@ test.beforeAll(async () => {
   await add({ summary: 'Checkpoint antigo', done: 'Mapa pronto' })
   await add({ summary: 'Checkpoint curto', decisions: ['Uma por PR'], files: [{ path: 'x.ts' }] })
   await add({
+    summary: 'Checkpoint corrigido',
+    decisions: ['Uma por PR'],
+    corrections: ['Lote vai de um em um'],
+    files: [{ path: 'x.ts' }]
+  })
+  await add({
     summary: 'Checkpoint cheio',
     remaining: 'A tela',
     decisions: ['Só UTF-8', 'Separador é ponto e vírgula'],
@@ -75,6 +81,14 @@ test('na linha do tempo vem recolhido e abre pelo link', async () => {
   await expect(
     entry('Checkpoint curto').getByRole('button', { name: 'Ver 1 decisão e 1 arquivo' })
   ).toBeVisible()
+})
+
+test('a correção aparece como as decisões', async () => {
+  const corrected = entry('Checkpoint corrigido')
+  await corrected.getByRole('button', { name: 'Ver 1 decisão, 1 correção e 1 arquivo' }).click()
+  await expect(corrected.getByRole('list', { name: 'Correções suas' })).toHaveText(
+    'Lote vai de um em um'
+  )
 })
 
 test('checkpoint sem os campos fica como antes', async () => {

@@ -28,7 +28,7 @@ function MemoryReviewItem({
   onRefuse
 }: MemoryReviewActions & { suggestion: MemorySuggestionView }): React.JSX.Element {
   const task = useParentTask(suggestion.task_id)
-  const { icon: Icon, label } = SUGGESTION_META[suggestion.source]
+  const { icon: Icon, label } = SUGGESTION_META[suggestion.origin]
   const { similar } = suggestion
   const left = daysLeft(suggestion.expires_at, new Date())
   return (
