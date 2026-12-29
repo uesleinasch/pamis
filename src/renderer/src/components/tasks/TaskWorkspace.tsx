@@ -298,9 +298,9 @@ export function TaskWorkspace({
         style={{
           display: 'flex',
           flexDirection: 'column',
-          minHeight: fill || focus ? 0 : tab === 'drawing' ? 480 : 360,
+          minHeight: fill || focus ? 0 : 360,
           flex: fill || focus ? 1 : undefined,
-          ...((showingGit || showingFiles) && !fill
+          ...((showingGit || showingFiles || (showingNotes && tab === 'drawing')) && !fill && !focus
             ? { height: 'clamp(440px, calc(100vh - 260px), 680px)' }
             : null),
           ...(focus && tab === 'notes'

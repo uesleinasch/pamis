@@ -118,7 +118,7 @@ export function SingleTaskPage(): React.JSX.Element {
   localExportRef.current = localExportPath
 
   // O editor grava direto pelo IPC, sem passar pelo useTaskDetail: `task.notes` envelhece enquanto
-  // a página vive, e uma remontagem do editor (trocar de largura) voltaria ao conteúdo da entrada.
+  // a página vive, e uma remontagem do editor voltaria ao conteúdo da entrada.
   const [savedNotes, setSavedNotes] = useState<string | null>(null)
   const [savedDrawing, setSavedDrawing] = useState<string | null>(null)
   const [notesTab, setNotesTab] = useState<NotesTab>('notes')
