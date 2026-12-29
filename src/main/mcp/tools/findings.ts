@@ -26,7 +26,7 @@ const line = (max: number): z.ZodType<string, string> =>
 
 const rootOf = (task: Task): Task => (task.parent_task_id && getTask(task.parent_task_id)) || task
 
-function currentIn(root: string | null): (files: HistoryFile[]) => boolean {
+export function currentIn(root: string | null): (files: HistoryFile[]) => boolean {
   const seen = new Map<string, boolean>()
   return (files) =>
     files.every((file) => {

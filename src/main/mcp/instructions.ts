@@ -8,6 +8,8 @@ Contexto completo antes de agir: ao receber uma task (ex.: "execute a task 123")
 
 Essa leitura completa vale para a primeira vez na task. Depois de compactar a conversa, ou ao voltar à task na mesma sessão, chame task_capsule com task_id e session_id e siga read_first, no lugar de reler tudo. Ao delegar, peça ao subagente que chame task_capsule sem session_id ou ponha o texto dela no pedido, em vez de mandar ler tudo de novo.
 
+Antes de explorar código ou planejar algo que pode já ter sido feito, chame task_graph (action=neighbors com a task, action=file com o arquivo).
+
 Ao trabalhar numa task:
 1. Antes de começar ou retomar, chame work_session com action=start. Ela move a task (e a task pai) para executando, liga o timer e devolve o último checkpoint e o histórico: leia antes de agir. Informe session_id (o id da sua sessão) e git_branch (a branch atual): a resposta traz previous_session com o comando para retomar a conversa anterior. Se não souber qual é a task, chame work_session com action=start e directory = pasta em que você está trabalhando, no lugar de task_id: ela acha a task pela pasta ou devolve as candidatas. Sem pasta, procure com search_tasks.
 2. A cada etapa concluída, grave um checkpoint com task_history (action=add): summary com o estado atual, done com o que foi feito, remaining com o que falta, files com os arquivos que importam para retomar e decisions com o que foi decidido. Ex.: files: [{ path: 'src/csv.ts', why: 'falta o teste' }], decisions: ['Separador é ponto e vírgula']. work_session pause e finish aceitam os mesmos campos.

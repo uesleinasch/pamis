@@ -106,6 +106,15 @@ function toItem({
   return { ...row, ...(files.length > 0 && { files }), ...(decisions.length > 0 && { decisions }) }
 }
 
+export function listHistoryFiles(
+  db: SqliteLike
+): { task_id: number; files: HistoryFile[]; at: string }[] {
+  const rows = db
+    .prepare('SELECT task_id, files, created_at AS at FROM task_history WHERE files IS NOT NULL')
+    .all() as { task_id: number; files: string; at: string }[]
+  return rows.map((row) => ({ ...row, files: parseList(row.files).filter(isHistoryFile) }))
+}
+
 export function addTaskHistoryEntry(
   db: SqliteLike,
   input: AddTaskHistoryInput,

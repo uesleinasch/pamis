@@ -28,7 +28,9 @@ text sent to the client on `initialize` with the task movement rules. `task_caps
 read; `read_first` asks for the full reading only when the session never opened it or notes changed. Checkpoint `files` and
 `decisions` have their limits in `checkpointSchema.ts`; `filesToSave` refuses a bad path before any effect, and
 the capsule marks files that are gone or changed. `task_findings` (`tools/findings.ts`) shares what agents of
-the same parent task found; its index goes into the capsule and the subagent context, both with a ceiling. See
+the same parent task found; its index goes into the capsule and the subagent context, both with a ceiling.
+`task_graph` (`tools/graph.ts` over the pure `taskGraphQueries.ts`) derives task links on read, with no table of its
+own; a file links tasks only inside the same project or work folder. See
 `docs/mcp-server.md` for the tool list and known limitations.
 
 `mcp-bridge.js hook` (`mcp-bridge/hook.ts`) é o comando dos hooks `SessionStart`, `SubagentStart` e `PostToolUse` do Claude
