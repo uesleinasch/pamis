@@ -20,6 +20,9 @@ design (§7, "Detalhe da task"); esta página descreve o que o código faz hoje.
 | `md` e `lg` | `Drawer` de 400px à direita, com o nome da tarefa no título, aberto pelo botão **Painel** |
 | abaixo de `md` | não há inspetor: abas **Notas · Tempo · Detalhes · Relações** abaixo do cabeçalho |
 
+Trocar de arranjo não remonta a área de trabalho (`MovableSlot`): a aba aberta e o que ainda não foi
+gravado, como a anotação do Histórico, continuam.
+
 ```
 ┌ Cabeçalho ───────────────────────────────────────────────────────────────┐
 │ ← Tarefas / Projeto                                                      │
@@ -474,8 +477,7 @@ um `Loader2` girando ocupa a área.
 ### Persistência do conteúdo entre remontagens
 
 O editor grava direto pelo IPC, sem passar pelo hook de detalhe da tarefa. Para que uma remontagem
-(cruzar a largura `md`, que move a área de trabalho para dentro das abas) não restaure um conteúdo
-velho, a página guarda o último JSON salvo em estado local (`savedNotes` / `savedDrawing`) e o usa
+(por exemplo, a `RegionBoundary` que se recupera de um erro) não restaure um conteúdo velho, a página guarda o último JSON salvo em estado local (`savedNotes` / `savedDrawing`) e o usa
 na remontagem; quando a releitura traz `notes` (ou `drawing`) diferente, o cache correspondente é
 descartado e vale o do banco. Trocar de tarefa limpa esses caches, sai do
 modo foco e volta para a aba **Notas**.
