@@ -50,3 +50,59 @@ export interface MemoryFactInput {
   task_id?: number | null
   pinned?: boolean
 }
+
+/** `existe`: gravado sem versão, não dá para saber se mudou. `desconhecido`: o projeto não tem pasta no disco. */
+export type MemoryFileState = 'igual' | 'mudou' | 'sumiu' | 'existe' | 'desconhecido'
+
+export interface MemoryFactView extends Omit<MemoryFact, 'files'> {
+  files: (HistoryFile & { state: MemoryFileState })[]
+}
+
+export interface MemoryDraft {
+  text: string
+  words?: string[]
+  kind?: MemoryKind
+  /** `null` vale para todos os projetos. */
+  project_id: number | null
+  folder?: string
+  files?: string[]
+  pinned?: boolean
+}
+
+/** Campo ausente fica como está. */
+export type MemoryEdit = Partial<MemoryDraft> & { why?: string }
+
+export interface MemorySaveOptions {
+  /** Id do fato que sai de cena; o texto dele vai para o histórico. */
+  replaces?: number
+  /** Guarda mesmo havendo fato parecido. */
+  distinct?: boolean
+}
+
+export interface MemoryAcceptOptions extends MemorySaveOptions {
+  edit?: Partial<MemoryDraft>
+}
+
+export type MemorySaveResult =
+  | { kind: 'saved'; id: number }
+  /** Já existia um fato igual: nada foi gravado. */
+  | { kind: 'same'; id: number }
+  | { kind: 'similar'; fact: { id: number; text: string } }
+
+export interface MemorySuggestion {
+  id: number
+  text: string
+  words: string[]
+  kind: MemoryKind
+  source: Exclude<MemorySource, 'usuario'>
+  project_id: number | null
+  folder: string
+  files: HistoryFile[]
+  task_id: number | null
+  created_at: string
+  expires_at: string
+}
+
+export interface MemorySuggestionView extends MemorySuggestion {
+  similar: { id: number; text: string } | null
+}

@@ -139,7 +139,7 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `task_capsule` | Resumo de até 6.000 caracteres para retomar uma task já lida; `read_first` diz o que ler antes (ver "Cápsula da task"). Só leitura. |
 | `task_findings` | Achados dos agentes de uma mesma task pai: `add`, `list` (filtro `file`), `get` e `confirm` (`proved`, `checked`, `contradicted`). Ver "Achados compartilhados". |
 | `task_graph` | O que já foi feito perto disto: `neighbors` (tasks ligadas a uma task), `path` (cadeia mais curta entre duas) e `file` (quem registrou um arquivo e os achados sobre ele). Só leitura. Ver "Grafo das tasks". |
-| `project_memory` | Fatos curtos que valem para todas as tasks de um projeto, numa página de caderno: `add`, `search` e `remove`. Ver "Memória do projeto". |
+| `project_memory` | Fatos curtos que valem para todas as tasks de um projeto, os mesmos da tela Memória: `add`, `search` e `remove`. Ver "Memória do projeto". |
 | `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`, `files`, `decisions`; ver "Arquivos e decisões do checkpoint"), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
 | `agenda` | Tasks agendadas e blocos de tempo de um dia, semana ou mês. |
 | `plan_day` | Agenda tasks numa data (itens de `schedule` aceitam `start_time`/`end_time`, gravados como horário da task), ordena o dia (a `order` só pesa entre as tasks sem horário e sem prazo de hoje com hora), cria/remove blocos de tempo; acima do `bulkThreshold` exige `confirm_token`. |
@@ -640,28 +640,28 @@ Task arquivada fica de fora, salvo a consultada ou com `include_archived`.
 ### Memória do projeto
 
 `project_memory` guarda fatos curtos (até 240 caracteres) que valem para o projeto todo e não estão no
-repositório. Eles moram numa página de caderno por projeto, em "Memória dos projetos", que o usuário lê e
-corrige na tela de Cadernos. O caderno e a página nascem no primeiro fato; apagados, nascem de novo no próximo.
-Cada fato é um item de lista:
+repositório. Eles ficam na tabela `memory_facts`, que o usuário lê e corrige na tela Memória.
 
-```markdown
-- O deploy sai só por tag em production (@[Publicar versão](task:12), 2026-12-29)
-```
-
-- O projeto vem de `task_id` (ou da task pai), `project` ou `directory`. O vínculo fica na página
-  (`notebook_pages.memory_project_id`): renomear o projeto ou a página, ou movê-la, não o desfaz. O título
-  da página não acompanha o nome do projeto.
-- Todo item de lista é um fato, mesmo sem task ou data; o texto fora de lista é ignorado e preservado.
-  O `id` deriva da frase, então muda quando ela é editada.
-- `add`: fato igual não é gravado de novo. Com um parecido (palavras em comum: 60% da média dos dois, ou ao
-  menos três e 80% do menor), nada é gravado e `similar` traz até 5: repita com `replaces` (troca no lugar)
-  ou `distinct: true`. O teto é de 100 fatos por projeto.
+- O projeto vem de `task_id` (ou da task pai), `project` ou `directory`. Um fato pode valer para todos os
+  projetos: ele aparece na busca com `all_projects: true`, e um projeto não o troca nem o tira.
+- `add`: `text` e, se ajudar, `words` (sinônimos, até 12), `kind` (`regra`, o padrão, `armadilha` ou `decisao`),
+  `folder` e `files` (até 10), relativos à pasta do projeto. Cada arquivo é gravado com a versão (hash de blob
+  do git) da pasta de trabalho do projeto, quando ela existe. Texto com senha ou token é recusado.
+- Fato igual não é gravado de novo. Com um parecido (palavras em comum: 60% da média dos dois, ou ao menos três e
+  80% do menor), nada é gravado e `similar` traz até 5: repita com `replaces` (troca, mantém o `id` e guarda o
+  texto antigo) ou `distinct: true`. O teto é de 100 fatos por projeto.
 - `add` com `finding_id` promove um achado, só se estiver `comprovado`; sem `text`, a frase é a dele e a task
   de origem é a do achado. `work_session finish` de uma task pai ou solta devolve em `proved_findings` até 5
   achados comprovados que ainda não estão na memória. Nada sobe sozinho.
-- `search`: por palavras de `query`, ou todos, do mais novo ao mais antigo; 30 por padrão (até 100) e 8.000
-  caracteres. `total` conta todos.
-- `remove` (`id`) não pede `confirm_token`, como `write_page mode=section`, e devolve o que saiu.
+- `source` diz a origem: `usuario`, `comprovado` (achado promovido) ou `agente`. Um agente nunca grava `usuario`.
+- `search`: até 5 fatos com alguma palavra de `query`, também pelos sinônimos e por outra forma da palavra. `matched`
+  traz as palavras que casaram e `total` conta todos. Sem `query`, os fixados e os mais novos.
+- O que não é memória se procura em outro lugar: o que foi feito numa task em `task_history`, texto de cadernos em
+  `search_pages`, a ordem do trabalho em `task_sequence`.
+- `remove` (`id`) não pede `confirm_token` e devolve o que saiu.
+
+Antes, os fatos moravam em páginas do caderno "Memória dos projetos". Ao abrir, a Pamis copia uma vez os fatos de cada
+página e deixa nela um aviso; o que parece ter senha e a página que não dá para ler viram item no Feed.
 
 A cápsula traz só os fatos ligados à task, em até 500 caracteres: os que nasceram na família dela (task pai e
 subtarefas), os que citam um arquivo dela e os que dividem ao menos duas palavras com o nome e o objetivo.

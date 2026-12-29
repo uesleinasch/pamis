@@ -345,6 +345,12 @@ import { subtaskMoves, subtasksCreatedSummary } from './mcp/operationSummary'
 import { createDrawingRenderBridge, waitFor, WINDOW_READY_WAIT_MS } from './drawingRenderBridge'
 import { TASK_HISTORY_MAX_LIMIT } from './taskHistoryQueries'
 import { historyNoteFromDoc } from './historyNote'
+import type {
+  MemoryAcceptOptions,
+  MemoryDraft,
+  MemoryEdit,
+  MemorySaveOptions
+} from '@shared/memory'
 import type { HandyStatus, TaskHistoryView } from '@shared/types'
 import type { DrawingRenderResult } from '@shared/drawingRender'
 import {
@@ -358,6 +364,7 @@ import {
   killAllTerminals,
   registerTerminalIpc
 } from './terminal'
+import * as memory from './memoryService'
 import { registerNotebookIpc } from './notebookIpc'
 import { registerWorkflowIpc } from './workflowIpc'
 import { registerPackageIpc } from './packageIpc'
@@ -1512,6 +1519,22 @@ function setupIpcHandlers(): void {
   handle('project:delete', (_, id: number) => deleteProjectWithEffects(id))
   handle('project:getTasks', (_, projectId: number) => getProjectTasks(projectId))
 
+  handle('memory:list', () => memory.listMemory())
+  handle('memory:create', (_, draft: MemoryDraft, options?: MemorySaveOptions) =>
+    memory.createMemory(draft, options)
+  )
+  handle('memory:update', (_, id: number, edit: MemoryEdit) => memory.editMemory(id, edit))
+  handle('memory:pin', (_, id: number, pinned: boolean) => memory.pinMemory(id, pinned))
+  handle('memory:keep', (_, id: number) => memory.keepMemory(id))
+  handle('memory:confirm', (_, id: number) => memory.confirmMemory(id))
+  handle('memory:delete', (_, id: number) => memory.removeMemory(id))
+  handle('memory:suggestions', () => memory.listMemorySuggestions())
+  handle('memory:countSuggestions', () => memory.countMemorySuggestions())
+  handle('memory:accept', (_, id: number, options?: MemoryAcceptOptions) =>
+    memory.acceptMemorySuggestion(id, options)
+  )
+  handle('memory:refuse', (_, id: number) => memory.refuseMemorySuggestion(id))
+
   handle('project:setSequence', (_, projectId: number, taskIds: number[]) => {
     setTaskSequence({ kind: 'project', id: projectId }, taskIds)
     sendToMain('tasks:refresh')
@@ -2093,6 +2116,7 @@ app.whenReady().then(async () => {
     ],
     ['contexto automático', () => repairContextHooks(...contextHooks())],
     ['canais da janela', setupIpcHandlers],
+    ['importação da memória', memory.importOldMemory],
     ['Feed', registerFeedIpc],
     ['Git', registerGitIpc],
     ['Arquivos', registerFilesIpc],

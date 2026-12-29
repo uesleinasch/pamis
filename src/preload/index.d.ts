@@ -2,6 +2,15 @@ import { ElectronAPI } from '@electron-toolkit/preload'
 import type { DrawingRenderPayload, DrawingRenderResult } from '@shared/drawingRender'
 import type { MentionGroup, MentionType } from '@shared/mentions'
 import type {
+  MemoryAcceptOptions,
+  MemoryDraft,
+  MemoryEdit,
+  MemoryFactView,
+  MemorySaveOptions,
+  MemorySaveResult,
+  MemorySuggestionView
+} from '@shared/memory'
+import type {
   GitDiffRequest,
   GitDiffResult,
   GitOpResult,
@@ -317,6 +326,18 @@ interface API {
   deleteFeedItems: (ids: number[]) => Promise<number>
   answerFeed: (id: number, answer: string) => Promise<FeedItem>
   onFeedRefresh: (callback: () => void) => () => void
+  listMemory: () => Promise<MemoryFactView[]>
+  createMemory: (draft: MemoryDraft, options?: MemorySaveOptions) => Promise<MemorySaveResult>
+  updateMemory: (id: number, edit: MemoryEdit) => Promise<void>
+  pinMemory: (id: number, pinned: boolean) => Promise<void>
+  keepMemory: (id: number) => Promise<void>
+  confirmMemory: (id: number) => Promise<void>
+  deleteMemory: (id: number) => Promise<void>
+  listMemorySuggestions: () => Promise<MemorySuggestionView[]>
+  countMemorySuggestions: () => Promise<number>
+  acceptMemorySuggestion: (id: number, options?: MemoryAcceptOptions) => Promise<MemorySaveResult>
+  refuseMemorySuggestion: (id: number) => Promise<void>
+
   gitStatus: (taskId: number) => Promise<GitStatusResult>
   gitNeighbors: (taskId: number) => Promise<RepoNeighbor[]>
   gitDiff: (taskId: number, request: GitDiffRequest) => Promise<GitDiffResult>

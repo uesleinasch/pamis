@@ -1,6 +1,7 @@
-import type { MemoryFact, MemoryFactInput } from '@shared/memory'
+import type { MemoryFact, MemoryFactInput, MemoryFileState } from '@shared/memory'
+import type { HistoryFile } from '@shared/types'
 import { MEMORY_LIMITS, factId, similarFacts } from './projectMemory'
-import { pathInside } from './workFiles'
+import { WORK_FILE_LIMITS, pathInside, type FileNow } from './workFiles'
 
 export const FACT_LIMITS = {
   text: MEMORY_LIMITS.text,
@@ -23,13 +24,17 @@ const SECRETS = [
 export const hasSecret = (...texts: (string | null | undefined)[]): boolean =>
   texts.some((text) => text && SECRETS.some((secret) => secret.test(text)))
 
-const flat = (value: string): string => value.replace(/\s+/g, ' ').trim()
+export const flat = (value: string): string => value.replace(/\s+/g, ' ').trim()
 
 /** Lança com a mensagem para quem gravou quando o fato não pode ser guardado. */
-export function cleanFact(input: MemoryFactInput): Required<MemoryFactInput> {
+export function cleanFact(
+  input: MemoryFactInput,
+  { sameText = false, orphan = false }: { sameText?: boolean; orphan?: boolean } = {}
+): Required<MemoryFactInput> {
   const text = flat(input.text)
   if (!/[\p{L}\p{N}]/u.test(text)) throw new Error('O fato precisa ser uma frase.')
-  if (text.length > FACT_LIMITS.text) {
+  // O texto importado da página pode passar do limite, e fixar ou confirmar não pode esbarrar nele.
+  if (!sameText && text.length > FACT_LIMITS.text) {
     throw new Error(`O fato passa de ${FACT_LIMITS.text} caracteres.`)
   }
   const words = [
@@ -43,11 +48,15 @@ export function cleanFact(input: MemoryFactInput): Required<MemoryFactInput> {
     )
   }
   const files = input.files ?? []
+  if (files.length > WORK_FILE_LIMITS.files) {
+    throw new Error(`Use até ${WORK_FILE_LIMITS.files} arquivos.`)
+  }
   if (hasSecret(text, ...words, ...files.map((file) => file.why))) {
     throw new Error('O fato parece ter uma senha ou um token: tire esse trecho.')
   }
   const folder = (input.folder ?? '').trim().replace(/^\.?\/*$/, '')
-  if (input.project_id === null && (folder || files.length > 0)) {
+  if (/^[/~]/.test(folder)) throw new Error('Use uma pasta com caminho relativo à do projeto.')
+  if (input.project_id === null && !orphan && (folder || files.length > 0)) {
     throw new Error('Pasta e arquivos só valem num fato de projeto.')
   }
   return {
@@ -81,4 +90,11 @@ export function planFact(
   if (similar.length > 0) return { kind: 'similar', facts: similar }
   const siblings = facts.filter((fact) => fact.project_id === project_id)
   return { kind: siblings.length >= FACT_LIMITS.facts ? 'full' : 'add' }
+}
+
+export function fileState(file: HistoryFile, now: FileNow): MemoryFileState {
+  if (!now) return 'desconhecido'
+  if (!now.exists) return 'sumiu'
+  if (!file.version) return 'existe'
+  return file.version === now.version ? 'igual' : 'mudou'
 }

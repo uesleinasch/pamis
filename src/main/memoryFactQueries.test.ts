@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { MemoryFactInput } from '@shared/memory'
-import type { PMDoc, PMNode } from '@shared/markdownToProsemirror'
+import { markdownToProsemirror } from '@shared/markdownToProsemirror'
 import {
   addMemoryFact,
   ensureMemoryFactSchema,
@@ -14,7 +14,6 @@ import {
   updateMemoryFact
 } from './memoryFactQueries'
 import { FACT_LIMITS } from './memoryRules'
-import { appendFact, factNode } from './projectMemory'
 import type { SqliteLike } from './tagQueries'
 import { ensurePrefsSchema } from './workflowPrefsStore'
 
@@ -195,20 +194,44 @@ it('conta entregas e notas, uma por fato na mesma entrega, e ignora id que não 
   })
 })
 
+it('fixar um fato longo importado ou de projeto apagado não muda mais nada nele', () => {
+  const long = 'a '.repeat(FACT_LIMITS.text).trim()
+  raw
+    .prepare(
+      "INSERT INTO memory_facts (text, kind, source, scope, project_id, folder) VALUES (?, 'regra', 'agente', 'projeto', 1, 'src')"
+    )
+    .run(long)
+  raw.exec('DELETE FROM projects WHERE id = 1')
+  const [{ id }] = listMemoryFacts(db)
+  expect(updateMemoryFact(db, id, { pinned: true })).toMatchObject({
+    text: long,
+    pinned: true,
+    scope: 'projeto',
+    project_id: null,
+    folder: 'src',
+    history: []
+  })
+  expect(texts(2)).toEqual([])
+})
+
 describe('importar a página', () => {
-  const page = (...nodes: PMNode[]): PMDoc =>
-    nodes.reduce<PMDoc>(appendFact, { type: 'doc', content: [] })
-  const typed = (text: string): PMNode => ({ type: 'paragraph', content: [{ type: 'text', text }] })
+  const list = (...items: string[]): ReturnType<typeof markdownToProsemirror> =>
+    markdownToProsemirror(items.map((item) => `- ${item}`).join('\n'))
 
   it('copia uma vez, com origem, task, data e arquivos; apagado não volta', () => {
-    const doc = page(
-      factNode(`${RELEASE} em src/main/a.ts`, { id: 12, name: 'Publicar versão' }, '2026-12-01'),
-      factNode('Task que sumiu', { id: 77, name: 'Velha' }, '2026-12-02'),
-      typed('Escrito à mão')
+    const doc = list(
+      `${RELEASE} em src/main/a.ts, não em /etc/b.ts (@[Publicar versão](task:12), 2026-12-01)`,
+      'Task que sumiu (@[Velha](task:77), 2026-12-02)',
+      'Escrito à mão'
     )
     const before = JSON.stringify(doc)
     const pages = [{ page_id: 45, project_id: 1, doc }]
-    expect(importMemoryPages(db, pages)).toEqual({ imported: 3, refused: 0, unread: [] })
+    expect(importMemoryPages(db, pages)).toEqual({
+      imported: 3,
+      done: [45],
+      refused: [],
+      unread: []
+    })
     expect(JSON.stringify(doc)).toBe(before)
 
     const [hand, gone, release] = listMemoryFacts(db)
@@ -222,25 +245,29 @@ describe('importar a página', () => {
     })
 
     removeMemoryFact(db, hand.id)
-    expect(importMemoryPages(db, pages).imported).toBe(0)
+    expect(importMemoryPages(db, pages)).toMatchObject({ imported: 0, done: [] })
     expect(listMemoryFacts(db)).toHaveLength(2)
   })
 
   it('texto longo entra inteiro, senha fica de fora e o que já existe não se repete', () => {
     add()
     const long = 'a'.repeat(FACT_LIMITS.text + 50)
-    const doc = page(typed(RELEASE), typed(long), typed('senha: abacate123'))
+    const doc = list(RELEASE, long, 'senha: abacate123')
     expect(importMemoryPages(db, [{ page_id: 45, project_id: 1, doc }])).toEqual({
       imported: 1,
-      refused: 1,
+      done: [45],
+      refused: [45],
       unread: []
     })
     expect(texts(1)).toContain(long)
   })
 
   it('página ilegível fica pendente e entra quando der para ler', () => {
-    expect(importMemoryPages(db, [{ page_id: 45, project_id: 1, doc: null }]).unread).toEqual([45])
-    const doc = page(typed('Agora dá'))
+    expect(importMemoryPages(db, [{ page_id: 45, project_id: 1, doc: null }])).toMatchObject({
+      done: [],
+      unread: [45]
+    })
+    const doc = list('Agora dá')
     expect(importMemoryPages(db, [{ page_id: 45, project_id: 1, doc }]).imported).toBe(1)
   })
 })

@@ -2,30 +2,27 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   createNotebook,
-  deleteNotebook,
+  createPage,
   deletePage,
   ensureNotebookSchema,
   getPage,
-  getSection,
   listNotebooks,
   listSections,
-  movePage,
-  updateNotebook,
+  updatePageNotes,
   updatePageTitle
 } from './notebookQueries'
-import {
-  MEMORY_NOTEBOOK_NAME,
-  createMemoryPage,
-  ensureProjectMemorySchema,
-  getMemoryPage
-} from './projectMemoryQueries'
+import { ensureProjectMemorySchema, listMemoryPages } from './projectMemoryQueries'
 import type { SqliteLike } from './tagQueries'
-import { ensurePrefsSchema } from './workflowPrefsStore'
 
 let raw: DatabaseSync
 let db: SqliteLike
-const loja = { id: 1, name: 'Loja' }
-const outro = { id: 2, name: 'Outro' }
+
+function memoryPage(projectId: number): number {
+  const notebook = createNotebook(db, { name: 'Memória dos projetos' })
+  const { id } = createPage(db, { section_id: listSections(db, notebook.id)[0].id, title: 'Loja' })
+  raw.prepare('UPDATE notebook_pages SET memory_project_id = ? WHERE id = ?').run(projectId, id)
+  return id
+}
 
 beforeEach(() => {
   raw = new DatabaseSync(':memory:')
@@ -37,7 +34,6 @@ beforeEach(() => {
     transaction: (fn) => fn
   }
   ensureNotebookSchema(db)
-  ensurePrefsSchema(db)
 })
 
 describe('página da memória', () => {
@@ -48,46 +44,26 @@ describe('página da memória', () => {
     ensureProjectMemorySchema(db, problems)
     expect(problems).toEqual([])
     expect(listNotebooks(db).map((item) => item.id)).toEqual([notebook.id])
-    expect(getMemoryPage(db, 1)).toBeUndefined()
+    expect(listMemoryPages(db)).toEqual([])
   })
 
-  it('um caderno só, mesmo renomeado, e o vínculo sobrevive a renomear e mover a página', () => {
+  it('a página é achada pelo vínculo, mesmo renomeada; apagada, some', () => {
     ensureProjectMemorySchema(db, [])
-    const page = createMemoryPage(db, loja)
-    const [notebook] = listNotebooks(db)
-    expect([notebook.name, getPage(db, page)?.title]).toEqual([MEMORY_NOTEBOOK_NAME, 'Loja'])
-    updateNotebook(db, notebook.id, { name: 'Fatos' })
-    const second = createMemoryPage(db, outro)
-    expect(getSection(db, getPage(db, second)!.section_id)!.notebook_id).toBe(notebook.id)
-
-    const away = createNotebook(db, { name: 'Outro lugar' })
+    const page = memoryPage(1)
     updatePageTitle(db, page, 'Coisas da loja')
-    movePage(db, page, {
-      section_id: listSections(db, away.id)[0].id,
-      parent_page_id: null,
-      index: 0
-    })
-    expect(getMemoryPage(db, 1)?.id).toBe(page)
-  })
-
-  it('página ou caderno apagado: o vínculo some, e a próxima criação refaz os dois', () => {
-    ensureProjectMemorySchema(db, [])
-    const page = createMemoryPage(db, loja)
+    updatePageNotes(db, page, '{"type":"doc","content":[]}')
+    expect(listMemoryPages(db)).toEqual([
+      { page_id: page, project_id: 1, notes: '{"type":"doc","content":[]}' }
+    ])
     deletePage(db, page)
-    expect(getMemoryPage(db, 1)).toBeUndefined()
-    const again = createMemoryPage(db, loja)
-    expect(listNotebooks(db)).toHaveLength(1)
-    deleteNotebook(db, listNotebooks(db)[0].id)
-    expect(getMemoryPage(db, 1)).toBeUndefined()
-    expect(createMemoryPage(db, loja)).not.toBe(again)
-    expect(listNotebooks(db)).toHaveLength(1)
+    expect(listMemoryPages(db)).toEqual([])
   })
 
   it('projeto apagado deixa a página, sem o vínculo', () => {
     ensureProjectMemorySchema(db, [])
-    const page = createMemoryPage(db, loja)
+    const page = memoryPage(1)
     raw.exec('DELETE FROM projects WHERE id = 1')
     expect(getPage(db, page)?.title).toBe('Loja')
-    expect(getMemoryPage(db, 1)).toBeUndefined()
+    expect(listMemoryPages(db)).toEqual([])
   })
 })

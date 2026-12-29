@@ -22,7 +22,9 @@ export function pathInside(given: string, root: string | null, home = ''): strin
     throw new Error('Caminho de arquivo com caractere de controle.')
   }
   if (!root && isAbsolute(path)) {
-    throw new Error(`A task não tem pasta de trabalho: use um caminho relativo, não "${path}".`)
+    throw new Error(
+      `A task ou o projeto não tem pasta de trabalho: use um caminho relativo, não "${path}".`
+    )
   }
   const inside = root ? relative(root, resolve(root, path)) : join(path)
   if (leaves(inside)) {
@@ -99,6 +101,36 @@ export function filesToSave(
     saved.set(path, { path, ...(why && { why }), ...(version && { version }) })
   }
   return [...saved.values()]
+}
+
+/** `null` quando a pasta não está no disco ou não dá para olhar. */
+export type FileNow = { exists: boolean; version?: string } | null
+
+export function fileNow(root: string | null, path: string): FileNow {
+  try {
+    if (!root || !isDirectory(root)) return null
+    lstatSync(join(root, path))
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException
+    return code === 'ENOENT' || code === 'ENOTDIR' ? { exists: false } : null
+  }
+  return { exists: true, version: fileVersion(root, path) }
+}
+
+/** Regrava a versão dos arquivos e tira os que sumiram; sem a pasta no disco, ficam como estão. */
+export function refreshFiles(root: string | null, files: HistoryFile[]): HistoryFile[] {
+  return files.flatMap((file) => {
+    const now = fileNow(root, file.path)
+    if (!now) return [file]
+    if (!now.exists) return []
+    return [
+      {
+        path: file.path,
+        ...(file.why && { why: file.why }),
+        ...(now.version && { version: now.version })
+      }
+    ]
+  })
 }
 
 export function fileMark(root: string | null, file: HistoryFile): FileMark | undefined {
