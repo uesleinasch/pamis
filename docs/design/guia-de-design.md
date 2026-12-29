@@ -352,6 +352,8 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
   | Organizar    | Horizontes                          | `Mountain`                         | `/horizons`                                              | —                                          |
   | Organizar    | Contextos e tags                    | `Tags`                             | `/contexts` (abas Contextos e Tags; `/tags` redireciona) | —                                          |
   | Conhecimento | Cadernos                            | `NotebookTabs`                     | `/notebooks`                                             | —                                          |
+  | Conhecimento | Memória                             | `Brain`                            | `/memory`                                                | sugestões para revisar                     |
+  | Conhecimento | Grafo                               | `ChartNetwork`                     | `/graph`                                                 | —                                          |
   | Conhecimento | Dashboard                           | `BarChart3`                        | `/dashboard`                                             | —                                          |
   | Automação    | Times                               | `UsersRound`                       | `/teams` (e a tela do time)                              | tarefas do time andando ou esperando       |
   | Automação    | Workflows                           | `Waypoints`                        | `/workflows` (editor e execução também)                  | execuções pausadas ou aguardando sua resposta |
@@ -936,6 +938,43 @@ Variante de altura total (§5), em colunas que ocupam a altura da área, sem rol
   destino. No Notion, as páginas vão para o arquivo só com o envio automático ligado.
 - A árvore de páginas e o editor ficam cada um num `RegionBoundary` (os editores de notas e de
   desenho já têm o seu).
+
+### Memória
+
+Fatos curtos que os agentes precisam saber e o código não mostra. Substitui o caderno "Memória dos
+projetos". Protótipo `#memoria`.
+
+- **Duas abas:** Fatos e Para revisar, cada uma com contador. O contador do menu é o de Para revisar.
+- **Fatos:** tabela ou cards (só cards abaixo de `md`), em dois grupos: Fixados e Outros fatos. Filtros por
+  texto, projeto, tipo e situação (a conferir, sem prova, nunca úteis).
+- **Tipo** (Regra `Scale`, Armadilha `TriangleAlert`, Decisão `Signpost`) tem ícone e texto, sem cor: cor fica para o
+  que pede ação.
+- **A conferir** (`FileClock`, âmbar): um arquivo citado mudou ou sumiu. O aviso acima da lista filtra esses fatos; no
+  detalhe, Ainda vale ou Corrigir. Ainda vale tira do fato o arquivo que sumiu e também confirma o fato sem prova.
+- **Sem prova** (`CircleDashed`, neutro): gravado por agente sem prova. O detalhe oferece Confirmar.
+- **Detalhe e formulário** no mesmo Drawer: onde vale, de onde veio, uso e o texto anterior com data e motivo.
+- **Para revisar:** lista separada por linha, sem card. Aceitar, Editar ou Recusar; mostra em quantos dias a sugestão expira.
+- **Fato parecido:** mostra o antigo e pede Trocar o antigo ou Guardar os dois, na revisão e no formulário.
+- **Também chamado de:** sinônimos do fato, em texto no detalhe e em tags no formulário. A busca procura neles também.
+- Mudar o texto passa a origem para Você; mudar só tipo, lugar ou fixado mantém a origem.
+- Texto com senha ou token não é salvo; o erro fica no campo.
+
+### Grafo
+
+Relações entre projetos, tarefas, fatos e arquivos. Protótipo `#grafo`. Usa o canvas do editor de workflow, só leitura.
+
+- **Dois níveis:** Projetos (um nó por projeto, com o número de tarefas abertas; a ligação mostra quantas relações há
+  entre os dois) e Tarefas (tarefas, fatos e arquivos, agrupados por projeto numa moldura com o nome). Duplo clique ou
+  Ver as tarefas abre o projeto; Ver os dois juntos abre dois projetos ligados.
+- **Nós:** tarefa com o ícone e a cor do status; fato com `Brain`, na cor primária; arquivo com `File`, quadrado.
+- **Ligações:** cada tipo tem traço próprio e a seta diz o sentido. A legenda mostra só os tipos visíveis. Estar no
+  mesmo projeto é a moldura, nunca uma linha.
+- **Filtros:** projetos (vários), tipos de nó, tipos de ligação e Só tarefas abertas, que começa ligado. Projeto grande
+  mostra as tarefas mexidas por último e diz quantas ficaram de fora.
+- **Nó escolhido:** o resto esmaece. O painel lista as relações, abre a tarefa ou o fato, mostra só o que está perto (1 a
+  3 passos, sempre a partir do nó escolhido) e acha o caminho até outro nó. Painel ao lado a partir de `xl`; abaixo, Drawer.
+- **Mover:** arrastar fundo e nós, roda do mouse para zoom, setas, `+`, `-` e Shift+1. Longe, os rótulos somem.
+- **Lista:** as mesmas ligações em tabela, mais os nós sem ligação, para teclado, leitor de tela e janela estreita.
 
 ### Arquivo
 
