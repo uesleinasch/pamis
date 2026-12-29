@@ -152,6 +152,7 @@ Telas em [19-times.md](19-times.md).
 | `horizons/HorizonChip`, `AreaModal`, `GoalModal` | nível H0–H5 com `HORIZON_COLORS`; criar e editar área e meta | Horizontes |
 | `notebooks/NameColorDialog` | nome e cor de caderno ou seção | Cadernos |
 | `memory/MemoryParts` (`MemoryKindLabel`, `MemoryScope`, `MemoryUse`, `MemoryMarks`, `MemorySimilar`) | tipo, onde vale, uso, marcas e o aviso de fato parecido | Memória |
+| `graph/GraphCanvas`, `graph/GraphParts` (`GraphIcon`, `GraphLine`, `GraphRow`) | canvas só leitura do grafo; ícone do nó, traço da ligação e linha de nó clicável | Grafo |
 | `settings/SettingsLayout` (`SettingsCard`, `SettingRow`, `SettingsHeader`) | molde de toda seção de Configurações | Configurações |
 | `settings/SetupGuide` (`GuideLink`, `GuideField`) | guia de conexão em `Steps` | Notion, Google (Avançado: cliente próprio) |
 | `jira/JiraStatusSelect`, `JiraFieldsSheet`, `JiraFieldEditor` | transição de status e campos do Jira | inspetor da tarefa |

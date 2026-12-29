@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { App, Button, Drawer, Flex, Grid, Spin, Tabs } from 'antd'
 import { Brain, ListChecks, type LucideIcon } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import type {
   MemoryFactView,
   MemorySaveOptions,
@@ -67,7 +68,8 @@ export function MemoryPage(): React.JSX.Element {
   const { facts, suggestions, error, reload } = useMemory()
   const { projects } = useProjects()
   const [tab, setTab] = useState('fatos')
-  const [openId, setOpenId] = useState<number | null>(null)
+  const [params] = useSearchParams()
+  const [openId, setOpenId] = useState<number | null>(() => Number(params.get('fact')) || null)
   const [form, setForm] = useState<Editing | null>(null)
   const [reviewed, setReviewed] = useState<ReadonlySet<number>>(new Set())
   const [busy, setBusy] = useState(false)

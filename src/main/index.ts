@@ -121,6 +121,7 @@ import {
   setTaskTags,
   // Projects
   createProject,
+  getGraphView,
   getProject,
   listProjects,
   updateProject,
@@ -1518,6 +1519,8 @@ function setupIpcHandlers(): void {
   handle('project:update', (_, id: number, data: UpdateProjectInput) => updateProject(id, data))
   handle('project:delete', (_, id: number) => deleteProjectWithEffects(id))
   handle('project:getTasks', (_, projectId: number) => getProjectTasks(projectId))
+
+  handle('graph:load', () => getGraphView())
 
   handle('memory:list', () => memory.listMemory())
   handle('memory:create', (_, draft: MemoryDraft, options?: MemorySaveOptions) =>

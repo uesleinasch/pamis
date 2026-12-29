@@ -154,6 +154,7 @@ extenso no `title`) e quatro grupos, como no guia de design §7. Itens e rotas e
 | Organizar | Contextos e tags | `Tags` | `/contexts` (e `/tags`) | — |
 | Conhecimento | Cadernos | `NotebookTabs` | `/notebooks` | — |
 | Conhecimento | Memória | `Brain` | `/memory` | sugestões para revisar |
+| Conhecimento | Grafo | `ChartNetwork` | `/graph` | — |
 | Conhecimento | Dashboard | `BarChart3` | `/dashboard` | — |
 | Automação | Times | `UsersRound` | `/teams` (e `/teams/:id`) | — |
 | Automação | Workflows | `Waypoints` | `/workflows` (e `/workflows/...`) | execuções pausadas ou aguardando sua resposta |
@@ -249,6 +250,7 @@ Claude Code), a linha sai sem ação. Configurações → Sobre reabre o mesmo a
 | `/calendar` | Calendário | [04](04-calendario.md) | sim |
 | `/notebooks` | Cadernos | [17](17-cadernos.md) | sim |
 | `/memory` | Memória | [21](21-memoria.md) | sim |
+| `/graph` | Grafo (`?node=`, `?project=`) | [22](22-grafo.md) | sim |
 | `/workflows` | Central de Workflows (`?tab=runs` para Execuções) | [18](18-workflows.md) | sim |
 | `/workflows/:id` | Editor do workflow | [18](18-workflows.md) | sim |
 | `/workflows/runs/:id` | Execução | [18](18-workflows.md) | sim |

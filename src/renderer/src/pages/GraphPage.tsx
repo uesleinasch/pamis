@@ -1,0 +1,257 @@
+import { useMemo, useRef, useState } from 'react'
+import { Alert, Button, Drawer, Empty, Flex, Grid, Spin, Typography } from 'antd'
+import { ListFilter, X } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { GraphCanvas } from '@renderer/components/graph/GraphCanvas'
+import { GraphList } from '@renderer/components/graph/GraphList'
+import { GraphPanel } from '@renderer/components/graph/GraphPanel'
+import { GraphToolbar, type GraphMode } from '@renderer/components/graph/GraphToolbar'
+import { cutText } from '@renderer/components/graph/graphMeta'
+import {
+  NO_GRAPH_FILTERS,
+  adjacency,
+  onlyNear,
+  projectGraph,
+  shortestPath,
+  taskGraph,
+  type GraphFilters,
+  type GraphLevel,
+  type VisibleGraph
+} from '@renderer/components/graph/graphModel'
+import { ICON } from '@renderer/components/memory/memoryMeta'
+import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
+import { PageContainer } from '@renderer/components/shell/PageContainer'
+import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
+import { useGraph } from '@renderer/hooks/useGraph'
+
+const EMPTY: VisibleGraph = {
+  nodes: [],
+  edges: [],
+  found: [],
+  cut: [],
+  hasContent: false,
+  onlyDone: false
+}
+
+function emptyText(level: GraphLevel, projects: number, graph: VisibleGraph): string {
+  if (level === 'projetos') return 'Nenhum projeto ativo.'
+  if (graph.hasContent)
+    return graph.onlyDone ? 'Aqui só há tarefas finalizadas.' : 'Nada aparece com esses filtros.'
+  if (projects === 0) return 'Ainda não há tarefas nem fatos.'
+  return `${projects === 1 ? 'Este projeto ainda não tem' : 'Estes projetos ainda não têm'} tarefas nem fatos.`
+}
+
+export function GraphPage(): React.JSX.Element {
+  const screens = Grid.useBreakpoint()
+  const narrow = screens.md === false
+  const wide = screens.xl === true
+  const [params] = useSearchParams()
+  const { data, error, reload } = useGraph()
+  const [level, setLevel] = useState<GraphLevel>(() =>
+    params.has('node') ? 'tarefas' : 'projetos'
+  )
+  const [filters, setFilters] = useState<GraphFilters>(() => {
+    const project = Number(params.get('project'))
+    return { ...NO_GRAPH_FILTERS, projects: project ? [project] : [] }
+  })
+  const [view, setView] = useState<GraphMode>('grafo')
+  const [selected, setSelected] = useState(() => params.get('node'))
+  const [kept, setKept] = useState(selected)
+  const [focus, setFocus] = useState<number | null>(null)
+  const [target, setTarget] = useState<string | null>(null)
+  const center = useRef<(id: string) => void>(() => undefined)
+
+  const all = useMemo(() => {
+    if (!data) return EMPTY
+    return level === 'projetos'
+      ? projectGraph(data, filters.projects)
+      : taskGraph(data, filters, kept)
+  }, [data, level, filters, kept])
+  const { nodes, edges } = useMemo(
+    () =>
+      focus && selected && all.nodes.some(({ id }) => id === selected)
+        ? onlyNear(all, selected, focus)
+        : all,
+    [all, focus, selected]
+  )
+  const current = nodes.find(({ id }) => id === selected) ?? null
+  const goal = nodes.some(({ id }) => id === target) ? target : null
+  const path = useMemo(
+    () => (current && goal ? shortestPath(adjacency(edges), current.id, goal) : null),
+    [current, goal, edges]
+  )
+  const projects = useMemo(
+    () => new Map((data?.projects ?? []).map((project) => [project.id, project])),
+    [data]
+  )
+
+  const select = (id: string | null): void => {
+    setSelected(id)
+    setTarget(null)
+    if (!id) setFocus(null)
+  }
+  const find = (id: string): void => {
+    select(id)
+    setFocus(null)
+    if (nodes.some((node) => node.id === id)) center.current(id)
+    else setKept(id)
+  }
+  const changeFilters = (change: Partial<GraphFilters>): void => {
+    setFilters((old) => ({ ...old, ...change }))
+    if (change.projects) {
+      setKept(null)
+      select(null)
+    }
+  }
+  const showProjects = (ids: number[]): void => {
+    setLevel('tarefas')
+    changeFilters({ projects: ids })
+  }
+  const reset = (): void => {
+    setFilters(NO_GRAPH_FILTERS)
+    setKept(null)
+    select(null)
+  }
+
+  let main: React.ReactNode
+  if (error !== undefined && !data)
+    main = <LoadErrorAlert title="Não deu para carregar o grafo" error={error} onRetry={reload} />
+  else if (!data)
+    main = (
+      <Flex justify="center" style={{ padding: 48 }}>
+        <Spin />
+      </Flex>
+    )
+  else if (nodes.length === 0)
+    main = (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        style={{ marginTop: 48 }}
+        description={emptyText(level, filters.projects.length, all)}
+      >
+        {level === 'projetos' ? (
+          <Button onClick={() => showProjects([])}>Ver as tarefas</Button>
+        ) : all.hasContent && all.onlyDone ? (
+          <Button type="primary" onClick={() => changeFilters({ open: false })}>
+            Mostrar finalizadas
+          </Button>
+        ) : (
+          <Button onClick={reset}>Limpar filtros</Button>
+        )}
+      </Empty>
+    )
+  else if (view === 'lista')
+    main = <GraphList nodes={nodes} edges={edges} narrow={narrow} onSelect={select} />
+  else
+    main = (
+      <RegionBoundary region="Grafo" resetKeys={[data, level, filters]}>
+        <GraphCanvas
+          nodes={nodes}
+          edges={edges}
+          level={level}
+          projects={projects}
+          selected={current?.id ?? null}
+          path={path}
+          fitKey={JSON.stringify([level, filters, kept, focus && [focus, selected]])}
+          kept={kept}
+          narrow={narrow}
+          wide={wide}
+          onSelect={(id) => {
+            select(id)
+            if (id && !wide) center.current(id)
+          }}
+          onOpen={(node) => {
+            if (node.kind === 'projeto') showProjects([node.ref])
+          }}
+          centerRef={center}
+        />
+      </RegionBoundary>
+    )
+
+  const panel = current && (
+    <RegionBoundary region="Nó escolhido" resetKeys={[current.id, data]}>
+      <GraphPanel
+        key={current.id}
+        node={current}
+        nodes={nodes}
+        edges={edges}
+        projects={projects}
+        focus={focus}
+        onFocus={setFocus}
+        target={goal}
+        onTarget={setTarget}
+        path={path}
+        onSelect={(id) => {
+          select(id)
+          center.current(id)
+        }}
+        onCenter={(id) => center.current(id)}
+        onOpenProjects={showProjects}
+      />
+    </RegionBoundary>
+  )
+
+  return (
+    <div className="h-full overflow-y-auto">
+      <PageContainer
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          ...(view === 'grafo' || wide ? { height: '100%', minHeight: narrow ? 520 : 480 } : {})
+        }}
+      >
+        <GraphToolbar
+          level={level}
+          onLevel={(next) => {
+            setLevel(next)
+            select(null)
+          }}
+          filters={filters}
+          onFilters={changeFilters}
+          projects={data?.projects ?? []}
+          found={all.found}
+          onFind={find}
+          view={view}
+          onView={setView}
+        />
+        {all.cut.length > 0 && (
+          <Alert
+            type="info"
+            showIcon
+            icon={<ListFilter size={16} strokeWidth={1.75} aria-hidden />}
+            style={{ marginBottom: 12 }}
+            title={cutText(all.cut)}
+          />
+        )}
+        <div className="ct-gr-layout">
+          <div className="ct-gr-main">{main}</div>
+          {wide && current && (
+            <aside className="ct-gr-panel" aria-label="Nó escolhido">
+              <Flex align="center" justify="space-between" style={{ marginBottom: 12 }}>
+                <Typography.Text strong>Nó escolhido</Typography.Text>
+                <Button
+                  type="text"
+                  size="small"
+                  aria-label="Fechar"
+                  icon={<X {...ICON} />}
+                  onClick={() => select(null)}
+                />
+              </Flex>
+              {panel}
+            </aside>
+          )}
+        </div>
+      </PageContainer>
+      <Drawer
+        placement={narrow ? 'bottom' : 'right'}
+        size={narrow ? '70%' : 400}
+        open={!wide && current !== null}
+        onClose={() => select(null)}
+        mask={narrow}
+        title="Nó escolhido"
+      >
+        {!wide && panel}
+      </Drawer>
+    </div>
+  )
+}

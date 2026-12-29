@@ -143,6 +143,7 @@ nav:
           - Times: ui/19-times.md
           - Feed: ui/20-feed.md
           - Memória: ui/21-memoria.md
+          - Grafo: ui/22-grafo.md
       - Identidade visual:
           - design/index.md
           - Guia de design: design/guia-de-design.md

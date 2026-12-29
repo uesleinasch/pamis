@@ -214,6 +214,8 @@ export const IPC_ARGS: Record<string, z.ZodTuple> = {
   'project:delete': z.tuple([id]),
   'project:getTasks': z.tuple([id]),
 
+  'graph:load': none,
+
   'memory:list': none,
   'memory:create': z.tuple([memoryDraft, opt(z.strictObject(memorySave))]),
   'memory:update': z.tuple([id, memoryDraft.partial().extend({ why: short.optional() })]),
