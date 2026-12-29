@@ -47,9 +47,10 @@ describe('searchMemory', () => {
 })
 
 describe('prova da busca', () => {
-  it.each(Object.keys(questions))('%s: 27 de 30 entre os 3 primeiros', (name) => {
+  it.each(Object.keys(questions))('%s: 9 em cada 10 entre os 3 primeiros', (name) => {
     const missed = questions[name].filter(({ q, key }) => !keys(facts, q).slice(0, 3).includes(key))
-    expect(questions[name]).toHaveLength(30)
-    expect(missed.length, missed.map(({ q }) => q).join(' | ')).toBeLessThanOrEqual(3)
+    expect(missed.length, missed.map(({ q }) => q).join(' | ')).toBeLessThanOrEqual(
+      questions[name].length / 10
+    )
   })
 })

@@ -697,6 +697,16 @@
         "q": "lançar horas trabalhadas na issue automaticamente",
         "key": "jira"
       }
+    ],
+    "perguntas do usuário": [
+      {
+        "q": "Qual é a versão que está sendo instalada do pacote?",
+        "key": "versao"
+      },
+      {
+        "q": "Vamos criar um design system.",
+        "key": "mockup"
+      }
     ]
   }
 }
