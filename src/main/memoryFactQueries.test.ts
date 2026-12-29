@@ -238,13 +238,16 @@ it('só entrega sozinho o que tem prova ou é do usuário, no projeto ou para to
 it('a entrega guarda o canal; o banco antigo ganha a coluna sem perder as linhas', () => {
   const id = add()
   raw.exec('ALTER TABLE memory_fact_uses DROP COLUMN via')
+  raw.exec('ALTER TABLE memory_fact_uses DROP COLUMN neighbor')
   raw.exec(`INSERT INTO memory_fact_uses (fact_id, kind) VALUES (${id}, 'entrega')`)
   ensureMemoryFactSchema(db)
   ensureMemoryFactSchema(db)
   recordMemoryUse(db, [id], 'entrega', { via: 'arquivo' })
-  expect(raw.prepare('SELECT via FROM memory_fact_uses ORDER BY id').all()).toEqual([
-    { via: null },
-    { via: 'arquivo' }
+  recordMemoryUse(db, [id], 'entrega', { via: 'capsula', neighbors: [id] })
+  expect(raw.prepare('SELECT via, neighbor FROM memory_fact_uses ORDER BY id').all()).toEqual([
+    { via: null, neighbor: 0 },
+    { via: 'arquivo', neighbor: 0 },
+    { via: 'capsula', neighbor: 1 }
   ])
   expect(() => recordMemoryUse(db, [id], 'entrega', { via: 'outro' as 'arquivo' })).toThrow()
 })

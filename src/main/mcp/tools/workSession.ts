@@ -42,7 +42,7 @@ import { CHECKPOINT_CORRECTIONS, CHECKPOINT_DECISIONS, CHECKPOINT_FILES } from '
 import { afterTaskWrite, changeTaskStatus, startTaskTimer } from '../effects'
 import { resumeHint } from '../gitLink'
 import { GIT_BRANCH, SESSION_ID } from '../gitLinkSchema'
-import { idsIn, memoryBlock } from '../memoryDelivery'
+import { idsIn, memoryBlock, memoryOn, neighborsOf } from '../memoryDelivery'
 import { PARALLEL_GUIDE } from '../parallelGuide'
 import { fail, ok, refusalOf } from '../reply'
 import { compactTask } from '../taskView'
@@ -167,19 +167,21 @@ export function taskCapsule(
   sessionId: string | undefined,
   wants: (factId: number) => boolean,
   folder = factFolder(task)
-): { capsule: string; read_first: string[]; facts: number[] } {
+): { capsule: string; read_first: string[]; facts: number[]; neighbors: number[] } {
   const { input, facts } = taskContext(task, sessionId)
-  const block = memoryBlock(
-    facts.filter(({ id }) => wants(id)),
-    {
-      title: 'Fatos',
-      max: CAPSULE_MEMORY_LIMIT,
-      session: sessionId,
-      isCurrent: currentIn(folder)
-    }
-  )
+  const block = memoryBlock(memoryOn('capsula') ? facts.filter(({ id }) => wants(id)) : [], {
+    title: 'Fatos',
+    max: CAPSULE_MEMORY_LIMIT,
+    session: sessionId,
+    isCurrent: currentIn(folder)
+  })
   const capsule = buildCapsule({ ...input, memory: block.text })
-  return { capsule, read_first: input.readFirst, facts: idsIn(block, capsule) }
+  return {
+    capsule,
+    read_first: input.readFirst,
+    facts: idsIn(block, capsule),
+    neighbors: neighborsOf(facts)
+  }
 }
 
 export const subagentCapsule = ({ input, objective }: TaskContext, limit: number): string =>
@@ -221,13 +223,13 @@ export function registerWorkSessionTools(server: McpServer): void {
       // Sem hook nesta sessão, compactar passa despercebido: aí a cápsula leva sempre todos os fatos.
       const known = session_id !== undefined && agentNotices.knows({ session: session_id })
       const agent = { session: session_id ?? '' }
-      const { facts, ...reply } = taskCapsule(
+      const { facts, neighbors, ...reply } = taskCapsule(
         task,
         session_id,
         (id) => !known || agentNotices.wantsFact(agent, id)
       )
       if (known) agentNotices.receivedFacts(agent, facts)
-      countDelivery(facts, { via: 'capsula', session_id, task_id })
+      countDelivery(facts, { via: 'capsula', session_id, task_id, neighbors })
       return ok({ task_id, ...reply })
     }
   )

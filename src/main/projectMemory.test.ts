@@ -128,6 +128,26 @@ describe('ligados à task', () => {
     expect(linkedFacts([own], { ...none, files: ['src/xcsv.ts'] })).toEqual([])
   })
 
+  it('vizinha: depois do arquivo e antes das palavras; só marca o que não entraria sem ela', () => {
+    const about = 'Exportar o relatório de vendas'
+    const facts = {
+      words: fact('Exportar relatório pede aprovação', { task_id: 9 }),
+      near: fact('Fila roda no Redis', { task_id: 20 }),
+      both: fact('Relatório de vendas é mensal', { task_id: 20 }),
+      file: fact('O separador de src/csv.ts é fixo', { task_id: 20 }),
+      family: fact('Datas em UTC', { task_id: 7 })
+    }
+    const context = { family: [7], neighbors: [20, 7], files: ['src/csv.ts'], about }
+    expect(linkedFacts(Object.values(facts), context)).toEqual([
+      facts.family,
+      facts.file,
+      facts.both,
+      { ...facts.near, neighbor: true },
+      facts.words
+    ])
+    expect(linkedFacts([facts.near], { ...context, neighbors: [] })).toEqual([])
+  })
+
   it('sem ligação, nada', () => {
     expect(linkedFacts([fact('Datas em UTC', { task_id: 7 })], none)).toEqual([])
     expect(

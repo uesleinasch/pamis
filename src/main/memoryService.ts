@@ -113,7 +113,7 @@ export const getMemory = (id: number): MemoryFact | undefined => getMemoryFact(n
 /** Depois da resposta, sem avisar a janela: a contagem não pode atrasar nem derrubar a entrega. */
 export function countDelivery(
   factIds: number[],
-  from: { via: MemoryVia; session_id?: string; task_id?: number }
+  from: { via: MemoryVia; session_id?: string; task_id?: number; neighbors?: number[] }
 ): void {
   if (factIds.length === 0) return
   setTimeout(() => {

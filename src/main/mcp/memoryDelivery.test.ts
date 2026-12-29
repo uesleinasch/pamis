@@ -9,6 +9,7 @@ import {
   idsIn,
   mayConcern,
   memoryBlock,
+  memoryOn,
   pinnedFirst
 } from './memoryDelivery'
 import { CAPSULE_MEMORY_LIMIT } from './capsule'
@@ -92,6 +93,16 @@ describe('memoryBlock', () => {
     expect(idsIn(all, `x\n${all.text}`)).toEqual([1, 2])
     expect(idsIn(all, all.text.replace('Fato 2', 'Fa'))).toEqual([1])
   })
+})
+
+it('PAMIS_MEMORY_OFF desliga só as partes citadas; valor desconhecido é ignorado', () => {
+  expect(memoryOn('arquivo', undefined)).toBe(true)
+  expect(memoryOn('arquivo', '')).toBe(true)
+  const off = ' arquivo, vizinha,,nada'
+  expect([memoryOn('arquivo', off), memoryOn('vizinha', off)]).toEqual([false, false])
+  expect(['inicio', 'subagente', 'capsula'].map((part) => memoryOn(part as 'inicio', off))).toEqual(
+    [true, true, true]
+  )
 })
 
 describe('escolha', () => {

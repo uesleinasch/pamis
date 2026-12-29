@@ -709,8 +709,10 @@ Mais: #15, #18 (project_memory action=get id=<id>).
 Serviu? project_memory action=rate id=<id> rating=util|velha|errada session_id=<id da sessão>
 ```
 
-- Ligado à task: nasceu na família dela (task pai e subtarefas), cita um arquivo dela ou divide ao menos duas
-  palavras com o nome e o objetivo.
+- Ligado à task, nesta ordem: nasceu na família dela (task pai e subtarefas), cita um arquivo dela, nasceu numa task
+  vizinha ou divide ao menos duas palavras com o nome e o objetivo.
+- Vizinha: ligada à task ou à pai dela por dependência ou por menção nas notas, nos dois sentidos e a um passo, mesmo
+  finalizada ou arquivada. Só ser do mesmo projeto, marco, branch ou arquivo não conta.
 - Só vai sozinho o fato do usuário ou comprovado que vale no projeto. O gravado por um agente, sem prova, aparece só na
   busca, no `get` e no `task_graph`. Fato de projeto apagado não vai a ninguém.
 - "A conferir": um arquivo citado mudou ou sumiu na pasta em que o agente trabalha (o worktree da task ou a pasta
@@ -722,7 +724,8 @@ Serviu? project_memory action=rate id=<id> rating=util|velha|errada session_id=<
 - `task_capsule` só deixa de fora o já entregue se a Pamis viu um hook daquele `session_id`; sem hooks ela não sabe
   quando a conversa foi compactada, e leva todos. Sem `session_id`, também.
 - Cada entrega com texto grava uma linha em `memory_fact_uses`, com sessão, task e `via`, depois da resposta e sem
-  atualizar a janela.
+  atualizar a janela. `neighbor = 1` marca a que só aconteceu porque o fato nasceu numa task vizinha.
+- `PAMIS_MEMORY_OFF` no ambiente da Pamis desliga partes, separadas por vírgula: `arquivo`, `inicio`, `subagente`, `capsula` e `vizinha`. Parte desligada não entrega nem conta; valor desconhecido é ignorado.
 
 A página segue as regras dos cadernos: com a sincronização automática do
 Notion ligada, ela também vai para lá.

@@ -78,6 +78,7 @@ import {
   mergeContexts as mergeContextsQuery,
   type ContextUsageRow
 } from './contextQueries'
+import { neighborTasks } from './citationQueries'
 import { ensureMemoryFactSchema } from './memoryFactQueries'
 import { ensureNotebookSchema } from './notebookQueries'
 import { ensureDriveSchema } from './driveFileQueries'
@@ -730,6 +731,10 @@ export function getFileFindings(path: string): Finding[] {
 
 export function getTaskGraph(options: { include?: number[]; archived?: boolean }): TaskGraph {
   return loadTaskGraph(tagDb(), { ...options, home: homedir() })
+}
+
+export function getNeighborTasks(own: number[], among: number[]): number[] {
+  return neighborTasks(tagDb(), own, among)
 }
 
 export function saveFinding(input: NewFinding): { id: number; created: boolean } {

@@ -26,6 +26,8 @@ import {
   factsOfFile,
   mayConcern,
   memoryBlock,
+  memoryOn,
+  neighborsOf,
   pinnedFirst,
   type MemoryBlock
 } from './memoryDelivery'
@@ -120,6 +122,7 @@ function fileMemory(
   cwd: string,
   paths: string[]
 ): MemoryBlock | null {
+  if (!memoryOn('arquivo')) return null
   const project = deliveryProject(
     candidates.map(({ id }) => id),
     cwd
@@ -172,7 +175,7 @@ function startText(input: HookInput, agent: NoticeAgent, late: () => boolean): s
   }
 
   const subagent = input.hook_event_name === 'SubagentStart'
-  const given: { ids: number[]; via: MemoryVia; task_id?: number }[] = []
+  const given: { ids: number[]; via: MemoryVia; task_id?: number; neighbors?: number[] }[] = []
   const wants = (id: number): boolean =>
     (anonymous || notices.wantsFact(agent, id)) && !given.some(({ ids }) => ids.includes(id))
   const contexts = new Map<number, TaskContext>()
@@ -195,17 +198,19 @@ function startText(input: HookInput, agent: NoticeAgent, late: () => boolean): s
     ofDirectory: tasksOfDirectory,
     capsule: (id, sessionId) => {
       const task = getTask(id)!
-      const { capsule, facts } = taskCapsule(
+      const { capsule, facts, neighbors } = taskCapsule(
         task,
         sessionId,
         wants,
         folderOf(projectOf(task)?.id, [task])
       )
-      given.push({ ids: facts, via: 'capsula', task_id: id })
+      given.push({ ids: facts, via: 'capsula', task_id: id, neighbors })
       return delivered(openFindings(task), capsule)
     },
     subagentCapsule: (id, limit) => subagentCapsule(contextOf(id), limit),
     memory: (tasks, max) => {
+      const via = subagent ? 'subagente' : 'inicio'
+      if (!memoryOn(via)) return ''
       const project = deliveryProject(
         tasks.map(({ id }) => id),
         input.cwd
@@ -224,8 +229,9 @@ function startText(input: HookInput, agent: NoticeAgent, late: () => boolean): s
       )
       given.push({
         ids: block.shown.map(({ id }) => id),
-        via: subagent ? 'subagente' : 'inicio',
-        task_id: taskId
+        via,
+        task_id: taskId,
+        neighbors: neighborsOf(linked)
       })
       return block.text
     },
@@ -238,9 +244,9 @@ function startText(input: HookInput, agent: NoticeAgent, late: () => boolean): s
     }
   })
   if (late()) return ''
-  for (const { ids, via, task_id } of given) {
+  for (const { ids, ...from } of given) {
     if (!anonymous) notices.receivedFacts(agent, ids)
-    countDelivery(ids, { via, session_id: input.session_id, task_id })
+    countDelivery(ids, { ...from, session_id: input.session_id })
   }
   if (!anonymous) notices.received(agent, [])
   return text

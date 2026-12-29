@@ -26,6 +26,8 @@ const IMPORTED_KEY = 'memory_imported_pages'
 const oneOf = (values: readonly string[]): string => values.map((value) => `'${value}'`).join(', ')
 
 const VIA_COLUMN = `via TEXT CHECK (via IN (${oneOf(MEMORY_VIAS)}))`
+/** 1 na entrega que só aconteceu porque o fato nasceu numa task vizinha; `via` segue dizendo o canal. */
+const NEIGHBOR_COLUMN = 'neighbor INTEGER NOT NULL DEFAULT 0'
 
 export function ensureMemoryFactSchema(db: SqliteLike): void {
   const queue = db.prepare("PRAGMA table_info('memory_suggestions')").all() as { name: string }[]
@@ -64,7 +66,8 @@ export function ensureMemoryFactSchema(db: SqliteLike): void {
        session_id TEXT,
        task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-       ${VIA_COLUMN}
+       ${VIA_COLUMN},
+       ${NEIGHBOR_COLUMN}
      )`,
     `CREATE TABLE IF NOT EXISTS memory_suggestions (
        id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -87,8 +90,9 @@ export function ensureMemoryFactSchema(db: SqliteLike): void {
     db.prepare(sql).run()
   }
   const uses = db.prepare("PRAGMA table_info('memory_fact_uses')").all() as { name: string }[]
-  if (!uses.some((column) => column.name === 'via')) {
-    db.prepare(`ALTER TABLE memory_fact_uses ADD COLUMN ${VIA_COLUMN}`).run()
+  for (const column of [VIA_COLUMN, NEIGHBOR_COLUMN]) {
+    if (uses.some(({ name }) => column.startsWith(`${name} `))) continue
+    db.prepare(`ALTER TABLE memory_fact_uses ADD COLUMN ${column}`).run()
   }
 }
 
@@ -156,7 +160,10 @@ export const factsForProject = (db: SqliteLike, projectId: number | null): Memor
 export type DeliverableFact = Pick<
   MemoryFact,
   'id' | 'text' | 'kind' | 'folder' | 'files' | 'task_id' | 'pinned'
->
+> & {
+  /** Só entrou por ter nascido numa task vizinha. */
+  neighbor?: boolean
+}
 
 /** Os que podem chegar ao agente sem ele pedir: com prova ou do usuário, e que valem no projeto. */
 export function deliverableFacts(db: SqliteLike, projectId: number | null): DeliverableFact[] {
@@ -285,15 +292,23 @@ export function recordMemoryUse(
   db: SqliteLike,
   factIds: number[],
   kind: MemoryRating | 'entrega',
-  from: { session_id?: string; task_id?: number; via?: MemoryVia } = {}
+  from: { session_id?: string; task_id?: number; via?: MemoryVia; neighbors?: number[] } = {}
 ): void {
   const insert = db.prepare(
-    `INSERT INTO memory_fact_uses (fact_id, kind, session_id, task_id, via)
-     SELECT id, ?, ?, ?, ? FROM memory_facts WHERE id = ?`
+    `INSERT INTO memory_fact_uses (fact_id, kind, session_id, task_id, via, neighbor)
+     SELECT id, ?, ?, ?, ?, ? FROM memory_facts WHERE id = ?`
   )
   db.transaction(() => {
     for (const id of new Set(factIds)) {
-      insert.run(kind, from.session_id ?? null, from.task_id ?? null, from.via ?? null, id)
+      const neighbor = from.neighbors?.includes(id) ? 1 : 0
+      insert.run(
+        kind,
+        from.session_id ?? null,
+        from.task_id ?? null,
+        from.via ?? null,
+        neighbor,
+        id
+      )
     }
   })()
 }

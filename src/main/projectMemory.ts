@@ -126,6 +126,8 @@ export function similarFacts<T extends { text: string }>(facts: T[], text: strin
 export interface MemoryContext {
   /** A task pai (ou a própria, se solta) e as subtarefas dela. */
   family: number[]
+  /** Tasks de fora da família ligadas à task ou à pai por dependência ou menção. */
+  neighbors?: number[]
   files: string[]
   /** Nome e objetivo da task. */
   about: string
@@ -134,10 +136,13 @@ export interface MemoryContext {
 const sameFile = (a: string, b: string): boolean =>
   a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`)
 
-/** Ligado: nasceu na família da task, cita um arquivo dela ou divide duas palavras com nome e objetivo. */
+/**
+ * Ligado, nesta ordem: nasceu na família da task, cita um arquivo dela, nasceu numa task vizinha ou divide duas
+ * palavras com nome e objetivo. `neighbor` marca o que só entrou pela vizinhança.
+ */
 export function linkedFacts<
   T extends { text: string; task_id: number | null; files?: { path: string }[] }
->(facts: T[], context: MemoryContext): T[] {
+>(facts: T[], context: MemoryContext): (T & { neighbor?: boolean })[] {
   const about = wordsOf(context.about)
   const files = context.files.map((path) => path.replace(/^\.\//, ''))
   return facts
@@ -148,7 +153,10 @@ export function linkedFacts<
       const cited = [...own, ...citedFiles([fact.text])].some((path) =>
         files.some((file) => sameFile(path.replace(/^\.\//, ''), file))
       )
-      return { fact, score: (family ? 1000 : 0) + (cited ? 500 : 0) + (shared >= 2 ? shared : 0) }
+      const near = fact.task_id !== null && context.neighbors?.includes(fact.task_id)
+      const score = (family ? 1000 : 0) + (cited ? 500 : 0) + (shared >= 2 ? shared : 0)
+      if (!near) return { fact, score }
+      return { fact: score === 0 ? { ...fact, neighbor: true } : fact, score: score + 250 }
     })
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score)

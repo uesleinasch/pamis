@@ -8,6 +8,7 @@ import { homedir } from 'node:os'
 import { z } from 'zod'
 import {
   getFinding,
+  getNeighborTasks,
   getProject,
   getSubtasks,
   getTask,
@@ -31,7 +32,7 @@ import {
 import { linkedFacts } from '../../projectMemory'
 import { WORK_FILE_LIMITS, fileNow, workFolder } from '../../workFiles'
 import { SESSION_ID } from '../gitLinkSchema'
-import { pinnedFirst } from '../memoryDelivery'
+import { memoryOn, pinnedFirst } from '../memoryDelivery'
 import { fail, ok } from '../reply'
 import { matchByDirectory, normalizeDir } from '../workDirMatch'
 import { currentIn, rootOf } from './findings'
@@ -147,7 +148,13 @@ export function memoryFor(task: Task, files: string[], about: string): Deliverab
   if (facts.length === 0) return []
   const root = rootOf(task)
   const family = [root.id, ...getSubtasks(root.id).map((item) => item.id)]
-  return pinnedFirst(facts, linkedFacts(facts, { family, files, about }))
+  const away = facts.flatMap(({ task_id, pinned }) =>
+    task_id && !pinned && !family.includes(task_id) ? [task_id] : []
+  )
+  const neighbors = memoryOn('vizinha')
+    ? getNeighborTasks([...new Set([task.id, root.id])], [...new Set(away)])
+    : []
+  return pinnedFirst(facts, linkedFacts(facts, { family, neighbors, files, about }))
 }
 
 /** O dia em que o texto atual foi gravado. */
