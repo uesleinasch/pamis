@@ -9,6 +9,7 @@ import {
   confirmFact,
   countSuggestions,
   editFact,
+  fillWords,
   importMemory,
   keepFact,
   listSuggestions,
@@ -17,15 +18,18 @@ import {
   saveFact,
   suggestFacts,
   withFileStates,
+  withoutWords,
   type FactDraft
 } from './memoryActions'
 import {
   ensureMemoryFactSchema,
   factsForProject,
   getMemoryFact,
-  listMemoryFacts
+  listMemoryFacts,
+  recordMemoryUse
 } from './memoryFactQueries'
 import { FACT_LIMITS } from './memoryRules'
+import { searchMemory } from './memorySearch'
 import { createNotebook, createPage, ensureNotebookSchema, listSections } from './notebookQueries'
 import { ensureProjectMemorySchema } from './projectMemoryQueries'
 import type { SqliteLike } from './tagQueries'
@@ -435,6 +439,89 @@ describe('fila para revisar', () => {
     suggest('Datas em UTC', 30, null)
     raw.exec('DELETE FROM projects WHERE id = 1')
     expect(listSuggestions(db).map((item) => item.text)).toEqual(['Datas em UTC'])
+  })
+})
+
+describe('sinônimos que faltam', () => {
+  const suggest = (text: string): number => {
+    suggestFacts(db, folderOf, {
+      concluded: 12,
+      closed: [12],
+      candidates: [{ origin: 'decisao', text, project_id: 1, task_id: 12 }]
+    })
+    return listSuggestions(db)[0].id
+  }
+
+  it('preenche uma vez só, sem mudar origem, datas nem o resto do fato', () => {
+    const id = add({ files: [{ path: 'src/a.ts' }] })
+    raw.exec("UPDATE memory_facts SET updated_at = '2026-01-01 10:00:00'")
+    const before = get(id)
+    expect(fillWords(db, { id }, ['tag', ' Publicar ', 'publicar'])).toEqual({
+      kind: 'filled',
+      words: ['tag', 'publicar']
+    })
+    expect(get(id)).toEqual({ ...before, words: ['tag', 'publicar'] })
+    expect(fillWords(db, { id }, ['outra'])).toEqual({ kind: 'taken', words: ['tag', 'publicar'] })
+    expect(get(id).words).toEqual(['tag', 'publicar'])
+  })
+
+  it('vale no fato de todos e no de texto longo importado; no de projeto apagado, não', () => {
+    const global = add({ project_id: null })
+    raw.prepare('UPDATE memory_facts SET text = ? WHERE id = ?').run('x'.repeat(400), global)
+    expect(fillWords(db, { id: global }, ['tag']).kind).toBe('filled')
+    const orphan = add({ text: 'Lotes de cem', project_id: 2 })
+    raw.exec('DELETE FROM projects WHERE id = 2')
+    expect(fillWords(db, { id: orphan }, ['lote'])).toEqual({ kind: 'missing' })
+    expect(fillWords(db, { id: 99 }, ['lote'])).toEqual({ kind: 'missing' })
+  })
+
+  it('recusa senha, excesso e lista vazia, e nada é gravado', () => {
+    const id = add()
+    expect(() => fillWords(db, { id }, ['senha: abacate123'])).toThrow(/senha/)
+    expect(() =>
+      fillWords(
+        db,
+        { id },
+        Array.from({ length: 13 }, (_, i) => `p${i}`)
+      )
+    ).toThrow(/sinônimos/)
+    expect(() => fillWords(db, { id }, [' '])).toThrow(/ao menos um/)
+    expect(get(id).words).toEqual([])
+  })
+
+  it('a sugestão aceita leva os sinônimos, e a busca acha por eles; fechada, recusa', () => {
+    const id = suggest('Lotes de cem pedidos')
+    expect(fillWords(db, { suggestion_id: id }, ['paginação']).kind).toBe('filled')
+    acceptSuggestion(db, folderOf, id)
+    expect(searchMemory(factsForProject(db, 1), 'paginação')).toMatchObject([
+      { text: 'Lotes de cem pedidos', words: ['paginação'] }
+    ])
+    const refused = suggest('Datas em UTC')
+    refuseSuggestion(db, refused)
+    expect(fillWords(db, { suggestion_id: refused }, ['fuso'])).toEqual({ kind: 'missing' })
+  })
+
+  it('lista a sugestão da conclusão, o fixado, o mais entregue e só então os outros', () => {
+    const recent = (text: string, patch: Partial<FactDraft> = {}): number => add({ text, ...patch })
+    const pinned = recent('Fixado de todos', { project_id: null, pinned: true })
+    const used = recent('Mais entregue')
+    recordMemoryUse(db, [used], 'entrega')
+    recent('Já tem', { words: ['tag'], pinned: true })
+    recent('De outro projeto', { project_id: 2 })
+    const last = recent('Sem uso nenhum')
+    const list = (concluded: number, limit = 9): unknown[] =>
+      withoutWords(db, { concluded, projectId: 1, limit })
+    const facts = [
+      { id: pinned, text: 'Fixado de todos' },
+      { id: used, text: 'Mais entregue' },
+      { id: last, text: 'Sem uso nenhum' }
+    ]
+    expect(list(99)).toEqual(facts)
+    const suggestion_id = suggest('Lotes de cem pedidos')
+    expect(list(12, 3)).toEqual([
+      { suggestion_id, text: 'Lotes de cem pedidos' },
+      ...facts.slice(0, 2)
+    ])
   })
 })
 

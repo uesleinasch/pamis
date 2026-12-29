@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { MEMORY_TEXT_MAX } from '@shared/memory'
 import type { HistoryFile, Task, TaskStatus } from '@shared/types'
 import { normalizeWaitingFor } from '@shared/waitingFor'
 import { homedir } from 'node:os'
@@ -25,7 +26,7 @@ import {
 import { listHeadings, sectionsTitled } from '../../notesSection'
 import { SESSION_OPENED_SUMMARY, TASK_HISTORY_TEXT_LIMIT } from '../../taskHistoryQueries'
 import type { DeliverableFact } from '../../memoryFactQueries'
-import { countDelivery, countMemorySuggestions } from '../../memoryService'
+import { countDelivery, countMemorySuggestions, memoryWithoutWords } from '../../memoryService'
 import { suggestFromTask } from '../../memorySuggestionService'
 import { fileMark, filesToSave, workFolder } from '../../workFiles'
 import {
@@ -48,7 +49,8 @@ import { fail, ok, refusalOf } from '../reply'
 import { compactTask } from '../taskView'
 import { currentIn, openFindings } from './findings'
 import { nodesToMarkdown, notesToMarkdown, parseNotes } from './notes'
-import { factFolder, memoryFor } from './projectMemory'
+import { cut } from './graph'
+import { factFolder, memoryFor, projectOf } from './projectMemory'
 import { nextInSequence } from './sequence'
 import { taskReadingFor } from './tasks'
 import { repoNeighbors } from '../../repoNeighbors'
@@ -59,6 +61,9 @@ const text = z.string().max(TASK_HISTORY_TEXT_LIMIT)
 const CANDIDATE_LIMIT = 20
 const PARENT_LEFT_OPEN_HINT =
   'Todas as subtarefas estão concluídas, mas a task pai continua aberta. Se o trabalho dela acabou, conclua com work_session finish; se virão novas subtarefas, crie-as ou pause a pai com work_session pause.'
+
+const WITHOUT_WORDS_HINT =
+  'Estes fatos não têm sinônimos, e a busca quase não os acha. Preencha com project_memory (action=words, id ou suggestion_id, words): outras palavras que alguém usaria para procurar aquilo.'
 
 const SAME_REPO_HINT =
   'Outra task está em andamento neste repositório. Avise o usuário antes de escrever e pergunte se quer trabalhar em paralelo: ligue com update_task (work_mode: { parallel: true }) e chame work_session start de novo, que traz a orientação do worktree. same_dir=false: a outra já está em outro worktree.'
@@ -239,7 +244,7 @@ export function registerWorkSessionTools(server: McpServer): void {
     {
       title: 'Sessão de trabalho numa task',
       description:
-        'Mantém a Pamis igual ao que está sendo feito de verdade. action=start ao começar ou retomar: põe a task (e a task pai) em executando, liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, as notas da task e das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read), as regras de trabalho (rules) e, quando definido, o modo de trabalho (work_mode). action=pause ao parar sem concluir: para o timer, grava um checkpoint (summary obrigatório) e move para aguardando se waiting_for for informado, senão para proximas. action=finish ao concluir: para o timer, grava o checkpoint final e move para finalizada, junto com as subtarefas abertas; suggestions_to_review diz quantas sugestões de memória esperam o usuário. action=status lista o que está em executando e os timers ligados. Sem saber o id, passe directory (a pasta em que você está trabalhando) no lugar de task_id: start abre a task em executando daquela pasta, ou devolve as candidatas; status lista só o que é daquela pasta. Passe session_id (o id da sua sessão) e git_branch (a branch atual) em start, pause e finish: a branch fica na task e a sessão no histórico, e start devolve previous_session com o comando para retomar a conversa anterior. Numa task com subtarefas, abra a sessão na subtarefa em andamento.',
+        'Mantém a Pamis igual ao que está sendo feito de verdade. action=start ao começar ou retomar: põe a task (e a task pai) em executando, liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, as notas da task e das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read), as regras de trabalho (rules) e, quando definido, o modo de trabalho (work_mode). action=pause ao parar sem concluir: para o timer, grava um checkpoint (summary obrigatório) e move para aguardando se waiting_for for informado, senão para proximas. action=finish ao concluir: para o timer, grava o checkpoint final e move para finalizada, junto com as subtarefas abertas; suggestions_to_review diz quantas sugestões de memória esperam o usuário, e without_words traz fatos à espera de sinônimos. action=status lista o que está em executando e os timers ligados. Sem saber o id, passe directory (a pasta em que você está trabalhando) no lugar de task_id: start abre a task em executando daquela pasta, ou devolve as candidatas; status lista só o que é daquela pasta. Passe session_id (o id da sua sessão) e git_branch (a branch atual) em start, pause e finish: a branch fica na task e a sessão no histórico, e start devolve previous_session com o comando para retomar a conversa anterior. Numa task com subtarefas, abra a sessão na subtarefa em andamento.',
       inputSchema: {
         action: z.enum(['start', 'pause', 'finish', 'status']),
         task_id: z.number().int().positive().optional(),
@@ -436,6 +441,8 @@ export function registerWorkSessionTools(server: McpServer): void {
           : []
         const nextTask = !parent && task.project_id ? nextInSequence(task.project_id) : null
         const toReview = countMemorySuggestions()
+        const project = projectOf(task)
+        const wordless = project ? memoryWithoutWords(task_id, project.id) : []
         const parentLeftOpen = parent && parent.status !== 'finalizada' && nextSubtasks.length === 0
         return ok({
           task: brief(getTask(task_id)!),
@@ -443,7 +450,13 @@ export function registerWorkSessionTools(server: McpServer): void {
           next_subtasks: nextSubtasks.map(brief),
           ...(nextTask && { next_in_project: nextTask }),
           ...(parentLeftOpen && { hint: PARENT_LEFT_OPEN_HINT }),
-          ...(toReview > 0 && { suggestions_to_review: toReview })
+          ...(toReview > 0 && { suggestions_to_review: toReview }),
+          ...(wordless.length > 0 && {
+            without_words: {
+              hint: WITHOUT_WORDS_HINT,
+              items: wordless.map((item) => ({ ...item, text: cut(item.text, MEMORY_TEXT_MAX) }))
+            }
+          })
         })
       }
 
