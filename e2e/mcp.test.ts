@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -172,6 +173,89 @@ describe('Servidor MCP', () => {
     const again = await mcp('work_session', { action: 'start', task_id: t })
     expect(again.previous_session?.session_id).toBe('sessao-e2e-1')
     expect(again.git_branch).toBe('feature/viagem')
+  })
+
+  it('checkpoint com arquivos e decisões: grava, devolve e marca na cápsula o que mudou', async () => {
+    const dir = join(home, 'projeto-checkpoint')
+    mkdirSync(join(dir, 'src'), { recursive: true })
+    writeFileSync(join(dir, 'src/a.ts'), 'um\n')
+    writeFileSync(join(dir, 'src/b.ts'), 'dois\n')
+    const hash = (path: string): string =>
+      execFileSync('git', ['hash-object', '--no-filters', join(dir, path)])
+        .toString()
+        .trim()
+    const t = await create('Checkpoint com arquivos', { working_dir: dir })
+    const count = (): number =>
+      query('SELECT COUNT(*) AS n FROM task_history WHERE task_id = ?', [t])[0].n as number
+
+    await mcp('task_history', {
+      action: 'add',
+      task_id: t,
+      summary: 'metade',
+      files: [
+        { path: join(dir, 'src/a.ts'), why: 'falta o teste', version: 'inventada' },
+        { path: 'src/b.ts' },
+        { path: ' ' }
+      ],
+      decisions: ['Só UTF-8', '']
+    })
+    const saved = {
+      files: [
+        { path: 'src/a.ts', why: 'falta o teste', version: hash('src/a.ts') },
+        { path: 'src/b.ts', version: hash('src/b.ts') }
+      ],
+      decisions: ['Só UTF-8']
+    }
+    const read = await mcp('task_history', { action: 'read', task_id: t })
+    expect(read.last_checkpoint).toMatchObject(saved)
+    expect(read.entries[0]).toMatchObject(saved)
+
+    const started = await mcp('work_session', { action: 'start', task_id: t })
+    expect(started.last_checkpoint).toMatchObject(saved)
+    const row = taskRow(t)
+    const entries = count()
+    for (const [name, args] of [
+      ['task_history', { action: 'add' }],
+      ['work_session', { action: 'pause', waiting_for: 'Ana' }],
+      ['work_session', { action: 'finish' }]
+    ] as [string, Json][]) {
+      const refused = await call(name, {
+        ...args,
+        task_id: t,
+        summary: 'não grava',
+        git_branch: 'feature/nao-grava',
+        files: [{ path: 'src/a.ts' }, { path: '../fora.ts' }]
+      })
+      expect(refused.body).toMatchObject({ code: 'validation' })
+      expect(refused.body.message).toContain('fora da pasta de trabalho')
+      for (const over of [
+        { files: Array(11).fill({ path: 'a' }) },
+        { files: [{ path: 'a'.repeat(301) }] },
+        { files: [{ path: 'a', why: 'a'.repeat(161) }] },
+        { decisions: Array(6).fill('a') },
+        { decisions: ['a'.repeat(241)] }
+      ]) {
+        await refusal(name, { ...args, task_id: t, summary: 'não grava', ...over })
+      }
+    }
+    expect(taskRow(t)).toEqual(row)
+    expect(row).toMatchObject({ status: 'executando', is_running: 1 })
+    expect(count()).toBe(entries)
+
+    await mcp('work_session', {
+      action: 'pause',
+      task_id: t,
+      summary: 'parei',
+      decisions: ['Uma linha por task']
+    })
+    writeFileSync(join(dir, 'src/a.ts'), 'outro\n')
+    rmSync(join(dir, 'src/b.ts'))
+    const { capsule } = await mcp('task_capsule', { task_id: t })
+    expect(capsule).toContain(
+      '- src/a.ts (mudou depois): falta o teste\n- src/b.ts (não existe mais)'
+    )
+    expect(capsule).toContain('- Uma linha por task')
+    expect(capsule).not.toContain('Só UTF-8')
   })
 
   it('E2E-MCP-07 ponte stdio: rota fixada no initialize e nome do cliente no Feed', async () => {

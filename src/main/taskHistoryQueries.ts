@@ -1,5 +1,6 @@
 import type {
   AddTaskHistoryInput,
+  HistoryFile,
   TaskHistoryEntryKind,
   TaskHistoryItem,
   TaskHistoryOrigin,
@@ -14,6 +15,7 @@ export const TASK_HISTORY_ENTRY_KINDS: readonly TaskHistoryEntryKind[] = [
 ]
 export const SESSION_OPENED_SUMMARY = 'Sessão de trabalho aberta'
 export const TASK_HISTORY_TEXT_LIMIT = 4000
+export const TASK_HISTORY_DECISION_LIMITS = { count: 5, text: 240 }
 export const TASK_HISTORY_DEFAULT_LIMIT = 50
 export const TASK_HISTORY_MAX_LIMIT = 200
 
@@ -42,6 +44,12 @@ export function ensureTaskHistorySchema(db: SqliteLike): void {
   if (!columns.some((column) => column.name === 'body')) {
     db.prepare('ALTER TABLE task_history ADD COLUMN body TEXT').run()
   }
+  if (!columns.some((column) => column.name === 'files')) {
+    db.prepare('ALTER TABLE task_history ADD COLUMN files TEXT').run()
+  }
+  if (!columns.some((column) => column.name === 'decisions')) {
+    db.prepare('ALTER TABLE task_history ADD COLUMN decisions TEXT').run()
+  }
 }
 
 export function ensureNotesChangedAt(db: SqliteLike): void {
@@ -63,6 +71,41 @@ function clean(value: string | null | undefined): string | null {
   return trimmed ? trimmed.slice(0, TASK_HISTORY_TEXT_LIMIT) : null
 }
 
+function toJson(items: unknown[] | undefined): string | null {
+  return items?.length ? JSON.stringify(items) : null
+}
+
+function parseList(json: string | null): unknown[] {
+  try {
+    const value: unknown = JSON.parse(json ?? '[]')
+    return Array.isArray(value) ? value : []
+  } catch {
+    return []
+  }
+}
+
+const optionalText = (value: unknown): boolean => value === undefined || typeof value === 'string'
+
+function isHistoryFile(value: unknown): value is HistoryFile {
+  const file = value as HistoryFile | null
+  return typeof file?.path === 'string' && optionalText(file.why) && optionalText(file.version)
+}
+
+type HistoryRow = Omit<TaskHistoryItem, 'files' | 'decisions'> & {
+  files: string | null
+  decisions: string | null
+}
+
+function toItem({
+  files: filesJson,
+  decisions: decisionsJson,
+  ...row
+}: HistoryRow): TaskHistoryItem {
+  const files = parseList(filesJson).filter(isHistoryFile)
+  const decisions = parseList(decisionsJson).filter((item) => typeof item === 'string')
+  return { ...row, ...(files.length > 0 && { files }), ...(decisions.length > 0 && { decisions }) }
+}
+
 export function addTaskHistoryEntry(
   db: SqliteLike,
   input: AddTaskHistoryInput,
@@ -70,11 +113,13 @@ export function addTaskHistoryEntry(
 ): number {
   const summary = clean(input.summary)
   if (!summary) throw new Error('O resumo da entrada de histórico não pode ser vazio.')
+  const decisions = input.decisions?.map((item) => item.replace(/\s+/g, ' ').trim()).filter(Boolean)
   const result = db
     .prepare(
       `INSERT INTO task_history
-         (task_id, kind, origin, summary, done, remaining, session_id, body, task_status)
-       SELECT id, ?, ?, ?, ?, ?, ?, ?, status FROM tasks WHERE id = ?`
+         (task_id, kind, origin, summary, done, remaining, session_id, body, files, decisions,
+          task_status)
+       SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, status FROM tasks WHERE id = ?`
     )
     .run(
       input.kind ?? 'checkpoint',
@@ -84,6 +129,8 @@ export function addTaskHistoryEntry(
       clean(input.remaining),
       clean(input.session_id),
       input.body ?? null,
+      toJson(input.files),
+      toJson([...new Set(decisions)]),
       input.task_id
     ) as { changes: number | bigint; lastInsertRowid: number | bigint }
   if (Number(result.changes) === 0) throw new Error(`Task ${input.task_id} não existe.`)
@@ -116,21 +163,21 @@ export function listTaskHistory(db: SqliteLike, query: TaskHistoryQuery): TaskHi
   params.push(limit)
   const bodyColumn = query.withBody ? ', body' : ''
 
-  return db
+  const rows = db
     .prepare(
       `SELECT id, task_id, task_name, kind, origin, summary, done, remaining,
-              from_status, to_status, created_at, session_id${bodyColumn}
+              from_status, to_status, created_at, session_id, files, decisions${bodyColumn}
        FROM (
          SELECT h.id AS id, h.task_id AS task_id, t.name AS task_name, h.kind AS kind,
                 h.origin AS origin, h.summary AS summary, h.done AS done,
                 h.remaining AS remaining, NULL AS from_status, h.task_status AS to_status,
                 h.created_at AS created_at, 1 AS source_order, h.session_id AS session_id,
-                h.body AS body
+                h.body AS body, h.files AS files, h.decisions AS decisions
          FROM task_history h JOIN tasks t ON t.id = h.task_id
          WHERE ${scope}
          UNION ALL
          SELECT e.id, e.task_id, t.name, 'status', NULL, NULL, NULL, NULL,
-                e.from_status, e.to_status, e.changed_at, 0, NULL, NULL
+                e.from_status, e.to_status, e.changed_at, 0, NULL, NULL, NULL, NULL
          FROM task_status_events e JOIN tasks t ON t.id = e.task_id
          WHERE ${scope}
        )
@@ -138,13 +185,15 @@ export function listTaskHistory(db: SqliteLike, query: TaskHistoryQuery): TaskHi
        ORDER BY created_at DESC, source_order DESC, id DESC
        LIMIT ?`
     )
-    .all(...params) as TaskHistoryItem[]
+    .all(...params) as HistoryRow[]
+  return rows.map(toItem)
 }
 
 export function getLastCheckpoint(
   db: SqliteLike,
   taskId: number,
-  includeSubtasks = false
+  includeSubtasks = false,
+  having?: 'files' | 'decisions'
 ): TaskHistoryItem | null {
   const scope = includeSubtasks ? SCOPE_WITH_SUBTASKS : SCOPE_SELF
   const params: SqliteParam[] = includeSubtasks ? [taskId, taskId] : [taskId]
@@ -153,14 +202,15 @@ export function getLastCheckpoint(
       `SELECT h.id AS id, h.task_id AS task_id, t.name AS task_name, h.kind AS kind,
               h.origin AS origin, h.summary AS summary, h.done AS done,
               h.remaining AS remaining, NULL AS from_status, h.task_status AS to_status,
-              h.created_at AS created_at, h.session_id AS session_id
+              h.created_at AS created_at, h.session_id AS session_id, h.files AS files,
+              h.decisions AS decisions
        FROM task_history h JOIN tasks t ON t.id = h.task_id
-       WHERE h.kind = 'checkpoint' AND ${scope}
+       WHERE h.kind = 'checkpoint' AND ${scope} ${having ? `AND h.${having} IS NOT NULL` : ''}
        ORDER BY h.created_at DESC, h.id DESC
        LIMIT 1`
     )
     .get(...params)
-  return (row as TaskHistoryItem | undefined) ?? null
+  return row ? toItem(row as HistoryRow) : null
 }
 
 export function lastCheckpointsFor(

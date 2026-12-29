@@ -96,6 +96,67 @@ describe('addTaskHistoryEntry', () => {
   })
 })
 
+describe('arquivos e decisões', () => {
+  const files = [{ path: 'src/a.ts', why: 'falta o teste', version: 'abc' }, { path: 'b.md' }]
+
+  it('grava e devolve nas leituras; entrada sem os campos vem sem as chaves', () => {
+    addTaskHistoryEntry(
+      db,
+      { task_id: 1, summary: 'com', files, decisions: [' Só  UTF-8 ', '', 'Só UTF-8'] },
+      'mcp'
+    )
+    const saved = { files, decisions: ['Só UTF-8'] }
+    expect(getLastCheckpoint(db, 1)).toMatchObject(saved)
+    expect(listTaskHistory(db, { taskId: 1 })[0]).toMatchObject(saved)
+
+    const plain = addTaskHistoryEntry(
+      db,
+      { task_id: 1, summary: 'sem', files: [], decisions: [' '] },
+      'mcp'
+    )
+    const row = raw.prepare('SELECT files, decisions FROM task_history WHERE id = ?').get(plain)
+    expect({ ...row }).toEqual({ files: null, decisions: null })
+    const last = getLastCheckpoint(db, 1)!
+    expect(last.summary).toBe('sem')
+    expect(last).not.toHaveProperty('files')
+    expect(last).not.toHaveProperty('decisions')
+    expect(getLastCheckpoint(db, 1, false, 'files')?.summary).toBe('com')
+    expect(getLastCheckpoint(db, 1, false, 'decisions')?.summary).toBe('com')
+  })
+
+  it('banco antigo ganha as colunas sem perder entradas', () => {
+    raw.exec(`
+      DROP TABLE task_history;
+      CREATE TABLE task_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER NOT NULL, kind TEXT NOT NULL,
+        origin TEXT NOT NULL, summary TEXT NOT NULL, done TEXT, remaining TEXT, task_status TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP, session_id TEXT, body TEXT
+      );
+      INSERT INTO task_history (task_id, kind, origin, summary) VALUES (1, 'checkpoint', 'mcp', 'antiga');
+    `)
+    ensureTaskHistorySchema(db)
+    ensureTaskHistorySchema(db)
+    expect(getLastCheckpoint(db, 1)?.summary).toBe('antiga')
+    addTaskHistoryEntry(db, { task_id: 1, summary: 'nova', files }, 'mcp')
+    expect(getLastCheckpoint(db, 1, false, 'files')).toMatchObject({ summary: 'nova', files })
+  })
+
+  it.each(['{quebrado', '"texto"', 'null', '[1, null, {"why": "x"}, {"path": 3}]'])(
+    'JSON inválido (%s) vira entrada sem os campos',
+    (json) => {
+      const id = addTaskHistoryEntry(db, { task_id: 1, summary: 'x' }, 'mcp')
+      raw
+        .prepare('UPDATE task_history SET files = ?, decisions = ? WHERE id = ?')
+        .run(json, json, id)
+      for (const item of [getLastCheckpoint(db, 1), listTaskHistory(db, { taskId: 1 })[0]]) {
+        expect(item?.summary).toBe('x')
+        expect(item).not.toHaveProperty('files')
+        expect(item).not.toHaveProperty('decisions')
+      }
+    }
+  )
+})
+
 describe('listTaskHistory', () => {
   it('junta mudanças de status e entradas, da mais nova para a mais antiga', () => {
     raw.exec("UPDATE tasks SET status = 'executando' WHERE id = 1")

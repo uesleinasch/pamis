@@ -134,10 +134,10 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `drawing_guide` | Guia de como montar os elementos de `write_drawing`: formas, texto, setas ligadas por `id`, molduras, cores e um exemplo. |
 | `write_drawing` | Cria ou altera o desenho de uma task (`task_id`) ou página (`page_id`) a partir de elementos simplificados do Excalidraw. `mode=append` (padrão) acrescenta; `mode=replace` sobre desenho existente exige `confirm_token`. O JSON e o PNG são gerados pela janela principal e gravados juntos. |
 | `write_notes` | Grava Markdown nas notas (ver [Markdown das notas](#markdown-das-notas)); `mode=append` (recomendado), `mode=section` (com `heading`: troca só o que está sob aquele título, ver [Edição por seção](#edicao-por-secao)) ou `mode=replace` sobre nota não vazia, que exige `confirm_token`. |
-| `work_session` | Sessão de trabalho numa task. `start` põe a task (e a pai) em `executando` (pai finalizada não é reaberta: a resposta avisa em `parent_not_moved`), liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, `notes_markdown` e os campos de `reading` (ver "Contexto para trabalhar na task"); `pause` para o timer, grava um checkpoint e move para `aguardando` (com `waiting_for`) ou `proximas`; `finish` para o timer, grava o checkpoint final e move para `finalizada`, junto com as subtarefas abertas (recusado, o timer segue ligado); `status` lista o que está em `executando` (subtarefas também) e os timers ligados. Com `directory` no lugar de `task_id`, `start` acha a task pela pasta (`working_dir` da task ou do projeto; a pasta mais específica vence): abre a que está em `executando` (a subtarefa, não a pai), devolve `ambiguous` com as candidatas ou `not_found`; `status` lista só o que é daquela pasta. `start`, `pause` e `finish` aceitam `session_id` (gravado no histórico) e `git_branch` (gravada na task); `start` devolve `git_branch`, `pr_url` e `previous_session` (`session_id`, `at` e `resume`: `claude --resume <id>`), a última sessão que escreveu no histórico da task ou de uma subtarefa. Com modo de trabalho definido, `start` devolve `work_mode`. Com outra task em `executando` no mesmo repositório (worktrees inclusive), `start` avisa em `same_repo_tasks`, sem travar; task com trabalho paralelo ligado não conta. |
+| `work_session` | Sessão de trabalho numa task. `start` põe a task (e a pai) em `executando` (pai finalizada não é reaberta: a resposta avisa em `parent_not_moved`), liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, `notes_markdown` e os campos de `reading` (ver "Contexto para trabalhar na task"); `pause` para o timer, grava um checkpoint e move para `aguardando` (com `waiting_for`) ou `proximas`; `finish` para o timer, grava o checkpoint final e move para `finalizada`, junto com as subtarefas abertas (recusado, o timer segue ligado); `status` lista o que está em `executando` (subtarefas também) e os timers ligados. Com `directory` no lugar de `task_id`, `start` acha a task pela pasta (`working_dir` da task ou do projeto; a pasta mais específica vence): abre a que está em `executando` (a subtarefa, não a pai), devolve `ambiguous` com as candidatas ou `not_found`; `status` lista só o que é daquela pasta. `pause` e `finish` aceitam `done`, `files` e `decisions` (`pause`, também `remaining`). `start`, `pause` e `finish` aceitam `session_id` (gravado no histórico) e `git_branch` (gravada na task); `start` devolve `git_branch`, `pr_url` e `previous_session` (`session_id`, `at` e `resume`: `claude --resume <id>`), a última sessão que escreveu no histórico da task ou de uma subtarefa. Com modo de trabalho definido, `start` devolve `work_mode`. Com outra task em `executando` no mesmo repositório (worktrees inclusive), `start` avisa em `same_repo_tasks`, sem travar; task com trabalho paralelo ligado não conta. |
 | `parallel_guide` | Guia para trabalhar em paralelo no mesmo repositório: o que pode andar junto, worktree, subagentes, integração, conflito e limpeza. |
 | `task_capsule` | Resumo de até 6.000 caracteres para retomar uma task já lida; `read_first` diz o que ler antes (ver "Cápsula da task"). Só leitura. |
-| `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
+| `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`, `files`, `decisions`; ver "Arquivos e decisões do checkpoint"), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
 | `agenda` | Tasks agendadas e blocos de tempo de um dia, semana ou mês. |
 | `plan_day` | Agenda tasks numa data (itens de `schedule` aceitam `start_time`/`end_time`, gravados como horário da task), ordena o dia (a `order` só pesa entre as tasks sem horário e sem prazo de hoje com hora), cria/remove blocos de tempo; acima do `bulkThreshold` exige `confirm_token`. |
 | `weekly_review` | `status` (revisão aberta, última e indicadores de saúde), `list` (concluídas), `past_week` (sessões, conclusões e blocos dos últimos 7 dias), `start` (abre a revisão; se já há uma em andamento, devolve essa com `already_open`, sem mexer nas notas), `step` (passo feito, pulado ou pendente), `notes` e `complete` (pendentes viram pulados). |
@@ -512,6 +512,20 @@ Ficam de fora: leituras, mudança só de status (já está em `task_status_event
 `start`/`stop` (já é sessão de tempo). Falha ao gravar a entrada não derruba a tool. O histórico
 não é podado: cresce com o uso (um limite por task fica para avaliar depois).
 
+### Arquivos e decisões do checkpoint
+
+`task_history add` e `work_session pause`/`finish` aceitam `files` (até 10, `{ path, why? }`, com
+`path` de até 300 caracteres e `why` de até 160) e `decisions` (até 5, de até 240 caracteres).
+
+- `path` é gravado relativo à pasta de trabalho da task: o worktree dela, se existir no disco, ou a
+  pasta efetiva. Caminho absoluto dentro da pasta vira relativo; o que sai dela é recusado
+  (`validation`) antes de qualquer efeito: nada é gravado, e status e timer não mudam. Task sem pasta
+  aceita só caminho relativo.
+- A Pamis grava também `version`, o hash de blob do git do conteúdo naquele momento
+  (`git hash-object`, sem filtros). Arquivo ausente, maior que 1 MB ou que não é regular fica sem
+  `version`. O cliente não envia esse campo.
+- As leituras devolvem os dois campos só nas entradas que os têm.
+
 ## Instruções ao cliente
 
 O servidor envia `instructions` no `initialize` (`mcp/instructions.ts`): o que está sendo feito fica
@@ -543,8 +557,11 @@ task na mesma sessão ou num subagente, `task_capsule({ task_id, session_id? })`
 
 - `capsule`: Markdown de até 6.000 caracteres (`mcp/capsule.ts`, puro, testado). Por ordem de
   prioridade: cabeçalho (status, task pai, branch, worktree, PR e quando as notas mudaram), o que ler
-  antes, falta, estado, decisões (seções das notas da task e da pai com "decis" no título), feito,
-  bloqueios, subtarefas abertas, arquivos citados, títulos das notas e referências. Seção cortada
+  antes, falta, estado, decisões (as do último checkpoint que as tiver e as seções das notas da task e da pai com "decis"
+  no título), feito,
+  bloqueios, subtarefas abertas, arquivos (os do último checkpoint que os tiver, com "(não existe
+  mais)" ou "(mudou depois)" quando a pasta é conhecida, e os citados no texto), títulos das notas e
+  referências. Seção cortada
   diz como ler o resto; seção que não coube é citada na última linha.
 - `read_first`, com `session_id`: `work_session action=start` se a sessão nunca abriu a task nem a
   pai; senão, `read_notes` de cada nota (task, pai, subtarefas abertas) que mudou desde

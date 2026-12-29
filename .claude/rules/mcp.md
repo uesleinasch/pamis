@@ -25,7 +25,9 @@ which moves the status by `applyStatusChange` and never opens a second session. 
 `mcp/instructions.ts` is the
 text sent to the client on `initialize` with the task movement rules. `task_capsule`
 (`mcp/capsule.ts`, pure) is the read-only summary, at most 6,000 characters, for resuming a task already
-read; `read_first` asks for the full reading only when the session never opened it or notes changed. See
+read; `read_first` asks for the full reading only when the session never opened it or notes changed. Checkpoint `files` and
+`decisions` have their limits in `checkpointSchema.ts`; `filesToSave` refuses a bad path before any effect, and
+the capsule marks files that are gone or changed. See
 `docs/mcp-server.md` for the tool list and known limitations.
 
 `mcp-bridge.js hook` (`mcp-bridge/hook.ts`) é o comando dos hooks `SessionStart` e `SubagentStart` do Claude

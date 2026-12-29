@@ -1,4 +1,6 @@
+import type { HistoryFile } from '@shared/types'
 import type { SessionOpening } from '../taskHistoryQueries'
+import type { FileMark } from '../workFiles'
 
 export const CAPSULE_LIMIT = 6000
 export const SUBAGENT_CAPSULE_LIMIT = 2500
@@ -37,6 +39,9 @@ export interface CapsuleInput {
     remaining: string | null
     created_at: string
   } | null
+  /** Do último checkpoint que tiver o campo; os dois podem vir de checkpoints diferentes. */
+  decisions: { task_id: number; decisions?: string[] } | null
+  files: { task_id: number; items: Array<HistoryFile & { mark?: FileMark }> } | null
   blockers: Array<{ id: number; name: string }>
   openSubtasks: CapsuleTask[]
   mustRead: string[]
@@ -107,6 +112,19 @@ function clip(text: string, max: number): string {
     .trimEnd()
 }
 
+const MARKS: Record<FileMark, string> = {
+  gone: ' (não existe mais)',
+  changed: ' (mudou depois)'
+}
+
+const bare = (line: string): string => line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').trim()
+
+function withoutSaved(markdown: string, saved: string[]): string {
+  if (saved.length === 0) return markdown
+  const lines = markdown.split('\n')
+  return lines.filter((line) => !saved.includes(bare(line))).join('\n')
+}
+
 function header({ task, parent }: CapsuleInput): string {
   const changed = [task, ...(parent ? [parent] : [])]
     .filter((item) => item.notes_changed_at)
@@ -131,7 +149,13 @@ function sections(input: CapsuleInput): Section[] {
     ...(parent && parentNotes ? [{ id: parent.id, notes: parentNotes }] : [])
   ]
   const readNotes = owners.map(({ id }) => `read_notes task_id=${id}`).join(' e ')
-  const history = `task_history action=read task_id=${checkpoint?.task_id ?? task.id}`
+  const historyOf = (id: number): string => `task_history action=read task_id=${id}`
+  const history = historyOf(checkpoint?.task_id ?? task.id)
+  const decided = input.decisions?.decisions ?? []
+  const saved = input.files?.items ?? []
+  const savedPaths = new Set(saved.map((file) => file.path))
+  const moreOf = (owner: { task_id: number } | null, items: unknown[]): string =>
+    owner && items.length > 0 ? `${historyOf(owner.task_id)} e ${readNotes}` : readNotes
   const list = (items: string[]): string => items.map((item) => `- ${item}`).join('\n')
 
   return [
@@ -159,15 +183,20 @@ function sections(input: CapsuleInput): Section[] {
     },
     {
       title: 'Decisões',
-      body: owners
-        .flatMap(({ id, notes: { decisions } }) =>
-          decisions.map(
-            ({ title, markdown }) => `[#${id}, ${field(title)}]\n${markdown.trim() || '(vazia)'}`
-          )
+      body: [
+        ...(decided.length > 0
+          ? [`[#${input.decisions?.task_id}, checkpoint]\n${list(decided)}`]
+          : []),
+        ...owners.flatMap(({ id, notes: { decisions } }) =>
+          decisions.flatMap(({ title, markdown }) => {
+            const rest = withoutSaved(markdown, decided).trim()
+            if (!rest && markdown.trim()) return []
+            return `[#${id}, ${field(title)}]\n${rest || '(vazia)'}`
+          })
         )
-        .join('\n\n'),
+      ].join('\n\n'),
       max: 1300,
-      more: readNotes
+      more: moreOf(input.decisions, decided)
     },
     { title: 'Feito', body: checkpoint?.done ?? '', max: 600, more: history },
     {
@@ -190,16 +219,19 @@ function sections(input: CapsuleInput): Section[] {
     },
     {
       title: 'Arquivos citados',
-      body: list(
-        citedFiles([
+      body: list([
+        ...saved.map(
+          ({ path, why, mark }) => `${path}${mark ? MARKS[mark] : ''}${why ? `: ${why}` : ''}`
+        ),
+        ...citedFiles([
           checkpoint?.remaining ?? '',
           checkpoint?.summary ?? '',
           checkpoint?.done ?? '',
           ...owners.map((owner) => owner.notes.markdown)
-        ])
-      ),
+        ]).filter((path) => !savedPaths.has(path.replace(/^\.\//, '')))
+      ]),
       max: 400,
-      more: readNotes
+      more: moreOf(input.files, saved)
     },
     {
       title: 'Seções das notas',
