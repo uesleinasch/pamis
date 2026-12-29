@@ -44,7 +44,7 @@ e o que o formulário envia ficam em `memoryView.ts` (puro, testado). As regras 
 - Tipo, marcas, texto e "Também chamado de".
 - **Este fato ainda vale?** (arquivo mudou ou sumiu, ou fato esquecido; o texto diz o motivo, com o do arquivo
   primeiro): **Ainda vale** renova o fato, passa a contar da versão de agora, tira o arquivo que sumiu e confirma o fato sem prova; **Corrigir** abre o formulário.
-- **O agente gravou sem prova:** **Confirmar** passa a origem para Você.
+- **O agente gravou sem prova:** **Confirmar** passa a origem para Você. Não aparece junto com "Este fato ainda vale?".
 - **Onde vale:** projeto, pasta e arquivos, com "igual", "mudou" ou "não existe mais". Arquivo gravado sem
   versão, ou de projeto sem pasta no disco, aparece só com o caminho: não dá para saber se mudou.
 - **De onde veio:** origem, tarefa (some se ela não existe mais) e data.

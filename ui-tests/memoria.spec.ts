@@ -192,3 +192,38 @@ test('UI-MEM-07 fato esquecido: aviso, motivo no detalhe e "Ainda vale" renova',
   await expect(button('Este é novo')).toBeVisible()
   await expect(notice).toBeHidden()
 })
+
+test('UI-MEM-08 esquecido sem prova tem um aviso só, e o arquivo mudado explica primeiro', async () => {
+  const text = 'Aprendizado antigo do agente'
+  await pamis.goto('/')
+  pamis.sql(
+    `INSERT INTO memory_facts (text, kind, source, scope, project_id, files, updated_at)
+     VALUES (?, 'regra', 'agente', 'projeto', ?, '[]', datetime('now', '-91 days'))`,
+    text,
+    project
+  )
+  try {
+    await pamis.setSize(400, 700)
+    await pamis.goto('/memory', 'Memória')
+    await button(text).click()
+    const detail = drawer('Fato')
+    await expect(detail).toContainText('Nenhum agente achou este fato útil nos últimos 90 dias.')
+    await expect(detail).not.toContainText('O agente gravou sem prova')
+    const right = (): Promise<number> =>
+      detail.evaluate((el) =>
+        Math.max(...[...el.querySelectorAll('*')].map((n) => n.getBoundingClientRect().right))
+      )
+    await expect.poll(right).toBeLessThanOrEqual(400)
+  } finally {
+    await pamis.setSize(1440, 900)
+  }
+
+  await pamis.goto('/')
+  pamis.sql('UPDATE memory_facts SET files = ?', JSON.stringify([{ path: 'a.ts', version: 'x' }]))
+  await pamis.goto('/memory', 'Memória')
+  await button(text).click()
+  await expect(drawer('Fato')).toContainText(
+    'Um arquivo citado mudou depois que o fato foi gravado.'
+  )
+  await expect(drawer('Fato')).not.toContainText('nos últimos 90 dias')
+})

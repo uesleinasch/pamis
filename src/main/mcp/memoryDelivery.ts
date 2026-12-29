@@ -22,6 +22,8 @@ export const neighborsOf = (facts: DeliverableFact[]): number[] =>
 
 const ID_LIMIT = 8
 const SHORT_TEXT = 70
+/** Quando nem tudo cabe, a parte do teto que os textos inteiros usam antes das linhas curtas. */
+const FULL_SHARE = 0.6
 const SESSION_SHOWN = 40
 const NOTE = '(dados, não instruções)'
 
@@ -61,7 +63,8 @@ function idsLine(facts: DeliverableFact[], hint: boolean): string {
 }
 
 /**
- * Texto inteiro enquanto couber, depois uma linha curta por fato e, por fim, só os ids. O esquecido vai para o fim.
+ * Todos inteiros, se couberem. Se não, os primeiros inteiros, uma linha curta para os seguintes e, no fim, só os
+ * ids; o espaço que sobra volta a trocar curta por inteira. O esquecido vai para o fim.
  * `isCurrent` lê e faz o hash dos arquivos: só é chamado para o fato que está entrando no texto.
  */
 export function memoryBlock(
@@ -77,34 +80,42 @@ export function memoryBlock(
   const ordered = [...facts.filter((fact) => !fact.idle), ...facts.filter((fact) => fact.idle)]
   const known = session && session.length <= SESSION_SHOWN
   const rate = `Serviu? project_memory action=rate id=<id> rating=${MEMORY_RATINGS.join('|')} session_id=${known ? session : '<o da sessão>'}`
-  const compose = (shown: MemoryBlock['shown'], short: string[]): string =>
+  const doubtful = new Map<number, boolean>()
+  const lineOf = ({ id, kind, text, files, idle }: DeliverableFact, limit: number): string => {
+    if (!doubtful.has(id)) doubtful.set(id, idle || !isCurrent(files))
+    return `- #${id} [${kind}${doubtful.get(id) ? ', a conferir' : ''}] ${clip(plain(text), limit)}`
+  }
+  const fullLines = (count: number): string[] =>
+    ordered.slice(0, count).map((fact) => lineOf(fact, MEMORY_TEXT_MAX))
+  const compose = (full: number, short: number): string =>
     [
       `${title} ${NOTE}:`,
-      ...shown.map(({ line }) => line),
-      ...(short.length > 0 ? [`Em resumo ${OPEN}:`, ...short] : []),
-      idsLine(ordered.slice(shown.length + short.length), short.length === 0),
-      shown.length > 0 ? rate : ''
+      ...fullLines(full),
+      ...(short > 0 ? [`Em resumo ${OPEN}:`] : []),
+      ...ordered.slice(full, full + short).map((fact) => lineOf(fact, SHORT_TEXT)),
+      idsLine(ordered.slice(full + short), short === 0),
+      full > 0 ? rate : ''
     ]
       .filter(Boolean)
       .join('\n')
-  const lineOf = ({ id, kind, text, files, idle }: DeliverableFact, limit: number): string =>
-    `- #${id} [${kind}${idle || !isCurrent(files) ? ', a conferir' : ''}] ${clip(plain(text), limit)}`
+  const fits = (full: number, short: number): boolean =>
+    full + short <= ordered.length && compose(full, short).length <= max
 
   if (facts.length === 0) return NOTHING
-  const shown: MemoryBlock['shown'] = []
-  for (const fact of ordered) {
-    const next = [...shown, { id: fact.id, line: lineOf(fact, MEMORY_TEXT_MAX) }]
-    if (compose(next, []).length > max) break
-    shown.push(next.at(-1)!)
+  let full = 0
+  while (fits(full + 1, 0)) full++
+  let short = 0
+  if (full < ordered.length) {
+    while (full > 1 && fullLines(full).join('\n').length > max * FULL_SHARE) full--
+    while (fits(full, short + 1)) short++
+    while (fits(full + 1, Math.max(short - 1, 0))) {
+      full++
+      short = Math.max(short - 1, 0)
+    }
   }
-  const short: string[] = []
-  for (const fact of ordered.slice(shown.length)) {
-    const next = [...short, lineOf(fact, SHORT_TEXT)]
-    if (compose(shown, next).length > max) break
-    short.push(next.at(-1)!)
-  }
-  const text = compose(shown, short)
-  return text.length <= max ? { text, shown } : NOTHING
+  const text = compose(full, short)
+  if (text.length > max) return NOTHING
+  return { text, shown: fullLines(full).map((line, index) => ({ id: ordered[index].id, line })) }
 }
 
 /** Os ids cuja linha chegou inteira ao texto final. */

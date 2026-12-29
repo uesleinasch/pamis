@@ -85,19 +85,31 @@ describe('memoryBlock', () => {
     expect(emoji.isWellFormed()).toBe(true)
   })
 
-  it('o que não cabe inteiro sai numa linha curta, cortada em palavra, e só depois como id', () => {
-    const facts = many(9, { text: 'palavra '.repeat(28).trim() })
-    const { text, shown } = block(facts, 900)
+  it('quando nem tudo cabe, os inteiros deixam espaço para linhas curtas, e só depois vêm os ids', () => {
+    const facts = many(20, { text: 'palavra '.repeat(28).trim() })
+    const { text, shown } = block(facts, START_MEMORY_LIMIT)
     const lines = text.split('\n')
     const at = lines.indexOf('Em resumo (project_memory action=get id=<id>):')
-    expect(at).toBe(shown.length + 1)
+    expect(shown).toHaveLength(1)
+    expect(at).toBe(2)
     const short = lines.slice(at + 1).filter((line) => line.startsWith('- '))
-    expect(short.length).toBeGreaterThan(0)
+    expect(short.length).toBeGreaterThanOrEqual(2)
     for (const line of short) expect(line).toMatch(/^- #\d+ \[regra\] (palavra ){7}palavra…$/)
-    expect(shown.map(({ id }) => id)).toEqual(facts.slice(0, shown.length).map(({ id }) => id))
-    const rest = facts.slice(shown.length + short.length).map(({ id }) => `#${id}`)
-    expect(lines.at(-2)).toBe(`Mais: ${rest.join(', ')}.`)
-    expect(idsIn({ text, shown }, text)).toHaveLength(shown.length)
+    const next = shown.length + short.length
+    expect(lines.at(-2)).toMatch(new RegExp(`^Mais: #${facts[next].id}, .* e outros \\d+\\.$`))
+    expect(idsIn({ text, shown }, text)).toEqual([facts[0].id])
+  })
+
+  it('se todos cabem inteiros, nenhum é resumido; o espaço que sobra promove a curta', () => {
+    const long = { text: 'y'.repeat(200) }
+    const all = block([fact(1, long), fact(2, long), fact(3)])
+    expect(all.shown).toHaveLength(3)
+    expect(all.text).not.toContain('Em resumo')
+    const wide = { text: 'palavra '.repeat(19).trim() }
+    const { text, shown } = block([1, 2, 3, 4].map((id) => fact(id, wide)))
+    expect(shown.map(({ id }) => id)).toEqual([1, 2, 3])
+    expect(shown.map(({ line }) => line).join('\n').length).toBeGreaterThan(800 * 0.6)
+    expect(text).toContain('#4')
   })
 
   it('esquecido vai para o fim, marcado, mesmo sendo o de ligação mais forte', () => {
@@ -107,9 +119,8 @@ describe('memoryBlock', () => {
 
   it('só confere os arquivos do que está entrando no texto', () => {
     const isCurrent = vi.fn(() => true)
-    const { text } = block(many(200, { text: 'y'.repeat(240) }), 600, isCurrent)
-    const tried = text.split('\n').filter((line) => line.startsWith('- ')).length + 2
-    expect(isCurrent).toHaveBeenCalledTimes(tried)
+    block(many(200, { text: 'y'.repeat(240) }), 600, isCurrent)
+    expect(isCurrent.mock.calls.length).toBeLessThanOrEqual(5)
   })
 
   it('só conta como entregue a linha que chegou inteira', () => {

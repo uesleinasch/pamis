@@ -717,7 +717,8 @@ Serviu? project_memory action=rate id=<id> rating=util|velha|errada session_id=<
   finalizada ou arquivada. Só ser do mesmo projeto, marco, branch ou arquivo não conta.
 - Só vai sozinho o fato do usuário ou comprovado que vale no projeto. O gravado por um agente, sem prova, aparece só na
   busca, no `get` e no `task_graph`. Fato de projeto apagado não vai a ninguém.
-- O que cabe vai com o texto inteiro. O resto tenta uma linha curta (até 70 caracteres) e, por fim, só o id.
+- Se todos cabem no teto, vão com o texto inteiro. Se não, os primeiros vão inteiros em até 60% do teto (ao menos um), os
+  seguintes numa linha curta (até 70 caracteres) e o resto só como id. Espaço que sobra volta a trocar curta por inteira.
 - Com a mesma ligação, vem antes o fato com nota `util` mais recente, e por último o que tem `velha` ou `errada` como
   última nota. A nota ruim deixa de pesar quando o usuário reescreve ou confirma o fato.
 - Esquecido: sem fixar e há 90 dias sem gravação, texto novo, "Ainda vale", "Confirmar" ou nota `util` (`isIdle`,

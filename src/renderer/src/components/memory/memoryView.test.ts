@@ -49,7 +49,7 @@ const ids = (facts: MemoryFactView[], patch: Partial<MemoryFilters>): number[] =
   filterFacts(facts, { ...NO_FILTERS, ...patch }, NOW).map(({ id }) => id)
 
 describe('situação do fato', () => {
-  it('só arquivo que mudou ou sumiu pede conferência', () => {
+  it('só arquivo que mudou ou sumiu conta como mudança', () => {
     const states = ['igual', 'mudou', 'sumiu', 'existe', 'desconhecido'] as const
     expect(states.filter((state) => isChanged(fact({ files: file(state) })))).toEqual([
       'mudou',
