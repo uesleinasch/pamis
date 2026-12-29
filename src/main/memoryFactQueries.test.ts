@@ -62,6 +62,16 @@ beforeEach(() => {
   ensureMemoryFactSchema(db)
 })
 
+it('a fila antiga, com source, é recriada; a nova fica como está', () => {
+  raw.exec(`DROP TABLE memory_suggestions;
+    CREATE TABLE memory_suggestions (id INTEGER PRIMARY KEY, text TEXT, source TEXT)`)
+  ensureMemoryFactSchema(db)
+  raw.exec(`INSERT INTO memory_suggestions (text, kind, origin, project_id, expires_at)
+    VALUES ('x', 'regra', 'correcao', 1, CURRENT_TIMESTAMP)`)
+  ensureMemoryFactSchema(db)
+  expect(count('memory_suggestions')).toBe(1)
+})
+
 describe('gravar', () => {
   it('guarda e devolve todos os campos', () => {
     const id = add({

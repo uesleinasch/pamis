@@ -84,6 +84,8 @@ const QUERIES: Record<SearchKind, (archived: boolean) => string> = {
                || char(10) || COALESCE((
                  SELECT group_concat(value, char(10)) FROM json_each(${jsonList('h.decisions')})
                ), '') || char(10) || COALESCE((
+                 SELECT group_concat(value, char(10)) FROM json_each(${jsonList('h.corrections')})
+               ), '') || char(10) || COALESCE((
                  SELECT group_concat(json_extract(value, '$.path')
                           || COALESCE(': ' || json_extract(value, '$.why'), ''), char(10))
                  FROM json_each(${jsonList('h.files')}) WHERE type = 'object'

@@ -11,16 +11,15 @@ import {
   getProject,
   getSubtasks,
   getTask,
-  getTaskFindings,
   listOpenTasksWithWorkingDir,
   listProjects
 } from '../../database'
-import { judgeFinding, rankFindings, type Finding } from '../../findingRules'
+import { judgeFinding, type Finding } from '../../findingRules'
 import type { SaveOutcome } from '../../memoryActions'
 import { FACT_LIMITS } from '../../memoryRules'
 import { matchedWords, searchMemory } from '../../memorySearch'
 import { memoryOfProject, removeMemory, saveAgentFact } from '../../memoryService'
-import { factId, linkedFacts, type Fact } from '../../projectMemory'
+import { linkedFacts, type Fact } from '../../projectMemory'
 import { WORK_FILE_LIMITS, workFolder } from '../../workFiles'
 import { fail, ok } from '../reply'
 import { matchByDirectory, normalizeDir } from '../workDirMatch'
@@ -28,7 +27,7 @@ import { currentIn, rootOf } from './findings'
 import { cut } from './graph'
 import { resolveProject } from './tasks'
 
-const LIMITS = { items: 5, text: 500, proved: 5 }
+const LIMITS = { items: 5, text: 500 }
 
 interface MemoryProject {
   id: number
@@ -39,7 +38,7 @@ type Found = { ok: true; project: MemoryProject } | { ok: false; response: CallT
 
 const refuse = (...args: Parameters<typeof fail>): Found => ({ ok: false, response: fail(...args) })
 
-function projectOf(task: Task): MemoryProject | undefined {
+export function projectOf(task: Task): MemoryProject | undefined {
   const id = task.project_id ?? rootOf(task).project_id
   return id ? getProject(id) : undefined
 }
@@ -94,10 +93,10 @@ function findProject(
   )
 }
 
-const isProved = (finding: Finding, readers: Task[]): boolean =>
+export const isProved = (finding: Finding, readers: Task[]): boolean =>
   readers.some((task) => judgeFinding(finding, currentIn(workFolder(task))).status === 'comprovado')
 
-const sourceOf = (finding: Finding): Task | undefined =>
+export const sourceOf = (finding: Finding): Task | undefined =>
   (finding.source_task_id && getTask(finding.source_task_id)) || getTask(finding.task_id)
 
 /** Os fatos do projeto que têm a ver com a task, para a cápsula. */
@@ -112,24 +111,6 @@ export function memoryFor(task: Task, files: string[], about: string): Omit<Fact
     task_id: fact.task_id,
     date: dateOf(fact)
   }))
-}
-
-/** Achados comprovados de uma task pai ou solta que ainda não estão na memória do projeto. */
-export function provedForMemory(task: Task): { id: number; text: string }[] {
-  const project = task.parent_task_id ? undefined : projectOf(task)
-  if (!project) return []
-  const known = new Set(memoryOfProject(project.id).map((fact) => factId(fact.text)))
-  const findings = getTaskFindings(task.id).filter(
-    (finding) =>
-      !known.has(factId(finding.text)) &&
-      isProved(
-        finding,
-        [task, sourceOf(finding)].filter((item) => item !== undefined)
-      )
-  )
-  return rankFindings(findings, currentIn(workFolder(task)))
-    .slice(0, LIMITS.proved)
-    .map(({ id, text }) => ({ id, text }))
 }
 
 /** O dia em que o texto atual foi gravado. */

@@ -44,8 +44,9 @@ export interface CapsuleInput {
     remaining: string | null
     created_at: string
   } | null
-  /** Do último checkpoint que tiver o campo; os dois podem vir de checkpoints diferentes. */
+  /** Do último checkpoint que tiver o campo; podem vir de checkpoints diferentes. */
   decisions: { task_id: number; decisions?: string[] } | null
+  corrections: { task_id: number; corrections?: string[] } | null
   files: { task_id: number; items: Array<HistoryFile & { mark?: FileMark }> } | null
   findings: RankedFinding[]
   /** Só os fatos do projeto ligados à task. */
@@ -165,6 +166,7 @@ function sections(input: CapsuleInput): Section[] {
   const historyOf = (id: number): string => `task_history action=read task_id=${id}`
   const history = historyOf(checkpoint?.task_id ?? task.id)
   const decided = input.decisions?.decisions ?? []
+  const corrected = input.corrections?.corrections ?? []
   const saved = input.files?.items ?? []
   const savedPaths = new Set(saved.map((file) => file.path))
   const moreOf = (owner: { task_id: number } | null, items: unknown[]): string =>
@@ -199,6 +201,9 @@ function sections(input: CapsuleInput): Section[] {
     {
       title: 'Decisões',
       body: [
+        ...(corrected.length > 0
+          ? [`[#${input.corrections?.task_id}, correções do usuário]\n${list(corrected)}`]
+          : []),
         ...(decided.length > 0
           ? [`[#${input.decisions?.task_id}, checkpoint]\n${list(decided)}`]
           : []),
@@ -211,7 +216,10 @@ function sections(input: CapsuleInput): Section[] {
         )
       ].join('\n\n'),
       max: 1300,
-      more: moreOf(input.decisions, decided)
+      more: moreOf(decided.length > 0 ? input.decisions : input.corrections, [
+        ...decided,
+        ...corrected
+      ])
     },
     {
       title: 'Achados',

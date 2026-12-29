@@ -1,5 +1,6 @@
 import {
   MEMORY_KINDS,
+  MEMORY_ORIGINS,
   MEMORY_RATINGS,
   MEMORY_SOURCES,
   hasSecret,
@@ -21,6 +22,10 @@ const IMPORTED_KEY = 'memory_imported_pages'
 const oneOf = (values: readonly string[]): string => values.map((value) => `'${value}'`).join(', ')
 
 export function ensureMemoryFactSchema(db: SqliteLike): void {
+  const queue = db.prepare("PRAGMA table_info('memory_suggestions')").all() as { name: string }[]
+  if (queue.length > 0 && !queue.some((column) => column.name === 'origin')) {
+    db.prepare('DROP TABLE memory_suggestions').run()
+  }
   for (const sql of [
     `CREATE TABLE IF NOT EXISTS memory_facts (
        id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -59,11 +64,12 @@ export function ensureMemoryFactSchema(db: SqliteLike): void {
        text TEXT NOT NULL,
        words TEXT NOT NULL DEFAULT '[]',
        kind TEXT NOT NULL CHECK (kind IN (${oneOf(MEMORY_KINDS)})),
-       source TEXT NOT NULL CHECK (source IN ('comprovado', 'agente')),
+       origin TEXT NOT NULL CHECK (origin IN (${oneOf(MEMORY_ORIGINS)})),
        project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
        folder TEXT NOT NULL DEFAULT '',
        files TEXT NOT NULL DEFAULT '[]',
        task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
+       concluded_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
        expires_at DATETIME NOT NULL
      )`,
@@ -271,7 +277,7 @@ export interface MemoryPageSource {
 }
 
 /** Os arquivos citados que ficam na pasta do projeto; sem ela no disco, os de caminho relativo. */
-function filesCited(text: string, root: string | null): HistoryFile[] {
+export function filesCited(text: string, root: string | null): HistoryFile[] {
   const files = citedFiles([text]).flatMap((path) => {
     try {
       return filesToSave({ project_working_dir: root }, [{ path }])

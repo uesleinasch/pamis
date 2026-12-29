@@ -14,6 +14,7 @@ import {
   absorbMemoryFact,
   addMemoryFact,
   factsForProject,
+  filesCited,
   getMemoryFact,
   importMemoryPages,
   updateMemoryFact,
@@ -21,6 +22,7 @@ import {
   type MemoryImport
 } from './memoryFactQueries'
 import { FACT_LIMITS, fileState, flat, planFact } from './memoryRules'
+import { chooseSuggestions, type Conclusion, type QueuedText } from './memorySuggestions'
 import { updatePageNotes } from './notebookQueries'
 import { detectNotesDialect } from './notionBlocks'
 import { factId, readFacts } from './projectMemory'
@@ -263,7 +265,7 @@ export function acceptSuggestion(
     text: changes.text ?? suggestion.text,
     words: changes.words ?? suggestion.words,
     kind: changes.kind ?? suggestion.kind,
-    source: rewritten ? 'usuario' : suggestion.source,
+    source: !rewritten && suggestion.origin === 'achado' ? 'comprovado' : 'usuario',
     project_id: changes.project_id === undefined ? suggestion.project_id : changes.project_id,
     folder: changes.folder ?? suggestion.folder,
     files: (files?.map((path) => ({ path })) ?? suggestion.files).filter(
@@ -280,8 +282,47 @@ export function acceptSuggestion(
   return outcome
 }
 
+/** A linha fica, já expirada: é por ela que o mesmo texto não é sugerido de novo. */
 export function refuseSuggestion(db: SqliteLike, id: number): void {
-  db.prepare('DELETE FROM memory_suggestions WHERE id = ?').run(id)
+  db.prepare('UPDATE memory_suggestions SET expires_at = CURRENT_TIMESTAMP WHERE id = ?').run(id)
+}
+
+/** Põe na fila o que a conclusão tem de novo e devolve quantas sugestões entraram. */
+export function suggestFacts(
+  db: SqliteLike,
+  folderOf: FolderOf,
+  conclusion: Omit<Conclusion, 'queue' | 'textsIn'>
+): number {
+  const chosen = chooseSuggestions({
+    ...conclusion,
+    queue: db
+      .prepare('SELECT text, task_id, concluded_id FROM memory_suggestions')
+      .all() as QueuedText[],
+    textsIn: (projectId) =>
+      factsForProject(db, projectId).flatMap((fact) => [
+        fact.text,
+        ...fact.history.map((old) => old.text)
+      ])
+  })
+  const insert = db.prepare(
+    `INSERT INTO memory_suggestions
+       (text, kind, origin, project_id, files, task_id, concluded_id, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now', '+30 days'))`
+  )
+  db.transaction(() => {
+    for (const { text, kind, origin, project_id, files, task_id } of chosen) {
+      insert.run(
+        text,
+        kind,
+        origin,
+        project_id,
+        JSON.stringify(files ?? filesCited(text, folderOf(project_id))),
+        task_id,
+        conclusion.concluded
+      )
+    }
+  })()
+  return chosen.length
 }
 
 const PAGE_NOTICE: PMNode = {

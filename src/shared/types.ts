@@ -43,6 +43,7 @@ export interface TaskHistoryItem {
   body?: string | null
   files?: HistoryFile[]
   decisions?: string[]
+  corrections?: string[]
 }
 
 export interface TaskHistoryView {
@@ -60,6 +61,7 @@ export interface AddTaskHistoryInput {
   body?: string | null
   files?: HistoryFile[]
   decisions?: string[]
+  corrections?: string[]
 }
 
 // ===================== TAG =====================

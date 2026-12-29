@@ -934,11 +934,11 @@
     {
       "id": "F3.26",
       "fase": "F3",
-      "titulo": "Checkpoint do Histórico com Decisões e Arquivos: aberto em Onde parei, recolhido na linha do tempo, 3 arquivos visíveis · #1498",
+      "titulo": "Checkpoint do Histórico com Decisões, Correções suas e Arquivos: aberto em Onde parei, recolhido na linha do tempo, 3 arquivos visíveis · #1498",
       "check": {
         "tipo": "contem-todos",
         "arquivos": "src/renderer/src/components/tasks/CheckpointDetails.tsx",
-        "padroes": ["Decisões:", "Arquivos:", "Ocultar", "Mostrar mais", "FILES_SHOWN = 3", "aria-expanded"]
+        "padroes": ["title: 'Decisões'", "title: 'Correções suas'", "Arquivos:", "Ocultar", "Mostrar mais", "FILES_SHOWN = 3", "aria-expanded"]
       }
     },
     {

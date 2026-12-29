@@ -78,5 +78,11 @@ Se o antigo vale para todos os projetos, a caixa diz isso.
 Uma sugestão por linha, sem card: de onde veio, tarefa de origem, em quantos dias expira (em destaque
 com 7 ou menos), texto, tipo e onde vale.
 
-- **Aceitar**, **Editar** (abre o formulário) e **Recusar**.
+- **De onde veio:** Achado comprovado (`BadgeCheck`), Decisão de um checkpoint (`Signpost`) ou Correção sua
+  (`UserRound`), a que o agente contou no checkpoint.
+- **Quando chega:** ao concluir uma tarefa de um projeto, até 3 por tarefa; primeiro as correções, depois
+  os achados e as decisões. A regra fica em `memorySuggestions.ts` (puro, testado).
+- **Aceitar**, **Editar** (abre o formulário) e **Recusar**. O achado aceito fica com a origem Agente, com
+  prova; a decisão, a correção e o texto editado ficam com a origem Você.
+- O que foi aceito ou recusado não é sugerido de novo.
 - **Vazio:** "Nada para revisar. Novas sugestões chegam quando uma tarefa é concluída."

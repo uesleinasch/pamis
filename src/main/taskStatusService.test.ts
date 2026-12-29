@@ -25,6 +25,7 @@ let tasks: Map<number, FakeTask>
 let deps: StatusChangeDeps
 let calls: string[]
 let occurrences: NextOccurrence[]
+let suggested: [number, number[]][]
 
 function occurrence(o: Partial<NextOccurrence> & { id: number }): NextOccurrence {
   return {
@@ -56,6 +57,7 @@ function add(task: Partial<FakeTask> & { id: number }): void {
 beforeEach(() => {
   tasks = new Map()
   calls = []
+  suggested = []
   occurrences = [occurrence({ id: 100 })]
   deps = {
     getTask: (id) => tasks.get(id),
@@ -76,7 +78,8 @@ beforeEach(() => {
     getTaskDependents: () => [],
     syncCalendar: (ids) => calls.push(`sync:${ids.join(',')}`),
     autoSync: (id) => calls.push(`autoSync:${id}`),
-    notifyUnblocked: (id, name) => calls.push(`unblocked:${id}:${name}`)
+    notifyUnblocked: (id, name) => calls.push(`unblocked:${id}:${name}`),
+    suggestMemory: (id, closed) => suggested.push([id, closed])
   }
 })
 
@@ -221,6 +224,17 @@ describe('applyStatusChange', () => {
     add({ id: 2, parent_task_id: 1, status: 'finalizada' })
     applyStatusChange(deps, 1, 'finalizada')
     expect(tasks.get(1)!.status).toBe('finalizada')
+  })
+
+  it('sugere memória uma vez por conclusão, com as que fecharam junto', () => {
+    add({ id: 1 })
+    add({ id: 2, parent_task_id: 1 })
+    add({ id: 3, parent_task_id: 1, status: 'finalizada' })
+    applyStatusChange(deps, 1, 'finalizada')
+    expect(suggested).toEqual([[1, [2, 1]]])
+    applyStatusChange(deps, 1, 'finalizada')
+    applyStatusChange(deps, 1, 'proximas')
+    expect(suggested).toHaveLength(1)
   })
 
   it('mantém o timer em executando', () => {

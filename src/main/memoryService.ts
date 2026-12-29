@@ -17,7 +17,7 @@ import { afterPageContentChange } from './notebookService'
 import { workFolder } from './workFiles'
 import { tellFeed } from './feedService'
 
-const folderOf: actions.FolderOf = (projectId) =>
+export const projectFolder: actions.FolderOf = (projectId) =>
   projectId === null
     ? null
     : workFolder({ project_working_dir: getProject(projectId)?.working_dir ?? null })
@@ -47,7 +47,7 @@ function resultOf(outcome: actions.SaveOutcome): MemorySaveResult {
 }
 
 export const listMemory = (): Promise<MemoryFactView[]> =>
-  actions.withFileStates(listMemoryFacts(notebookDb()), folderOf, () => setImmediate())
+  actions.withFileStates(listMemoryFacts(notebookDb()), projectFolder, () => setImmediate())
 
 export const createMemory = (
   { files, ...draft }: MemoryDraft,
@@ -57,7 +57,7 @@ export const createMemory = (
     written(
       actions.saveFact(
         notebookDb(),
-        folderOf,
+        projectFolder,
         { ...draft, files: files?.map((path) => ({ path })), source: 'usuario' },
         options
       )
@@ -65,13 +65,13 @@ export const createMemory = (
   )
 
 export const editMemory = (id: number, edit: MemoryEdit): void =>
-  written(actions.editFact(notebookDb(), folderOf, id, edit))
+  written(actions.editFact(notebookDb(), projectFolder, id, edit))
 
 export const pinMemory = (id: number, pinned: boolean): void =>
   written(actions.pinFact(notebookDb(), id, pinned))
 
 export const keepMemory = (id: number): void =>
-  written(actions.keepFact(notebookDb(), folderOf, id))
+  written(actions.keepFact(notebookDb(), projectFolder, id))
 
 export const confirmMemory = (id: number): void => written(actions.confirmFact(notebookDb(), id))
 
@@ -86,7 +86,7 @@ export const acceptMemorySuggestion = (
   id: number,
   options?: MemoryAcceptOptions
 ): MemorySaveResult =>
-  resultOf(written(actions.acceptSuggestion(notebookDb(), folderOf, id, options)))
+  resultOf(written(actions.acceptSuggestion(notebookDb(), projectFolder, id, options)))
 
 export const refuseMemorySuggestion = (id: number): void =>
   written(actions.refuseSuggestion(notebookDb(), id))
@@ -99,10 +99,10 @@ export const saveAgentFact = (
   draft: actions.FactDraft & { source: 'agente' | 'comprovado' },
   options: MemorySaveOptions
 ): actions.SaveOutcome =>
-  written(actions.saveFact(notebookDb(), folderOf, draft, { ...options, ownOnly: true }))
+  written(actions.saveFact(notebookDb(), projectFolder, draft, { ...options, ownOnly: true }))
 
 export function importOldMemory(): void {
-  const { done, refused, unread } = actions.importMemory(notebookDb(), folderOf)
+  const { done, refused, unread } = actions.importMemory(notebookDb(), projectFolder)
   for (const pageId of done) afterPageContentChange(pageId)
   for (const [pageId, facts] of Map.groupBy(refused, (id) => id)) {
     tellFeed({

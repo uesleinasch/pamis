@@ -22,6 +22,7 @@ function input(patch: Partial<CapsuleInput> = {}): CapsuleInput {
     parentNotes: null,
     checkpoint: null,
     decisions: null,
+    corrections: null,
     files: null,
     findings: [],
     memory: [],
@@ -172,6 +173,7 @@ describe('buildCapsule', () => {
         created_at: '2026-12-28 11:00:00'
       },
       decisions: { task_id: 12, decisions: many(5, () => text.slice(0, 240)) },
+      corrections: { task_id: 12, corrections: many(5, () => text.slice(0, 240)) },
       files: {
         task_id: 12,
         items: many(10, (index) => ({
@@ -308,6 +310,13 @@ describe('campos do checkpoint na cápsula', () => {
       '## Decisões\n[#13, checkpoint]\n- Só UTF-8.\n- Uma linha por task.\n\n[#12, Decisões]\n- Sem cabeçalho.\n'
     )
     expect(text).not.toContain('Decisão velha')
+  })
+
+  it('correções do usuário abrem as decisões, também no subagente', () => {
+    const patch = { corrections: { task_id: 13, corrections: ['Lote vai de um em um.'] } }
+    const expected = '## Decisões\n[#13, correções do usuário]\n- Lote vai de um em um.\n'
+    expect(buildCapsule({ ...TYPICAL, ...patch })).toContain(expected)
+    expect(buildSubagentCapsule({ ...TYPICAL, ...patch }, '')).toContain(expected)
   })
 
   it('a versão do subagente também traz os campos', () => {

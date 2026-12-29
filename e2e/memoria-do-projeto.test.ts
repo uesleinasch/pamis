@@ -25,6 +25,11 @@ const markdownOf = async (page_id: number): Promise<string> =>
 const capsule = async (task_id: number): Promise<string> =>
   (await mcp('task_capsule', { task_id })).capsule
 
+const queue = (): Json[] =>
+  app.query(
+    'SELECT text, origin, task_id FROM memory_suggestions WHERE datetime(expires_at) > CURRENT_TIMESTAMP ORDER BY id'
+  )
+
 describe('Memória do projeto', () => {
   const dir = tempDir()
   let origin = 0
@@ -179,7 +184,7 @@ describe('Memória do projeto', () => {
     expect(await texts({ project: 'Loja nova', query: 'homologação' })).toHaveLength(1)
   })
 
-  it('só achado comprovado é promovido, e finish da pai oferece os que faltam', async () => {
+  it('só achado comprovado é promovido; concluir o põe na fila, sem repetir', async () => {
     const parent = await create('Importações', { project: 'Loja nova' })
     const child = await create('Ler o arquivo', { project: 'Loja nova', parent_task_id: parent })
     const finding = async (text: string): Promise<number> =>
@@ -209,11 +214,12 @@ describe('Memória do projeto', () => {
       task_id: child,
       summary: 'Lido'
     })
-    expect(partial.proved_findings).toBeUndefined()
-    const done = await mcp('work_session', { action: 'finish', task_id: parent, summary: 'Pronto' })
-    expect(done.proved_findings.items).toEqual([
-      { id: proved, text: 'O arquivo do cliente vem em latin1' }
+    expect(partial.suggestions_to_review).toBe(1)
+    expect(queue()).toEqual([
+      { text: 'O arquivo do cliente vem em latin1', origin: 'achado', task_id: child }
     ])
+    const done = await mcp('work_session', { action: 'finish', task_id: parent, summary: 'Pronto' })
+    expect(done.suggestions_to_review).toBe(1)
     const added = await memory({ action: 'add', task_id: parent, finding_id: proved })
     expect(added).toMatchObject({ created: true })
     const { facts } = await memory({ action: 'search', task_id: parent, query: 'latin1' })
@@ -222,16 +228,63 @@ describe('Memória do projeto', () => {
       task_id: child,
       source: 'comprovado'
     })
-    const again = await mcp('work_session', {
-      action: 'finish',
-      task_id: parent,
-      summary: 'De novo'
-    })
-    expect(again.proved_findings).toBeUndefined()
+    await mcp('work_session', { action: 'finish', task_id: parent, summary: 'De novo' })
+    expect(queue()).toHaveLength(1)
 
     const away = await create('De outro projeto', { project: 'Paralelo' })
     const mixed = await refused({ action: 'add', task_id: away, finding_id: proved })
     expect(mixed.message).toContain('Loja nova')
+  })
+
+  it('concluir enche a fila com correções e decisões; a recusada não volta', async () => {
+    await project('Fila', dir)
+    const parent = await create('Enviar pedidos', { project: 'Fila' })
+    const child = await create('Montar o lote', { project: 'Fila', parent_task_id: parent })
+    const finish = (extra: Json = {}): Promise<Json> =>
+      mcp('work_session', { action: 'finish', task_id: parent, summary: 'Pronto', ...extra })
+    const reopen = (): Promise<Json> => mcp('update_task', { id: parent, status: 'proximas' })
+    const mine = (): Json[] => queue().filter((row) => [parent, child].includes(row.task_id))
+    await mcp('task_history', {
+      action: 'add',
+      task_id: child,
+      summary: 'Lote pronto',
+      decisions: ['O lote fica em src/csv.ts'],
+      corrections: ['Lote do ERP vai de um em um']
+    })
+    expect(await capsule(child)).toContain('correções do usuário]\n- Lote do ERP vai de um em um')
+
+    await finish({ decisions: ['Envio roda à noite', 'senha: abacate123'] })
+    const correction = { text: 'Lote do ERP vai de um em um', origin: 'correcao', task_id: child }
+    const kept = [
+      { text: 'Envio roda à noite', origin: 'decisao', task_id: parent },
+      { text: 'O lote fica em src/csv.ts', origin: 'decisao', task_id: child }
+    ]
+    expect(mine()).toEqual([correction, ...kept])
+    const [{ files }] = app.query('SELECT files FROM memory_suggestions WHERE text = ?', [
+      kept[1].text
+    ])
+    expect(JSON.parse(files)).toEqual([
+      { path: 'src/csv.ts', version: expect.stringMatching(/^[0-9a-f]{40}$/) }
+    ])
+
+    await app.stop()
+    app.sql(
+      `UPDATE memory_suggestions SET expires_at = CURRENT_TIMESTAMP WHERE text = '${correction.text}'`
+    )
+    await app.start()
+    await reopen()
+    await finish({ corrections: [correction.text], decisions: ['Mais uma decisão'] })
+    expect(mine()).toEqual(kept)
+
+    const loose = await create('Sem projeto nenhum')
+    const before = queue()
+    await mcp('work_session', {
+      action: 'finish',
+      task_id: loose,
+      summary: 'Pronto',
+      decisions: ['Decisão solta']
+    })
+    expect(queue()).toEqual(before)
   })
 
   it('cápsula: só os fatos ligados à task', async () => {

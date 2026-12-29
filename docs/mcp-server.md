@@ -134,13 +134,13 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `drawing_guide` | Guia de como montar os elementos de `write_drawing`: formas, texto, setas ligadas por `id`, molduras, cores e um exemplo. |
 | `write_drawing` | Cria ou altera o desenho de uma task (`task_id`) ou página (`page_id`) a partir de elementos simplificados do Excalidraw. `mode=append` (padrão) acrescenta; `mode=replace` sobre desenho existente exige `confirm_token`. O JSON e o PNG são gerados pela janela principal e gravados juntos. |
 | `write_notes` | Grava Markdown nas notas (ver [Markdown das notas](#markdown-das-notas)); `mode=append` (recomendado), `mode=section` (com `heading`: troca só o que está sob aquele título, ver [Edição por seção](#edicao-por-secao)) ou `mode=replace` sobre nota não vazia, que exige `confirm_token`. |
-| `work_session` | Sessão de trabalho numa task. `start` põe a task (e a pai) em `executando` (pai finalizada não é reaberta: a resposta avisa em `parent_not_moved`), liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, `notes_markdown` e os campos de `reading` (ver "Contexto para trabalhar na task"); `pause` para o timer, grava um checkpoint e move para `aguardando` (com `waiting_for`) ou `proximas`; `finish` para o timer, grava o checkpoint final e move para `finalizada`, junto com as subtarefas abertas (recusado, o timer segue ligado); `status` lista o que está em `executando` (subtarefas também) e os timers ligados. Com `directory` no lugar de `task_id`, `start` acha a task pela pasta (`working_dir` da task ou do projeto; a pasta mais específica vence): abre a que está em `executando` (a subtarefa, não a pai), devolve `ambiguous` com as candidatas ou `not_found`; `status` lista só o que é daquela pasta. `pause` e `finish` aceitam `done`, `files` e `decisions` (`pause`, também `remaining`). `start`, `pause` e `finish` aceitam `session_id` (gravado no histórico) e `git_branch` (gravada na task); `start` devolve `git_branch`, `pr_url` e `previous_session` (`session_id`, `at` e `resume`: `claude --resume <id>`), a última sessão que escreveu no histórico da task ou de uma subtarefa. Com modo de trabalho definido, `start` devolve `work_mode`. Com outra task em `executando` no mesmo repositório (worktrees inclusive), `start` avisa em `same_repo_tasks`, sem travar; task com trabalho paralelo ligado não conta. |
+| `work_session` | Sessão de trabalho numa task. `start` põe a task (e a pai) em `executando` (pai finalizada não é reaberta: a resposta avisa em `parent_not_moved`), liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, `notes_markdown` e os campos de `reading` (ver "Contexto para trabalhar na task"); `pause` para o timer, grava um checkpoint e move para `aguardando` (com `waiting_for`) ou `proximas`; `finish` para o timer, grava o checkpoint final e move para `finalizada`, junto com as subtarefas abertas (recusado, o timer segue ligado), e diz em `suggestions_to_review` quantas sugestões de memória esperam o usuário, quando houver; `status` lista o que está em `executando` (subtarefas também) e os timers ligados. Com `directory` no lugar de `task_id`, `start` acha a task pela pasta (`working_dir` da task ou do projeto; a pasta mais específica vence): abre a que está em `executando` (a subtarefa, não a pai), devolve `ambiguous` com as candidatas ou `not_found`; `status` lista só o que é daquela pasta. `pause` e `finish` aceitam `done`, `files`, `decisions` e `corrections` (`pause`, também `remaining`). `start`, `pause` e `finish` aceitam `session_id` (gravado no histórico) e `git_branch` (gravada na task); `start` devolve `git_branch`, `pr_url` e `previous_session` (`session_id`, `at` e `resume`: `claude --resume <id>`), a última sessão que escreveu no histórico da task ou de uma subtarefa. Com modo de trabalho definido, `start` devolve `work_mode`. Com outra task em `executando` no mesmo repositório (worktrees inclusive), `start` avisa em `same_repo_tasks`, sem travar; task com trabalho paralelo ligado não conta. |
 | `parallel_guide` | Guia para trabalhar em paralelo no mesmo repositório: o que pode andar junto, worktree, subagentes, integração, conflito e limpeza. |
 | `task_capsule` | Resumo de até 6.000 caracteres para retomar uma task já lida; `read_first` diz o que ler antes (ver "Cápsula da task"). Só leitura. |
 | `task_findings` | Achados dos agentes de uma mesma task pai: `add`, `list` (filtro `file`), `get` e `confirm` (`proved`, `checked`, `contradicted`). Ver "Achados compartilhados". |
 | `task_graph` | O que já foi feito perto disto: `neighbors` (tasks e páginas de caderno ligadas a uma task, página ou projeto), `path` (cadeia mais curta entre duas) e `file` (quem registrou um arquivo e os achados sobre ele). Só leitura. Ver "Grafo das tasks". |
 | `project_memory` | Fatos curtos que valem para todas as tasks de um projeto, os mesmos da tela Memória: `add`, `search` e `remove`. Ver "Memória do projeto". |
-| `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`, `files`, `decisions`; ver "Arquivos e decisões do checkpoint"), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
+| `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`, `files`, `decisions`, `corrections`; ver "Arquivos e decisões do checkpoint"), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
 | `agenda` | Tasks agendadas e blocos de tempo de um dia, semana ou mês. |
 | `plan_day` | Agenda tasks numa data (itens de `schedule` aceitam `start_time`/`end_time`, gravados como horário da task), ordena o dia (a `order` só pesa entre as tasks sem horário e sem prazo de hoje com hora), cria/remove blocos de tempo; acima do `bulkThreshold` exige `confirm_token`. |
 | `weekly_review` | `status` (revisão aberta, última e indicadores de saúde), `list` (concluídas), `past_week` (sessões, conclusões e blocos dos últimos 7 dias), `start` (abre a revisão; se já há uma em andamento, devolve essa com `already_open`, sem mexer nas notas), `step` (passo feito, pulado ou pendente), `notes` e `complete` (pendentes viram pulados). |
@@ -545,7 +545,9 @@ não é podado: cresce com o uso (um limite por task fica para avaliar depois).
 ### Arquivos e decisões do checkpoint
 
 `task_history add` e `work_session pause`/`finish` aceitam `files` (até 10, `{ path, why? }`, com
-`path` de até 300 caracteres e `why` de até 160) e `decisions` (até 5, de até 240 caracteres).
+`path` de até 300 caracteres e `why` de até 160), `decisions` (até 5, de até 240 caracteres) e
+`corrections` (os mesmos limites): o que o usuário corrigiu no trabalho do agente e vale para as
+próximas tasks. A Pamis não vê a conversa, então quem conta é o agente.
 
 - `path` é gravado relativo à pasta de trabalho da task: o worktree dela, se existir no disco, ou a
   pasta efetiva. Caminho absoluto dentro da pasta vira relativo; o que sai dela é recusado
@@ -554,7 +556,7 @@ não é podado: cresce com o uso (um limite por task fica para avaliar depois).
 - A Pamis grava também `version`, o hash de blob do git do conteúdo naquele momento
   (`git hash-object`, sem filtros). Arquivo ausente, maior que 1 MB ou que não é regular fica sem
   `version`. O cliente não envia esse campo.
-- As leituras devolvem os dois campos só nas entradas que os têm.
+- As leituras devolvem os três campos só nas entradas que os têm.
 
 ### Achados compartilhados
 
@@ -665,8 +667,12 @@ repositório. Eles ficam na tabela `memory_facts`, que o usuário lê e corrige 
   80% do menor), nada é gravado e `similar` traz até 5: repita com `replaces` (troca, mantém o `id` e guarda o
   texto antigo) ou `distinct: true`. O teto é de 100 fatos por projeto.
 - `add` com `finding_id` promove um achado, só se estiver `comprovado`; sem `text`, a frase é a dele e a task
-  de origem é a do achado. `work_session finish` de uma task pai ou solta devolve em `proved_findings` até 5
-  achados comprovados que ainda não estão na memória. Nada sobe sozinho.
+  de origem é a do achado.
+- Concluir uma task, por qualquer caminho, põe até 3 sugestões na fila "Para revisar" da tela Memória: as
+  correções do usuário, os achados comprovados e as decisões dos checkpoints, nesta ordem, os mais recentes
+  primeiro. Concluir a pai conta como uma conclusão, com as subtarefas que fecharam junto e os achados da família.
+  Conclusões repetidas da mesma task somam no máximo 3. Só entra na memória o que o usuário aceitar; o que já foi
+  sugerido, aceito ou recusado não volta. Task sem projeto não sugere. A sugestão expira em 30 dias.
 - `source` diz a origem: `usuario`, `comprovado` (achado promovido) ou `agente`. Um agente nunca grava `usuario`.
 - `search`: até 5 fatos com alguma palavra de `query`, também pelos sinônimos e por outra forma da palavra. `matched`
   traz as palavras que casaram e `total` conta todos. Sem `query`, os fixados e os mais novos.
@@ -713,7 +719,7 @@ task na mesma sessão ou num subagente, `task_capsule({ task_id, session_id? })`
 
 - `capsule`: Markdown de até 6.000 caracteres (`mcp/capsule.ts`, puro, testado). Por ordem de
   prioridade: cabeçalho (status, task pai, branch, worktree, PR e quando as notas mudaram), o que ler
-  antes, falta, estado, decisões (as do último checkpoint que as tiver e as seções das notas da task e da pai com "decis"
+  antes, falta, estado, decisões (as correções do usuário e as decisões do último checkpoint que as tiver e as seções das notas da task e da pai com "decis"
   no título), achados da task pai (até 700 caracteres), feito,
   bloqueios, subtarefas abertas, arquivos (os do último checkpoint que os tiver, com "(não existe
   mais)" ou "(mudou depois)" quando a pasta é conhecida, e os citados no texto), títulos das notas e

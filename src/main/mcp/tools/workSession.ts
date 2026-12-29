@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { z } from 'zod'
 import {
   addTaskHistory,
+  atomically,
   getActiveTimeEntry,
   getSessionOpenings,
   getSubtasks,
@@ -23,6 +24,8 @@ import {
 } from '../../database'
 import { listHeadings, sectionsTitled } from '../../notesSection'
 import { SESSION_OPENED_SUMMARY, TASK_HISTORY_TEXT_LIMIT } from '../../taskHistoryQueries'
+import { countMemorySuggestions } from '../../memoryService'
+import { suggestFromTask } from '../../memorySuggestionService'
 import { fileMark, filesToSave, workFolder } from '../../workFiles'
 import {
   buildCapsule,
@@ -32,7 +35,7 @@ import {
   type CapsuleInput,
   type CapsuleNotes
 } from '../capsule'
-import { CHECKPOINT_DECISIONS, CHECKPOINT_FILES } from '../checkpointSchema'
+import { CHECKPOINT_CORRECTIONS, CHECKPOINT_DECISIONS, CHECKPOINT_FILES } from '../checkpointSchema'
 import { afterTaskWrite, changeTaskStatus, startTaskTimer } from '../effects'
 import { resumeHint } from '../gitLink'
 import { GIT_BRANCH, SESSION_ID } from '../gitLinkSchema'
@@ -41,7 +44,7 @@ import { fail, ok, refusalOf } from '../reply'
 import { compactTask } from '../taskView'
 import { openFindings } from './findings'
 import { nodesToMarkdown, notesToMarkdown, parseNotes } from './notes'
-import { memoryFor, provedForMemory } from './projectMemory'
+import { memoryFor } from './projectMemory'
 import { nextInSequence } from './sequence'
 import { taskReadingFor } from './tasks'
 import { repoNeighbors } from '../../repoNeighbors'
@@ -52,9 +55,6 @@ const text = z.string().max(TASK_HISTORY_TEXT_LIMIT)
 const CANDIDATE_LIMIT = 20
 const PARENT_LEFT_OPEN_HINT =
   'Todas as subtarefas estão concluídas, mas a task pai continua aberta. Se o trabalho dela acabou, conclua com work_session finish; se virão novas subtarefas, crie-as ou pause a pai com work_session pause.'
-
-const PROMOTE_HINT =
-  'Achados comprovados desta task. Os que valem para o projeto todo, e só eles, grave com project_memory (action=add, task_id, finding_id).'
 
 const SAME_REPO_HINT =
   'Outra task está em andamento neste repositório. Avise o usuário antes de escrever e pergunte se quer trabalhar em paralelo: ligue com update_task (work_mode: { parallel: true }) e chame work_session start de novo, que traz a orientação do worktree. same_dir=false: a outra já está em outro worktree.'
@@ -131,6 +131,7 @@ function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
     parentNotes: parent && capsuleNotes(parent),
     checkpoint,
     decisions: getTaskLastCheckpoint(task.id, true, 'decisions'),
+    corrections: getTaskLastCheckpoint(task.id, true, 'corrections'),
     files,
     findings,
     memory: memoryFor(task, taskFiles, `${task.name} ${objectiveOf(task)}`),
@@ -203,7 +204,7 @@ export function registerWorkSessionTools(server: McpServer): void {
     {
       title: 'Sessão de trabalho numa task',
       description:
-        'Mantém a Pamis igual ao que está sendo feito de verdade. action=start ao começar ou retomar: põe a task (e a task pai) em executando, liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, as notas da task e das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read), as regras de trabalho (rules) e, quando definido, o modo de trabalho (work_mode). action=pause ao parar sem concluir: para o timer, grava um checkpoint (summary obrigatório) e move para aguardando se waiting_for for informado, senão para proximas. action=finish ao concluir: para o timer, grava o checkpoint final e move para finalizada, junto com as subtarefas abertas. action=status lista o que está em executando e os timers ligados. Sem saber o id, passe directory (a pasta em que você está trabalhando) no lugar de task_id: start abre a task em executando daquela pasta, ou devolve as candidatas; status lista só o que é daquela pasta. Passe session_id (o id da sua sessão) e git_branch (a branch atual) em start, pause e finish: a branch fica na task e a sessão no histórico, e start devolve previous_session com o comando para retomar a conversa anterior. Numa task com subtarefas, abra a sessão na subtarefa em andamento.',
+        'Mantém a Pamis igual ao que está sendo feito de verdade. action=start ao começar ou retomar: põe a task (e a task pai) em executando, liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, as notas da task e das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read), as regras de trabalho (rules) e, quando definido, o modo de trabalho (work_mode). action=pause ao parar sem concluir: para o timer, grava um checkpoint (summary obrigatório) e move para aguardando se waiting_for for informado, senão para proximas. action=finish ao concluir: para o timer, grava o checkpoint final e move para finalizada, junto com as subtarefas abertas; suggestions_to_review diz quantas sugestões de memória esperam o usuário. action=status lista o que está em executando e os timers ligados. Sem saber o id, passe directory (a pasta em que você está trabalhando) no lugar de task_id: start abre a task em executando daquela pasta, ou devolve as candidatas; status lista só o que é daquela pasta. Passe session_id (o id da sua sessão) e git_branch (a branch atual) em start, pause e finish: a branch fica na task e a sessão no histórico, e start devolve previous_session com o comando para retomar a conversa anterior. Numa task com subtarefas, abra a sessão na subtarefa em andamento.',
       inputSchema: {
         action: z.enum(['start', 'pause', 'finish', 'status']),
         task_id: z.number().int().positive().optional(),
@@ -225,6 +226,7 @@ export function registerWorkSessionTools(server: McpServer): void {
         remaining: text.optional().describe('pause: o que falta.'),
         files: CHECKPOINT_FILES.optional(),
         decisions: CHECKPOINT_DECISIONS.optional(),
+        corrections: CHECKPOINT_CORRECTIONS.optional(),
         waiting_for: z
           .string()
           .transform(normalizeWaitingFor)
@@ -244,6 +246,7 @@ export function registerWorkSessionTools(server: McpServer): void {
       remaining,
       files,
       decisions,
+      corrections,
       waiting_for
     }) => {
       let task_id = givenTaskId
@@ -377,17 +380,27 @@ export function registerWorkSessionTools(server: McpServer): void {
       if (git_branch !== undefined) setTaskGitLink(task_id, { git_branch })
 
       if (action === 'finish') {
-        const refusal = task.status === 'finalizada' ? null : moveTo(task_id, 'finalizada')
+        const again = task.status === 'finalizada'
+        // A sugestão de memória sai no commit do status: o checkpoint precisa estar na mesma transação.
+        const refusal = refusalOf(() =>
+          atomically(() => {
+            if (!again) changeTaskStatus(task_id, 'finalizada')
+            stopTimerIfRunning(task_id)
+            addTaskHistory(
+              { task_id, summary, done, files: saved, decisions, corrections, session_id },
+              'mcp'
+            )
+          })
+        )
         if (refusal) return fail('app_state', refusal)
-        stopTimerIfRunning(task_id)
-        addTaskHistory({ task_id, summary, done, files: saved, decisions, session_id }, 'mcp')
+        if (again) suggestFromTask(task_id)
         afterTaskWrite(task_id)
         const parent = task.parent_task_id ? getTask(task.parent_task_id) : undefined
         const nextSubtasks = parent
           ? getSubtasks(parent.id).filter((subtask) => subtask.status !== 'finalizada')
           : []
         const nextTask = !parent && task.project_id ? nextInSequence(task.project_id) : null
-        const proved = provedForMemory(getTask(task_id)!)
+        const toReview = countMemorySuggestions()
         const parentLeftOpen = parent && parent.status !== 'finalizada' && nextSubtasks.length === 0
         return ok({
           task: brief(getTask(task_id)!),
@@ -395,7 +408,7 @@ export function registerWorkSessionTools(server: McpServer): void {
           next_subtasks: nextSubtasks.map(brief),
           ...(nextTask && { next_in_project: nextTask }),
           ...(parentLeftOpen && { hint: PARENT_LEFT_OPEN_HINT }),
-          ...(proved.length > 0 && { proved_findings: { hint: PROMOTE_HINT, items: proved } })
+          ...(toReview > 0 && { suggestions_to_review: toReview })
         })
       }
 
@@ -404,7 +417,7 @@ export function registerWorkSessionTools(server: McpServer): void {
       if (task.status !== 'finalizada' && task.status !== target) moveTo(task_id, target)
       if (waiting_for) updateTask(task_id, { waiting_for })
       addTaskHistory(
-        { task_id, summary, done, remaining, files: saved, decisions, session_id },
+        { task_id, summary, done, remaining, files: saved, decisions, corrections, session_id },
         'mcp'
       )
       afterTaskWrite(task_id)

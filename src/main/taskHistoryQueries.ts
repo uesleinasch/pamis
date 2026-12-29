@@ -50,6 +50,9 @@ export function ensureTaskHistorySchema(db: SqliteLike): void {
   if (!columns.some((column) => column.name === 'decisions')) {
     db.prepare('ALTER TABLE task_history ADD COLUMN decisions TEXT').run()
   }
+  if (!columns.some((column) => column.name === 'corrections')) {
+    db.prepare('ALTER TABLE task_history ADD COLUMN corrections TEXT').run()
+  }
 }
 
 export function ensureNotesChangedAt(db: SqliteLike): void {
@@ -75,6 +78,12 @@ function toJson(items: unknown[] | undefined): string | null {
   return items?.length ? JSON.stringify(items) : null
 }
 
+function textsToJson(items: string[] | undefined): string | null {
+  return toJson([
+    ...new Set(items?.map((item) => item.replace(/\s+/g, ' ').trim()).filter(Boolean))
+  ])
+}
+
 function parseList(json: string | null): unknown[] {
   try {
     const value: unknown = JSON.parse(json ?? '[]')
@@ -91,19 +100,53 @@ function isHistoryFile(value: unknown): value is HistoryFile {
   return typeof file?.path === 'string' && optionalText(file.why) && optionalText(file.version)
 }
 
-type HistoryRow = Omit<TaskHistoryItem, 'files' | 'decisions'> & {
+const parseTexts = (json: string | null): string[] =>
+  parseList(json).filter((item) => typeof item === 'string')
+
+type HistoryRow = Omit<TaskHistoryItem, 'files' | 'decisions' | 'corrections'> & {
   files: string | null
   decisions: string | null
+  corrections: string | null
 }
 
 function toItem({
   files: filesJson,
   decisions: decisionsJson,
+  corrections: correctionsJson,
   ...row
 }: HistoryRow): TaskHistoryItem {
   const files = parseList(filesJson).filter(isHistoryFile)
-  const decisions = parseList(decisionsJson).filter((item) => typeof item === 'string')
-  return { ...row, ...(files.length > 0 && { files }), ...(decisions.length > 0 && { decisions }) }
+  const decisions = parseTexts(decisionsJson)
+  const corrections = parseTexts(correctionsJson)
+  return {
+    ...row,
+    ...(files.length > 0 && { files }),
+    ...(decisions.length > 0 && { decisions }),
+    ...(corrections.length > 0 && { corrections })
+  }
+}
+
+export interface TaskLessons {
+  task_id: number
+  decisions: string[]
+  corrections: string[]
+}
+
+/** As decisões e correções gravadas nas tasks, da entrada mais nova para a mais antiga. */
+export function listLessons(db: SqliteLike, taskIds: number[]): TaskLessons[] {
+  const rows = db
+    .prepare(
+      `SELECT task_id, decisions, corrections FROM task_history
+       WHERE task_id IN (${taskIds.map(() => '?').join(', ')})
+         AND (decisions IS NOT NULL OR corrections IS NOT NULL)
+       ORDER BY created_at DESC, id DESC`
+    )
+    .all(...taskIds) as { task_id: number; decisions: string | null; corrections: string | null }[]
+  return rows.map((row) => ({
+    task_id: row.task_id,
+    decisions: parseTexts(row.decisions),
+    corrections: parseTexts(row.corrections)
+  }))
 }
 
 export function listHistoryFiles(
@@ -122,13 +165,12 @@ export function addTaskHistoryEntry(
 ): number {
   const summary = clean(input.summary)
   if (!summary) throw new Error('O resumo da entrada de histórico não pode ser vazio.')
-  const decisions = input.decisions?.map((item) => item.replace(/\s+/g, ' ').trim()).filter(Boolean)
   const result = db
     .prepare(
       `INSERT INTO task_history
          (task_id, kind, origin, summary, done, remaining, session_id, body, files, decisions,
-          task_status)
-       SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, status FROM tasks WHERE id = ?`
+          corrections, task_status)
+       SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, status FROM tasks WHERE id = ?`
     )
     .run(
       input.kind ?? 'checkpoint',
@@ -139,7 +181,8 @@ export function addTaskHistoryEntry(
       clean(input.session_id),
       input.body ?? null,
       toJson(input.files),
-      toJson([...new Set(decisions)]),
+      textsToJson(input.decisions),
+      textsToJson(input.corrections),
       input.task_id
     ) as { changes: number | bigint; lastInsertRowid: number | bigint }
   if (Number(result.changes) === 0) throw new Error(`Task ${input.task_id} não existe.`)
@@ -175,18 +218,20 @@ export function listTaskHistory(db: SqliteLike, query: TaskHistoryQuery): TaskHi
   const rows = db
     .prepare(
       `SELECT id, task_id, task_name, kind, origin, summary, done, remaining,
-              from_status, to_status, created_at, session_id, files, decisions${bodyColumn}
+              from_status, to_status, created_at, session_id, files, decisions,
+              corrections${bodyColumn}
        FROM (
          SELECT h.id AS id, h.task_id AS task_id, t.name AS task_name, h.kind AS kind,
                 h.origin AS origin, h.summary AS summary, h.done AS done,
                 h.remaining AS remaining, NULL AS from_status, h.task_status AS to_status,
                 h.created_at AS created_at, 1 AS source_order, h.session_id AS session_id,
-                h.body AS body, h.files AS files, h.decisions AS decisions
+                h.body AS body, h.files AS files, h.decisions AS decisions,
+                h.corrections AS corrections
          FROM task_history h JOIN tasks t ON t.id = h.task_id
          WHERE ${scope}
          UNION ALL
          SELECT e.id, e.task_id, t.name, 'status', NULL, NULL, NULL, NULL,
-                e.from_status, e.to_status, e.changed_at, 0, NULL, NULL, NULL, NULL
+                e.from_status, e.to_status, e.changed_at, 0, NULL, NULL, NULL, NULL, NULL
          FROM task_status_events e JOIN tasks t ON t.id = e.task_id
          WHERE ${scope}
        )
@@ -202,7 +247,7 @@ export function getLastCheckpoint(
   db: SqliteLike,
   taskId: number,
   includeSubtasks = false,
-  having?: 'files' | 'decisions'
+  having?: 'files' | 'decisions' | 'corrections'
 ): TaskHistoryItem | null {
   const scope = includeSubtasks ? SCOPE_WITH_SUBTASKS : SCOPE_SELF
   const params: SqliteParam[] = includeSubtasks ? [taskId, taskId] : [taskId]
@@ -212,7 +257,7 @@ export function getLastCheckpoint(
               h.origin AS origin, h.summary AS summary, h.done AS done,
               h.remaining AS remaining, NULL AS from_status, h.task_status AS to_status,
               h.created_at AS created_at, h.session_id AS session_id, h.files AS files,
-              h.decisions AS decisions
+              h.decisions AS decisions, h.corrections AS corrections
        FROM task_history h JOIN tasks t ON t.id = h.task_id
        WHERE h.kind = 'checkpoint' AND ${scope} ${having ? `AND h.${having} IS NOT NULL` : ''}
        ORDER BY h.created_at DESC, h.id DESC

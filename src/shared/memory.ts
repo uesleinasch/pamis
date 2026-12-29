@@ -6,6 +6,9 @@ export type MemoryKind = (typeof MEMORY_KINDS)[number]
 export const MEMORY_SOURCES = ['usuario', 'comprovado', 'agente'] as const
 export type MemorySource = (typeof MEMORY_SOURCES)[number]
 
+export const MEMORY_ORIGINS = ['correcao', 'achado', 'decisao'] as const
+export type MemoryOrigin = (typeof MEMORY_ORIGINS)[number]
+
 export const MEMORY_RATINGS = ['util', 'velha', 'errada'] as const
 export type MemoryRating = (typeof MEMORY_RATINGS)[number]
 
@@ -112,7 +115,7 @@ export interface MemorySuggestion {
   text: string
   words: string[]
   kind: MemoryKind
-  source: Exclude<MemorySource, 'usuario'>
+  origin: MemoryOrigin
   project_id: number | null
   folder: string
   files: HistoryFile[]
