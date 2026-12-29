@@ -14,12 +14,8 @@ const entry = (summary: string): Locator =>
 
 async function openHistory(): Promise<void> {
   await pamis.goto(`/task/${taskId}`, 'Tarefa')
-  const tab = pamis.page.getByRole('tab', { name: /^Histórico/ })
-  // Em janela estreita a faixa de abas desliza e o primeiro clique pode cair fora da aba.
-  await expect(async () => {
-    await tab.click()
-    await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 1000 })
-  }).toPass()
+  // Enter, não clique: o clique do Playwright rola a faixa estreita e o antd a devolve no meio dele.
+  await pamis.page.getByRole('tab', { name: /^Histórico/ }).press('Enter')
 }
 
 test.beforeAll(async () => {
