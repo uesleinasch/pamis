@@ -14,6 +14,9 @@ limite, alcance e caminho) e `graphLayout.ts` (posição) são puros e testados.
 - Sidebar, grupo **Conhecimento**, item **Grafo** (`ChartNetwork`); "Ir para Grafo" na paleta (`Ctrl+K`).
 - **Ver no grafo** no detalhe de um fato: `/graph?node=f<id>&project=<id>` abre em Tarefas, no projeto do
   fato e com ele escolhido.
+- **Voltar à tela** com o app aberto traz nível, filtros, Grafo ou Lista e o nó escolhido. Fica só em memória
+  (`remembered` em `GraphPage.tsx`); projeto ou nó que não existe mais é ignorado. **Ver no grafo** vence o que
+  estava guardado, e o pedido sai do endereço depois de atendido.
 - Carregando: `Spin`. Falha na primeira leitura: aviso com **Tentar de novo**.
 
 ## Barra (`GraphToolbar.tsx`)
@@ -21,7 +24,7 @@ limite, alcance e caminho) e `graphLayout.ts` (posição) são puros e testados.
 - **Nível:** Projetos (padrão) ou Tarefas.
 - **Projetos:** um ou vários; vazio são todos. Trocar limpa o nó escolhido. Arquivados não aparecem.
 - **Achar no grafo:** todo nó que passa pelos filtros, mesmo o que ficou fora pelo limite; escolher leva
-  até ele.
+  até ele, no zoom de leitura, e desfaz **Ver só o que está perto**.
 - **Mostrar** (só em Tarefas), com o número de filtros mudados: tipos de nó, tipos de ligação e **Só
   tarefas abertas**, que começa ligado.
 - **Grafo/Lista:** abaixo de `lg`, só o ícone.
@@ -73,8 +76,8 @@ limite, alcance e caminho) e `graphLayout.ts` (posição) são puros e testados.
 
 Painel de 340px ao lado a partir de `xl`; abaixo, `Drawer` à direita (400px) ou, abaixo de `md`, embaixo
 (70% da altura). O resto do grafo esmaece. Abaixo de `xl` e no nível Projetos, o painel espera 300 ms
-para o duplo clique não cair nele. No painel ao lado, escolher pelo teclado leva o foco a ele, e fechar devolve o
-foco ao nó ou à linha; o clique do mouse não move o foco.
+para o duplo clique não cair nele. Escolher pelo teclado leva o foco ao painel ou ao conteúdo do `Drawer`, e
+fechar devolve o foco ao nó ou à linha; o clique do mouse não move o foco.
 
 - Tipo, id, status, nome e projeto (na página, caderno e seção).
 - **Abrir tarefa**, **Abrir fato** (`/memory?fact=<id>`) ou **Abrir página** (`/notebooks?page=<id>`).

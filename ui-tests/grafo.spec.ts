@@ -33,9 +33,9 @@ const viewport = (): Promise<string> =>
     .evaluate((el) => (el as HTMLElement).style.transform)
 const place = (target: Locator): Promise<string> =>
   target.evaluate((el) => (el.closest('.react-flow__node') as HTMLElement).style.transform)
-const openTasks = async (): Promise<void> => {
+const openTasks = async (title = 'Grafo'): Promise<void> => {
   await pamis.goto('/')
-  await pamis.goto('/graph', 'Grafo')
+  await pamis.goto('/graph', title)
   await segment('Nível', 'Tarefas').click()
   await expect(node('Épico da versão')).toBeVisible()
 }
@@ -79,6 +79,12 @@ test.beforeAll(async () => {
     PAGE,
     mention('task', epic, 'Épico da versão')
   )
+})
+
+// A tela lembra filtros e nó enquanto a janela vive: cada teste começa numa janela recarregada.
+test.beforeEach(async () => {
+  await pamis.goto('/')
+  await pamis.page.reload()
 })
 
 test('UI-GRF-01 projetos: soma as ligações e abre as tarefas de um ou dos dois', async () => {
@@ -362,4 +368,123 @@ test('UI-GRF-13 sem nenhum dado não oferece limpar filtros', async () => {
   } finally {
     await pamis.restoreIpc('graph:load')
   }
+})
+
+test('UI-GRF-14 a busca sai de "só o que está perto" e chega ao nó achado', async () => {
+  await openTasks()
+  const zoom = async (): Promise<number> => Number(/scale\(([\d.]+)\)/.exec(await viewport())?.[1])
+  const find = async (name: string): Promise<void> => {
+    await panel().getByRole('button', { name: 'Ver só o que está perto' }).click()
+    const id = pamis.sql('SELECT id FROM tasks WHERE name = ?', name)[0].id
+    await choose(
+      pamis.page,
+      pamis.page.getByRole('combobox', { name: 'Achar no grafo' }),
+      `#${id} ${name}`
+    )
+    await expect(node(name)).toHaveAttribute('aria-pressed', 'true')
+    await expect(panel().getByRole('button', { name: 'Ver só o que está perto' })).toBeVisible()
+    await expect
+      .poll(async () => {
+        const [at, box] = [await node(name).boundingBox(), await canvas().boundingBox()]
+        return Math.abs(at!.x + at!.width / 2 - box!.x - box!.width / 2)
+      })
+      .toBeLessThan(5)
+    expect(await zoom()).toBeGreaterThanOrEqual(0.9)
+  }
+  await node('Escrever as notas').click()
+  await find('Épico da versão')
+  await find('Tarefa solta')
+  await node('Escrever as notas').click()
+  await find('Tarefa solta')
+})
+
+for (const width of [1000, 400]) {
+  test(`UI-GRF-15 teclado no Drawer a ${width}px: foco no conteúdo e de volta`, async () => {
+    const drawer = pamis.page.getByRole('dialog', { name: 'Nó escolhido' })
+    const content = drawer.getByRole('group', { name: 'Nó escolhido' })
+    const close = drawer.getByRole('button', { name: /^(Fechar|Close)$/ })
+    try {
+      await pamis.setSize(width, 800)
+      await openTasks('')
+      await node('Escrever as notas').press('Enter')
+      await expect(content).toBeFocused()
+      await drawer.getByRole('button', { name: /Épico da versão/ }).press('Enter')
+      await expect(drawer.getByRole('heading', { level: 2 })).toHaveText('Épico da versão')
+      await expect(content).toBeFocused()
+      if (width === 1000) {
+        await node('Escrever as notas').press('Enter')
+        await expect(drawer.getByRole('heading', { level: 2 })).toHaveText('Escrever as notas')
+        await expect(content).toBeFocused()
+      }
+      await close.press('Enter')
+      await expect(drawer).toBeHidden()
+      await expect(node(width === 1000 ? 'Escrever as notas' : 'Épico da versão')).toBeFocused()
+
+      await segment('Visualização', 'Lista').click()
+      const row = pamis.page.getByRole('row').filter({ hasText: 'Subtarefa de' }).first()
+      const from = row.getByRole('button', { name: /Escrever as notas/ })
+      await from.press('Enter')
+      await expect(content).toBeFocused()
+      await pamis.page.keyboard.press('Escape')
+      await expect(drawer).toBeHidden()
+      await expect(from).toBeFocused()
+    } finally {
+      await pamis.setSize(1440, 900)
+    }
+  })
+}
+
+test('UI-GRF-16 voltar ao Grafo traz filtros, visão e nó; "Ver no grafo" vence', async () => {
+  await openTasks()
+  const doneSwitch = pamis.page.getByRole('switch', { name: 'Só tarefas abertas' })
+  await button('Mostrar').click()
+  await doneSwitch.click()
+  await pamis.page.getByRole('checkbox', { name: 'Páginas' }).click()
+  await pamis.page.getByRole('checkbox', { name: 'Dependência' }).click()
+  await button('Mostrar').click()
+  await choose(
+    pamis.page,
+    pamis.page.getByRole('combobox', { name: 'Projetos', exact: true }),
+    'Pamis E2E'
+  )
+  await pamis.page.keyboard.press('Escape')
+  await segment('Visualização', 'Lista').click()
+  await button(/Preparar o ambiente$/)
+    .first()
+    .click()
+  await panel().getByRole('button', { name: 'Abrir tarefa' }).click()
+  await expect(pamis.page).toHaveURL(/#\/task\/\d+$/)
+
+  await pamis.page.getByRole('menuitem', { name: 'Grafo', exact: true }).click()
+  await expect(panel().getByRole('heading', { level: 2 })).toHaveText('Preparar o ambiente')
+  await expect(pamis.page.getByRole('columnheader', { name: 'Para' })).toBeVisible()
+  await expect(pamis.page.getByText('Traduzir o site')).toHaveCount(0)
+  await expect(pamis.page.getByText(PAGE)).toHaveCount(0)
+  await button('Mostrar').click()
+  await expect(doneSwitch).not.toBeChecked()
+  await expect(pamis.page.getByRole('checkbox', { name: 'Dependência' })).not.toBeChecked()
+
+  await pamis.goto(`/memory?fact=${fact}`)
+  await pamis.page
+    .getByRole('dialog', { name: 'Fato' })
+    .getByRole('button', { name: 'Ver no grafo' })
+    .click()
+  await expect(node(FACT)).toHaveAttribute('aria-pressed', 'true')
+  await expect(node('Preparar o ambiente')).toHaveCount(0)
+  await expect(node(PAGE)).toBeVisible()
+})
+
+test('UI-GRF-17 projeto e nó que sumiram saem do que foi guardado', async () => {
+  const gone = (await call('createProject', { name: 'Vai sumir' })).id
+  const task = await seedTask(pamis, 'Some também', { project: 'Vai sumir' })
+  await pamis.goto('/')
+  await pamis.goto(`/graph?node=t${task}&project=${gone}`)
+  await expect(panel()).toContainText('Some também')
+  await pamis.goto('/')
+  await call('deleteTask', task)
+  await call('deleteProject', gone)
+  await pamis.goto('/graph', 'Grafo')
+  await expect(node('Escrever as notas')).toBeVisible()
+  await expect(panel()).toBeHidden()
+  await expect(pamis.page.getByTitle(String(gone), { exact: true })).toHaveCount(0)
 })

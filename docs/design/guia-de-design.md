@@ -987,6 +987,7 @@ Relações entre projetos, tarefas, fatos, páginas de caderno e arquivos. Prot�
   da moldura cresce. O zoom vai até 10%.
 - **Lista:** as mesmas ligações em tabela, mais os nós sem ligação, para teclado, leitor de tela e janela estreita. De 100 em
   100, nas duas partes.
+- **Voltar à tela** com o app aberto traz nível, filtros, visão e nó escolhido; Ver no grafo vence o que estava guardado.
 
 ### Arquivo
 

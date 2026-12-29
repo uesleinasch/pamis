@@ -187,8 +187,8 @@ export interface GraphCanvasProps {
   path: PathStep[] | null
   /** O que o usuário escolheu ver; só mudar isto reenquadra, dado recarregado não. */
   fitKey: string
-  /** O nó pedido por outra tela ou pela busca: o canvas vai até ele. */
-  kept: string | null
+  /** Cada pedido (outra tela, busca) é um objeto novo: o canvas vai até o nó escolhido. */
+  arrival: { id: string } | null
   narrow: boolean
   wide: boolean
   onSelect: (id: string | null, event?: GraphPick) => void
@@ -212,7 +212,7 @@ function CanvasInner({
   selected,
   path,
   fitKey,
-  kept,
+  arrival,
   narrow,
   wide,
   onSelect,
@@ -304,15 +304,15 @@ function CanvasInner({
   centerRef.current = center
 
   const ready = started && width > 0
-  const arrived = useRef<string | null | undefined>(undefined)
+  const arrived = useRef<GraphCanvasProps['arrival'] | undefined>(undefined)
   useEffect(() => {
     if (!ready) return
-    const jump = arrived.current !== kept
-    arrived.current = kept
-    fit()
+    const jump = arrived.current !== arrival
+    arrived.current = arrival
     if (jump && selected && !path) center(selected)
+    else fit()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só o que o usuário muda reenquadra
-  }, [ready, fitKey])
+  }, [ready, fitKey, arrival])
   useEffect(() => {
     const el = wrapper.current
     const point = selected && positions.get(selected)

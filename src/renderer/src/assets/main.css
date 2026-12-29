@@ -3425,6 +3425,7 @@ button.ct-teamchip:focus-visible {
   background: var(--ant-color-bg-container);
 }
 
+.ct-gr-drawer:focus-visible,
 .ct-gr-panel:focus-visible {
   outline: 2px solid var(--ant-color-primary);
   outline-offset: 1px;

@@ -42,29 +42,72 @@ function emptyText(level: GraphLevel, projects: number, graph: VisibleGraph): st
   return `${projects === 1 ? 'Este projeto ainda não tem' : 'Estes projetos ainda não têm'} tarefas nem fatos.`
 }
 
+interface Remembered {
+  level: GraphLevel
+  filters: GraphFilters
+  view: GraphMode
+  selected: string | null
+  kept: string | null
+}
+
+let remembered: Remembered = {
+  level: 'projetos',
+  filters: NO_GRAPH_FILTERS,
+  view: 'grafo',
+  selected: null,
+  kept: null
+}
+
+function startFrom(params: URLSearchParams): Remembered {
+  const node = params.get('node')
+  if (!node) return remembered
+  const project = Number(params.get('project'))
+  return {
+    level: 'tarefas',
+    filters: { ...NO_GRAPH_FILTERS, projects: project ? [project] : [] },
+    view: 'grafo',
+    selected: node,
+    kept: node
+  }
+}
+
 export function GraphPage(): React.JSX.Element {
   const screens = Grid.useBreakpoint()
   const narrow = screens.md === false
   const wide = screens.xl === true
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const { data, error, reload } = useGraph()
-  const [level, setLevel] = useState<GraphLevel>(() =>
-    params.has('node') ? 'tarefas' : 'projetos'
-  )
-  const [filters, setFilters] = useState<GraphFilters>(() => {
-    const project = Number(params.get('project'))
-    return { ...NO_GRAPH_FILTERS, projects: project ? [project] : [] }
-  })
-  const [view, setView] = useState<GraphMode>('grafo')
-  const [selected, setSelected] = useState(() => params.get('node'))
-  const [kept, setKept] = useState(selected)
+  const [start] = useState(() => startFrom(params))
+  const [level, setLevel] = useState(start.level)
+  const [asked, setAsked] = useState(start.filters)
+  const [view, setView] = useState(start.view)
+  const [selected, setSelected] = useState(start.selected)
+  const [kept, setKept] = useState(start.kept)
+  const [arrival, setArrival] = useState(() => (start.selected ? { id: start.selected } : null))
   const [focus, setFocus] = useState<number | null>(null)
   const [target, setTarget] = useState<string | null>(null)
-  const panelRef = useRef<HTMLElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const byKeyboard = useRef(false)
   const opener = useRef<{ id: string; el: HTMLElement } | null>(null)
   /** Depois de renderizar: o painel, ou o id do nó que recebe o foco de volta. */
   const focusNext = useRef<string | null>(null)
   const center = useRef<(id: string) => void>(() => undefined)
+
+  const projects = useMemo(
+    () => new Map((data?.projects ?? []).map((project) => [project.id, project])),
+    [data]
+  )
+  const filters = useMemo(
+    () => ({ ...asked, projects: asked.projects.filter((id) => projects.has(id)) }),
+    [asked, projects]
+  )
+  useEffect(() => {
+    remembered = { level, filters: asked, view, selected, kept }
+  }, [level, asked, view, selected, kept])
+  // Sem tirar o pedido do endereço, voltar a ele traria o fato no lugar do que ficou na tela.
+  useEffect(() => {
+    if (params.has('node')) setParams({}, { replace: true })
+  }, [params, setParams])
 
   const all = useMemo(() => {
     if (!data) return EMPTY
@@ -85,17 +128,13 @@ export function GraphPage(): React.JSX.Element {
     () => (current && goal ? shortestPath(adjacency(edges), current.id, goal) : null),
     [current, goal, edges]
   )
-  const projects = useMemo(
-    () => new Map((data?.projects ?? []).map((project) => [project.id, project])),
-    [data]
-  )
-
   const select = (id: string | null): void => {
     setSelected(id)
     setTarget(null)
     if (!id) setFocus(null)
   }
   const pick = (id: string, event?: GraphPick): void => {
+    byKeyboard.current = event?.detail === 0
     if (event?.detail === 0) {
       opener.current = { id, el: event.currentTarget }
       if (id === selected) panelRef.current?.focus()
@@ -104,7 +143,8 @@ export function GraphPage(): React.JSX.Element {
     select(id)
   }
   const close = (): void => {
-    if (panelRef.current?.contains(document.activeElement)) focusNext.current = selected
+    const box = panelRef.current?.closest('[role="dialog"]') ?? panelRef.current
+    if (box?.contains(document.activeElement)) focusNext.current = selected
     select(null)
   }
   useEffect(() => {
@@ -123,11 +163,11 @@ export function GraphPage(): React.JSX.Element {
   const find = (id: string): void => {
     select(id)
     setFocus(null)
-    if (nodes.some((node) => node.id === id)) center.current(id)
-    else setKept(id)
+    setArrival({ id })
+    if (!all.nodes.some((node) => node.id === id)) setKept(id)
   }
   const changeFilters = (change: Partial<GraphFilters>): void => {
-    setFilters((old) => ({ ...old, ...change }))
+    setAsked((old) => ({ ...old, ...change }))
     if (change.projects) {
       setKept(null)
       select(null)
@@ -138,7 +178,7 @@ export function GraphPage(): React.JSX.Element {
     changeFilters({ projects: ids })
   }
   const reset = (): void => {
-    setFilters(NO_GRAPH_FILTERS)
+    setAsked(NO_GRAPH_FILTERS)
     setKept(null)
     select(null)
   }
@@ -183,7 +223,7 @@ export function GraphPage(): React.JSX.Element {
           selected={current?.id ?? null}
           path={path}
           fitKey={JSON.stringify([level, filters, kept, focus && [focus, selected]])}
-          kept={kept}
+          arrival={arrival}
           narrow={narrow}
           wide={wide}
           onSelect={(id, event) => {
@@ -281,11 +321,25 @@ export function GraphPage(): React.JSX.Element {
         placement={narrow ? 'bottom' : 'right'}
         size={narrow ? '70%' : 400}
         open={!wide && current !== null}
-        onClose={() => select(null)}
+        onClose={close}
         mask={narrow}
+        focusable={{ focusTriggerAfterClose: false }}
+        afterOpenChange={(open) => {
+          if (open && byKeyboard.current) panelRef.current?.focus()
+        }}
         title="Nó escolhido"
       >
-        {!wide && panel}
+        {!wide && panel && (
+          <div
+            ref={panelRef}
+            tabIndex={-1}
+            role="group"
+            aria-label="Nó escolhido"
+            className="ct-gr-drawer"
+          >
+            {panel}
+          </div>
+        )}
       </Drawer>
     </div>
   )
