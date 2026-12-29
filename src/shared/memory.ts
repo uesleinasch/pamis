@@ -1,3 +1,4 @@
+import { parseSqlTime } from './healthLimits'
 import type { HistoryFile } from './types'
 
 export const MEMORY_KINDS = ['regra', 'armadilha', 'decisao'] as const
@@ -50,11 +51,27 @@ export interface MemoryFact {
   task_id: number | null
   pinned: boolean
   created_at: string
+  /** O último sinal de vida: gravação, texto novo, "Ainda vale" ou "Confirmar". Fixar e mudar o resto não contam. */
   updated_at: string
   history: MemoryOldText[]
   delivered: number
   last_delivered_at: string | null
+  last_useful_at: string | null
   ratings: Record<MemoryRating, number>
+}
+
+export const MEMORY_IDLE_DAYS = 90
+
+/** Esquecido: sem fixar e sem sinal de vida há 90 dias. Ser entregue não é sinal de vida. */
+export function isIdle(
+  fact: Pick<MemoryFact, 'pinned' | 'updated_at' | 'last_useful_at'>,
+  now: Date
+): boolean {
+  if (fact.pinned) return false
+  const signs = [fact.updated_at, fact.last_useful_at].flatMap((at) =>
+    at ? [parseSqlTime(at).getTime()] : []
+  )
+  return now.getTime() - Math.max(...signs) >= MEMORY_IDLE_DAYS * 86_400_000
 }
 
 export type SimilarFact = Pick<MemoryFact, 'id' | 'text' | 'scope'>

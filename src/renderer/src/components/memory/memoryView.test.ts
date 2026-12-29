@@ -8,6 +8,7 @@ import {
   filterFacts,
   groupFacts,
   isChanged,
+  isDoubtful,
   isOrphan,
   isRewritten,
   newFields,
@@ -32,24 +33,39 @@ const fact = (patch: Partial<MemoryFactView> = {}): MemoryFactView => ({
   history: [],
   delivered: 0,
   last_delivered_at: null,
+  last_useful_at: null,
   ratings: { util: 0, velha: 0, errada: 0 },
   ...patch
 })
+
+const NOW = new Date('2026-11-18T12:00:00Z')
+const OLD = '2026-08-01 10:00:00'
 
 const file = (state: MemoryFactView['files'][number]['state']): MemoryFactView['files'] => [
   { path: 'src/main/taskStatusService.ts', state }
 ]
 
 const ids = (facts: MemoryFactView[], patch: Partial<MemoryFilters>): number[] =>
-  filterFacts(facts, { ...NO_FILTERS, ...patch }).map(({ id }) => id)
+  filterFacts(facts, { ...NO_FILTERS, ...patch }, NOW).map(({ id }) => id)
 
 describe('situação do fato', () => {
-  it('só arquivo que mudou ou sumiu pede conferência', () => {
+  it('só arquivo que mudou ou sumiu conta como mudança', () => {
     const states = ['igual', 'mudou', 'sumiu', 'existe', 'desconhecido'] as const
     expect(states.filter((state) => isChanged(fact({ files: file(state) })))).toEqual([
       'mudou',
       'sumiu'
     ])
+  })
+
+  it('esquecido também é a conferir, sem dizer que o arquivo mudou', () => {
+    const idle = fact({ updated_at: OLD })
+    expect([isDoubtful(idle, NOW), isChanged(idle)]).toEqual([true, false])
+    expect(isDoubtful(fact(), NOW)).toBe(false)
+    expect(isDoubtful(fact({ files: file('mudou') }), NOW)).toBe(true)
+    expect(isDoubtful(fact({ updated_at: OLD, last_useful_at: '2026-11-01 10:00:00' }), NOW)).toBe(
+      false
+    )
+    expect(ids([fact(), { ...idle, id: 2 }], { situation: 'conferir' })).toEqual([2])
   })
 
   it('fato de projeto apagado não é um fato para todos', () => {

@@ -11101,7 +11101,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     correcao: { label: 'Correção sua', icon: 'UserRound', source: 'voce' }
   };
   const MEM_SECRET = /(sk-[\w-]{8,}|ghp_\w{8,}|AKIA\w{8,}|(senha|password|token)\s*[:=]\s*\S+)/i;
-  const memChanged = f => f.files.some(x => x.state);
+  const memChanged = f => !!f.idle || f.files.some(x => x.state);
   const memWords = s => new Set(s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 3));
   const memSimilar = (facts, text, skip) => {
     const a = memWords(text);
@@ -11181,7 +11181,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <div style=${{ fontSize: 16, fontWeight: 500, lineHeight: 1.45, overflowWrap: 'anywhere' }}>${f.text}</div>
         ${f.words.length ? html`<${Text} type="secondary" style=${{ fontSize: 13, overflowWrap: 'anywhere' }}>Também chamado de: ${f.words.join(', ')}<//>` : null}
       </div>
-      ${memChanged(f) ? html`<${Alert} type="warning" showIcon icon=${lu('FileClock')} message="Este fato ainda vale?" description=${f.files.some(x => x.state === 'sumiu') ? 'Um arquivo citado não existe mais.' : 'Um arquivo citado mudou depois que o fato foi gravado.'}
+      ${memChanged(f) ? html`<${Alert} type="warning" showIcon icon=${lu('FileClock')} message="Este fato ainda vale?" description=${f.files.some(x => x.state === 'sumiu') ? 'Um arquivo citado não existe mais.' : f.files.some(x => x.state) ? 'Um arquivo citado mudou depois que o fato foi gravado.' : 'Nenhum agente achou este fato útil nos últimos 90 dias.'}
         action=${html`<${Flex} vertical gap=${6}><${Button} size="small" type="primary" onClick=${onChecked}>Ainda vale<//><${Button} size="small" onClick=${onEdit}>Corrigir<//><//>`} />` : null}
       ${f.source === 'semprova' && !memChanged(f) ? html`<${Alert} type="info" showIcon icon=${lu('CircleDashed')} message="O agente gravou sem prova" description="Só chega a outros agentes quando eles procuram por ele." action=${html`<${Button} size="small" onClick=${onProve}>Confirmar<//>`} />` : null}
       <${Section} icon=${lu('MapPin')} title="Onde vale">
@@ -11289,6 +11289,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       setEx(v); setFacts(v === 'vazio' ? [] : MEM_FACTS); setReview(v === 'vazio' ? [] : MEM_REVIEW); setOpenId(null); closeForm(); setQ(''); setProject('all'); setType('all'); setOnly('all');
       setTab(v === 'revisar' ? 'revisar' : 'fatos');
       if (v === 'mudou') setOpenId(44);
+      if (v === 'esquecido') { setFacts(MEM_FACTS.map(f => f.id === 29 ? { ...f, date: '2026-07-30', idle: true } : f)); setOpenId(29); }
       if (v === 'semprova') { setFacts(MEM_FACTS.map(f => f.id === 49 ? { ...f, files: [] } : f)); setOpenId(49); }
       if (v === 'segredo') setDraft({ ...MEM_NEW, text: 'Para publicar, use o token: ghp_exemplo00000000' });
       if (v === 'parecido') { setDraft({ ...MEM_NEW, text: 'Release só sai quando o usuário pedir: depois do merge, o agente para e avisa.' }); setClash(MEM_FACTS[0]); }
@@ -11347,7 +11348,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ${screens.md ? html`<${Segmented} value=${view} onChange=${setView} options=${[{ value: 'cards', icon: lu('LayoutGrid'), label: screens.lg ? 'Cards' : null, title: 'Cards' }, { value: 'tabela', icon: lu('Table2'), label: screens.lg ? 'Tabela' : null, title: 'Tabela' }]} aria-label="Visualização" />` : null}
         <${Button} type="primary" icon=${lu('Plus')} style=${{ width: w }} onClick=${() => setDraft({ ...MEM_NEW, project: typeof project === 'number' ? project || null : 13 })}>Novo fato<//>
       <//>` : null}
-      ${toCheck && only !== 'conferir' ? html`<${Alert} type="warning" showIcon icon=${lu('FileClock')} style=${{ marginBottom: 12 }} message=${plural(toCheck, 'fato cita arquivo que mudou', 'fatos citam arquivos que mudaram')} action=${html`<${Button} size="small" onClick=${() => setOnly('conferir')}>Conferir<//>`} />` : null}
+      ${toCheck && only !== 'conferir' ? html`<${Alert} type="warning" showIcon icon=${lu('FileClock')} style=${{ marginBottom: 12 }} message=${plural(toCheck, 'fato para conferir', 'fatos para conferir')} action=${html`<${Button} size="small" onClick=${() => setOnly('conferir')}>Conferir<//>`} />` : null}
       ${list}
     </div>`;
     const reviewTab = review.length
@@ -11363,7 +11364,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     return html`<div className=${isMobile ? 'ct-page-narrow' : 'ct-page'}>
       <${Flex} align="center" gap=${8} style=${{ marginBottom: 4, minWidth: 0 }}>
         <${Text} type="secondary" style=${{ fontSize: 12, flex: 'none' }}>Exemplo:<//>
-        <div className="ct-hscroll"><${Segmented} size="small" value=${ex} onChange=${example} options=${[{ value: 'lista', label: 'Lista' }, { value: 'mudou', label: 'Arquivo mudou' }, { value: 'semprova', label: 'Sem prova' }, { value: 'revisar', label: 'Para revisar' }, { value: 'parecido', label: 'Fato parecido' }, { value: 'segredo', label: 'Senha no texto' }, { value: 'vazio', label: 'Vazio' }]} /></div>
+        <div className="ct-hscroll"><${Segmented} size="small" value=${ex} onChange=${example} options=${[{ value: 'lista', label: 'Lista' }, { value: 'mudou', label: 'Arquivo mudou' }, { value: 'esquecido', label: 'Fato esquecido' }, { value: 'semprova', label: 'Sem prova' }, { value: 'revisar', label: 'Para revisar' }, { value: 'parecido', label: 'Fato parecido' }, { value: 'segredo', label: 'Senha no texto' }, { value: 'vazio', label: 'Vazio' }]} /></div>
       <//>
       <${Tabs} activeKey=${tab} onChange=${setTab} items=${[
         { key: 'fatos', label: html`<span className="ct-mem-tab"><${Lu} n="Brain" />Fatos${countTag(facts.length)}</span>`, children: factsTab },
@@ -11375,7 +11376,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ${form ? html`<div><${MemForm} draft=${draft} setDraft=${d => { setDraft(d); setClash(null); }} facts=${facts} tried=${tried} />
             ${clash ? html`<div style=${{ marginTop: 20 }}><${MemSimilar} old=${clash} onReplace=${() => save('trocar')} onKeep=${() => save('dois')}><${Button} size="small" type="text" onClick=${closeForm}>Cancelar<//><//></div>` : null}</div>`
           : cur ? html`<${MemDetail} f=${cur} mode=${mode} go=${go} onEdit=${() => edit(cur)} onPin=${() => pin(cur)} onDelete=${() => del(cur)}
-              onChecked=${() => { patch(cur.id, { files: settle(cur), source: cur.source === 'semprova' ? 'voce' : cur.source }); message.success(cur.files.some(x => x.state === 'sumiu') ? 'Fato confirmado, sem o arquivo que não existe' : 'Fato confirmado'); }}
+              onChecked=${() => { patch(cur.id, { idle: false, files: settle(cur), source: cur.source === 'semprova' ? 'voce' : cur.source }); message.success(cur.files.some(x => x.state === 'sumiu') ? 'Fato confirmado, sem o arquivo que não existe' : 'Fato confirmado'); }}
               onProve=${() => { patch(cur.id, { source: 'voce' }); message.success('Fato confirmado'); }} />` : null}
       <//>
     </div>`;

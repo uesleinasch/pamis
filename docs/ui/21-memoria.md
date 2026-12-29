@@ -23,7 +23,7 @@ e o que o formulário envia ficam em `memoryView.ts` (puro, testado). As regras 
   (A conferir, Sem prova, Nunca úteis: entregues e nunca marcados como úteis). "Só os que valem para
   todos" não inclui fato de projeto apagado.
 - **Cards/Tabela** (`pamis:memoryView`, padrão Tabela; abaixo de `md`, só cards) e **Novo fato**.
-- **Aviso** com o número de fatos que citam arquivo que mudou ou sumiu; **Conferir** filtra por eles.
+- **Aviso** com o número de fatos para conferir (arquivo que mudou ou sumiu, ou fato esquecido); **Conferir** filtra por eles.
 - **Dois grupos** com contagem: Fixados e Outros fatos.
 - **Tabela:** Fato (até duas linhas, com as marcas), Tipo e Vale para; Origem a partir de `xl` e Uso a
   partir de `lg`. **Card:** as mesmas informações, sem a origem.
@@ -32,6 +32,9 @@ e o que o formulário envia ficam em `memoryView.ts` (puro, testado). As regras 
 - **Marcas:** A conferir (`FileClock`, âmbar) e Sem prova (`CircleDashed`, neutro).
 - **Vale para:** projeto e pasta, "Todos os projetos" (`Globe`) ou "Projeto apagado" (`FolderX`): o
   fato fica guardado, mas não vale para ninguém até você escolher outro lugar.
+- **Esquecido:** sem fixar e há 90 dias sem sinal de vida (gravação ou importação, texto novo, **Ainda vale**,
+  **Confirmar** ou nota útil de um agente). Entrega, fixar e desafixar não contam. A regra é `isIdle`, em
+  `shared/memory.ts`, a mesma da entrega aos agentes. Nada é apagado.
 - **Vazio:** o que é a memória e **Novo fato**. Sem resultado: **Limpar filtros**.
 
 ## Detalhe (`MemoryDetail.tsx`)
@@ -39,9 +42,9 @@ e o que o formulário envia ficam em `memoryView.ts` (puro, testado). As regras 
 `Drawer` à direita, 460px (tela cheia abaixo de `sm`).
 
 - Tipo, marcas, texto e "Também chamado de".
-- **Este fato ainda vale?** (arquivo mudou ou sumiu): **Ainda vale** passa a contar da versão de agora,
-  tira o arquivo que sumiu e confirma o fato sem prova; **Corrigir** abre o formulário.
-- **O agente gravou sem prova:** **Confirmar** passa a origem para Você.
+- **Este fato ainda vale?** (arquivo mudou ou sumiu, ou fato esquecido; o texto diz o motivo, com o do arquivo
+  primeiro): **Ainda vale** renova o fato, passa a contar da versão de agora, tira o arquivo que sumiu e confirma o fato sem prova; **Corrigir** abre o formulário.
+- **O agente gravou sem prova:** **Confirmar** passa a origem para Você. Não aparece junto com "Este fato ainda vale?".
 - **Onde vale:** projeto, pasta e arquivos, com "igual", "mudou" ou "não existe mais". Arquivo gravado sem
   versão, ou de projeto sem pasta no disco, aparece só com o caminho: não dá para saber se mudou.
 - **De onde veio:** origem, tarefa (some se ela não existe mais) e data.

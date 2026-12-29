@@ -218,6 +218,31 @@ describe('Entrega dos fatos da memória', () => {
     ])
   })
 
+  it('esquecido vai por último e marcado; nota útil o renova', async () => {
+    const age = async (): Promise<void> => {
+      await app.stop()
+      app.sql(
+        `UPDATE memory_facts SET updated_at = datetime('now', '-91 days') WHERE text = '${PROVED}'`
+      )
+      app.sql(`DELETE FROM memory_fact_uses WHERE kind <> 'entrega'`)
+      await app.start()
+    }
+    await age()
+    const lines = (session: string): string[] =>
+      read(join(dir, 'src/csv.ts'), { session_id: session })
+        .split('\n')
+        .filter((line) => line.startsWith('- #'))
+    expect(lines('esquecido')).toEqual([
+      `- #${ids[FOLDER]} [regra] ${FOLDER}`,
+      `- #${ids[PROVED]} [armadilha, a conferir] ${PROVED}`
+    ])
+    await memory({ action: 'rate', id: ids[PROVED], rating: 'util', session_id: 'esquecido' })
+    expect(lines('renovado')).toEqual([
+      `- #${ids[PROVED]} [armadilha] ${PROVED}`,
+      `- #${ids[FOLDER]} [regra] ${FOLDER}`
+    ])
+  })
+
   describe('tasks vizinhas', () => {
     const BY_DEPENDENCY = 'Fila roda no Redis'
     const BY_MENTION = 'Cupom vence em trinta dias'

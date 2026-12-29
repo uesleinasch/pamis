@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { dirname, isAbsolute, resolve } from 'node:path'
+import { isIdle } from '@shared/memory'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { getFileFindings, getLastCheckpointsFor, getTask, getTaskGraph } from '../../database'
@@ -167,7 +168,7 @@ export function registerGraphTools(server: McpServer): void {
     {
       title: 'Grafo das tasks',
       description:
-        'O que já foi feito perto disto? Só leitura; tasks finalizadas entram. action=neighbors (task_id, page_id ou project, nesta ordem): com task_id, as tasks ligadas a ela, da ligação mais forte para a mais fraca. links diz o que a task listada é para a consultada: pai, filha, requisito (a consultada depende dela), dependente (depende da consultada), citada (nas notas da consultada), cita (cita a consultada), mesmo_pr, mesma_branch, mesmo_arquivo (files diz quais), mesmo_marco, irma e mesmo_projeto; só com as duas últimas, no máximo 5 de cada. total e by_link contam todas as tasks. pages traz as páginas de caderno que a task cita (citada) ou que a citam (cita), com caderno, seção e project quando a página fica num projeto só; sem pages, não há nenhuma. Com page_id ou project, tasks e pages trazem só citações. action=path (from, to): a cadeia mais curta entre duas tasks, até 5 ligações; links de cada passo é em relação ao anterior. action=file (file): as tasks que registraram o arquivo num checkpoint ou achado e os achados sobre ele, dos mais confiáveis para os menos, sem os contestados; facts traz os fatos da memória do projeto que citam o arquivo (state: sem prova, quando só um agente o disse; a conferir, quando um arquivo dele mudou ou sumiu). O escopo vem de task_id, project ou directory, nesta ordem, ou do caminho completo em file; scope diz qual valeu. Para o detalhe, use get_task, task_history ou task_findings action=get.',
+        'O que já foi feito perto disto? Só leitura; tasks finalizadas entram. action=neighbors (task_id, page_id ou project, nesta ordem): com task_id, as tasks ligadas a ela, da ligação mais forte para a mais fraca. links diz o que a task listada é para a consultada: pai, filha, requisito (a consultada depende dela), dependente (depende da consultada), citada (nas notas da consultada), cita (cita a consultada), mesmo_pr, mesma_branch, mesmo_arquivo (files diz quais), mesmo_marco, irma e mesmo_projeto; só com as duas últimas, no máximo 5 de cada. total e by_link contam todas as tasks. pages traz as páginas de caderno que a task cita (citada) ou que a citam (cita), com caderno, seção e project quando a página fica num projeto só; sem pages, não há nenhuma. Com page_id ou project, tasks e pages trazem só citações. action=path (from, to): a cadeia mais curta entre duas tasks, até 5 ligações; links de cada passo é em relação ao anterior. action=file (file): as tasks que registraram o arquivo num checkpoint ou achado e os achados sobre ele, dos mais confiáveis para os menos, sem os contestados; facts traz os fatos da memória do projeto que citam o arquivo (state: sem prova, quando só um agente o disse; a conferir, quando um arquivo dele mudou ou sumiu, ou ninguém o achou útil em 90 dias). O escopo vem de task_id, project ou directory, nesta ordem, ou do caminho completo em file; scope diz qual valeu. Para o detalhe, use get_task, task_history ou task_findings action=get.',
       inputSchema: {
         action: z.enum(['neighbors', 'path', 'file']),
         task_id: ID.describe('neighbors: a task consultada. file: a task que dá o escopo.'),
@@ -300,6 +301,7 @@ export function registerGraphTools(server: McpServer): void {
         currentIn(scope.root)
       )
       const isCurrent = currentIn(scope.root)
+      const now = new Date()
       const facts = [
         ...new Map(
           graph.projects
@@ -315,7 +317,7 @@ export function registerGraphTools(server: McpServer): void {
         state:
           [
             ...(fact.source === 'agente' ? ['sem prova'] : []),
-            ...(isCurrent(fact.files) ? [] : ['a conferir'])
+            ...(isIdle(fact, now) || !isCurrent(fact.files) ? ['a conferir'] : [])
           ].join(', ') || 'sem aviso',
         text: cut(fact.text, LIMITS.fact)
       }))

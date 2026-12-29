@@ -6,7 +6,7 @@ import { plural } from '@renderer/components/tasks/bulkActionText'
 import { usePersistedState } from '@renderer/hooks/usePersistedState'
 import { ICON, KIND_META } from './memoryMeta'
 import { MemoryList, type MemoryListProps } from './MemoryList'
-import { NO_FILTERS, filterFacts, groupFacts, isChanged, type MemoryFilters } from './memoryView'
+import { NO_FILTERS, filterFacts, groupFacts, isDoubtful, type MemoryFilters } from './memoryView'
 
 const FOR_ALL = 0
 const SITUATIONS: { value: MemoryFilters['situation']; label: string }[] = [
@@ -55,7 +55,7 @@ export function MemoryFacts({
   const table = screens.md !== false
   const view = table && stored !== 'cards' ? 'tabela' : 'cards'
   const rows = filterFacts(facts, filters)
-  const toCheck = facts.filter(isChanged).length
+  const toCheck = facts.filter((fact) => isDoubtful(fact)).length
   const used = [
     ...new Set([...facts.map((fact) => fact.project_id), project === 'all' ? null : project])
   ].filter((id): id is number => id !== null)
@@ -141,7 +141,7 @@ export function MemoryFacts({
           showIcon
           icon={<FileClock size={16} strokeWidth={1.75} aria-hidden />}
           style={{ marginBottom: 12 }}
-          title={plural(toCheck, 'fato cita arquivo que mudou', 'fatos citam arquivos que mudaram')}
+          title={plural(toCheck, 'fato para conferir', 'fatos para conferir')}
           action={
             <Button size="small" onClick={() => set({ situation: 'conferir' })}>
               Conferir

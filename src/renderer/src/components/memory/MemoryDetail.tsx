@@ -25,7 +25,14 @@ import { useParentTask } from '@renderer/hooks/useParentTask'
 import { ICON, SOURCE_META } from './memoryMeta'
 import { MemoryKindLabel, MemoryMarks, MemoryProject, MemoryUse } from './MemoryParts'
 import { MemoryTaskLink } from './MemoryTaskLink'
-import { isChanged, isMissingFile, isOrphan, isUnproven, needsCheck } from './memoryView'
+import {
+  isChanged,
+  isDoubtful,
+  isMissingFile,
+  isOrphan,
+  isUnproven,
+  needsCheck
+} from './memoryView'
 
 const FILE_META: Record<MemoryFileState, { icon: LucideIcon; label: string | null }> = {
   igual: { icon: FileCheck, label: 'igual' },
@@ -59,7 +66,7 @@ export function MemoryDetail({
   const { token } = theme.useToken()
   const navigate = useNavigate()
   const task = useParentTask(fact.task_id)
-  const changed = isChanged(fact)
+  const doubtful = isDoubtful(fact)
   const { icon: SourceIcon, label: sourceLabel } = SOURCE_META[fact.source]
   const PinIcon = fact.pinned ? PinOff : Pin
 
@@ -83,7 +90,7 @@ export function MemoryDetail({
           </Typography.Text>
         )}
       </Flex>
-      {changed && (
+      {doubtful && (
         <Alert
           type="warning"
           showIcon
@@ -92,7 +99,9 @@ export function MemoryDetail({
           description={
             isMissingFile(fact)
               ? 'Um arquivo citado não existe mais.'
-              : 'Um arquivo citado mudou depois que o fato foi gravado.'
+              : isChanged(fact)
+                ? 'Um arquivo citado mudou depois que o fato foi gravado.'
+                : 'Nenhum agente achou este fato útil nos últimos 90 dias.'
           }
           action={
             <Flex vertical gap={6}>
@@ -106,7 +115,7 @@ export function MemoryDetail({
           }
         />
       )}
-      {isUnproven(fact) && !changed && (
+      {isUnproven(fact) && !doubtful && (
         <Alert
           type="info"
           showIcon

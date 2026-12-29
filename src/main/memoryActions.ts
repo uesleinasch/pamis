@@ -165,7 +165,7 @@ const confirmed = ({ source }: MemoryFact): MemoryFact['source'] =>
   source === 'agente' ? 'usuario' : source
 
 export function confirmFact(db: SqliteLike, id: number): void {
-  updateMemoryFact(db, id, { source: confirmed(mustGet(db, id)) })
+  updateMemoryFact(db, id, { source: confirmed(mustGet(db, id)), renew: true })
 }
 
 /** "Ainda vale": os arquivos passam a contar a partir da versão de agora. */
@@ -173,6 +173,7 @@ export function keepFact(db: SqliteLike, folderOf: FolderOf, id: number): void {
   const fact = mustGet(db, id)
   updateMemoryFact(db, id, {
     source: confirmed(fact),
+    renew: true,
     files: refreshFiles(folderOf(fact.project_id), fact.files)
   })
 }

@@ -98,6 +98,7 @@ describe('gravar', () => {
       history: [],
       delivered: 0,
       last_delivered_at: null,
+      last_useful_at: null,
       ratings: { util: 0, velha: 0, errada: 0 }
     })
   })
@@ -225,7 +226,10 @@ it('só entrega sozinho o que tem prova ou é do usuário, no projeto ou para to
       folder: 'src',
       files: [{ path: 'src/a.ts', version: 'v1' }],
       task_id: null,
-      pinned: false
+      pinned: false,
+      last_useful_at: null,
+      idle: false,
+      disliked: false
     }
   ])
   raw.exec('DELETE FROM projects WHERE id = 2')
@@ -261,6 +265,63 @@ it('uma nota por sessão: a nova troca a anterior, sem mexer nas entregas nem na
   expect(getMemoryFact(db, id)).toMatchObject({
     delivered: 1,
     ratings: { util: 1, velha: 0, errada: 1 }
+  })
+})
+
+describe('sinal de vida', () => {
+  const NOW = new Date('2026-12-29T12:00:00Z')
+  const OLD = '2026-09-01 12:00:00'
+  const age = (id: number): void =>
+    void raw.prepare('UPDATE memory_facts SET updated_at = ? WHERE id = ?').run(OLD, id)
+  const updatedAt = (id: number): string => getMemoryFact(db, id)!.updated_at
+  const one = (id: number): ReturnType<typeof deliverableFacts>[number] =>
+    deliverableFacts(db, 1, NOW).find((fact) => fact.id === id)!
+  const rated = (id: number, kind: string, at: string): void =>
+    void raw
+      .prepare('INSERT INTO memory_fact_uses (fact_id, kind, created_at) VALUES (?, ?, ?)')
+      .run(id, kind, at)
+
+  it('texto novo e confirmação contam; fixar e mudar o resto, não', () => {
+    const id = add({ source: 'usuario' })
+    age(id)
+    updateMemoryFact(db, id, { pinned: true })
+    updateMemoryFact(db, id, { pinned: false, words: ['tag'], kind: 'decisao', text: RELEASE })
+    expect(updatedAt(id)).toBe(OLD)
+    updateMemoryFact(db, id, { text: 'Release sai por tag' })
+    expect(updatedAt(id)).not.toBe(OLD)
+    age(id)
+    updateMemoryFact(db, id, { renew: true })
+    expect(updatedAt(id)).not.toBe(OLD)
+  })
+
+  it('entrega não renova e nota útil renova; só a última nota ruim pesa', () => {
+    const id = add({ source: 'usuario' })
+    age(id)
+    rated(id, 'entrega', '2026-12-28 12:00:00')
+    expect(one(id)).toMatchObject({ idle: true, disliked: false })
+    rated(id, 'util', '2026-12-01 12:00:00')
+    expect(one(id)).toMatchObject({ idle: false, last_useful_at: '2026-12-01 12:00:00' })
+    rated(id, 'velha', '2026-12-02 12:00:00')
+    expect(one(id).disliked).toBe(true)
+    rated(id, 'util', '2026-12-03 12:00:00')
+    expect(one(id).disliked).toBe(false)
+    rated(id, 'errada', '2026-12-04 12:00:00')
+    expect(one(id).disliked).toBe(true)
+    raw.exec("UPDATE memory_facts SET updated_at = '2026-12-05 12:00:00'")
+    expect(one(id).disliked).toBe(false)
+  })
+
+  it('fato importado com data antiga conta a partir da importação', () => {
+    importMemoryPages(db, [
+      {
+        page_id: 1,
+        project_id: 1,
+        doc: markdownToProsemirror('- Reunião toda terça (2020-01-02)')
+      }
+    ])
+    const [{ created_at, updated_at }] = listMemoryFacts(db)
+    expect(created_at).toBe('2020-01-02 12:00:00')
+    expect(updated_at > '2026').toBe(true)
   })
 })
 
