@@ -11536,7 +11536,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     </div>`;
   }
 
-  function GraphPanel({ n, onCenter, nodes, edges, level, mode, go, onSelect, focus, setFocus, target, setTarget, path, openProjectGraph }) {
+  function GraphPanel({ n, onCenter, nodes, edges, level, mode, go, onSelect, focus, setFocus, target, setTarget, path, openProjectGraph, hidden, showDone }) {
     const byId = Object.fromEntries(nodes.map(x => [x.id, x]));
     const row = (id, extra, pick = onSelect) => { const x = byId[id]; return html`<button key=${id} type="button" className="ct-gr-row" title=${gFull(x)} onClick=${() => pick(id)}><span className="ct-gr-rowico" style=${x.kind === 'tarefa' ? { color: STATUS[x.status][mode][0] } : undefined}><${GraphIcon} n=${x} mode=${mode} /></span><span className="ct-ellipsis">${x.kind === 'tarefa' ? html`<span className="ct-mono">#${x.num}</span> ` : null}${gName(x)}</span>${extra || null}</button>`; };
     const rel = {};
@@ -11559,7 +11559,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <${Button} icon=${lu(focus ? 'Maximize' : 'Focus')} onClick=${() => setFocus(focus ? null : 1)}>${focus ? 'Mostrar tudo' : 'Ver só o que está perto'}<//>
       <//>
       ${focus ? html`<${Field} label="Distância"><${Segmented} size="small" value=${focus} onChange=${setFocus} options=${[1, 2, 3].map(v => ({ value: v, label: plural(v, 'passo', 'passos') }))} /><//>` : null}
-      ${groups.length ? groups.map(([t, items]) => html`<${Section} key=${t} icon=${html`<${GraphLine} kind=${items[0][1].kind} />`} title=${t} extra=${items.length > 1 ? items.length : null}><div className="ct-gr-rows">${items.map(([id]) => row(id))}</div><//>`) : html`<${Text} type="secondary">Nenhuma ligação com os filtros atuais.<//>`}
+      ${groups.length ? groups.map(([t, items]) => html`<${Section} key=${t} icon=${html`<${GraphLine} kind=${items[0][1].kind} />`} title=${t} extra=${items.length > 1 ? items.length : null}><div className="ct-gr-rows">${items.map(([id]) => row(id))}</div><//>`) : hidden ? null : html`<${Text} type="secondary">Nenhuma ligação com os filtros atuais.<//>`}
+      ${hidden ? html`<${Flex} align="center" justify="space-between" gap="4px 12px" wrap="wrap"><${Text} type="secondary">${plural(hidden, 'tarefa finalizada escondida', 'tarefas finalizadas escondidas')}<//><${Button} size="small" onClick=${showDone}>Mostrar finalizadas<//><//>` : null}
       <${Section} icon=${lu('Route')} title="Caminho até">
         <${Select} showSearch allowClear value=${target || undefined} onChange=${v => setTarget(v || null)} optionFilterProp="label" placeholder="Escolha outro nó" aria-label="Caminho até" style=${{ width: '100%' }} options=${nodes.filter(x => x.id !== n.id).map(x => ({ value: x.id, label: gFull(x) }))} />
         ${target ? path ? html`<ol className="ct-gr-path">${path.map((s, i) => html`<li key=${s.id}>${s.edge ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>${GRAPH_LINK[s.edge.kind][s.edge.to === s.id ? 'out' : 'in']}<//>` : null}${row(s.id, null, onCenter)}</li>`)}</ol>` : html`<${Text} type="secondary">Não há caminho entre os dois com os filtros atuais.<//>` : null}
@@ -11588,6 +11589,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       if (v === 'projeto') setSel('p13');
       if (v === 'no') setSel('t740');
       if (v === 'pagina') setSel('c1');
+      if (v === 'escondidas') setSel('t711');
       if (v === 'perto') { setSel('t803'); setFocus(1); }
       if (v === 'caminho') { setSel('t742'); setTarget('f38'); }
       if (v === 'muitas') setProjects([13]);
@@ -11615,7 +11617,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const path = cur && byId[target] ? gPath(gAdj(edges), sel, target) : null;
     const nFilters = (kinds.length < GRAPH_NODE_KINDS.length) + (links.length < Object.keys(GRAPH_LINK).length) + !open;
     const wide = screens.xl;
-    const panel = cur ? html`<${GraphPanel} key=${cur.id} n=${cur} nodes=${nodes} edges=${edges} level=${level} mode=${mode} go=${go} onSelect=${id => { select(id); center.current(id); }} focus=${focus} setFocus=${setFocus} onCenter=${id => center.current(id)} target=${byId[target] ? target : null} setTarget=${setTarget} path=${path} openProjectGraph=${showProject} />` : null;
+    const doneIds = new Set(inScope.filter(n => n.status === 'finalizada').map(n => n.id));
+    const hidden = open && level === 'tarefas' && kinds.includes('tarefa') ? new Set(GRAPH_EDGES.filter(e => links.includes(e.kind)).flatMap(e => e.from === sel ? [e.to] : e.to === sel ? [e.from] : []).filter(id => doneIds.has(id))).size : 0;
+    const panel = cur ? html`<${GraphPanel} key=${cur.id} n=${cur} nodes=${nodes} edges=${edges} level=${level} mode=${mode} go=${go} onSelect=${id => { select(id); center.current(id); }} focus=${focus} setFocus=${setFocus} onCenter=${id => center.current(id)} target=${byId[target] ? target : null} setTarget=${setTarget} path=${path} openProjectGraph=${showProject} hidden=${hidden} showDone=${() => setOpen(false)} />` : null;
     const filters = html`<div style=${{ width: 260, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <${Section} icon=${lu('Shapes')} title="Nós"><${Checkbox.Group} value=${kinds} onChange=${setKinds} style=${{ display: 'flex', flexDirection: 'column', gap: 8 }} options=${GRAPH_NODE_KINDS.map(k => ({ value: k, label: html`<span className="ct-mem-type"><${Lu} n=${GRAPH_KIND[k].icon} />${GRAPH_KIND[k].label}</span>` }))} /><//>
       <${Section} icon=${lu('Link2')} title="Ligações"><${Checkbox.Group} value=${links} onChange=${setLinks} style=${{ display: 'flex', flexDirection: 'column', gap: 8 }} options=${Object.entries(GRAPH_LINK).map(([k, d]) => ({ value: k, label: html`<span className="ct-mem-type"><${GraphLine} kind=${k} />${d.label}</span>` }))} /><//>
@@ -11636,7 +11640,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     return html`<div className=${isMobile ? 'ct-page-narrow' : 'ct-page'}>
       <${Flex} align="center" gap=${8} style=${{ marginBottom: 12, minWidth: 0 }}>
         <${Text} type="secondary" style=${{ fontSize: 12, flex: 'none' }}>Exemplo:<//>
-        <div className="ct-hscroll"><${Segmented} size="small" value=${ex} onChange=${example} options=${[['visao', 'Projetos'], ['projeto', 'Projeto escolhido'], ['tarefas', 'Tarefas'], ['no', 'Nó escolhido'], ['pagina', 'Página escolhida'], ['perto', 'Só o que está perto'], ['caminho', 'Caminho'], ['muitas', 'Projeto grande'], ['lista', 'Lista'], ['finalizadas', 'Só finalizadas'], ['vazio', 'Vazio']].map(([value, label]) => ({ value, label }))} /></div>
+        <div className="ct-hscroll"><${Segmented} size="small" value=${ex} onChange=${example} options=${[['visao', 'Projetos'], ['projeto', 'Projeto escolhido'], ['tarefas', 'Tarefas'], ['no', 'Nó escolhido'], ['pagina', 'Página escolhida'], ['escondidas', 'Finalizadas escondidas'], ['perto', 'Só o que está perto'], ['caminho', 'Caminho'], ['muitas', 'Projeto grande'], ['lista', 'Lista'], ['finalizadas', 'Só finalizadas'], ['vazio', 'Vazio']].map(([value, label]) => ({ value, label }))} /></div>
       <//>
       <${Flex} gap=${8} wrap="wrap" align="center" style=${{ marginBottom: 12 }}>
         <${Segmented} value=${level} onChange=${v => { setLevel(v); select(null); }} aria-label="Nível" options=${[{ value: 'projetos', icon: lu('FolderKanban'), label: 'Projetos' }, { value: 'tarefas', icon: lu('ListTodo'), label: 'Tarefas' }]} />
