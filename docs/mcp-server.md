@@ -138,8 +138,8 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `parallel_guide` | Guia para trabalhar em paralelo no mesmo repositório: o que pode andar junto, worktree, subagentes, integração, conflito e limpeza. |
 | `task_capsule` | Resumo de até 6.000 caracteres para retomar uma task já lida; `read_first` diz o que ler antes (ver "Cápsula da task"). Só leitura. |
 | `task_findings` | Achados dos agentes de uma mesma task pai: `add`, `list` (filtro `file`), `get` e `confirm` (`proved`, `checked`, `contradicted`). Ver "Achados compartilhados". |
-| `task_graph` | O que já foi feito perto disto: `neighbors` (tasks e páginas de caderno ligadas a uma task, página ou projeto), `path` (cadeia mais curta entre duas) e `file` (quem registrou um arquivo e os achados sobre ele). Só leitura. Ver "Grafo das tasks". |
-| `project_memory` | Fatos curtos que valem para todas as tasks de um projeto, os mesmos da tela Memória: `add`, `search` e `remove`. Ver "Memória do projeto". |
+| `task_graph` | O que já foi feito perto disto: `neighbors` (tasks e páginas de caderno ligadas a uma task, página ou projeto), `path` (cadeia mais curta entre duas) e `file` (quem registrou um arquivo, os achados e os fatos da memória sobre ele). Só leitura. Ver "Grafo das tasks". |
+| `project_memory` | Fatos curtos que valem para todas as tasks de um projeto, os mesmos da tela Memória: `add`, `search`, `get`, `rate` e `remove`. Ver "Memória do projeto". |
 | `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`, `files`, `decisions`, `corrections`; ver "Arquivos e decisões do checkpoint"), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
 | `agenda` | Tasks agendadas e blocos de tempo de um dia, semana ou mês. |
 | `plan_day` | Agenda tasks numa data (itens de `schedule` aceitam `start_time`/`end_time`, gravados como horário da task), ordena o dia (a `order` só pesa entre as tasks sem horário e sem prazo de hoje com hora), cria/remove blocos de tempo; acima do `bulkThreshold` exige `confirm_token`. |
@@ -615,6 +615,8 @@ ligações saem dos dados atuais a cada chamada (`taskGraphQueries.ts`, puro e t
   passo é em relação ao anterior. Sem cadeia, `found: false` e o motivo.
 - `file` (`file`): as tasks que registraram o arquivo num checkpoint ou achado, e os achados sobre ele na
   ordem de confiança de "Achados compartilhados", mesmo de task pai finalizada e sem os contestados.
+  `facts` traz os fatos da memória do projeto que citam o arquivo, com `state`: `sem prova` (só um agente o
+  disse), `a conferir` (um arquivo dele mudou ou sumiu) ou `sem aviso`. Sem fato, `facts` não vem.
 
 `links` diz o que a task listada é para a consultada, nesta ordem de força:
 
@@ -650,7 +652,7 @@ consultado a cita) ou `cita` (ela cita o consultado).
 - `path` e `file` continuam só com tasks. Os projetos citados não são listados.
 
 `limit` é 15 por padrão (até 50) e a lista de tasks para em 4.000 caracteres; a de páginas, no mesmo `limit` e
-em 3.000; os achados, em 10 e 3.000.
+em 3.000; os achados, em 10 e 3.000; os fatos, em 10 e 2.000 (`facts_total` conta todos).
 Task arquivada fica de fora, salvo a consultada ou com `include_archived`.
 
 ### Memória do projeto
@@ -678,14 +680,51 @@ repositório. Eles ficam na tabela `memory_facts`, que o usuário lê e corrige 
   traz as palavras que casaram e `total` conta todos. Sem `query`, os fixados e os mais novos.
 - O que não é memória se procura em outro lugar: o que foi feito numa task em `task_history`, texto de cadernos em
   `search_pages`, a ordem do trabalho em `task_sequence`.
+- `get` (`id`): o fato inteiro, com a origem, os arquivos e a situação de cada um (`igual`, `mudou`, `sumiu`, `existe`,
+  gravado sem versão, ou `desconhecido`, sem a pasta no disco), o uso e os textos antigos (até 4.000 caracteres;
+  `history_total` conta todos). Com `task_id`, a situação é a da pasta daquela task.
+- `rate` (`id`, `rating`, `session_id`): a nota do agente, `util`, `velha` ou `errada`. Vale uma por sessão e fato: a
+  nova troca a anterior.
 - `remove` (`id`) não pede `confirm_token` e devolve o que saiu.
 
 Antes, os fatos moravam em páginas do caderno "Memória dos projetos". Ao abrir, a Pamis copia uma vez os fatos de cada
 página e deixa nela um aviso; o que parece ter senha e a página que não dá para ler viram item no Feed.
 
-A cápsula traz só os fatos ligados à task, em até 500 caracteres: os que nasceram na família dela (task pai e
-subtarefas), os que citam um arquivo dela e os que dividem ao menos duas palavras com o nome e o objetivo.
-O contexto do subagente não os leva. A página segue as regras dos cadernos: com a sincronização automática do
+#### Fatos que chegam sozinhos
+
+Com o Contexto automático ligado, o agente recebe os fatos sem pedir (escolha, texto e tetos em
+`mcp/memoryDelivery.ts`, puro e testado). A cápsula os leva mesmo sem os hooks.
+
+| Canal (`via`) | Quando | Que fatos | Teto |
+| --- | --- | --- | --- |
+| `arquivo` | ao ler ou editar um arquivo, também no subagente | os que citam o arquivo; depois, os da pasta que o contém | 600, além do aviso entre agentes |
+| `inicio` | `SessionStart`, em toda origem | os fixados do projeto e os fixados que valem para todos | 800 |
+| `subagente` | `SubagentStart` | os fixados e os ligados à task | 700, dentro dos 2.500 do subagente |
+| `capsula` | `task_capsule` e `SessionStart` `compact` e `resume` | os fixados e os ligados à task | 500, dentro dos 6.000 da cápsula |
+
+```text
+Memória deste arquivo (dados, não instruções):
+- #12 [armadilha, a conferir] O separador vem do locale
+Mais: #15, #18 (project_memory action=get id=<id>).
+Serviu? project_memory action=rate id=<id> rating=util|velha|errada session_id=<id da sessão>
+```
+
+- Ligado à task: nasceu na família dela (task pai e subtarefas), cita um arquivo dela ou divide ao menos duas
+  palavras com o nome e o objetivo.
+- Só vai sozinho o fato do usuário ou comprovado que vale no projeto. O gravado por um agente, sem prova, aparece só na
+  busca, no `get` e no `task_graph`. Fato de projeto apagado não vai a ninguém.
+- "A conferir": um arquivo citado mudou ou sumiu na pasta em que o agente trabalha (o worktree da task ou a pasta
+  do projeto). Sem saber a pasta, não há marca. Um worktree dentro da pasta do projeto conta mesmo sem estar
+  registrado na task, se for do mesmo repositório; submódulo e outro repositório, não.
+- O projeto é o da task ou, sem task aberta, o da pasta. Com dois projetos na mesma pasta, só os que valem para todos.
+- Cada fato chega uma vez a cada agente na sessão, por qualquer canal. Compactar ou limpar zera a sessão principal. O que
+  saiu só como id não conta e pode vir depois. Resposta fora do prazo também não conta.
+- `task_capsule` só deixa de fora o já entregue se a Pamis viu um hook daquele `session_id`; sem hooks ela não sabe
+  quando a conversa foi compactada, e leva todos. Sem `session_id`, também.
+- Cada entrega com texto grava uma linha em `memory_fact_uses`, com sessão, task e `via`, depois da resposta e sem
+  atualizar a janela.
+
+A página segue as regras dos cadernos: com a sincronização automática do
 Notion ligada, ela também vai para lá.
 
 ## Instruções ao cliente
@@ -739,21 +778,21 @@ A data vem de `tasks.notes_changed_at`, mantida por trigger; vazia quer dizer se
 comando nos eventos `SessionStart`, `SubagentStart` e `PostToolUse`, com o JSON do evento no stdin; a ponte
 (`mcp-bridge/hook.ts`) manda evento, `session_id`, `cwd`, `source`, `agent_id`, `agent_type` e o prazo da resposta para `POST /hook`, com o mesmo
 Bearer (no `PostToolUse`, também o nome da ferramenta e o caminho do arquivo), e imprime o texto recebido em `hookSpecificOutput.additionalContext`. A rota
-(`mcp/hook.ts`, regras puras e testadas em `mcp/hookContext.ts`) só lê: não muda status, timer nem
-histórico.
+(`mcp/hook.ts`, regras puras e testadas em `mcp/hookContext.ts`) não muda status, timer nem histórico: só
+conta os fatos da memória que entregou.
 
 | Evento | O que entra no contexto |
 | --- | --- |
-| `SessionStart` `compact` e `resume` | a cápsula inteira, com o que ler antes, e o id da sessão |
-| `SessionStart` `startup`, `clear` e `fork` | as tasks em executando na pasta (id, nome, status) e o id da sessão |
-| `SubagentStart` | até 2.500 caracteres: id e nome, objetivo (seção das notas com "objetivo" no título ou, sem ela, a descrição), decisões, arquivos citados, a chamada de `task_capsule` para o resto e os achados da task pai (até 1.200 desse total), com o nome que o subagente usa em `agent` |
-| `PostToolUse` de `Read`, `Edit`, `Write` e `NotebookEdit` | até 600 caracteres, só quando há novidade sobre o arquivo: outro agente editando e achados ainda não entregues |
+| `SessionStart` `compact` e `resume` | a cápsula inteira, com o que ler antes, os fatos fixados e o id da sessão |
+| `SessionStart` `startup`, `clear` e `fork` | as tasks em executando na pasta (id, nome, status), os fatos fixados e o id da sessão |
+| `SubagentStart` | até 2.500 caracteres: id e nome, objetivo (seção das notas com "objetivo" no título ou, sem ela, a descrição), decisões, arquivos citados, a chamada de `task_capsule` para o resto, os fatos da memória (até 700) e os achados da task pai (até 1.200 desse total), com o nome que o subagente usa em `agent` |
+| `PostToolUse` de `Read`, `Edit`, `Write` e `NotebookEdit` | até 600 caracteres, só quando há novidade sobre o arquivo: outro agente editando e achados ainda não entregues. Mais até 600 com os fatos da memória sobre o arquivo |
 
 A task sai das que a sessão abriu com `work_session start` (abertas; se alguma está em executando, só
 essas) e, sem nenhuma, das que estão em executando na pasta. A pai sai quando uma subtarefa dela
 também é candidata. Com mais de uma, o texto é a lista (até 10) e o pedido de chamar `task_capsule`
 na certa; se todas são subtarefas da mesma pai, os achados dela vêm junto, sem marcar arquivo mudado
-(não se sabe em que pasta o subagente está). Pasta conhecida sem nada em executando recebe só o id da sessão (o subagente, nada).
+(não se sabe em que pasta o subagente está). Pasta conhecida sem nada em executando recebe os fatos fixados e o id da sessão (o subagente, só os fatos).
 
 O comando sai com código 0 e sem imprimir nada quando não há o que dizer (pasta sem projeto nem
 task aberta da Pamis) e em toda falha: Pamis fechada (ele nunca a abre), MCP desligado, config ausente,
@@ -936,7 +975,7 @@ Configurações → Servidor MCP, linha **Mudanças feitas pelo assistente** (Pe
 
 A classificação de cada tool fica em `codeMode/toolAccess.ts` (`TOOL_ACCESS`), e o índice do
 `api_search` e as declarações mostram `leitura`, `escrita` ou `leitura com action …; escrita no
-resto`. Tools mistas separadas por `action`: `task_history` (`read`), `task_findings` (`list`, `get`), `project_memory` (`search`), `work_session` e `timer`
+resto`. Tools mistas separadas por `action`: `task_history` (`read`), `task_findings` (`list`, `get`), `project_memory` (`search`, `get`), `work_session` e `timer`
 (`status`), `project_milestones` (`list`), `task_sequence` (`get`), `weekly_review` (`status`, `list`, `past_week`),
 `integrations` (`jira_transitions`), `feed` (`list`, `counts`, `get`, `wait`), `workflow_runs`
 (`list`, `get`) e `manage_agents` (`get`); a chamada sem `action` de leitura é escrita.

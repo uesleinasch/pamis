@@ -135,17 +135,17 @@ const sameFile = (a: string, b: string): boolean =>
   a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`)
 
 /** Ligado: nasceu na família da task, cita um arquivo dela ou divide duas palavras com nome e objetivo. */
-export function linkedFacts<T extends { text: string; task_id: number | null }>(
-  facts: T[],
-  context: MemoryContext
-): T[] {
+export function linkedFacts<
+  T extends { text: string; task_id: number | null; files?: { path: string }[] }
+>(facts: T[], context: MemoryContext): T[] {
   const about = wordsOf(context.about)
   const files = context.files.map((path) => path.replace(/^\.\//, ''))
   return facts
     .map((fact) => {
       const shared = common(about, wordsOf(fact.text))
       const family = fact.task_id !== null && context.family.includes(fact.task_id)
-      const cited = citedFiles([fact.text]).some((path) =>
+      const own = (fact.files ?? []).map((file) => file.path)
+      const cited = [...own, ...citedFiles([fact.text])].some((path) =>
         files.some((file) => sameFile(path.replace(/^\.\//, ''), file))
       )
       return { fact, score: (family ? 1000 : 0) + (cited ? 500 : 0) + (shared >= 2 ? shared : 0) }

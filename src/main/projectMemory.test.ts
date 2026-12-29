@@ -122,6 +122,12 @@ describe('ligados à task', () => {
     expect(linked).toEqual([family, file, words])
   })
 
+  it('liga também pelos arquivos do fato, sem o caminho no texto', () => {
+    const own = { ...fact('Separador fixo'), files: [{ path: 'src/csv.ts' }] }
+    expect(linkedFacts([own], { ...none, files: ['./src/csv.ts'] })).toEqual([own])
+    expect(linkedFacts([own], { ...none, files: ['src/xcsv.ts'] })).toEqual([])
+  })
+
   it('sem ligação, nada', () => {
     expect(linkedFacts([fact('Datas em UTC', { task_id: 7 })], none)).toEqual([])
     expect(

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { HistoryFile } from '@shared/types'
 import { effectiveWorkingDir } from '@shared/workingDir'
 import { normalizeDir } from './mcp/workDirMatch'
@@ -77,6 +77,46 @@ export function realPath(path: string): string {
     return realpathSync(path)
   } catch {
     return path
+  }
+}
+
+/** A pasta comum do git (a mesma em todo worktree do repositório), só lendo arquivos; `null` sem `.git` em `top`. */
+function gitCommonDir(top: string): string | null {
+  const dotGit = join(top, '.git')
+  const info = statSync(dotGit, { throwIfNoEntry: false })
+  if (!info) return null
+  if (info.isDirectory()) return realPath(dotGit)
+  const [, given] = /^gitdir: (.+)$/m.exec(readFileSync(dotGit, 'utf-8')) ?? []
+  if (!given) return null
+  const gitDir = resolve(top, given.trim())
+  try {
+    return realPath(resolve(gitDir, readFileSync(join(gitDir, 'commondir'), 'utf-8').trim()))
+  } catch {
+    return realPath(gitDir)
+  }
+}
+
+function repoTop(from: string): string | null {
+  for (let dir = from; ; dir = dirname(dir)) {
+    if (statSync(join(dir, '.git'), { throwIfNoEntry: false })) return dir
+    if (dir === dirname(dir)) return null
+  }
+}
+
+/**
+ * O lugar de `root` no worktree do mesmo repositório que fica dentro dela e contém `path`. Submódulo e outro
+ * repositório dão `null`: neles, o mesmo caminho relativo é outro arquivo.
+ */
+export function nestedWorktree(root: string, path: string): string | null {
+  if (!path.startsWith(`${root}/`)) return null
+  try {
+    const top = repoTop(dirname(path))
+    if (!top?.startsWith(`${root}/`)) return null
+    const main = repoTop(root)
+    if (!main || gitCommonDir(top) !== gitCommonDir(main)) return null
+    return join(top, relative(main, root))
+  } catch {
+    return null
   }
 }
 

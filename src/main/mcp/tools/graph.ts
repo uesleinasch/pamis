@@ -20,14 +20,24 @@ import {
   type LinkedPage,
   type TaskGraph
 } from '../../taskGraphQueries'
+import { memoryOfProject } from '../../memoryService'
 import { pathInside, realPath, workFolder } from '../../workFiles'
 import { fail, ok } from '../reply'
 import { normalizeDir } from '../workDirMatch'
 import { currentIn } from './findings'
 import { resolveProject } from './tasks'
 
-const LIMITS = { tasks: 15, maxTasks: 50, findings: 10, files: 3, context: 140, name: 100 }
-const MAX_CHARS = { tasks: 4000, findings: 3000, pages: 3000 }
+const LIMITS = {
+  tasks: 15,
+  maxTasks: 50,
+  findings: 10,
+  facts: 10,
+  fact: 240,
+  files: 3,
+  context: 140,
+  name: 100
+}
+const MAX_CHARS = { tasks: 4000, findings: 3000, pages: 3000, facts: 2000 }
 
 export const cut = (value: string | null | undefined, max: number): string => {
   const flat = value?.replace(/\s+/g, ' ').trim() ?? ''
@@ -157,7 +167,7 @@ export function registerGraphTools(server: McpServer): void {
     {
       title: 'Grafo das tasks',
       description:
-        'O que já foi feito perto disto? Só leitura; tasks finalizadas entram. action=neighbors (task_id, page_id ou project, nesta ordem): com task_id, as tasks ligadas a ela, da ligação mais forte para a mais fraca. links diz o que a task listada é para a consultada: pai, filha, requisito (a consultada depende dela), dependente (depende da consultada), citada (nas notas da consultada), cita (cita a consultada), mesmo_pr, mesma_branch, mesmo_arquivo (files diz quais), mesmo_marco, irma e mesmo_projeto; só com as duas últimas, no máximo 5 de cada. total e by_link contam todas as tasks. pages traz as páginas de caderno que a task cita (citada) ou que a citam (cita), com caderno, seção e project quando a página fica num projeto só; sem pages, não há nenhuma. Com page_id ou project, tasks e pages trazem só citações. action=path (from, to): a cadeia mais curta entre duas tasks, até 5 ligações; links de cada passo é em relação ao anterior. action=file (file): as tasks que registraram o arquivo num checkpoint ou achado e os achados sobre ele, dos mais confiáveis para os menos, sem os contestados. O escopo vem de task_id, project ou directory, nesta ordem, ou do caminho completo em file; scope diz qual valeu. Para o detalhe, use get_task, task_history ou task_findings action=get.',
+        'O que já foi feito perto disto? Só leitura; tasks finalizadas entram. action=neighbors (task_id, page_id ou project, nesta ordem): com task_id, as tasks ligadas a ela, da ligação mais forte para a mais fraca. links diz o que a task listada é para a consultada: pai, filha, requisito (a consultada depende dela), dependente (depende da consultada), citada (nas notas da consultada), cita (cita a consultada), mesmo_pr, mesma_branch, mesmo_arquivo (files diz quais), mesmo_marco, irma e mesmo_projeto; só com as duas últimas, no máximo 5 de cada. total e by_link contam todas as tasks. pages traz as páginas de caderno que a task cita (citada) ou que a citam (cita), com caderno, seção e project quando a página fica num projeto só; sem pages, não há nenhuma. Com page_id ou project, tasks e pages trazem só citações. action=path (from, to): a cadeia mais curta entre duas tasks, até 5 ligações; links de cada passo é em relação ao anterior. action=file (file): as tasks que registraram o arquivo num checkpoint ou achado e os achados sobre ele, dos mais confiáveis para os menos, sem os contestados; facts traz os fatos da memória do projeto que citam o arquivo (state: sem prova, quando só um agente o disse; a conferir, quando um arquivo dele mudou ou sumiu). O escopo vem de task_id, project ou directory, nesta ordem, ou do caminho completo em file; scope diz qual valeu. Para o detalhe, use get_task, task_history ou task_findings action=get.',
       inputSchema: {
         action: z.enum(['neighbors', 'path', 'file']),
         task_id: ID.describe('neighbors: a task consultada. file: a task que dá o escopo.'),
@@ -289,6 +299,26 @@ export function registerGraphTools(server: McpServer): void {
         findingsInScope(graph, getFileFindings(path), scope.scopes),
         currentIn(scope.root)
       )
+      const isCurrent = currentIn(scope.root)
+      const facts = [
+        ...new Map(
+          graph.projects
+            .filter(({ id }) => scope.scopes.includes(`project:${id}`))
+            .flatMap(({ id }) => memoryOfProject(id))
+            .filter((fact) => fact.files.some((item) => item.path === path))
+            .map((fact) => [fact.id, fact] as const)
+        ).values()
+      ]
+      const factRows = facts.slice(0, LIMITS.facts).map((fact) => ({
+        id: fact.id,
+        kind: fact.kind,
+        state:
+          [
+            ...(fact.source === 'agente' ? ['sem prova'] : []),
+            ...(isCurrent(fact.files) ? [] : ['a conferir'])
+          ].join(', ') || 'sem aviso',
+        text: cut(fact.text, LIMITS.fact)
+      }))
       return ok({
         file: path,
         scope: {
@@ -306,7 +336,11 @@ export function registerGraphTools(server: McpServer): void {
             .slice(0, LIMITS.findings)
             .map(({ id, task_id, status, text }) => ({ id, task_id, status, text })),
           MAX_CHARS.findings
-        )
+        ),
+        ...(facts.length > 0 && {
+          facts_total: facts.length,
+          facts: fit(factRows, MAX_CHARS.facts)
+        })
       })
     }
   )

@@ -4,11 +4,13 @@ import type { MemoryFactInput } from '@shared/memory'
 import { markdownToProsemirror } from '@shared/markdownToProsemirror'
 import {
   addMemoryFact,
+  deliverableFacts,
   ensureMemoryFactSchema,
   factsForProject,
   getMemoryFact,
   importMemoryPages,
   listMemoryFacts,
+  rateMemoryFact,
   recordMemoryUse,
   removeMemoryFact,
   updateMemoryFact
@@ -201,6 +203,61 @@ it('conta entregas e notas, uma por fato na mesma entrega, e ignora id que não 
     delivered: 2,
     last_delivered_at: expect.any(String),
     ratings: { util: 1, velha: 0, errada: 0 }
+  })
+})
+
+it('só entrega sozinho o que tem prova ou é do usuário, no projeto ou para todos', () => {
+  add({ text: 'Palpite do agente', pinned: true })
+  const proved = add({
+    text: 'Datas em UTC',
+    source: 'comprovado',
+    folder: 'src',
+    files: [{ path: 'src/a.ts', version: 'v1' }]
+  })
+  const all = add({ text: 'Erros em português', source: 'usuario', project_id: null, pinned: true })
+  const other = add({ text: 'Cupom vence em 30 dias', source: 'usuario', project_id: 2 })
+  expect(deliverableFacts(db, 1)).toEqual([
+    expect.objectContaining({ id: all, pinned: true, files: [] }),
+    {
+      id: proved,
+      text: 'Datas em UTC',
+      kind: 'regra',
+      folder: 'src',
+      files: [{ path: 'src/a.ts', version: 'v1' }],
+      task_id: null,
+      pinned: false
+    }
+  ])
+  raw.exec('DELETE FROM projects WHERE id = 2')
+  expect(getMemoryFact(db, other)).toMatchObject({ scope: 'projeto', project_id: null })
+  for (const project of [1, 2, null]) {
+    expect(deliverableFacts(db, project).map(({ id }) => id)).not.toContain(other)
+  }
+})
+
+it('a entrega guarda o canal; o banco antigo ganha a coluna sem perder as linhas', () => {
+  const id = add()
+  raw.exec('ALTER TABLE memory_fact_uses DROP COLUMN via')
+  raw.exec(`INSERT INTO memory_fact_uses (fact_id, kind) VALUES (${id}, 'entrega')`)
+  ensureMemoryFactSchema(db)
+  ensureMemoryFactSchema(db)
+  recordMemoryUse(db, [id], 'entrega', { via: 'arquivo' })
+  expect(raw.prepare('SELECT via FROM memory_fact_uses ORDER BY id').all()).toEqual([
+    { via: null },
+    { via: 'arquivo' }
+  ])
+  expect(() => recordMemoryUse(db, [id], 'entrega', { via: 'outro' as 'arquivo' })).toThrow()
+})
+
+it('uma nota por sessão: a nova troca a anterior, sem mexer nas entregas nem nas outras', () => {
+  const id = add()
+  recordMemoryUse(db, [id], 'entrega', { session_id: 's1', via: 'inicio' })
+  rateMemoryFact(db, id, 'util', { session_id: 's1' })
+  rateMemoryFact(db, id, 'errada', { session_id: 's1', task_id: 12 })
+  rateMemoryFact(db, id, 'util', { session_id: 's2' })
+  expect(getMemoryFact(db, id)).toMatchObject({
+    delivered: 1,
+    ratings: { util: 1, velha: 0, errada: 1 }
   })
 })
 

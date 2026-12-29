@@ -24,27 +24,31 @@ import {
 } from '../../database'
 import { listHeadings, sectionsTitled } from '../../notesSection'
 import { SESSION_OPENED_SUMMARY, TASK_HISTORY_TEXT_LIMIT } from '../../taskHistoryQueries'
-import { countMemorySuggestions } from '../../memoryService'
+import type { DeliverableFact } from '../../memoryFactQueries'
+import { countDelivery, countMemorySuggestions } from '../../memoryService'
 import { suggestFromTask } from '../../memorySuggestionService'
 import { fileMark, filesToSave, workFolder } from '../../workFiles'
 import {
   buildCapsule,
   buildSubagentCapsule,
+  CAPSULE_MEMORY_LIMIT,
   citedFiles,
   readFirst,
   type CapsuleInput,
   type CapsuleNotes
 } from '../capsule'
+import { agentNotices } from '../agentNotices'
 import { CHECKPOINT_CORRECTIONS, CHECKPOINT_DECISIONS, CHECKPOINT_FILES } from '../checkpointSchema'
 import { afterTaskWrite, changeTaskStatus, startTaskTimer } from '../effects'
 import { resumeHint } from '../gitLink'
 import { GIT_BRANCH, SESSION_ID } from '../gitLinkSchema'
+import { idsIn, memoryBlock } from '../memoryDelivery'
 import { PARALLEL_GUIDE } from '../parallelGuide'
 import { fail, ok, refusalOf } from '../reply'
 import { compactTask } from '../taskView'
-import { openFindings } from './findings'
+import { currentIn, openFindings } from './findings'
 import { nodesToMarkdown, notesToMarkdown, parseNotes } from './notes'
-import { memoryFor } from './projectMemory'
+import { factFolder, memoryFor } from './projectMemory'
 import { nextInSequence } from './sequence'
 import { taskReadingFor } from './tasks'
 import { repoNeighbors } from '../../repoNeighbors'
@@ -112,7 +116,13 @@ function objectiveOf(task: Task): string {
   return objective || (task.description ?? '')
 }
 
-function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
+export interface TaskContext {
+  input: CapsuleInput
+  objective: string
+  facts: DeliverableFact[]
+}
+
+export function taskContext(task: Task, sessionId?: string): TaskContext {
   const parent = (task.parent_task_id && getTask(task.parent_task_id)) || null
   const openSubtasks = getSubtasks(task.id).filter((item) => item.status !== 'finalizada')
   const notes = capsuleNotes(task)
@@ -124,7 +134,8 @@ function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
     ...findings.flatMap((finding) => finding.files.map((file) => file.path)),
     ...citedFiles([checkpoint?.remaining ?? '', checkpoint?.summary ?? '', notes.markdown])
   ]
-  return {
+  const objective = objectiveOf(task)
+  const input: CapsuleInput = {
     task,
     parent,
     notes,
@@ -134,7 +145,7 @@ function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
     corrections: getTaskLastCheckpoint(task.id, true, 'corrections'),
     files,
     findings,
-    memory: memoryFor(task, taskFiles, `${task.name} ${objectiveOf(task)}`),
+    memory: '',
     blockers: getTaskDependencies(task.id)
       .filter((item) => task.blocked_by?.includes(item.depends_on_task_id))
       .map((item) => ({ id: item.depends_on_task_id, name: item.depends_on_task_name ?? '' })),
@@ -148,19 +159,31 @@ function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
       sessionId
     )
   }
+  return { input, objective, facts: memoryFor(task, taskFiles, `${task.name} ${objective}`) }
 }
 
 export function taskCapsule(
   task: Task,
-  sessionId?: string
-): { capsule: string; read_first: string[] } {
-  const input = capsuleInput(task, sessionId)
-  return { capsule: buildCapsule(input), read_first: input.readFirst }
+  sessionId: string | undefined,
+  wants: (factId: number) => boolean,
+  folder = factFolder(task)
+): { capsule: string; read_first: string[]; facts: number[] } {
+  const { input, facts } = taskContext(task, sessionId)
+  const block = memoryBlock(
+    facts.filter(({ id }) => wants(id)),
+    {
+      title: 'Fatos',
+      max: CAPSULE_MEMORY_LIMIT,
+      session: sessionId,
+      isCurrent: currentIn(folder)
+    }
+  )
+  const capsule = buildCapsule({ ...input, memory: block.text })
+  return { capsule, read_first: input.readFirst, facts: idsIn(block, capsule) }
 }
 
-export function subagentCapsule(task: Task, limit: number): string {
-  return buildSubagentCapsule(capsuleInput(task), objectiveOf(task), limit)
-}
+export const subagentCapsule = ({ input, objective }: TaskContext, limit: number): string =>
+  buildSubagentCapsule(input, objective, limit)
 
 function moveTo(id: number, status: TaskStatus): string | null {
   return refusalOf(() => changeTaskStatus(id, status))
@@ -195,7 +218,17 @@ export function registerWorkSessionTools(server: McpServer): void {
     async ({ task_id, session_id }) => {
       const task = getTask(task_id)
       if (!task) return fail('not_found', `Task ${task_id} não existe.`)
-      return ok({ task_id, ...taskCapsule(task, session_id) })
+      // Sem hook nesta sessão, compactar passa despercebido: aí a cápsula leva sempre todos os fatos.
+      const known = session_id !== undefined && agentNotices.knows({ session: session_id })
+      const agent = { session: session_id ?? '' }
+      const { facts, ...reply } = taskCapsule(
+        task,
+        session_id,
+        (id) => !known || agentNotices.wantsFact(agent, id)
+      )
+      if (known) agentNotices.receivedFacts(agent, facts)
+      countDelivery(facts, { via: 'capsula', session_id, task_id })
+      return ok({ task_id, ...reply })
     }
   )
 

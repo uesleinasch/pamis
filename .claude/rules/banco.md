@@ -99,7 +99,8 @@ paths:
 - `memory_facts` (`memoryFactQueries.ts` over the pure `memoryRules.ts`, types in `shared/memory.ts`) holds the project
   memory. IPC (`memory:*`) and MCP write only through `memoryService.ts`, over `memoryActions.ts` (injected
   `SqliteLike`, tested). Every write goes through `cleanFact` (limits, folder inside the project, no password or token).
-  Replacing the text keeps the old one in `memory_fact_history`; `memory_fact_uses` has one row per delivery or rating.
+  Replacing the text keeps the old one in `memory_fact_history`; `memory_fact_uses` has one row per delivery (`via` says the channel)
+  or rating (one per session and fact; `via` is null).
   A deleted project leaves its facts with `scope = 'projeto'` and no project, which match nobody: never treat a null
   `project_id` alone as "all projects". Stored file versions survive an edit that keeps the text; the file state is
   derived on read (`fileState`), and a missing project folder means `desconhecido`, never `sumiu`.

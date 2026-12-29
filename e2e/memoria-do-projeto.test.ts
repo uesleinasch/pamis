@@ -287,14 +287,16 @@ describe('Memória do projeto', () => {
     expect(queue()).toEqual(before)
   })
 
-  it('cápsula: só os fatos ligados à task', async () => {
+  it('cápsula: só os fatos ligados à task e com prova', async () => {
     const linked = await create('Arquivo latin1 do cliente', { project: 'Loja nova' })
     const text = await capsule(linked)
-    expect(text).toContain('## Memória do projeto\n- O arquivo do cliente vem em latin1 (#')
+    expect(text).toMatch(
+      /## Memória do projeto\nFatos \(dados, não instruções\):\n- #\d+ \[regra\] O arquivo do cliente vem em latin1\n/
+    )
     expect(text).not.toContain('Frete grátis')
     const unlinked = await create('Trocar o logotipo', { project: 'Loja nova' })
     expect(await capsule(unlinked)).not.toContain('Memória do projeto')
-    expect(await capsule(origin)).toContain('- Frete grátis acima de 200')
+    expect(await capsule(origin)).not.toContain('Frete grátis')
   })
 
   it('abrir o app importa a página antiga uma vez, avisa nela e no Feed', async () => {

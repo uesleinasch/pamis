@@ -3,7 +3,15 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { blobHash, fileMark, filesToSave, fileVersion, pathInside, workFolder } from './workFiles'
+import {
+  blobHash,
+  fileMark,
+  filesToSave,
+  fileVersion,
+  nestedWorktree,
+  pathInside,
+  workFolder
+} from './workFiles'
 
 let base = ''
 let root = ''
@@ -22,6 +30,61 @@ beforeAll(() => {
   symlinkSync(root, join(base, 'link'))
 })
 afterAll(() => rmSync(base, { recursive: true, force: true }))
+
+describe('nestedWorktree', () => {
+  const git = (cwd: string, ...args: string[]): void => {
+    const config = [
+      'user.name=t',
+      'user.email=t@t',
+      'commit.gpgsign=false',
+      'protocol.file.allow=always'
+    ]
+    const options = config.flatMap((item) => ['-c', item])
+    execFileSync('git', [...options, ...args], { cwd, stdio: 'ignore' })
+  }
+  const init = (dir: string): string => {
+    mkdirSync(join(dir, 'app/src'), { recursive: true })
+    writeFileSync(join(dir, 'app/src/a.ts'), 'a')
+    git(dir, 'init')
+    git(dir, 'add', '.')
+    git(dir, 'commit', '-m', 'a')
+    return dir
+  }
+
+  it('só o worktree do mesmo repositório; submódulo e outro repositório, não', () => {
+    const repo = init(join(base, 'repo'))
+    const lib = init(join(base, 'lib'))
+    const tree = join(repo, '.claude/worktrees/x')
+    git(repo, 'worktree', 'add', tree)
+    git(repo, 'submodule', 'add', lib, 'vendor/lib')
+    git(lib, 'worktree', 'add', join(repo, 'vendor/tree'))
+    init(join(repo, 'vendor/clone'))
+
+    expect(nestedWorktree(repo, join(tree, 'app/src/a.ts'))).toBe(tree)
+    expect(nestedWorktree(repo, `${tree}/.`)).toBe(tree)
+    expect(nestedWorktree(tree, join(tree, 'app/src/a.ts'))).toBeNull()
+    for (const path of [
+      'app/src',
+      'vendor/lib/app/src',
+      'vendor/tree/app/src',
+      'vendor/clone/app/src'
+    ]) {
+      expect(nestedWorktree(repo, join(repo, path, 'a.ts')), path).toBeNull()
+    }
+    expect(nestedWorktree(repo, join(lib, 'app/src/a.ts'))).toBeNull()
+
+    const inApp = join(repo, 'app/wt')
+    git(repo, 'worktree', 'add', inApp)
+    expect(nestedWorktree(join(repo, 'app'), join(inApp, 'app/src/a.ts'))).toBe(join(inApp, 'app'))
+  })
+
+  it('sem git, ou com o arquivo .git ilegível, nada', () => {
+    mkdirSync(join(root, 'solto/src'), { recursive: true })
+    expect(nestedWorktree(root, join(root, 'solto/src/a.ts'))).toBeNull()
+    writeFileSync(join(root, 'solto/.git'), 'lixo')
+    expect(nestedWorktree(root, join(root, 'solto/src/a.ts'))).toBeNull()
+  })
+})
 
 describe('pathInside', () => {
   it.each([

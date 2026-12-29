@@ -1,6 +1,5 @@
 import type { HistoryFile } from '@shared/types'
-import { findingIndex, indexLines, type RankedFinding } from '../findingRules'
-import type { Fact } from '../projectMemory'
+import { findingIndex, type RankedFinding } from '../findingRules'
 import type { SessionOpening } from '../taskHistoryQueries'
 import type { FileMark } from '../workFiles'
 
@@ -10,8 +9,7 @@ export const SUBAGENT_CAPSULE_LIMIT = 2500
 const FIELD_LIMIT = 200
 const FILE_LIMIT = 20
 const FINDINGS_LIMIT = 700
-const MEMORY_LIMIT = 500
-const FACT_LIMIT = 240
+export const CAPSULE_MEMORY_LIMIT = 500
 
 export interface CapsuleTask {
   id: number
@@ -49,8 +47,8 @@ export interface CapsuleInput {
   corrections: { task_id: number; corrections?: string[] } | null
   files: { task_id: number; items: Array<HistoryFile & { mark?: FileMark }> } | null
   findings: RankedFinding[]
-  /** Só os fatos do projeto ligados à task. */
-  memory: Omit<Fact, 'id'>[]
+  /** O bloco pronto da memória do projeto, em até `CAPSULE_MEMORY_LIMIT`. */
+  memory: string
   blockers: Array<{ id: number; name: string }>
   openSubtasks: CapsuleTask[]
   mustRead: string[]
@@ -124,11 +122,6 @@ function clip(text: string, max: number): string {
 const MARKS: Record<FileMark, string> = {
   gone: ' (não existe mais)',
   changed: ' (mudou depois)'
-}
-
-function factLine({ text, task_id, date }: Omit<Fact, 'id'>): string {
-  const source = [task_id && `#${task_id}`, date].filter(Boolean).join(', ')
-  return `- ${field(text, FACT_LIMIT)}${source && ` (${source})`}`
 }
 
 const bare = (line: string): string => line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').trim()
@@ -229,8 +222,8 @@ function sections(input: CapsuleInput): Section[] {
     },
     {
       title: 'Memória do projeto',
-      body: indexLines(input.memory.map(factLine), MEMORY_LIMIT, memory),
-      max: MEMORY_LIMIT + 30,
+      body: input.memory,
+      max: CAPSULE_MEMORY_LIMIT + 30,
       more: memory
     },
     { title: 'Feito', body: checkpoint?.done ?? '', max: 600, more: history },

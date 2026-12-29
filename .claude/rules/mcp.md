@@ -34,7 +34,7 @@ the same parent task found; its index goes into the capsule and the subagent con
 own; a file links tasks only inside the same project or work folder. `@` mentions in task and page notes become citations
 (`citationQueries.ts`, `TaskGraph.citations` and `pages`), read only from notes the SQL finds with a mention. `project_memory` (`tools/projectMemory.ts`
 over `memoryService.ts`) keeps project-wide facts in `memory_facts`; it never writes source `usuario` nor changes a
-fact that is valid for all projects (`ownOnly`), and the capsule gets only the facts linked to the task. Finishing a task suggests facts by itself: `work_session
+fact that is valid for all projects (`ownOnly`), and the capsule gets the pinned facts and the ones linked to the task. Finishing a task suggests facts by itself: `work_session
 finish` writes the status and the checkpoint in one `atomically`, so the suggestion already sees the checkpoint. See
 `docs/mcp-server.md` for the tool list and known limitations. Every tool refuses an unknown parameter at one point
 (`unknownParams.ts`, before any handler), so a new tool needs nothing for it. A list that can grow goes through
@@ -42,12 +42,17 @@ finish` writes the status and the checkpoint in one `atomically`, so the suggest
 
 `mcp-bridge.js hook` (`mcp-bridge/hook.ts`) é o comando dos hooks `SessionStart`, `SubagentStart` e `PostToolUse` do Claude
 Code: faz `POST /hook` (`mcp/hook.ts`, escolha da task e textos em `mcp/hookContext.ts`, puro) e imprime
-o contexto. Só leitura; toda falha é silêncio com exit 0 em até 1,8 s, e ele nunca abre a Pamis.
+o contexto. Só grava a contagem dos fatos entregues; toda falha é silêncio com exit 0 em até 1,8 s, e ele nunca abre a Pamis.
 Token de passo recebe 403, e com `PAMIS_STEP` no ambiente a ponte sai na hora.
 No `PostToolUse` (Read, Edit, Write, NotebookEdit) o prazo é 500 ms desde o início do processo e só o caminho do
 arquivo é enviado, nunca o conteúdo. `mcp/agentNotices.ts` (puro, relógio injetado) guarda em memória quem
 edita cada arquivo (vence em 10 min) e que achados cada agente (`session_id` + `agent_id`) já recebeu: cada
 aviso sai uma vez, e resposta depois do prazo (`expires_at`) não conta como entregue. Compactar zera a principal.
+Os fatos da memória saem pelos mesmos hooks e pela cápsula (`mcp/memoryDelivery.ts`, puro: escolha, texto e tetos por
+canal), uma vez por agente em qualquer canal. Fato de origem `agente` nunca sai sozinho (`deliverableFacts`). O hash dos
+arquivos só é calculado para o fato que está entrando no texto. A contagem (`countDelivery`) roda depois da
+resposta e sem `broadcastRefresh`. `task_capsule` só filtra o já entregue quando `notices.knows` a sessão: sem hook
+ninguém avisa que a conversa foi compactada.
 `mcp-bridge.js finding` (`mcp-bridge/finding.ts`) grava um achado pela rota `/mcp`; nele a falha aparece
 (stderr e exit 1, também com `PAMIS_STEP`).
 O Switch **Contexto automático** (`McpSection.tsx`, IPC `mcp:setContextHooks`, `McpStatus.contextHooks`)
