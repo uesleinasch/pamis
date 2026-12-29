@@ -119,3 +119,32 @@ export function loadCitations(db: SqliteLike): {
   }
   return { citations, pages }
 }
+
+/**
+ * Das tasks de `among`, as ligadas a uma de `own` por dependência ou menção nas notas, nos dois sentidos: as mesmas
+ * ligações do grafo, mas lendo só as notas dessas tasks. Arquivada conta.
+ */
+export function neighborTasks(db: SqliteLike, own: number[], among: number[]): number[] {
+  if (among.length === 0) return []
+  const [mine, others] = [JSON.stringify(own), JSON.stringify(among)]
+  const inList = '(SELECT value FROM json_each(?))'
+  const linked = db
+    .prepare(
+      `SELECT depends_on_task_id AS id FROM task_dependencies
+       WHERE task_id IN ${inList} AND depends_on_task_id IN ${inList}
+       UNION
+       SELECT task_id FROM task_dependencies
+       WHERE depends_on_task_id IN ${inList} AND task_id IN ${inList}`
+    )
+    .all(mine, others, mine, others) as { id: number }[]
+  const notes = db
+    .prepare(`SELECT id, notes FROM tasks WHERE id IN ${inList} AND notes LIKE '%"mention"%'`)
+    .all(JSON.stringify([...own, ...among])) as { id: number; notes: string }[]
+  const found = new Set(linked.map(({ id }) => id))
+  for (const { id, notes: text } of notes) {
+    const cited = mentionsIn(text).filter(({ kind }) => kind === 'task')
+    if (own.includes(id)) for (const to of cited) found.add(to.id)
+    else if (cited.some((to) => own.includes(to.id))) found.add(id)
+  }
+  return among.filter((id) => found.has(id))
+}

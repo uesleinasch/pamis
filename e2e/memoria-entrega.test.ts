@@ -5,7 +5,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { tempDir } from './fixtures'
 import { e2eApp, until, type Json } from './harness'
 
-const app = e2eApp()
+let off = ''
+const app = e2eApp({ env: () => ({ PAMIS_MEMORY_OFF: off }) })
 const { mcp } = app
 const SESSION = 'sessao-entrega'
 const PROVED = 'O separador vem do locale'
@@ -217,6 +218,107 @@ describe('Entrega dos fatos da memória', () => {
     ])
   })
 
+  describe('tasks vizinhas', () => {
+    const BY_DEPENDENCY = 'Fila roda no Redis'
+    const BY_MENTION = 'Cupom vence em trinta dias'
+    const SAME_PROJECT = 'Boleto sai pelo banco parceiro'
+    const place = tempDir()
+    let current = 0
+
+    const context = (session_id: string): string =>
+      hook({
+        hook_event_name: 'SubagentStart',
+        session_id,
+        cwd: place,
+        agent_id: 'viz00001',
+        agent_type: 'Explore'
+      })
+    const capsule = async (): Promise<string> =>
+      (await mcp('task_capsule', { task_id: current })).capsule
+    const rows = (session: string): Json[] =>
+      app.query(
+        "SELECT f.text, u.via, u.neighbor FROM memory_fact_uses u JOIN memory_facts f ON f.id = u.fact_id WHERE u.session_id = ? AND f.scope = 'projeto' ORDER BY f.text",
+        [session]
+      )
+    const restart = async (parts: string): Promise<void> => {
+      off = parts
+      await app.restart()
+    }
+
+    beforeAll(async () => {
+      await mcp('manage_structure', {
+        entity: 'project',
+        action: 'create',
+        name: 'Vizinhas',
+        fields: { working_dir: place }
+      })
+      const create = async (name: string, extra: Json = {}): Promise<number> =>
+        (await mcp('create_task', { name, project: 'Vizinhas', ...extra })).created
+      const parent = await create('Pagamentos')
+      current = await create('Cobrar cliente', { parent_task_id: parent })
+      const born = {
+        [BY_DEPENDENCY]: await create('Alfa'),
+        [BY_MENTION]: await create('Beta'),
+        [SAME_PROJECT]: await create('Gama')
+      }
+      for (const [text, task_id] of Object.entries(born)) {
+        await memory({ action: 'add', task_id, text })
+      }
+      await mcp('task_dependencies', {
+        action: 'add',
+        task_id: current,
+        depends_on_id: born[BY_DEPENDENCY]
+      })
+      await mcp('write_notes', {
+        task_id: born[BY_MENTION],
+        markdown: `Ver @[Pagamentos](task:${parent}).`
+      })
+      await app.stop()
+      app.sql(
+        "UPDATE memory_facts SET source = 'comprovado' WHERE project_id = (SELECT id FROM projects WHERE name = 'Vizinhas')"
+      )
+      app.sql(
+        `UPDATE tasks SET status = 'finalizada', is_archived = 1 WHERE id = ${born[BY_MENTION]}`
+      )
+      app.sql(`UPDATE tasks SET status = 'executando' WHERE id = ${current}`)
+      await app.start()
+    })
+
+    it('dependência e menção (até da pai, em task arquivada) chegam; só o mesmo projeto, não', async () => {
+      for (const text of [await capsule(), context('vizinhas')]) {
+        expect(text).toContain(BY_DEPENDENCY)
+        expect(text).toContain(BY_MENTION)
+        expect(text).not.toContain(SAME_PROJECT)
+      }
+      await until('a contagem', async () => rows('vizinhas').length === 2)
+      expect(rows('vizinhas')).toEqual([
+        { text: BY_MENTION, via: 'subagente', neighbor: 1 },
+        { text: BY_DEPENDENCY, via: 'subagente', neighbor: 1 }
+      ])
+    })
+
+    it('parte desligada por PAMIS_MEMORY_OFF não entrega nem conta', async () => {
+      await restart('vizinha,nada')
+      for (const text of [await capsule(), context('sem-vizinha')]) {
+        expect(text).toContain('Cobrar cliente')
+        expect(text).not.toContain(BY_DEPENDENCY)
+        expect(text).not.toContain(BY_MENTION)
+      }
+      expect(context('so-fixados')).toContain(GLOBAL)
+      const before = app.query('SELECT COUNT(*) AS n FROM memory_fact_uses')
+      await restart('arquivo, inicio,subagente,capsula')
+      const session = { session_id: 'tudo-off', cwd: dir }
+      expect(context('tudo-off')).not.toContain(GLOBAL)
+      expect(start('startup', session)).not.toContain(GLOBAL)
+      expect(start('compact', session)).not.toContain(GLOBAL)
+      expect(read(join(dir, 'src/csv.ts'), session)).toBe('')
+      expect(await capsule()).not.toContain('Memória do projeto')
+      expect(app.query('SELECT COUNT(*) AS n FROM memory_fact_uses')).toEqual(before)
+      await restart('')
+      expect(await capsule()).toContain(BY_DEPENDENCY)
+    })
+  })
+
   describe('worktree dentro da pasta do projeto, fora de qualquer task', () => {
     const FACT = 'O total soma o frete'
     const FINDING = 'O frete vem em centavos'
@@ -255,7 +357,9 @@ describe('Entrega dos fatos da memória', () => {
       await memory({ action: 'add', project: 'Repo', text: FOLDER, folder: 'src' })
       const { created } = await mcp('create_task', { name: 'Somar o frete', project: 'Repo' })
       await app.stop()
-      app.sql("UPDATE memory_facts SET source = 'comprovado' WHERE project_id = 2")
+      app.sql(
+        "UPDATE memory_facts SET source = 'comprovado' WHERE project_id = (SELECT id FROM projects WHERE name = 'Repo')"
+      )
       app.sql(`UPDATE memory_facts SET pinned = 1 WHERE id = ${id}`)
       await app.start()
       await mcp('work_session', {

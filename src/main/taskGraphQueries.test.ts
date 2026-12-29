@@ -6,6 +6,7 @@ import {
   ensureFindingSchema,
   listFileFindings
 } from './findingQueries'
+import { neighborTasks } from './citationQueries'
 import { rankFindings } from './findingRules'
 import { createNotebook, createPage, createSection, ensureNotebookSchema } from './notebookQueries'
 import type { SqliteLike } from './tagQueries'
@@ -108,6 +109,38 @@ describe('ligações', () => {
     expect(linksOf(2)).toEqual({ 1: ['citada'] })
     expect(linksOf(1)).toEqual({ 2: ['cita'] })
     expect(linksOf(4)).toEqual({})
+  })
+
+  it('vizinhas sem montar o grafo: só dependência e menção, iguais às dele', () => {
+    task(1, {
+      notes: citing(2),
+      project_id: 1,
+      milestone_id: 7,
+      git_branch: 'x',
+      parent_task_id: 8
+    })
+    task(2, { is_archived: 1 })
+    task(3, { notes: citing(1) })
+    task(4)
+    task(5)
+    task(6, { project_id: 1, milestone_id: 7, git_branch: 'x', parent_task_id: 8 })
+    task(7, { notes: citing(1, 'page') })
+    task(8)
+    task(9, { notes: citing(3) })
+    task(10, { notes: '{"mention" quebrada' })
+    depends(1, 4)
+    depends(5, 1)
+    const all = [2, 3, 4, 5, 6, 7, 8, 9, 10]
+    const near = linkedTasks(graph({ archived: true }), 1)
+      .filter(({ links }) =>
+        links.some((link) => ['requisito', 'dependente', 'citada', 'cita'].includes(link))
+      )
+      .map((item) => item.task.id)
+    expect(neighborTasks(db, [1], all)).toEqual(near.sort((a, b) => a - b))
+    expect(near).toEqual([2, 3, 4, 5])
+    expect(neighborTasks(db, [1], [4, 6])).toEqual([4])
+    expect(neighborTasks(db, [6, 3], all)).toEqual([9])
+    expect(neighborTasks(db, [1], [])).toEqual([])
   })
 
   it('mesmo marco, PR e branch; vazia e fixa não ligam', () => {

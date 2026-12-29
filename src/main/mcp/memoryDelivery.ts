@@ -1,10 +1,23 @@
 import { MEMORY_RATINGS, MEMORY_TEXT_MAX } from '@shared/memory'
 import type { HistoryFile } from '@shared/types'
-import type { DeliverableFact } from '../memoryFactQueries'
+import type { DeliverableFact, MemoryVia } from '../memoryFactQueries'
 
 export const FILE_MEMORY_LIMIT = 600
 export const START_MEMORY_LIMIT = 800
 export const SUBAGENT_MEMORY_LIMIT = 700
+
+/** `PAMIS_MEMORY_OFF` desliga partes da entrega (ex.: `arquivo,vizinha`), para a medição comparar. */
+export const memoryOn = (
+  part: MemoryVia | 'vizinha',
+  off = process.env.PAMIS_MEMORY_OFF
+): boolean =>
+  !(off ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .includes(part)
+
+export const neighborsOf = (facts: DeliverableFact[]): number[] =>
+  facts.filter((fact) => fact.neighbor).map(({ id }) => id)
 
 const ID_LIMIT = 8
 const SESSION_SHOWN = 40
