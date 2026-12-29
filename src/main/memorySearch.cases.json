@@ -1,0 +1,702 @@
+{
+  "facts": [
+    {
+      "key": "release",
+      "text": "Release só sai quando o usuário pedir: depois do merge, o agente para e não cria tag.",
+      "words": ["publicar", "versão", "lançamento", "deploy", "entrega", "soltar versão"]
+    },
+    {
+      "key": "merge",
+      "text": "Merge de PR só com todos os checks verdes; check pendente não conta como verde.",
+      "words": [
+        "mesclar",
+        "pull request",
+        "ci",
+        "pipeline",
+        "aprovar",
+        "integrar",
+        "build passando"
+      ]
+    },
+    {
+      "key": "teste",
+      "text": "Nunca afrouxar asserção, pular caso ou aumentar timeout para um teste passar.",
+      "words": ["burlar", "trapacear", "assert", "skip", "flaky", "falhando", "expect"]
+    },
+    {
+      "key": "coautoria",
+      "text": "Commit e descrição de PR não levam trailer de coautoria de IA.",
+      "words": [
+        "co-authored-by",
+        "assinatura",
+        "autoria",
+        "claude",
+        "mensagem",
+        "pull request",
+        "generated with"
+      ]
+    },
+    {
+      "key": "main",
+      "text": "O PR de production para main é aberto pelo agente, mas quem aprova e faz o merge é o usuário.",
+      "words": ["branch estável", "espelho", "mesclar", "pull request", "aprovação", "promover"]
+    },
+    {
+      "key": "mockup",
+      "text": "Recurso novo de interface é desenhado e aprovado no protótipo antes do código.",
+      "words": [
+        "design",
+        "tela nova",
+        "wireframe",
+        "desenho",
+        "figma",
+        "ui",
+        "feature",
+        "validar layout"
+      ]
+    },
+    {
+      "key": "funcao",
+      "text": "Função aprovada no protótipo não sai dele por falta de backend: vira subtarefa.",
+      "words": [
+        "mockup",
+        "remover recurso",
+        "api faltando",
+        "feature",
+        "pendência",
+        "cortar escopo"
+      ]
+    },
+    {
+      "key": "subtarefa",
+      "text": "Task finalizada não recebe subtarefa nova: o achado vai para um épico aberto.",
+      "words": ["concluída", "tarefa pai", "encerrada", "sobra", "pendência", "parent", "subtask"]
+    },
+    {
+      "key": "botao",
+      "text": "Configuração que depende do ambiente tem um botão só, e a tela não explica o mecanismo.",
+      "words": [
+        "ajuste",
+        "preferências",
+        "settings",
+        "ação única",
+        "wayland",
+        "gnome",
+        "texto técnico"
+      ]
+    },
+    {
+      "key": "marca",
+      "text": "Os identificadores ticktask ficam por compatibilidade: não renomear.",
+      "words": [
+        "nome antigo",
+        "crafytask",
+        "pamis",
+        "rebranding",
+        "legado",
+        "trocar nome",
+        "rename"
+      ]
+    },
+    {
+      "key": "status",
+      "text": "Status de task muda só por applyStatusChange, nunca direto na coluna.",
+      "words": [
+        "mudar estado",
+        "concluir tarefa",
+        "situação",
+        "mover tarefa",
+        "update",
+        "transição"
+      ]
+    },
+    {
+      "key": "total",
+      "text": "tasks.total_seconds tem um escritor só, shiftTaskTotal, que soma ou subtrai a diferença.",
+      "words": [
+        "tempo acumulado",
+        "horas",
+        "timer",
+        "cronômetro",
+        "duração",
+        "tempo errado",
+        "somatório"
+      ]
+    },
+    {
+      "key": "corte",
+      "text": "Ao abrir, o app fecha as sessões de tempo no último sinal de vida, não na hora atual.",
+      "words": [
+        "timer",
+        "cronômetro",
+        "heartbeat",
+        "crash",
+        "queda",
+        "horas infladas",
+        "sessão órfã",
+        "desligamento"
+      ]
+    },
+    {
+      "key": "exclusao",
+      "text": "Apagar task passa sempre por deleteTasksWithEffects, que também arquiva no Notion e limpa as imagens.",
+      "words": [
+        "excluir",
+        "deletar",
+        "remover tarefa",
+        "delete",
+        "lixeira",
+        "arquivos órfãos",
+        "anexos"
+      ]
+    },
+    {
+      "key": "filtro",
+      "text": "Filtro e ordenação de listagem ficam no SQL, nunca no renderer.",
+      "words": ["ordenar", "consulta", "query", "busca", "where", "order by", "lista", "frontend"]
+    },
+    {
+      "key": "check",
+      "text": "Mudar um CHECK no SQLite exige criar outra tabela e copiar os dados.",
+      "words": [
+        "constraint",
+        "restrição",
+        "alter table",
+        "migração",
+        "valor permitido",
+        "enum",
+        "schema"
+      ]
+    },
+    {
+      "key": "gatilhos",
+      "text": "Reconstruir a tabela tasks derruba os triggers: ensureStatusChangedAt recria todos no fim.",
+      "words": ["gatilho", "trigger", "migração", "drop table", "perdidos", "data do status"]
+    },
+    {
+      "key": "notion-fila",
+      "text": "O sync do Notion passa por uma fila única: em paralelo, duas páginas criam a mesma seção duas vezes.",
+      "words": [
+        "sincronização",
+        "concorrência",
+        "duplicada",
+        "race condition",
+        "queue",
+        "serializar",
+        "simultâneo"
+      ]
+    },
+    {
+      "key": "notion-mover",
+      "text": "O SDK do Notion não move página: trocar de pai é arquivar e criar de novo.",
+      "words": ["mudar hierarquia", "api", "realocar", "parent", "recriar", "sincronização"]
+    },
+    {
+      "key": "dev-dados",
+      "text": "O app em desenvolvimento usa a pasta ticktask-dev, com banco próprio, ao lado do instalado.",
+      "words": [
+        "userdata",
+        "diretório",
+        "ambiente local",
+        "npm run dev",
+        "produção",
+        "perfil separado",
+        "dados reais"
+      ]
+    },
+    {
+      "key": "dev-config",
+      "text": "Não copiar notion-config.json nem mcp-config.json para a pasta de dev: ele escreveria no mesmo Notion.",
+      "words": [
+        "credenciais",
+        "token",
+        "ambiente local",
+        "sincronização",
+        "sobrescrever",
+        "dados reais",
+        "conflito"
+      ]
+    },
+    {
+      "key": "porta",
+      "text": "A porta padrão do MCP é 39237 no app instalado e 39238 em desenvolvimento.",
+      "words": [
+        "port",
+        "localhost",
+        "endereço",
+        "servidor",
+        "bind",
+        "eaddrinuse",
+        "conectar agente"
+      ]
+    },
+    {
+      "key": "electron-teste",
+      "text": "Módulo que importa electron ou better-sqlite3 não roda no vitest: a lógica vai para um módulo puro ao lado.",
+      "words": [
+        "teste unitário",
+        "mock",
+        "import",
+        "dependência nativa",
+        "testar",
+        "função isolada",
+        "unit test"
+      ]
+    },
+    {
+      "key": "schema",
+      "text": "Toda migração nova do banco sobe SCHEMA_VERSION.",
+      "words": [
+        "migration",
+        "versão",
+        "alterar tabela",
+        "coluna",
+        "sqlite",
+        "user_version",
+        "upgrade"
+      ]
+    },
+    {
+      "key": "ipc",
+      "text": "Canal IPC novo precisa do esquema em ipcSchemas.ts, senão o registro lança erro.",
+      "words": ["handler", "validação", "zod", "schema", "ipcmain", "invoke", "payload", "handle"]
+    },
+    {
+      "key": "listener",
+      "text": "Listener do preload devolve o próprio cancelador, porque removeListener por identidade não funciona no contextBridge.",
+      "words": [
+        "evento",
+        "unsubscribe",
+        "cleanup",
+        "vazamento",
+        "useeffect",
+        "memory leak",
+        "off",
+        "desinscrever"
+      ]
+    },
+    {
+      "key": "hash",
+      "text": "O renderer usa HashRouter porque a janela carrega por file://.",
+      "words": [
+        "rotas",
+        "router",
+        "browserrouter",
+        "navegação",
+        "url",
+        "tela branca",
+        "react router"
+      ]
+    },
+    {
+      "key": "altura",
+      "text": "Página usa h-full, nunca h-screen: o Content já descontou o cabeçalho.",
+      "words": [
+        "height",
+        "layout",
+        "rolagem",
+        "scroll",
+        "overflow",
+        "tela cheia",
+        "viewport",
+        "header"
+      ]
+    },
+    {
+      "key": "cor",
+      "text": "Cor em componente vem de token do tema; hex solto e classe de cor do Tailwind são proibidos.",
+      "words": ["paleta", "color", "hexadecimal", "modo escuro", "dark mode", "estilo", "antd"]
+    },
+    {
+      "key": "icone",
+      "text": "Status, categoria e energia aparecem com ícone e texto, nunca só com cor.",
+      "words": ["acessibilidade", "daltonismo", "rótulo", "badge", "tag", "contraste", "a11y"]
+    },
+    {
+      "key": "grafico",
+      "text": "Pizza, rosca e funil são proibidos: usar barra ordenada.",
+      "words": ["gráfico", "chart", "pie", "donut", "visualização", "dashboard", "relatório"]
+    },
+    {
+      "key": "fonte",
+      "text": "Fonte e imagem remotas são bloqueadas pela CSP: tudo vem empacotado.",
+      "words": [
+        "font",
+        "google fonts",
+        "cdn",
+        "content security policy",
+        "externa",
+        "offline",
+        "recurso bloqueado"
+      ]
+    },
+    {
+      "key": "boundary",
+      "text": "Região que pode quebrar sozinha fica dentro de RegionBoundary.",
+      "words": [
+        "error boundary",
+        "erro",
+        "crash",
+        "tela branca",
+        "isolar falha",
+        "fallback",
+        "exceção"
+      ]
+    },
+    {
+      "key": "prettier",
+      "text": "Não rodar prettier em arquivo antigo inteiro: formatar só o que foi criado.",
+      "words": ["formatação", "format", "lint", "diff", "legado", "eslint", "ruído"]
+    },
+    {
+      "key": "notas-release",
+      "text": "O workflow de release falha se não existir a página docs/releases da versão no commit da tag.",
+      "words": ["changelog", "notas", "publicar", "github actions", "markdown", "deploy"]
+    },
+    {
+      "key": "versao",
+      "text": "A versão do pacote vem da tag no CI: não editar package.json à mão.",
+      "words": ["bump", "número", "npm version", "semver", "release", "publicar", "incrementar"]
+    },
+    {
+      "key": "linux",
+      "text": "O app só é empacotado para Linux, em .deb e AppImage.",
+      "words": [
+        "windows",
+        "macos",
+        "instalador",
+        "build",
+        "distribuição",
+        "plataforma",
+        "sistema operacional",
+        "exe"
+      ]
+    },
+    {
+      "key": "mcp-codigo",
+      "text": "Ferramenta nova do MCP entra em TOOL_ACCESS como leitura ou escrita.",
+      "words": ["tool", "permissão", "registrar", "read", "write", "api_search", "execute"]
+    },
+    {
+      "key": "confirmacao",
+      "text": "Operação destrutiva pelo MCP mostra uma prévia e só roda com o confirm_token repetido.",
+      "words": [
+        "apagar",
+        "excluir",
+        "delete",
+        "aprovação",
+        "preview",
+        "needs_confirmation",
+        "perigosa"
+      ]
+    },
+    {
+      "key": "refresh",
+      "text": "Escrita feita pelo MCP chama afterTaskWrite para a janela e o sync saberem.",
+      "words": [
+        "atualizar tela",
+        "recarregar",
+        "notificar",
+        "interface desatualizada",
+        "ipc",
+        "evento",
+        "sincronização"
+      ]
+    },
+    {
+      "key": "worker",
+      "text": "O sandbox do modo código roda num worker empacotado inteiro, porque worker do Electron não lê o app.asar.",
+      "words": [
+        "thread",
+        "bundle",
+        "execute",
+        "isolamento",
+        "cannot find module",
+        "empacotamento",
+        "build"
+      ]
+    },
+    {
+      "key": "desenho",
+      "text": "O PNG do desenho de uma página fica em drawings/pages, separado do das tasks.",
+      "words": ["excalidraw", "imagem", "caderno", "canvas", "miniatura", "diretório", "arquivo"]
+    },
+    {
+      "key": "jira",
+      "text": "Ao parar o timer, o tempo da sessão vira worklog no Jira.",
+      "words": [
+        "apontamento",
+        "horas",
+        "registrar",
+        "cronômetro",
+        "lançar",
+        "pausar",
+        "time tracking"
+      ]
+    },
+    {
+      "key": "backup",
+      "text": "Restaurar um backup reinicia o app, porque o banco não pode estar aberto na troca.",
+      "words": [
+        "restauração",
+        "cópia",
+        "recuperar",
+        "restore",
+        "relaunch",
+        "sqlite",
+        "importar dados"
+      ]
+    },
+    {
+      "key": "comentario",
+      "text": "Comentário no código só para a restrição que ele não consegue mostrar.",
+      "words": ["comment", "documentar", "explicação", "jsdoc", "anotação", "invariante"]
+    }
+  ],
+  "questions": {
+    "primeira prova": [
+      {
+        "q": "publicar versão",
+        "key": "release"
+      },
+      {
+        "q": "posso lançar agora que o PR entrou?",
+        "key": "release"
+      },
+      {
+        "q": "CI ainda rodando, já dá para juntar a branch?",
+        "key": "merge"
+      },
+      {
+        "q": "teste intermitente, colocar retry ou skip",
+        "key": "teste"
+      },
+      {
+        "q": "Co-Authored-By na mensagem de commit",
+        "key": "coautoria"
+      },
+      {
+        "q": "quem libera a entrada na branch estável",
+        "key": "main"
+      },
+      {
+        "q": "criar tela nova, por onde começo",
+        "key": "mockup"
+      },
+      {
+        "q": "o design tem um recurso que a API não suporta",
+        "key": "funcao"
+      },
+      {
+        "q": "sobrou pendência de um épico fechado",
+        "key": "subtarefa"
+      },
+      {
+        "q": "trocar o nome antigo CrafyTask no código",
+        "key": "marca"
+      },
+      {
+        "q": "marcar tarefa como concluída no banco",
+        "key": "status"
+      },
+      {
+        "q": "corrigir as horas acumuladas de uma tarefa",
+        "key": "total"
+      },
+      {
+        "q": "timer ficou ligado quando o computador desligou",
+        "key": "corte"
+      },
+      {
+        "q": "deletar tarefa deixa arquivo órfão",
+        "key": "exclusao"
+      },
+      {
+        "q": "lista lenta, filtrar no React",
+        "key": "filtro"
+      },
+      {
+        "q": "adicionar um valor permitido numa coluna com constraint",
+        "key": "check"
+      },
+      {
+        "q": "seções duplicadas no Notion",
+        "key": "notion-fila"
+      },
+      {
+        "q": "mudar uma página de lugar no Notion",
+        "key": "notion-mover"
+      },
+      {
+        "q": "npm run dev mexe nos meus dados reais?",
+        "key": "dev-dados"
+      },
+      {
+        "q": "endereço localhost do servidor MCP",
+        "key": "porta"
+      },
+      {
+        "q": "como testar função que usa o banco",
+        "key": "electron-teste"
+      },
+      {
+        "q": "adicionar coluna nova, o que mais mudar",
+        "key": "schema"
+      },
+      {
+        "q": "handler novo do main process dá erro ao iniciar",
+        "key": "ipc"
+      },
+      {
+        "q": "rolagem estranha, tela maior que a janela",
+        "key": "altura"
+      },
+      {
+        "q": "usar bg-blue-500 no botão",
+        "key": "cor"
+      },
+      {
+        "q": "acessibilidade para daltônico",
+        "key": "icone"
+      },
+      {
+        "q": "mostrar percentual em donut",
+        "key": "grafico"
+      },
+      {
+        "q": "carregar Google Fonts",
+        "key": "fonte"
+      },
+      {
+        "q": "um componente com erro derruba a tela inteira",
+        "key": "boundary"
+      },
+      {
+        "q": "bump da version antes do lançamento",
+        "key": "versao"
+      }
+    ],
+    "segunda prova": [
+      {
+        "q": "posso publicar versão nova agora?",
+        "key": "release"
+      },
+      {
+        "q": "CI ainda rodando, dá pra integrar a branch?",
+        "key": "merge"
+      },
+      {
+        "q": "spec falhando de vez em quando, subir o limite?",
+        "key": "teste"
+      },
+      {
+        "q": "assinatura do Claude na mensagem de commit",
+        "key": "coautoria"
+      },
+      {
+        "q": "achei bug em épico já concluído, onde registrar",
+        "key": "subtarefa"
+      },
+      {
+        "q": "trocar nome antigo do app no código",
+        "key": "marca"
+      },
+      {
+        "q": "como marcar tarefa como concluída no backend",
+        "key": "status"
+      },
+      {
+        "q": "tempo acumulado da tarefa ficou errado",
+        "key": "total"
+      },
+      {
+        "q": "timer ficou ligado depois que o computador travou",
+        "key": "corte"
+      },
+      {
+        "q": "excluir tarefa deixa anexos órfãos",
+        "key": "exclusao"
+      },
+      {
+        "q": "onde ordenar a lista de tarefas",
+        "key": "filtro"
+      },
+      {
+        "q": "aceitar novo valor em coluna com constraint",
+        "key": "check"
+      },
+      {
+        "q": "triggers sumiram depois da migração",
+        "key": "gatilhos"
+      },
+      {
+        "q": "seção duplicada no Notion",
+        "key": "notion-fila"
+      },
+      {
+        "q": "rodar npm run dev estraga meus dados reais?",
+        "key": "dev-dados"
+      },
+      {
+        "q": "em qual endereço local o servidor MCP escuta",
+        "key": "porta"
+      },
+      {
+        "q": "erro ao carregar módulo nativo no teste unitário",
+        "key": "electron-teste"
+      },
+      {
+        "q": "adicionar coluna nova, o que mais atualizar?",
+        "key": "schema"
+      },
+      {
+        "q": "handler novo no main estoura ao iniciar",
+        "key": "ipc"
+      },
+      {
+        "q": "evento continua disparando após desmontar componente React",
+        "key": "listener"
+      },
+      {
+        "q": "rota abre em branco no app empacotado",
+        "key": "hash"
+      },
+      {
+        "q": "tela com scroll sobrando embaixo",
+        "key": "altura"
+      },
+      {
+        "q": "posso usar bg-red-500 no botão?",
+        "key": "cor"
+      },
+      {
+        "q": "melhor chart para mostrar proporção por categoria",
+        "key": "grafico"
+      },
+      {
+        "q": "Google Fonts não carrega",
+        "key": "fonte"
+      },
+      {
+        "q": "erro num painel derruba a tela inteira",
+        "key": "boundary"
+      },
+      {
+        "q": "lint cheio de avisos de formatação, corrigir tudo?",
+        "key": "prettier"
+      },
+      {
+        "q": "gerar instalador para Windows ou Mac",
+        "key": "linux"
+      },
+      {
+        "q": "agente alterou tarefa mas a interface não atualizou",
+        "key": "refresh"
+      },
+      {
+        "q": "lançar horas trabalhadas na issue automaticamente",
+        "key": "jira"
+      }
+    ]
+  }
+}
