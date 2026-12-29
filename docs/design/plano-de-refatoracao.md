@@ -406,6 +406,7 @@ Servidor. Mockup primeiro: o código da tela só começa depois do "aprovado" no
 | M2 #1526  | Tabela própria e importação da página atual (sem tela) | — |
 | M8 #1532  | Sinônimos na busca e teste da busca (sem tela) | — |
 | M3 #1527  | Tela Memória | K.1, K.2, K.3, K.4 |
+| M12 #1536 | Páginas de caderno no grafo (sem tela) | — |
 | M11 #1535 | Tela Grafo | K.5, K.6, K.7 |
 | M6 #1530  | Sugestões para revisar ao concluir a tarefa (sem tela) | — |
 | M4 #1528  | Entrega dos fatos ao agente (sem tela) | — |

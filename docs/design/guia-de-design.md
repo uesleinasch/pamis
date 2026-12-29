@@ -961,12 +961,14 @@ projetos". Protótipo `#memoria`.
 
 ### Grafo
 
-Relações entre projetos, tarefas, fatos e arquivos. Protótipo `#grafo`. Usa o canvas do editor de workflow, só leitura.
+Relações entre projetos, tarefas, fatos, páginas de caderno e arquivos. Protótipo `#grafo`. Usa o canvas do editor de workflow, só leitura.
 
 - **Dois níveis:** Projetos (um nó por projeto, com o número de tarefas abertas; a ligação mostra quantas relações há
-  entre os dois) e Tarefas (tarefas, fatos e arquivos, agrupados por projeto numa moldura com o nome). Duplo clique ou
+  entre os dois) e Tarefas (tarefas, fatos, páginas e arquivos, agrupados por projeto numa moldura com o nome). Duplo clique ou
   Ver as tarefas abre o projeto; Ver os dois juntos abre dois projetos ligados.
-- **Nós:** tarefa com o ícone e a cor do status; fato com `Brain`, na cor primária; arquivo com `File`, quadrado.
+- **Nós:** tarefa com o ícone e a cor do status; fato com `Brain`, na cor primária; arquivo com `File`, quadrado; página com
+  `NotebookText`, canto esquerdo reto como a lombada de um caderno. Página que cita um projeto só fica na moldura dele; com
+  vários ou nenhum, na moldura Fora de um projeto. O painel mostra o caderno e a seção.
 - **Ligações:** cada tipo tem traço próprio e a seta diz o sentido. A legenda mostra só os tipos visíveis. Estar no
   mesmo projeto é a moldura, nunca uma linha.
 - **Filtros:** projetos (vários), tipos de nó, tipos de ligação e Só tarefas abertas, que começa ligado. Projeto grande
