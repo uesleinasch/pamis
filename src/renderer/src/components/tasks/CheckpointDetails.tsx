@@ -50,7 +50,13 @@ export function CheckpointDetails({
         <Button
           type="link"
           size="small"
-          style={{ paddingInline: 0, alignSelf: 'flex-start' }}
+          style={{
+            paddingInline: 0,
+            alignSelf: 'flex-start',
+            height: 'auto',
+            whiteSpace: 'normal',
+            textAlign: 'start'
+          }}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >

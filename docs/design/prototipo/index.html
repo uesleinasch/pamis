@@ -3551,6 +3551,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       done: 'Tabela task_history, queries com teste e a tool do MCP.',
       remaining: 'Aba Histórico no detalhe da task e o aviso ao encerrar a sessão.',
       decisions: ['A tabela não é podada: o histórico é a memória da task.', 'Mudança de status não é copiada para ela. A lista junta as duas na leitura.'],
+      corrections: ['Entrada antiga não se apaga: corrigir é escrever outra.'],
       files: [
         { path: 'src/main/taskHistoryQueries.ts', why: 'junta as entradas escritas e as mudanças de status' },
         { path: 'src/main/mcp/tools/history.ts', why: 'a tool, com ler e gravar' },
@@ -3643,17 +3644,22 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [all, setAll] = useState(false);
     const [open, setOpen] = useState(!folded);
     const decisions = e.decisions || [];
+    const corrections = e.corrections || [];
     const files = e.files || [];
-    const extras = [decisions.length ? countText(decisions.length, 'decisão', 'decisões') : '', files.length ? countText(files.length, 'arquivo', 'arquivos') : ''].filter(Boolean).join(' e ');
+    const extras = [decisions.length ? countText(decisions.length, 'decisão', 'decisões') : '', corrections.length ? countText(corrections.length, 'correção', 'correções') : '', files.length ? countText(files.length, 'arquivo', 'arquivos') : ''].filter(Boolean).join(', ').replace(/, ([^,]+)$/, ' e $1');
     const shown = all ? files : files.slice(0, FILES_SHOWN);
     const list = { margin: 0, paddingInlineStart: 18, overflowWrap: 'anywhere' };
     return html`
       ${e.done ? html`<${Text} type="secondary"><b>Feito:</b> ${e.done}<//>` : null}
       ${e.remaining ? html`<${Text} type="secondary"><b>Falta:</b> ${e.remaining}<//>` : null}
-      ${folded && extras ? html`<${Button} type="link" size="small" style=${{ paddingInline: 0, alignSelf: 'flex-start' }} aria-expanded=${open} onClick=${() => setOpen(!open)}>${open ? 'Ocultar ' : 'Ver '}${extras}<//>` : null}
+      ${folded && extras ? html`<${Button} type="link" size="small" style=${{ paddingInline: 0, alignSelf: 'flex-start', height: 'auto', whiteSpace: 'normal', textAlign: 'start' }} aria-expanded=${open} onClick=${() => setOpen(!open)}>${open ? 'Ocultar ' : 'Ver '}${extras}<//>` : null}
       ${open && decisions.length ? html`<${Text} type="secondary" style=${{ display: 'block' }}>
         <b>Decisões:</b>
         <ul style=${list}>${decisions.map(d => html`<li key=${d}>${d}</li>`)}</ul>
+      <//>` : null}
+      ${open && corrections.length ? html`<${Text} type="secondary" style=${{ display: 'block' }}>
+        <b>Correções suas:</b>
+        <ul style=${list}>${corrections.map(c => html`<li key=${c}>${c}</li>`)}</ul>
       <//>` : null}
       ${open && files.length ? html`<${Text} type="secondary" style=${{ display: 'block' }}>
         <b>Arquivos:</b>
