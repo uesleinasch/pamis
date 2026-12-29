@@ -56,6 +56,7 @@ describe('navegação', () => {
     expect(screenTitle('/catalog/skills/claude')).toBe('Skill')
     expect(screenTitle('/catalog')).toBe('Agentes e Skills')
     expect(screenTitle('/memory')).toBe('Memória')
+    expect(screenTitle('/graph')).toBe('Grafo')
     expect(screenTitle('/contexts')).toBe('Contextos e tags')
     expect(screenTitle('/archived')).toBe('Arquivo')
     expect(screenTitle('/workflows')).toBe('Workflows')

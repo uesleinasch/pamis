@@ -32,7 +32,8 @@ the capsule marks files that are gone or changed. `task_findings` (`tools/findin
 the same parent task found; its index goes into the capsule and the subagent context, both with a ceiling.
 `task_graph` (`tools/graph.ts` over the pure `taskGraphQueries.ts`) derives task links on read, with no table of its
 own; a file links tasks only inside the same project or work folder. `@` mentions in task and page notes become citations
-(`citationQueries.ts`, `TaskGraph.citations` and `pages`), read only from notes the SQL finds with a mention. `project_memory` (`tools/projectMemory.ts`
+(`citationQueries.ts`, `TaskGraph.citations` and `pages`), read only from notes the SQL finds with a mention. The Grafo screen reads the same graph plus the facts through `graphView.ts` (IPC `graph:load`); a
+same-project, same-milestone or sibling link never becomes a line there. `project_memory` (`tools/projectMemory.ts`
 over `memoryService.ts`) keeps project-wide facts in `memory_facts`; it never writes source `usuario` nor changes a
 fact that is valid for all projects (`ownOnly`), and the capsule gets the pinned facts and the ones linked to the task. Finishing a task suggests facts by itself: `work_session
 finish` writes the status and the checkpoint in one `atomically`, so the suggestion already sees the checkpoint. See

@@ -1,6 +1,7 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
 import type { DrawingRenderPayload, DrawingRenderResult } from '@shared/drawingRender'
 import type { MentionGroup, MentionType } from '@shared/mentions'
+import type { GraphView } from '@shared/graphView'
 import type {
   MemoryAcceptOptions,
   MemoryDraft,
@@ -326,6 +327,7 @@ interface API {
   deleteFeedItems: (ids: number[]) => Promise<number>
   answerFeed: (id: number, answer: string) => Promise<FeedItem>
   onFeedRefresh: (callback: () => void) => () => void
+  loadGraph: () => Promise<GraphView>
   listMemory: () => Promise<MemoryFactView[]>
   createMemory: (draft: MemoryDraft, options?: MemorySaveOptions) => Promise<MemorySaveResult>
   updateMemory: (id: number, edit: MemoryEdit) => Promise<void>

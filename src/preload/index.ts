@@ -2,6 +2,7 @@ import type { DrawingRenderPayload, DrawingRenderResult } from '@shared/drawingR
 import type { MentionGroup, MentionType } from '@shared/mentions'
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type { GraphView } from '@shared/graphView'
 import type {
   MemoryAcceptOptions,
   MemoryDraft,
@@ -425,6 +426,7 @@ const api = {
     return () => ipcRenderer.removeListener('feed:refresh', handler)
   },
 
+  loadGraph: (): Promise<GraphView> => ipcRenderer.invoke('graph:load'),
   listMemory: (): Promise<MemoryFactView[]> => ipcRenderer.invoke('memory:list'),
   createMemory: (draft: MemoryDraft, options?: MemorySaveOptions): Promise<MemorySaveResult> =>
     ipcRenderer.invoke('memory:create', draft, options),

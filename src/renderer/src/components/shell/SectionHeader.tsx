@@ -5,14 +5,22 @@ import type { LucideIcon } from 'lucide-react'
 interface SectionHeaderProps {
   title: string
   icon?: LucideIcon
+  /** Desenho no lugar do ícone, como o traço de uma ligação. */
+  mark?: ReactNode
   extra?: ReactNode
 }
 
-export function SectionHeader({ title, icon: Icon, extra }: SectionHeaderProps): React.JSX.Element {
+export function SectionHeader({
+  title,
+  icon: Icon,
+  mark,
+  extra
+}: SectionHeaderProps): React.JSX.Element {
   const { token } = theme.useToken()
   return (
     <Flex align="center" gap={8}>
       {Icon && <Icon size={13} strokeWidth={1.75} aria-hidden color={token.colorTextTertiary} />}
+      {mark}
       <span
         role="heading"
         aria-level={3}

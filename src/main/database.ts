@@ -94,6 +94,8 @@ import {
 } from './workflowPrefsStore'
 import type { AppPrefs } from '@shared/appPrefs'
 import type { WorkflowPrefs } from '@shared/workflowPrefs'
+import type { GraphView } from '@shared/graphView'
+import { loadGraphView } from './graphView'
 import { getProjectQuery, listProjectsQuery } from './projectQueries'
 import { ensureStatusChangedAt, healthIndicatorsQuery } from './healthQueries'
 import { notesPlainText } from './notesPlainText'
@@ -730,6 +732,10 @@ export function getFileFindings(path: string): Finding[] {
 
 export function getTaskGraph(options: { include?: number[]; archived?: boolean }): TaskGraph {
   return loadTaskGraph(tagDb(), { ...options, home: homedir() })
+}
+
+export function getGraphView(): GraphView {
+  return loadGraphView(tagDb(), homedir())
 }
 
 export function saveFinding(input: NewFinding): { id: number; created: boolean } {

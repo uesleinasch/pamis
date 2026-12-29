@@ -32,6 +32,7 @@ qual uma refatoração de interface pode ser desenhada sem perder funcionalidade
 | [19-times.md](19-times.md) | Rotas `/teams` e `/teams/:id` — lista de times e tela do time: organograma, tarefas, entrada, fila e configuração |
 | [20-feed.md](20-feed.md) | Sino do Feed no header, o painel e a tela `/feed`: filtros, tabela por dia, lote, detalhe e a peça de resposta |
 | [21-memoria.md](21-memoria.md) | Rota `/memory` — fatos que os agentes precisam saber (filtros, detalhe, formulário, fato parecido) e a fila Para revisar |
+| [22-grafo.md](22-grafo.md) | Rota `/graph` — relações entre projetos, tarefas, fatos, páginas e arquivos: níveis, filtros, nó escolhido, caminho e lista |
 
 ## Convenções destes documentos
 
