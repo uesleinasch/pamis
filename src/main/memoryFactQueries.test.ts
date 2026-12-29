@@ -1,0 +1,246 @@
+import { DatabaseSync } from 'node:sqlite'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { MemoryFactInput } from '@shared/memory'
+import type { PMDoc, PMNode } from '@shared/markdownToProsemirror'
+import {
+  addMemoryFact,
+  ensureMemoryFactSchema,
+  factsForProject,
+  getMemoryFact,
+  importMemoryPages,
+  listMemoryFacts,
+  recordMemoryUse,
+  removeMemoryFact,
+  updateMemoryFact
+} from './memoryFactQueries'
+import { FACT_LIMITS } from './memoryRules'
+import { appendFact, factNode } from './projectMemory'
+import type { SqliteLike } from './tagQueries'
+import { ensurePrefsSchema } from './workflowPrefsStore'
+
+let raw: DatabaseSync
+let db: SqliteLike
+
+const RELEASE = 'Release só sai quando o usuário pedir'
+const input = (patch: Partial<MemoryFactInput> = {}): MemoryFactInput => ({
+  text: RELEASE,
+  source: 'agente',
+  project_id: 1,
+  ...patch
+})
+const add = (patch: Partial<MemoryFactInput> = {}): number => {
+  const result = addMemoryFact(db, input(patch))
+  if (result.kind !== 'add') throw new Error(result.kind)
+  return result.id
+}
+const texts = (projectId: number | null): string[] =>
+  factsForProject(db, projectId).map((fact) => fact.text)
+const count = (table: string): number =>
+  (raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
+
+beforeEach(() => {
+  raw = new DatabaseSync(':memory:')
+  raw.exec('PRAGMA foreign_keys = ON')
+  raw.exec(`CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT);
+    CREATE TABLE tasks (id INTEGER PRIMARY KEY, name TEXT);
+    INSERT INTO projects VALUES (1, 'Loja'), (2, 'Outro');
+    INSERT INTO tasks VALUES (12, 'Publicar versão');`)
+  db = {
+    prepare: (sql) => raw.prepare(sql) as unknown as ReturnType<SqliteLike['prepare']>,
+    transaction: (fn) => () => {
+      raw.exec('BEGIN')
+      try {
+        fn()
+        raw.exec('COMMIT')
+      } catch (error) {
+        raw.exec('ROLLBACK')
+        throw error
+      }
+    }
+  }
+  ensurePrefsSchema(db)
+  ensureMemoryFactSchema(db)
+  ensureMemoryFactSchema(db)
+})
+
+describe('gravar', () => {
+  it('guarda e devolve todos os campos', () => {
+    const id = add({
+      words: ['tag', 'publicar'],
+      kind: 'decisao',
+      folder: 'src/main',
+      files: [{ path: 'src/main/a.ts', version: 'abc' }],
+      task_id: 12,
+      pinned: true
+    })
+    expect(getMemoryFact(db, id)).toMatchObject({
+      text: RELEASE,
+      words: ['tag', 'publicar'],
+      kind: 'decisao',
+      source: 'agente',
+      scope: 'projeto',
+      project_id: 1,
+      folder: 'src/main',
+      files: [{ path: 'src/main/a.ts', version: 'abc' }],
+      task_id: 12,
+      pinned: true,
+      history: [],
+      delivered: 0,
+      last_delivered_at: null,
+      ratings: { util: 0, velha: 0, errada: 0 }
+    })
+  })
+
+  it('igual e parecido não entram, também contra um fato de todos', () => {
+    const id = add({ project_id: null })
+    expect(addMemoryFact(db, input({ text: `${RELEASE}.` }))).toMatchObject({
+      kind: 'same',
+      fact: { id }
+    })
+    const near = input({ text: 'Release só sai quando o usuário pedir no chat' })
+    expect(addMemoryFact(db, near)).toMatchObject({ kind: 'similar', facts: [{ id }] })
+    expect(addMemoryFact(db, near, { distinct: true }).kind).toBe('add')
+  })
+
+  it('o teto é por projeto', () => {
+    const insert = raw.prepare(
+      "INSERT INTO memory_facts (text, kind, source, scope, project_id) VALUES (?, 'regra', 'agente', 'projeto', 1)"
+    )
+    for (let i = 0; i < FACT_LIMITS.facts; i++) insert.run(`fato${i}`)
+    expect(addMemoryFact(db, input()).kind).toBe('full')
+    expect(addMemoryFact(db, input({ project_id: 2 })).kind).toBe('add')
+  })
+})
+
+describe('alcance', () => {
+  it('o projeto vê os dele e os de todos, fixados primeiro', () => {
+    add({ text: 'Fila única no Notion', pinned: true })
+    add({ text: 'Datas em UTC', project_id: null })
+    add({ text: 'Lotes de cem pedidos', project_id: 2 })
+    expect(texts(1)).toEqual(['Fila única no Notion', 'Datas em UTC'])
+    expect(texts(null)).toEqual(['Datas em UTC'])
+  })
+
+  it('projeto apagado guarda os fatos, e eles não passam a valer para todos', () => {
+    const id = add()
+    raw.exec('DELETE FROM projects WHERE id = 1')
+    expect(getMemoryFact(db, id)).toMatchObject({ scope: 'projeto', project_id: null })
+    expect(texts(null)).toEqual([])
+    expect(texts(2)).toEqual([])
+    expect(listMemoryFacts(db)).toHaveLength(1)
+  })
+
+  it('task apagada solta o fato', () => {
+    const id = add({ task_id: 12 })
+    raw.exec('DELETE FROM tasks WHERE id = 12')
+    expect(getMemoryFact(db, id)?.task_id).toBeNull()
+  })
+})
+
+describe('trocar e apagar', () => {
+  it('texto novo guarda o antigo com a origem e o motivo; o id não muda', () => {
+    const id = add()
+    const next = updateMemoryFact(
+      db,
+      id,
+      input({ text: 'Release sai por tag', source: 'usuario' }),
+      ' mudou  o fluxo '
+    )
+    expect(next).toMatchObject({
+      id,
+      text: 'Release sai por tag',
+      source: 'usuario',
+      history: [{ text: RELEASE, source: 'agente', why: 'mudou o fluxo' }]
+    })
+  })
+
+  it('mudar só o resto não cria histórico', () => {
+    const id = add()
+    expect(updateMemoryFact(db, id, input({ folder: 'src', pinned: true }))).toMatchObject({
+      folder: 'src',
+      pinned: true,
+      history: []
+    })
+  })
+
+  it('motivo com senha é recusado e nada muda; fato que não existe devolve undefined', () => {
+    const id = add()
+    expect(() => updateMemoryFact(db, id, input({ text: 'Outro' }), 'senha=abc12345')).toThrow(
+      /senha/
+    )
+    expect(getMemoryFact(db, id)?.text).toBe(RELEASE)
+    expect(updateMemoryFact(db, 99, input())).toBeUndefined()
+  })
+
+  it('apagar leva o histórico e o uso', () => {
+    const id = add()
+    updateMemoryFact(db, id, input({ text: 'Release sai por tag' }))
+    recordMemoryUse(db, [id], 'entrega')
+    removeMemoryFact(db, id)
+    expect(['memory_facts', 'memory_fact_history', 'memory_fact_uses'].map(count)).toEqual([
+      0, 0, 0
+    ])
+  })
+})
+
+it('conta entregas e notas, uma por fato na mesma entrega, e ignora id que não existe', () => {
+  const id = add()
+  recordMemoryUse(db, [id, id, 99], 'entrega', { session_id: 's1', task_id: 12 })
+  recordMemoryUse(db, [id], 'entrega')
+  recordMemoryUse(db, [id], 'util')
+  expect(getMemoryFact(db, id)).toMatchObject({
+    delivered: 2,
+    last_delivered_at: expect.any(String),
+    ratings: { util: 1, velha: 0, errada: 0 }
+  })
+})
+
+describe('importar a página', () => {
+  const page = (...nodes: PMNode[]): PMDoc =>
+    nodes.reduce<PMDoc>(appendFact, { type: 'doc', content: [] })
+  const typed = (text: string): PMNode => ({ type: 'paragraph', content: [{ type: 'text', text }] })
+
+  it('copia uma vez, com origem, task, data e arquivos; apagado não volta', () => {
+    const doc = page(
+      factNode(`${RELEASE} em src/main/a.ts`, { id: 12, name: 'Publicar versão' }, '2026-12-01'),
+      factNode('Task que sumiu', { id: 77, name: 'Velha' }, '2026-12-02'),
+      typed('Escrito à mão')
+    )
+    const before = JSON.stringify(doc)
+    const pages = [{ page_id: 45, project_id: 1, doc }]
+    expect(importMemoryPages(db, pages)).toEqual({ imported: 3, refused: 0, unread: [] })
+    expect(JSON.stringify(doc)).toBe(before)
+
+    const [hand, gone, release] = listMemoryFacts(db)
+    expect(hand).toMatchObject({ text: 'Escrito à mão', source: 'usuario', task_id: null })
+    expect(gone).toMatchObject({ source: 'agente', task_id: null })
+    expect(release).toMatchObject({
+      source: 'agente',
+      task_id: 12,
+      created_at: '2026-12-01 12:00:00',
+      files: [{ path: 'src/main/a.ts' }]
+    })
+
+    removeMemoryFact(db, hand.id)
+    expect(importMemoryPages(db, pages).imported).toBe(0)
+    expect(listMemoryFacts(db)).toHaveLength(2)
+  })
+
+  it('texto longo entra inteiro, senha fica de fora e o que já existe não se repete', () => {
+    add()
+    const long = 'a'.repeat(FACT_LIMITS.text + 50)
+    const doc = page(typed(RELEASE), typed(long), typed('senha: abacate123'))
+    expect(importMemoryPages(db, [{ page_id: 45, project_id: 1, doc }])).toEqual({
+      imported: 1,
+      refused: 1,
+      unread: []
+    })
+    expect(texts(1)).toContain(long)
+  })
+
+  it('página ilegível fica pendente e entra quando der para ler', () => {
+    expect(importMemoryPages(db, [{ page_id: 45, project_id: 1, doc: null }]).unread).toEqual([45])
+    const doc = page(typed('Agora dá'))
+    expect(importMemoryPages(db, [{ page_id: 45, project_id: 1, doc }]).imported).toBe(1)
+  })
+})
