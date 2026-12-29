@@ -182,6 +182,7 @@ export function GraphPage(): React.JSX.Element {
     changeFilters({ open: false })
     setKept(selected)
     if (selected) setArrival({ id: selected })
+    panelRef.current?.focus()
   }
   const showProjects = (ids: number[]): void => {
     setLevel('tarefas')

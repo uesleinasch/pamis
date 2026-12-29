@@ -85,7 +85,8 @@ fechar devolve o foco ao nó ou à linha; o clique do mouse não move o foco.
 - **Relações** por tipo e sentido (Subtarefa de, Subtarefas, Espera por, Libera, Cita, Citada por…);
   clicar escolhe o outro nó.
 - **Finalizadas escondidas:** com "Só tarefas abertas" ligado, quantas tarefas finalizadas ligadas ao nó não
-  aparecem, com **Mostrar finalizadas**, que desliga o filtro e mantém o nó escolhido.
+  aparecem, com **Mostrar finalizadas**, que desliga o filtro, mantém o nó escolhido e
+  leva o foco ao painel.
 - **Caminho até:** o caminho mais curto até outro nó da tela, com a ligação de cada passo.
 
 ## Lista (`GraphList.tsx`)
