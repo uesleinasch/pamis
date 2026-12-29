@@ -136,6 +136,47 @@ describe('Grafo das tasks', () => {
     expect([ids(other), other.findings_total]).toEqual([[foreign], 1])
   })
 
+  it('neighbors: páginas que citam e são citadas, por task, página e projeto', async () => {
+    expect(await graph({ action: 'neighbors', task_id: now })).not.toHaveProperty('pages')
+    const structure = (args: Json): Promise<Json> =>
+      mcp('manage_notebooks', { action: 'create', ...args })
+    const { created: notebook_id } = await structure({ entity: 'notebook', name: 'Squad' })
+    const { created: section_id } = await structure({
+      entity: 'section',
+      notebook_id,
+      name: 'Reuniões'
+    })
+    const page = async (title: string, markdown: string): Promise<number> =>
+      (await mcp('create_page', { section_id, title, markdown })).page_id
+    const guide = await page('Formato do CSV', `Ver @[Importar CSV](task:${now}).`)
+    const index = await page('Índice', `@[Formato do CSV](page:${guide}) e @[Fim](task:${loose})`)
+    const row = { id: guide, name: 'Formato do CSV', notebook: 'Squad', section: 'Reuniões' }
+
+    const byTask = await graph({ action: 'neighbors', task_id: now })
+    expect(byTask).toMatchObject({ total: 2, pages_total: 1 })
+    expect(byTask.pages).toEqual([{ ...row, project: 'Loja', links: ['cita'] }])
+
+    const byPage = await graph({ action: 'neighbors', page_id: guide })
+    expect(byPage.page).toEqual({ ...row, project: 'Loja' })
+    expect(byPage).toMatchObject({ total: 1, by_link: { citada: 1 }, pages_total: 1 })
+    expect(byPage.tasks[0]).toMatchObject({ id: now, links: ['citada'] })
+    expect(byPage.pages[0]).toMatchObject({ id: index, links: ['cita'] })
+
+    await mcp('write_page', {
+      page_id: index,
+      mode: 'append',
+      markdown: `@[Outro](project:${(await graph({ action: 'neighbors', project: 'Outro' })).project.id})`
+    })
+    const byProject = await graph({ action: 'neighbors', project: 'Outro' })
+    expect(byProject).toMatchObject({ project: { name: 'Outro' }, total: 0, pages_total: 1 })
+    expect(byProject.pages[0]).toMatchObject({ id: index, links: ['cita'] })
+    expect(byProject.pages[0]).not.toHaveProperty('project')
+
+    expect((await refused({ action: 'neighbors' })).message).toContain('page_id')
+    expect((await refused({ action: 'neighbors', page_id: 999999 })).code).toBe('not_found')
+    expect((await refused({ action: 'neighbors', project: 999999 })).code).toBe('not_found')
+  })
+
   it('recusa sem parâmetro, sem escopo, fora da pasta e com task inexistente', async () => {
     expect((await refused({ action: 'path', from: now })).message).toContain('exige to')
     expect((await refused({ action: 'neighbors', task_id: 999999 })).code).toBe('not_found')

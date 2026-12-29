@@ -138,7 +138,7 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `parallel_guide` | Guia para trabalhar em paralelo no mesmo repositório: o que pode andar junto, worktree, subagentes, integração, conflito e limpeza. |
 | `task_capsule` | Resumo de até 6.000 caracteres para retomar uma task já lida; `read_first` diz o que ler antes (ver "Cápsula da task"). Só leitura. |
 | `task_findings` | Achados dos agentes de uma mesma task pai: `add`, `list` (filtro `file`), `get` e `confirm` (`proved`, `checked`, `contradicted`). Ver "Achados compartilhados". |
-| `task_graph` | O que já foi feito perto disto: `neighbors` (tasks ligadas a uma task), `path` (cadeia mais curta entre duas) e `file` (quem registrou um arquivo e os achados sobre ele). Só leitura. Ver "Grafo das tasks". |
+| `task_graph` | O que já foi feito perto disto: `neighbors` (tasks e páginas de caderno ligadas a uma task, página ou projeto), `path` (cadeia mais curta entre duas) e `file` (quem registrou um arquivo e os achados sobre ele). Só leitura. Ver "Grafo das tasks". |
 | `project_memory` | Fatos curtos que valem para todas as tasks de um projeto, os mesmos da tela Memória: `add`, `search` e `remove`. Ver "Memória do projeto". |
 | `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`, `files`, `decisions`; ver "Arquivos e decisões do checkpoint"), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
 | `agenda` | Tasks agendadas e blocos de tempo de um dia, semana ou mês. |
@@ -607,7 +607,8 @@ aparece: mensagem no stderr e código 1, em até 5 s, sem abrir a Pamis. Num pas
 ligações saem dos dados atuais a cada chamada (`taskGraphQueries.ts`, puro e testado).
 
 - `neighbors` (`task_id`): as tasks ligadas, da ligação mais forte para a mais fraca e depois da mais
-  recente. Cada uma aparece uma vez, com todas as ligações em `links`.
+  recente. Cada uma aparece uma vez, com todas as ligações em `links`. Com `page_id` ou `project` no lugar de
+  `task_id`, responde só com citações. Ver "Páginas de caderno" abaixo.
 - `path` (`from`, `to`): a cadeia mais curta, até 5 ligações e 2.000 tasks visitadas; `links` de cada
   passo é em relação ao anterior. Sem cadeia, `found: false` e o motivo.
 - `file` (`file`): as tasks que registraram o arquivo num checkpoint ou achado, e os achados sobre ele na
@@ -634,7 +635,20 @@ nesta ordem, ou do caminho completo em `file`; sem nenhum, a chamada é recusada
 Com `directory`, o `file` relativo parte dela. Num projeto com tasks em pastas diferentes, o mesmo caminho
 relativo conta como o mesmo arquivo.
 
-`limit` é 15 por padrão (até 50) e a lista de tasks para em 4.000 caracteres; os achados, em 10 e 3.000.
+**Páginas de caderno.** Cada menção `@` a task, projeto ou página, nas notas de tasks e de páginas, é uma
+citação (`citationQueries.ts`). Em `neighbors`, `pages` traz as páginas, e `links` diz o sentido: `citada` (o
+consultado a cita) ou `cita` (ela cita o consultado).
+
+- Cada página vem com `id`, `name`, `notebook`, `section`, `links` e, se ficar num projeto só, `project`.
+  `pages_total` conta todas; `total` e `by_link` seguem contando só tasks.
+- Contam para o projeto da página os projetos que ela cita, os das tasks citadas (ou da task pai) e os das
+  páginas citadas, um passo adiante. Com vários ou nenhum, `project` não vem.
+- Com `task_id`, `pages` e `pages_total` só vêm quando há página. Com `page_id` ou `project`, vêm sempre.
+- Menção repetida conta uma vez. Item apagado, nota ilegível e página que cita a si mesma não ligam.
+- `path` e `file` continuam só com tasks. Os projetos citados não são listados.
+
+`limit` é 15 por padrão (até 50) e a lista de tasks para em 4.000 caracteres; a de páginas, no mesmo `limit` e
+em 3.000; os achados, em 10 e 3.000.
 Task arquivada fica de fora, salvo a consultada ou com `include_archived`.
 
 ### Memória do projeto
