@@ -1,10 +1,14 @@
 import { app } from 'electron'
 import fs from 'fs'
 import path from 'path'
-import { normalizeConfig, type McpConfig } from './config'
+import { DEFAULT_PORT, DEV_DEFAULT_PORT, normalizeConfig, type McpConfig } from './config'
 
 function configPath(): string {
   return path.join(app.getPath('userData'), 'mcp-config.json')
+}
+
+function normalize(raw: unknown): McpConfig {
+  return normalizeConfig(raw, undefined, app.isPackaged ? DEFAULT_PORT : DEV_DEFAULT_PORT)
 }
 
 function isMissingFileError(error: unknown): boolean {
@@ -15,7 +19,7 @@ export function readMcpConfig(): McpConfig {
   const target = configPath()
   try {
     const raw = JSON.parse(fs.readFileSync(target, 'utf-8'))
-    return normalizeConfig(raw)
+    return normalize(raw)
   } catch (error) {
     if (isMissingFileError(error)) {
       return persistFreshConfig()
@@ -34,7 +38,7 @@ export function readMcpConfig(): McpConfig {
 }
 
 function persistFreshConfig(): McpConfig {
-  const fresh = normalizeConfig(undefined)
+  const fresh = normalize(undefined)
   // Ler a config no boot nunca pode impedir o app de abrir: se não der para gravar
   // (disco cheio, permissão), seguimos com a config default só em memória.
   try {
@@ -54,7 +58,7 @@ function writeRaw(config: McpConfig): void {
 }
 
 export function writeMcpConfig(patch: Partial<McpConfig>): McpConfig {
-  const next = normalizeConfig({ ...readMcpConfig(), ...patch })
+  const next = normalize({ ...readMcpConfig(), ...patch })
   writeRaw(next)
   return next
 }

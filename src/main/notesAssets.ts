@@ -4,7 +4,12 @@ import { promises as fs, existsSync, mkdirSync } from 'fs'
 import path from 'path'
 import { pathToFileURL } from 'url'
 import type { NotesOwner } from '@shared/types'
-import { createNoteAsset, getNoteAsset } from './database'
+import {
+  clearTrashedNoteAssets,
+  createNoteAsset,
+  getNoteAsset,
+  listTrashedNoteAssets
+} from './database'
 
 export const ASSET_SCHEME = 'ticktask-asset'
 
@@ -54,6 +59,16 @@ export function getAssetFilePath(assetId: string): string | null {
   const asset = getNoteAsset(assetId)
   if (!asset) return null
   return path.join(assetsDir(), asset.filename)
+}
+
+export async function purgeDeletedNoteAssets(): Promise<void> {
+  const filenames = listTrashedNoteAssets()
+  if (filenames.length === 0) return
+  const dir = assetsDir()
+  await Promise.all(
+    filenames.map((name) => fs.rm(path.join(dir, path.basename(name)), { force: true }))
+  )
+  clearTrashedNoteAssets(filenames)
 }
 
 // As fontes do Excalidraw são servidas por aqui, e não por file://, porque o renderer roda em

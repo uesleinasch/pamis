@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { App, Form, Input, Modal, Select } from 'antd'
 import type { Area, CreateProjectInput, Goal, Project } from '@shared/types'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
@@ -26,6 +26,7 @@ export function NewProjectModal({
   onCreated
 }: NewProjectModalProps): React.JSX.Element {
   const { message } = App.useApp()
+  const fieldId = useId()
   const [draft, setDraft] = useState<CreateProjectInput>(EMPTY)
   const initialArea = initial?.area_id
   const initialGoal = initial?.goal_id
@@ -71,8 +72,9 @@ export function NewProjectModal({
       destroyOnHidden
     >
       <Form layout="vertical" requiredMark={false} onFinish={() => void submit()}>
-        <Form.Item label="Nome" required>
+        <Form.Item label="Nome" htmlFor={`${fieldId}-nome`} required>
           <Input
+            id={`${fieldId}-nome`}
             autoFocus
             value={draft.name}
             onChange={(e) => set({ name: e.target.value })}
@@ -82,23 +84,27 @@ export function NewProjectModal({
         </Form.Item>
         <Form.Item
           label="Resultado desejado"
+          htmlFor={`${fieldId}-resultado`}
           extra="Como fica o mundo quando o projeto estiver pronto?"
         >
           <Input.TextArea
+            id={`${fieldId}-resultado`}
             autoSize={{ minRows: 2, maxRows: 4 }}
             value={draft.outcome}
             onChange={(e) => set({ outcome: e.target.value })}
           />
         </Form.Item>
-        <Form.Item label="Descrição">
+        <Form.Item label="Descrição" htmlFor={`${fieldId}-descricao`}>
           <Input.TextArea
+            id={`${fieldId}-descricao`}
             autoSize={{ minRows: 2, maxRows: 4 }}
             value={draft.description}
             onChange={(e) => set({ description: e.target.value })}
           />
         </Form.Item>
-        <Form.Item label="Área de foco">
+        <Form.Item label="Área de foco" htmlFor={`${fieldId}-area`}>
           <Select
+            id={`${fieldId}-area`}
             allowClear
             placeholder="Sem área"
             value={draft.area_id}
@@ -106,8 +112,9 @@ export function NewProjectModal({
             options={areas.map((a) => ({ value: a.id, label: a.name }))}
           />
         </Form.Item>
-        <Form.Item label="Meta" extra={GOAL_FIELD_HINT}>
+        <Form.Item label="Meta" htmlFor={`${fieldId}-meta`} extra={GOAL_FIELD_HINT}>
           <Select
+            id={`${fieldId}-meta`}
             allowClear
             placeholder={NO_GOAL}
             value={draft.goal_id}

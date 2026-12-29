@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createLeaveGuard, hashRoute, leavesRoute, routePath } from './leaveGuard'
+import {
+  createLeaveGuard,
+  createPopDispatcher,
+  hashRoute,
+  leavesRoute,
+  routePath
+} from './leaveGuard'
 
 describe('hashRoute e routePath', () => {
   it('tiram a rota do hash, com ou sem o resto da URL', () => {
@@ -57,5 +63,36 @@ describe('createLeaveGuard', () => {
   it('deixa passar o popstate sem índice conhecido', () => {
     expect(createLeaveGuard('#/teams/3', undefined).pop('#/teams', 0)).toEqual({ kind: 'pass' })
     expect(createLeaveGuard('#/teams/3', 1).pop('#/teams', null)).toEqual({ kind: 'pass' })
+  })
+})
+
+describe('createPopDispatcher', () => {
+  it('chama os guards na ordem e para no primeiro que segura o evento', () => {
+    const pops = createPopDispatcher<{ cancelBubble: boolean }>()
+    const calls: string[] = []
+    const first = (): void => void calls.push('primeiro')
+    const holds = (event: { cancelBubble: boolean }): void => {
+      calls.push('segura')
+      event.cancelBubble = true
+    }
+    const last = (): void => void calls.push('último')
+    pops.add(first)
+    pops.add(holds)
+    pops.add(last)
+    pops.dispatch({ cancelBubble: false })
+    expect(calls).toEqual(['primeiro', 'segura'])
+
+    calls.length = 0
+    pops.delete(holds)
+    pops.dispatch({ cancelBubble: false })
+    expect(calls).toEqual(['primeiro', 'último'])
+  })
+
+  it('evento já parado não chega a guard nenhum', () => {
+    const pops = createPopDispatcher<{ cancelBubble: boolean }>()
+    let called = false
+    pops.add(() => void (called = true))
+    pops.dispatch({ cancelBubble: true })
+    expect(called).toBe(false)
   })
 })

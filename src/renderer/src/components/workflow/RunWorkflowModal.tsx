@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   Alert,
   Button,
@@ -13,6 +13,8 @@ import {
   Typography,
   theme
 } from 'antd'
+import { modelText, resolveWorkMode } from '@shared/workMode'
+import type { TextAreaRef } from 'antd/es/input/TextArea'
 import { Play, ShieldAlert, ShieldCheck } from 'lucide-react'
 import type {
   TaskListItem,
@@ -51,12 +53,15 @@ export function RunWorkflowModal({
   onRun
 }: RunWorkflowModalProps): React.JSX.Element {
   const { token } = theme.useToken()
+  const inputId = useId()
+  const inputRef = useRef<TextAreaRef>(null)
   const [input, setInput] = useState('')
   const [taskId, setTaskId] = useState<number | null>(null)
   const [ack, setAck] = useState(false)
   const [running, setRunning] = useState(false)
   const [tasks, setTasks] = useState<TaskListItem[]>([])
   const [taskDir, setTaskDir] = useState<string | null>(null)
+  const [taskModel, setTaskModel] = useState<string | null>(null)
   const [team, setTeam] = useState<Team | null | undefined>()
   const [teamFailed, setTeamFailed] = useState(false)
   const [project, setProject] = useState<string | null | undefined>()
@@ -109,12 +114,15 @@ export function RunWorkflowModal({
 
   useEffect(() => {
     setTaskDir(null)
+    setTaskModel(null)
     if (taskId == null) return
     let alive = true
     window.api
       .getTask(taskId)
       .then((task) => {
-        if (alive) setTaskDir(task ? effectiveWorkingDir(task).dir : null)
+        if (!alive) return
+        setTaskDir(task ? effectiveWorkingDir(task).dir : null)
+        setTaskModel(task ? resolveWorkMode(task).model.value : null)
       })
       .catch((error) => console.error('Falha ao carregar a task:', error))
     return () => {
@@ -122,7 +130,7 @@ export function RunWorkflowModal({
     }
   }, [taskId])
 
-  const settings = workflow ? runModalSettings(workflow, team) : null
+  const settings = workflow ? runModalSettings(workflow, team, taskModel) : null
   const total = !!settings?.fullAccess
   const ok = !!settings?.ready && !blocked && (!total || ack) && !running
   const mono = { fontFamily: token.fontFamilyCode, fontSize: 12 }
@@ -153,6 +161,7 @@ export function RunWorkflowModal({
       title={workflow ? `Rodar ${workflow.name}` : undefined}
       width={560}
       destroyOnHidden
+      afterOpenChange={(open) => open && inputRef.current?.focus()}
       footer={
         <Flex justify="end" gap={8} align="center">
           <Button onClick={onClose}>Cancelar</Button>
@@ -182,10 +191,13 @@ export function RunWorkflowModal({
           <Form layout="vertical" component="div">
             <Form.Item
               label="Entrada"
+              htmlFor={inputId}
               extra="Chega ao primeiro passo como {{entrada}}. Opcional."
               style={{ marginBottom: 14 }}
             >
               <Input.TextArea
+                id={inputId}
+                ref={inputRef}
                 autoFocus
                 autoSize={{ minRows: 2, maxRows: 6 }}
                 value={input}
@@ -242,7 +254,9 @@ export function RunWorkflowModal({
               {
                 key: 'model',
                 label: 'Modelo',
-                children: <span style={mono}>{settings?.model ?? 'padrão do Claude Code'}</span>
+                children: (
+                  <span style={mono}>{modelText(settings?.model) ?? 'padrão do Claude Code'}</span>
+                )
               },
               {
                 key: 'perm',

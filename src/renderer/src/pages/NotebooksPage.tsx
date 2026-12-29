@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { App, Button, Card, Drawer, Empty, Flex, Grid, type MenuProps } from 'antd'
+import { App, Button, Card, Drawer, Empty, Flex, Grid, Typography, type MenuProps } from 'antd'
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   BookOpen,
+  CloudUpload,
   Download,
   ListTree,
   Pencil,
@@ -198,6 +199,39 @@ export function NotebooksPage(): React.JSX.Element {
     })
   }
 
+  const sendNotebookToDrive = async (notebook: Notebook): Promise<void> => {
+    let hide: (() => void) | null = null
+    try {
+      await leavePage()
+      const google = await window.api.gcalGetStatus()
+      if (!google.connected || !google.permissions.drive) {
+        message.info('Conclua no navegador que acabou de abrir.')
+      }
+      hide = message.loading('Enviando o caderno ao Google Drive…', 0)
+      const result = await window.api.driveSendNotebook(notebook.id)
+      hide()
+      message.success({
+        content: (
+          <span>
+            {plural(result.pages, 'página enviada', 'páginas enviadas')} para {result.path} ·{' '}
+            <Typography.Link
+              onClick={() =>
+                window.api
+                  .appOpenExternal(result.url)
+                  .catch((error) => message.error(errorMessage(error)))
+              }
+            >
+              Abrir no Drive
+            </Typography.Link>
+          </span>
+        )
+      })
+    } catch (error) {
+      hide?.()
+      message.error(errorMessage(error))
+    }
+  }
+
   const syncNotebook = async (notebook: Notebook): Promise<void> => {
     setSyncingNotebookId(notebook.id)
     try {
@@ -338,6 +372,7 @@ export function NotebooksPage(): React.JSX.Element {
         disabled: syncingNotebookId !== null
       },
       { key: 'export', icon: <Download {...ICON} />, label: 'Exportar em Markdown…' },
+      { key: 'drive', icon: <CloudUpload {...ICON} />, label: 'Enviar ao Google Drive' },
       { key: 'edit', icon: <Pencil {...ICON} />, label: 'Editar…' },
       {
         key: 'up',
@@ -358,6 +393,7 @@ export function NotebooksPage(): React.JSX.Element {
       domEvent.stopPropagation()
       if (key === 'sync') void syncNotebook(notebook)
       else if (key === 'export') void exportNotebook(notebook)
+      else if (key === 'drive') void sendNotebookToDrive(notebook)
       else if (key === 'edit') setNameDialog({ kind: 'notebook', target: notebook })
       else if (key === 'up') void reorderNotebooks(shiftId(notebookIds, notebook.id, -1))
       else if (key === 'down') void reorderNotebooks(shiftId(notebookIds, notebook.id, 1))

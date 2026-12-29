@@ -2,14 +2,19 @@
 
 Painel de terminal no rodapé da janela principal, por task ou por projeto, no estilo do VS Code. Cada task pode
 ter um **diretório de trabalho** (`tasks.working_dir`) e um **comando inicial**
-(`tasks.start_command`); o terminal abre nessa pasta e digita o comando.
+(`tasks.start_command`); o terminal abre nessa pasta e digita o comando. Pela tela, qualquer comando
+inicial é aceito; pelo MCP (`create_task`/`update_task`), um comando git ou rm destrutivo
+(`git push --force`, `git reset --hard`, `rm -rf`… — lista em `src/main/dangerousCommand.ts`) é
+recusado com "configure pela tela da task".
 
 O projeto também pode ter um diretório (`projects.working_dir`, editado no detalhe do projeto). A
 task sem diretório próprio **herda** o do projeto: o campo mostra o caminho com a etiqueta *do
 projeto*, e **Alterar** grava um diretório só da task. Com diretório próprio e projeto com
 diretório, o botão `↶` limpa o da task e volta a herdar. A regra é `effectiveWorkingDir`
 (`shared/workingDir.ts`, testada), usada no renderer e no `terminal:create`. O comando inicial
-continua sendo só da task. Trocar a pasta (ou o projeto) de uma task com execução de acesso total
+continua sendo só da task. Pasta do sistema (`/`, `/etc`, `/usr`…), a pasta pessoal inteira e
+`~/.ssh`, `~/.gnupg`, `~/.config` são recusadas ao gravar, na task e no projeto: o seletor mostra o
+motivo num `message.error` e nada muda (regra em `src/main/protectedPaths.ts`). Trocar a pasta (ou o projeto) de uma task com execução de acesso total
 na fila pede confirmação antes de gravar (ver [02-detalhe-da-tarefa.md](02-detalhe-da-tarefa.md));
 o botão **Terminal** sem diretório passa pela mesma confirmação.
 
@@ -17,7 +22,7 @@ Toda sessão tem um **dono** (`TerminalOwner = { kind: 'task' | 'project', id }`
 recebe o dono, e a sessão de projeto abre em `projects.working_dir`, sem comando inicial. O id da
 sessão leva o tipo (`t12-1`, `p3-1`). Ao excluir, as sessões do dono morrem: `task:delete`,
 `task:bulkDelete` e `delete_tasks` (`disposeTerminalsForTasks`), `project:delete` e o
-`manage_structure` do MCP (`disposeTerminalsForProjects`, via `afterProjectDeleted`).
+`manage_structure` do MCP (`disposeTerminalsForProjects`, via `deleteProjectWithEffects`).
 
 ## Onde aparece
 
@@ -43,13 +48,19 @@ claro. As cores vêm de `TERMINAL` em `theme/semantic.ts` (tirada de `PALETTE.da
 xterm, todas com contraste AA sobre o fundo menos o preto ANSI, que costuma ser cor de fundo;
 testado em `contrast.test.ts`). O `<section>` leva a classe `ct-term-theme`, para o anel de foco e
 outras variáveis `--ant-*` virem do tema escuro. As classes `ct-term-*`
-de `main.css` leem essas cores por variáveis CSS postas no `<section>`. Fonte do xterm: Geist Mono
-(`FONT_FAMILY_CODE`). O menu do botão direito é um `Dropdown` do antd (`trigger: contextMenu`) e a
-confirmação de encerrar, um `Modal`.
+de `main.css` leem essas cores por variáveis CSS postas no `<section>`. Fonte do xterm:
+`FONT_FAMILY_TERMINAL`, Geist Mono para o texto e a **Symbols Nerd Font** empacotada para os ícones
+de prompt, nvim e afins (área privada do Unicode), com a MesloLGS NF instalada como reserva. A view
+só escreve o buffer inicial depois de carregar as duas (`document.fonts.load`), porque o xterm guarda
+a largura de cada glifo na primeira medição; se a carga falhar, o terminal abre do mesmo jeito. Cada
+ícone ocupa uma célula, então um desenho mais largo passa por cima da célula seguinte.
+
+O menu do botão direito é um `Dropdown` do antd (`trigger: contextMenu`) e a confirmação de encerrar,
+um `Modal`.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐ ← alça (arrastar)
-│ ▣ ● Front (1)                                       +  ◫  ×  ⤢  ⌄ │
+│ ▣ ● Front (1)                   ☰  ▤  [−] 130% [+]  +  ◫  ×  ⤢  ⌄ │
 ├───────────────────────────────┬──────────────────────┬───────────────┤
 │ ~/repo $ npm run dev          │ ~/repo $ _           │ ┌ Front (1)   │
 │ ...                           │                      │ └ Front (2)   │
@@ -61,14 +72,25 @@ Modelo do VS Code: os terminais vivem em **grupos**; um grupo é um ou mais term
 As regras de grupo (criar, dividir, remover, separar, reiniciar no mesmo lugar, reconciliar com o
 main) são puras, em `stores/terminalPanes.ts` (testadas).
 
-- Irmão de `<main>` em `App.tsx`; empurra o conteúdo para cima. Altura arrastável entre 120px e
+- Irmão do `Content` em `components/shell/AppShell.tsx`; empurra o conteúdo para cima. Altura arrastável entre 120px e
   70% da janela, guardada em `terminal.height`.
 - **Cabeçalho**: ícone, ponto de atividade e nome do terminal focado. **Duplo clique** no nome (ou
   botão direito → **Renomear**) troca o nome: Enter salva, Esc cancela, vazio volta ao padrão;
   **Restaurar nome** no mesmo menu também. O nome padrão é o da task ou do projeto; várias sessões do mesmo dono
   ganham `(n)`. O nome vive na sessão, no main (`terminal:customize`, até 60 caracteres), sobrevive à
   navegação e ao **Reiniciar**, e morre com a sessão.
-- Botões do cabeçalho: `+` abre outro terminal do dono focado (task ou projeto) num **grupo novo**; **Dividir**
+- **Ir para a task** (`ListTodo`) / **Ir para o projeto** (`FolderKanban`), antes do tamanho da fonte: abre a tela
+  do dono do terminal focado (`/task/:id` ou `/project/:id`), com o terminal ainda aberto. Em tela
+  cheia, restaura o painel. Já na tela do dono, não navega: a rota e a query ficam como estão.
+- **Abrir o diretório de trabalho** (`FolderOpen`), logo depois: abre no gerenciador de arquivos a pasta em
+  que o terminal focado foi aberto (o tooltip mostra o caminho), não a pasta atual depois de um `cd`.
+  Vale também com o processo encerrado. O renderer manda só o id da sessão (`terminal:openDirectory`);
+  pasta apagada ou trocada por arquivo vira notificação de erro e nada abre. Falha do próprio
+  gerenciador de arquivos não gera aviso: no Linux, a promessa do `shell.openPath` nunca resolve.
+- **Tamanho da fonte** (`− 100% +`, num grupo com moldura, para não confundir com o `+` de novo
+  terminal ao lado): muda de 10 em 10, de 70% a 200%, e vale para todos os terminais. 100% são 13px. Clicar no número volta a 100%; no limite, o botão
+  desliga e o foco, se estava nele, passa para o número. Fica em `pamis:terminalZoom` (`clampTerminalZoom` em `lib/terminalPrefs.ts`, testada).
+- Outros botões do cabeçalho: `+` abre outro terminal do dono focado (task ou projeto) num **grupo novo**; **Dividir**
   (`Columns2`) abre um terminal novo **no grupo focado**, à direita do focado; `×` encerra o
   terminal focado — pede confirmação se há processo rodando. Encerrar **não** desvincula o diretório
   do dono.
@@ -81,7 +103,9 @@ main) são puras, em `stores/terminalPanes.ts` (testadas).
   e **Ícone ▸** (um dos 12 do catálogo `shared/terminalTab.ts`). O main só aceita hex de 6 dígitos
   e ícone do catálogo (`normalizeTabColor`/`normalizeTabIcon`, testados). Ponto na cor de destaque = processo
   em foreground diferente do shell (consulta a cada 2s com o painel aberto). Riscado = processo
-  encerrado; aí aparece **Reiniciar**, que troca a sessão no mesmo lugar do grupo.
+  encerrado; aí aparece **Reiniciar**, que troca a sessão no mesmo lugar do grupo. No cabeçalho, em
+  janela estreita (abaixo de 576px), ele fica só com o ícone e os botões ficam sem espaço entre si, para sobrar largura ao nome.
+  O nome completo aparece no `title`, junto da dica de renomear.
 - Grupo dividido: cada painel tem um cabeçalho fino com ícone e nome (borda na cor de destaque no focado).
   Clicar num painel foca o terminal. As divisórias arrastam; cada painel fica com pelo menos 10% do
   grupo. As proporções valem enquanto o app está aberto.
@@ -98,7 +122,8 @@ main) são puras, em `stores/terminalPanes.ts` (testadas).
 
 - Cada `TerminalView` fica dentro de um `RegionBoundary` ("terminal", com fundo de superfície no
   fallback): se o xterm quebra, só aquela sessão mostra "Esta área falhou"; "Tentar de novo"
-  remonta a view, que repõe o buffer da sessão.
+  remonta a view, que repõe o buffer da sessão. O painel inteiro (`TerminalPanel`, no `AppShell`)
+  tem outro boundary ("painel do terminal"): se a barra de abas quebra, o resto do app segue.
 
 - As sessões vivem no **main** (`src/main/terminal.ts` + `terminalSessions.ts`) e sobrevivem à
   navegação e ao fechar a janela (que só esconde para o tray). Morrem ao **Sair** do app e quando

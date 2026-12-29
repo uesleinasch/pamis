@@ -127,7 +127,9 @@ export function FeedDetail({
           {pending && item.run_id && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {item.kind === 'permissao'
-                ? 'Só o passo que pediu recebe a resposta. "Sempre permitir" grava a regra nas ferramentas permitidas do workflow.'
+                ? item.permission_rule
+                  ? 'Só o passo que pediu recebe a resposta. "Sempre permitir" grava a regra nas ferramentas permitidas do workflow.'
+                  : 'Só o passo que pediu recebe a resposta. Comando destrutivo pede a sua permissão a cada vez.'
                 : 'O tempo esperando não conta no limite do passo. Pode fechar o app: a execução segue quando você responder.'}
             </Typography.Text>
           )}

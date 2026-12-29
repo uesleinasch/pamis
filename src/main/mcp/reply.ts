@@ -8,6 +8,9 @@ export type ErrorCode =
   | 'validation'
   | 'app_state'
   | 'forbidden'
+  | 'timeout'
+  | 'limit'
+  | 'script_error'
 
 export function ok(data: unknown): CallToolResult {
   return { content: [{ type: 'text' as const, text: JSON.stringify(data) }] }
@@ -19,6 +22,15 @@ export function okImage(base64: string, mimeType: string, data?: unknown): CallT
     content.push({ type: 'text' as const, text: JSON.stringify(data) })
   }
   return { content }
+}
+
+export function refusalOf(action: () => unknown): string | null {
+  try {
+    action()
+    return null
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
 }
 
 export function fail(

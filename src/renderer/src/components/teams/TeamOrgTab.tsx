@@ -120,7 +120,7 @@ export function TeamOrgTab({ team, org }: { team: Team; org: OrgEditor }): React
     const member = list.find((m) => m.id === id)
     if (!member) return
     const saved = org.savedId(id)
-    let usage: Awaited<ReturnType<typeof window.api.memberUsage>> = []
+    let usage: Awaited<ReturnType<typeof window.api.memberUsage>>
     try {
       usage = saved > 0 ? await window.api.memberUsage(saved) : []
     } catch (error) {

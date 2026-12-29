@@ -6,10 +6,12 @@ import {
   ACTIVE_RUN_STATUSES,
   activeTaskRuns,
   agentUsage,
-  cancelTaskRuns,
   closeRuns,
   closeWaitingSteps,
   countDelegations,
+  runTreeIds,
+  runAutoMode,
+  setRunAutoMode,
   recordRefusedDelegation,
   createAgent,
   createRun,
@@ -31,10 +33,13 @@ import {
   listClaudeProjectDirs,
   listRuns,
   readEngineState,
+  readRunSettings,
+  saveRunSettings,
   saveEngineState,
   listRunSteps,
   liveStepProcesses,
   prunableRuns,
+  orphanRunDirs,
   runStepTree,
   setStepPid,
   updateAgent,
@@ -266,6 +271,35 @@ describe('agentes e skills', () => {
     )
   })
 
+  it('workflow com nó Membro conta para o agente principal do membro', () => {
+    const dev = createAgent(db, { name: 'Dev' })
+    const rev = createAgent(db, { name: 'Revisor' })
+    const team = createTeam(db, { name: 'Core' })
+    const member = createMember(db, {
+      team_id: team.id,
+      role: 'Executor',
+      agent_id: dev.id,
+      support_agents: [{ agent_id: rev.id, when_to_use: 'revisar' }]
+    })
+    const wf = createWorkflow(db, {
+      name: 'Entrega',
+      team_id: team.id,
+      graph: {
+        nodes: [
+          { id: 'm1', type: 'membro', position: { x: 0, y: 0 }, member_id: member.id },
+          { id: 'm2', type: 'membro', position: { x: 1, y: 0 }, member_id: member.id }
+        ],
+        edges: []
+      }
+    })
+
+    const usage = listAgentUsage(db)
+    expect(usage.find((u) => u.agent_id === dev.id)?.workflows).toEqual([
+      { workflow_id: wf.id, workflow_name: 'Entrega' }
+    ])
+    expect(usage.find((u) => u.agent_id === rev.id)?.workflows).toEqual([])
+  })
+
   it('recusa apagar skill usada em nó; vínculo com agente não impede', () => {
     const used = createSkill(db, { name: 'A' })
     const linked = createSkill(db, { name: 'B' })
@@ -444,6 +478,14 @@ describe('runs', () => {
     expect(() => updateRun(db, run.id, { status: 'rodando' })).toThrow(/ok para rodando/)
   })
 
+  it('guarda o retrato de workflow, time e membros da execução', () => {
+    const wf = createWorkflow(db, { name: 'W' })
+    const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    expect(readRunSettings(db, run.id)).toBeNull()
+    saveRunSettings(db, run.id, { workflow: wf, team: null, members: [] })
+    expect(readRunSettings(db, run.id)).toEqual({ workflow: wf, team: null, members: [] })
+  })
+
   it('aguardando guarda o estado do motor até sair dele; o passo volta a rodar', () => {
     const wf = createWorkflow(db, { name: 'W' })
     const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
@@ -513,7 +555,7 @@ describe('runs', () => {
     expect(countDelegations(db, run.id)).toBe(2)
   })
 
-  it('conta as delegações da execução raiz e das sub-runs dela, de qualquer nível', () => {
+  it('conta as delegações e as sub-runs da execução raiz, de qualquer nível', () => {
     const wf = createWorkflow(db, { name: 'W' })
     const root = createRun(db, { workflow_id: wf.id, origin: 'manual' })
     const step = createRunStep(db, { run_id: root.id, node_id: 'n1', node_type: 'membro' })
@@ -526,9 +568,36 @@ describe('runs', () => {
     const unrelated = createRun(db, { workflow_id: wf.id, origin: 'manual' })
     createRunStep(db, { run_id: unrelated.id, node_id: 'n1', node_type: 'delegacao' })
 
-    expect(countDelegations(db, root.id)).toBe(3)
-    expect(countDelegations(db, sub.id)).toBe(3)
-    expect(countDelegations(db, deep.id)).toBe(3)
+    expect(countDelegations(db, root.id)).toBe(5)
+    expect(countDelegations(db, sub.id)).toBe(5)
+    expect(countDelegations(db, deep.id)).toBe(5)
+    expect(countDelegations(db, 9999)).toBe(0)
+
+    const tree = [root.id, sub.id, deep.id].sort((a, b) => a - b)
+    expect(runTreeIds(db, deep.id)).toEqual(tree)
+    expect(runTreeIds(db, unrelated.id)).toEqual([unrelated.id])
+    expect(
+      listRuns(db, { ids: tree })
+        .map((r) => r.id)
+        .sort((a, b) => a - b)
+    ).toEqual(tree)
+    expect(listRuns(db, { ids: [] })).toEqual([])
+  })
+
+  it('guarda o auto mode na execução raiz e vale para toda a árvore', () => {
+    const wf = createWorkflow(db, { name: 'W' })
+    const root = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    const step = createRunStep(db, { run_id: root.id, node_id: 'n1', node_type: 'membro' })
+    const sub = createRun(db, { workflow_id: wf.id, origin: 'membro', parent_step_id: step.id })
+    const other = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+
+    expect(runAutoMode(db, sub.id)).toBe(false)
+    setRunAutoMode(db, sub.id, true)
+    expect(runAutoMode(db, root.id)).toBe(true)
+    expect(runAutoMode(db, sub.id)).toBe(true)
+    expect(runAutoMode(db, other.id)).toBe(false)
+    setRunAutoMode(db, root.id, false)
+    expect(runAutoMode(db, sub.id)).toBe(false)
   })
 
   it('poda só runs encerradas há mais de 7 dias, com os logs dos passos', () => {
@@ -563,6 +632,13 @@ describe('runs', () => {
     deleteRuns(db, result.run_ids)
     expect(listRuns(db).map((r) => r.id)).toEqual([running.id, recent.id])
     expect(listRunSteps(db, old.id)).toEqual([])
+  })
+
+  it('[WF-08] pastas de log sem run no banco são órfãs (as de depois de um backup restaurado)', () => {
+    const wf = createWorkflow(db, { name: 'W' })
+    const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    const later = String(run.id + 1)
+    expect(orphanRunDirs(db, [String(run.id), later, 'plugin', '.tmp'])).toEqual([later])
   })
   it('guarda o PID do passo e lista só os passos rodando que tinham processo', () => {
     const wf = createWorkflow(db, { name: 'W' })
@@ -660,10 +736,9 @@ describe('runs', () => {
       running.id,
       paused.id
     ])
-    expect(cancelTaskRuns(db, [1, 2], 'apagada')).toEqual({
-      cancelled: [queued.id, queuedSub.id, paused.id],
-      running: [running.id]
-    })
+    for (const id of [queued.id, queuedSub.id, running.id, paused.id]) {
+      updateRun(db, id, { status: 'cancelada', error: 'apagada' })
+    }
     raw.exec('DELETE FROM tasks WHERE id IN (1, 2)')
 
     expect(getRun(db, queued.id)).toMatchObject({

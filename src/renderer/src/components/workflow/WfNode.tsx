@@ -1,3 +1,4 @@
+import { modelLabel } from '@shared/workMode'
 import type { CSSProperties, ReactNode } from 'react'
 import { Tooltip, Typography } from 'antd'
 import { Handle } from '@xyflow/react'
@@ -41,6 +42,7 @@ import {
   deadlineText,
   effectiveModel,
   isStep,
+  nodeLabelId,
   nodeTitle,
   supportSkills,
   type StepSession
@@ -238,7 +240,7 @@ const SESSION_RUN = { nova: 'nova', continuar: 'continua', bifurcar: 'bifurcada'
 
 function runRows(run: NodeRun, view: WfView): ReactNode[] {
   const rows: ReactNode[] = []
-  if (run.model) rows.push(<Row key="md" icon={Cpu} text={run.model} />)
+  if (run.model) rows.push(<Row key="md" icon={Cpu} text={modelLabel(run.model)} />)
   if (run.session)
     rows.push(
       <Row
@@ -334,6 +336,7 @@ export function WfNodeCard({
     <div
       className={`ct-wf-node${selected ? ' sel' : ''}${error ? ' error' : ''}${runClass}`}
       style={runStyle}
+      id={nodeLabelId(node.id)}
       aria-label={`${NODE_LABELS[node.type]}: ${title}${state}`}
     >
       {run && run.state !== 'nao_chegou' && (
@@ -341,7 +344,12 @@ export function WfNodeCard({
           <RunStateChip status={run.state} label={RUN_CHIP_LABELS[run.state]} />
         </span>
       )}
-      {node.type !== 'inicio' && <Handle type="target" position={sides.target} />}
+      <Handle
+        type="target"
+        position={sides.target}
+        className={node.type === 'inicio' ? 'ct-wf-closed' : undefined}
+        data-testid={`handle-${node.id}-entrada`}
+      />
       <div className="ct-wf-node-head">
         <span className="ct-wf-ico">
           <Icon size={16} strokeWidth={1.75} aria-hidden />
@@ -369,7 +377,12 @@ export function WfNodeCard({
           <div key={out} className="ct-wf-out">
             {out === 'sim' ? <Check {...ICON} /> : <X {...ICON} />}
             {out === 'sim' ? 'Sim' : 'Não'}
-            <Handle type="source" id={out} position={sides.source} />
+            <Handle
+              type="source"
+              id={out}
+              position={sides.source}
+              data-testid={`handle-${node.id}-${out}`}
+            />
           </div>
         ))}
       <div className="ct-wf-node-body">
@@ -381,7 +394,12 @@ export function WfNodeCard({
         {run && <RunFacts run={run} />}
       </div>
       {node.type !== 'fim' && !hasBranches(node) && (
-        <Handle type="source" position={sides.source} className="ct-wf-main-out" />
+        <Handle
+          type="source"
+          position={sides.source}
+          className="ct-wf-main-out"
+          data-testid={`handle-${node.id}-saida`}
+        />
       )}
     </div>
   )

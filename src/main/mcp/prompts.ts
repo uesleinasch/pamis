@@ -57,13 +57,16 @@ export function encerrarPrompt(): string {
 
 export const PROMPT_NAMES = ['retomar', 'planejar-dia', 'revisao', 'capturar', 'encerrar'] as const
 
-function userMessage(text: string): {
+function message(text: string): {
   messages: { role: 'user'; content: { type: 'text'; text: string } }[]
 } {
   return { messages: [{ role: 'user', content: { type: 'text', text } }] }
 }
 
-export function registerPrompts(server: McpServer): void {
+export function registerPrompts(server: McpServer, suffix?: string): void {
+  const userMessage = (text: string): ReturnType<typeof message> =>
+    message(suffix ? `${text}\n\n${suffix}` : text)
+
   server.registerPrompt(
     'retomar',
     {

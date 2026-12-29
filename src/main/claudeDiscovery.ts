@@ -35,6 +35,17 @@ export function parseFrontmatter(text: string): Record<string, string> {
   return fields
 }
 
+/** O campo `tools` do arquivo: separado por vírgula, entre colchetes ou um por linha com "-". */
+export function parseToolList(value: string): string[] {
+  const tools = value
+    .replace(/^\[|\]$/g, '')
+    .replace(/^-\s+/, '')
+    .split(/(?:,|\s-\s)(?![^(]*\))/)
+    .map((tool) => unquote(tool.trim()))
+    .filter((tool) => tool && tool !== '*')
+  return [...new Set(tools)]
+}
+
 function unquote(value: string): string {
   if (value.length >= 2 && /^(["']).*\1$/.test(value)) {
     if (value.startsWith('"')) {
@@ -179,7 +190,7 @@ export function discoverClaude(opts: {
   }
 }
 
-const diskFs: DiscoveryFs = {
+export const diskFs: DiscoveryFs = {
   readDir: (path) => {
     try {
       return readdirSync(path)

@@ -14,11 +14,13 @@ interface EditorProps {
 const FULL = { width: '100%' }
 
 function TextEditor({
+  label,
   initial,
   multiline,
   saving,
   onCommit
 }: {
+  label: string
   initial: string
   multiline: boolean
   saving: boolean
@@ -32,6 +34,7 @@ function TextEditor({
   if (multiline) {
     return (
       <Input.TextArea
+        aria-label={label}
         value={draft}
         disabled={saving}
         autoSize={{ minRows: 3, maxRows: 10 }}
@@ -42,6 +45,7 @@ function TextEditor({
   }
   return (
     <Input
+      aria-label={label}
       value={draft}
       disabled={saving}
       onChange={(e) => setDraft(e.target.value)}
@@ -55,10 +59,12 @@ function TextEditor({
 }
 
 function NumberEditor({
+  label,
   initial,
   saving,
   onCommit
 }: {
+  label: string
   initial: number | null
   saving: boolean
   onCommit: (value: number | null) => void
@@ -70,6 +76,7 @@ function NumberEditor({
   }
   return (
     <InputNumber
+      aria-label={label}
       value={draft}
       disabled={saving}
       style={FULL}
@@ -142,6 +149,7 @@ function UserEditor({
   return (
     <Flex vertical gap={4}>
       <Select
+        aria-label={field.name}
         showSearch={{ filterOption: false, onSearch: setQuery, searchValue: query }}
         value={value?.accountId ?? null}
         placeholder="Ninguém"
@@ -185,6 +193,7 @@ export function JiraFieldEditor({
     case 'text':
       return (
         <TextEditor
+          label={field.name}
           initial={field.value ?? ''}
           multiline={field.kind === 'text'}
           saving={saving}
@@ -192,10 +201,13 @@ export function JiraFieldEditor({
         />
       )
     case 'number':
-      return <NumberEditor initial={field.value} saving={saving} onCommit={onSave} />
+      return (
+        <NumberEditor label={field.name} initial={field.value} saving={saving} onCommit={onSave} />
+      )
     case 'date':
       return (
         <DatePicker
+          aria-label={field.name}
           format="DD/MM/YYYY"
           value={field.value ? dayjs(field.value) : null}
           disabled={saving}
@@ -206,6 +218,7 @@ export function JiraFieldEditor({
     case 'datetime':
       return (
         <DatePicker
+          aria-label={field.name}
           showTime={{ format: 'HH:mm' }}
           format="DD/MM/YYYY HH:mm"
           value={field.value ? dayjs(field.value) : null}
@@ -218,6 +231,7 @@ export function JiraFieldEditor({
     case 'sprint':
       return (
         <Select
+          aria-label={field.name}
           showSearch={{ optionFilterProp: 'label' }}
           value={field.value === null ? null : String(field.value)}
           placeholder="Nenhum"
@@ -231,6 +245,7 @@ export function JiraFieldEditor({
     case 'multiselect':
       return (
         <Select
+          aria-label={field.name}
           mode="multiple"
           showSearch={{ optionFilterProp: 'label' }}
           value={field.value}
@@ -244,6 +259,7 @@ export function JiraFieldEditor({
     case 'labels':
       return (
         <Select
+          aria-label={field.name}
           mode="tags"
           value={field.value}
           placeholder="Adicionar…"

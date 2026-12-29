@@ -26,6 +26,17 @@ describe('matchByDirectory', () => {
     expect(matchByDirectory('/repo', tasks, []).tasks).toHaveLength(0)
   })
 
+  it('a pasta do worktree acha só a task dona dele', () => {
+    const tasks = [
+      task(1, { project_working_dir: '/repo', worktree_dir: '/repo/.claude/worktrees/1-a' }),
+      task(2, { project_working_dir: '/repo', worktree_dir: '/fora/2-b' })
+    ]
+    const ids = (dir: string): number[] => matchByDirectory(dir, tasks, []).tasks.map((t) => t.id)
+    expect(ids('/repo/.claude/worktrees/1-a/src')).toEqual([1])
+    expect(ids('/fora/2-b')).toEqual([2])
+    expect(ids('/repo')).toEqual([1, 2])
+  })
+
   it('o caminho mais específico vence', () => {
     const tasks = [
       task(1, { project_working_dir: '/repo' }),

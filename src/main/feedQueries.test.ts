@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { feedAnswerError, isFeedDeletable } from '@shared/feed'
+import { autoModeAnswer, feedAnswerError, isFeedDeletable } from '@shared/feed'
 import type { PublishFeedInput } from '@shared/types'
 import type { SqliteLike } from './tagQueries'
 import {
@@ -17,7 +17,8 @@ import {
   pruneFeed,
   publishFeedItem,
   sqlTime,
-  syncErrorFeedInput
+  syncErrorFeedInput,
+  autoBackupFailedFeedInput
 } from './feedQueries'
 
 let raw: DatabaseSync
@@ -30,14 +31,15 @@ beforeEach(() => {
     CREATE TABLE tasks (id INTEGER PRIMARY KEY, name TEXT);
     CREATE TABLE workflows (id INTEGER PRIMARY KEY, name TEXT);
     CREATE TABLE projects (id INTEGER PRIMARY KEY);
-    CREATE TABLE workflow_runs (id INTEGER PRIMARY KEY);
+    CREATE TABLE workflow_runs (id INTEGER PRIMARY KEY, status TEXT NOT NULL DEFAULT 'rodando');
     CREATE TABLE workflow_run_steps (id INTEGER PRIMARY KEY);
     CREATE TABLE agent_teams (id INTEGER PRIMARY KEY, name TEXT, color TEXT);
     CREATE TABLE team_members (id INTEGER PRIMARY KEY, role TEXT, iterative INTEGER NOT NULL DEFAULT 0);
     INSERT INTO tasks VALUES (7, 'Planejar sprint');
     INSERT INTO workflows VALUES (3, 'Revisar PR');
     INSERT INTO projects VALUES (2);
-    INSERT INTO workflow_runs VALUES (66);
+    INSERT INTO workflow_runs (id) VALUES (66);
+    INSERT INTO workflow_runs VALUES (68, 'ok');
     INSERT INTO workflow_run_steps VALUES (90);
     INSERT INTO agent_teams VALUES (1, 'Jacto', '#2f7d5b');
     INSERT INTO team_members VALUES (6, 'Designer', 1);
@@ -168,6 +170,12 @@ describe('listFeedItems e feedCounts', () => {
     expect(listFeedItems(db, { from: '2026-12-02T00:00:00.000Z' }).map((i) => i.id)).toEqual([3, 2])
   })
 
+  it('filtra pelas execuções da árvore', () => {
+    const linked = publishFeedItem(db, { origin: 'workflow', title: 'Da run', run_id: 66 })
+    expect(listFeedItems(db, { run_ids: [66, 67] }).map((i) => i.id)).toEqual([linked.id])
+    expect(listFeedItems(db, { run_ids: [] })).toEqual([])
+  })
+
   it('pagina com limit e offset', () => {
     expect(listFeedItems(db, { limit: 1, offset: 1 }).map((i) => i.id)).toEqual([2])
   })
@@ -240,6 +248,48 @@ describe('deleteFeedItems', () => {
   })
 })
 
+describe('pergunta ligada a execução encerrada', () => {
+  it('nasce expirada e pode ser apagada; com a execução ativa, espera', () => {
+    const late = publishFeedItem(db, {
+      origin: 'mcp',
+      title: 'Pergunta tardia?',
+      kind: 'confirmar',
+      run_id: 68
+    })!
+    expect(late).toMatchObject({
+      ask_state: 'expirada',
+      expired_reason: 'A execução já tinha terminado.'
+    })
+    expect(isFeedDeletable(late)).toBe(true)
+    expect(deleteFeedItems(db, [late.id])).toBe(1)
+    const info = publishFeedItem(db, { origin: 'mcp', title: 'Aviso', run_id: 68 })!
+    expect(info.ask_state).toBeNull()
+    expect(info.read_at).toBeNull()
+    const live = publishFeedItem(db, {
+      origin: 'mcp',
+      title: 'Ok?',
+      kind: 'confirmar',
+      run_id: 66
+    })!
+    expect(live.ask_state).toBe('aguardando')
+  })
+})
+
+describe('autoModeAnswer', () => {
+  it('permite permissão com regra e responde sim à confirmação', () => {
+    expect(autoModeAnswer({ kind: 'permissao', permission_rule: 'Bash(npm test)' })).toBe(
+      'permitir'
+    )
+    expect(autoModeAnswer({ kind: 'confirmar', permission_rule: null })).toBe('sim')
+  })
+
+  it('deixa o comando destrutivo e a pergunta de texto para o usuário', () => {
+    expect(autoModeAnswer({ kind: 'permissao', permission_rule: null })).toBeNull()
+    expect(autoModeAnswer({ kind: 'texto', permission_rule: null })).toBeNull()
+    expect(autoModeAnswer({ kind: 'informativo', permission_rule: null })).toBeNull()
+  })
+})
+
 describe('feedAnswerError', () => {
   it('aceita só as opções de cada tipo e texto não vazio', () => {
     expect(feedAnswerError('confirmar', 'nao')).toBeNull()
@@ -306,6 +356,22 @@ describe('syncErrorFeedInput', () => {
     expect(
       publishFeedItem(db, syncErrorFeedInput('Notion', 'x', new Date('2026-12-09T11:00:00Z')))
     ).not.toBeNull()
+  })
+})
+
+describe('autoBackupFailedFeedInput', () => {
+  it('[CORE-19] avisa a falha do backup automático uma vez por dia local', () => {
+    const at = (h: number, day = 9): PublishFeedInput =>
+      autoBackupFailedFeedInput('pasta desmontada', new Date(2026, 11, day, h, 30))
+    expect(at(1)).toMatchObject({
+      origin: 'sistema',
+      tone: 'erro',
+      body: 'pasta desmontada',
+      route: '/settings?section=backup'
+    })
+    expect(publishFeedItem(db, at(1))).not.toBeNull()
+    for (let h = 2; h < 24; h++) expect(publishFeedItem(db, at(h))).toBeNull()
+    expect(publishFeedItem(db, at(0, 10))).not.toBeNull()
   })
 })
 

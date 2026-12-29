@@ -7,12 +7,13 @@ import {
   Flex,
   Input,
   Popconfirm,
+  Space,
   Switch,
   Tag,
   Typography,
   theme
 } from 'antd'
-import { Check, LogIn, LogOut, RefreshCw, Save } from 'lucide-react'
+import { Check, ExternalLink, LogIn, LogOut, RefreshCw, Save } from 'lucide-react'
 import type { GcalStatus, GoogleClientMode, GooglePermission } from '@shared/types'
 import { SettingRow, SettingsCard } from './SettingsLayout'
 import { GuideField, GuideLink, SetupGuide, type SetupStep } from './SetupGuide'
@@ -33,7 +34,7 @@ export function GoogleCalendarSection({
   const [clientId, setClientId] = useState(status.clientId)
   const [clientSecret, setClientSecret] = useState('')
   const [busy, setBusy] = useState<
-    'save' | 'connect' | 'custom' | 'drive' | 'sync' | 'disconnect' | 'auto' | null
+    'save' | 'connect' | 'custom' | 'drive' | 'driveFolder' | 'sync' | 'disconnect' | 'auto' | null
   >(null)
   const mono = { fontFamily: token.fontFamilyCode }
 
@@ -87,6 +88,17 @@ export function GoogleCalendarSection({
     } catch (error) {
       message.error(errorMessage(error))
       onStatusChange(await window.api.gcalGetStatus())
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function openDriveFolder(): Promise<void> {
+    setBusy('driveFolder')
+    try {
+      await window.api.appOpenExternal(await window.api.driveRootUrl())
+    } catch (error) {
+      message.error(errorMessage(error))
     } finally {
       setBusy(null)
     }
@@ -346,10 +358,26 @@ export function GoogleCalendarSection({
           </SettingRow>
           <SettingRow
             title="Google Drive"
-            description="A Pamis só vê os arquivos que ela mesma cria."
+            description={
+              status.permissions.drive
+                ? 'Notas de tarefas e cadernos vão para a pasta Pamis. A Pamis só vê os arquivos que ela mesma cria.'
+                : 'A Pamis só vê os arquivos que ela mesma cria.'
+            }
           >
             {status.permissions.drive ? (
-              allowed('Permitido')
+              <Space size={8}>
+                {allowed('Permitido')}
+                <Button
+                  size="small"
+                  type="link"
+                  icon={<ExternalLink {...ICON} />}
+                  loading={busy === 'driveFolder'}
+                  disabled={otherBusy('driveFolder')}
+                  onClick={() => void openDriveFolder()}
+                >
+                  Abrir pasta
+                </Button>
+              </Space>
             ) : (
               <Button
                 loading={busy === 'drive'}

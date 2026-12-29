@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Alert, App, AutoComplete, Button, Dropdown, Flex, Select, Tooltip, Typography } from 'antd'
+import { Alert, App, Button, Dropdown, Flex, Select, Tooltip, Typography } from 'antd'
 import {
   Bot,
   BotMessageSquare,
@@ -18,12 +18,15 @@ import {
 } from 'lucide-react'
 import { TeamSelect } from '@renderer/components/teams/TeamSelect'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ModelField } from '@renderer/components/tasks/ModelField'
+import { modelHint } from '@renderer/components/tasks/modelHint'
 import type { Agent, AgentSkill, AgentUsage, ClaudeItem } from '@shared/types'
 import { COMMON_TOOLS } from '@shared/allowedTools'
 import { PageContainer } from '@renderer/components/shell/PageContainer'
 import { Field, Section } from '@renderer/components/shell/SectionHeader'
 import { useAgents } from '@renderer/hooks/useAgents'
 import { useSkills } from '@renderer/hooks/useSkills'
+import { usePackages } from '@renderer/hooks/usePackages'
 import { useCatalogItem } from '@renderer/hooks/useCatalogItem'
 import { useCatalogSync } from '@renderer/components/workflow/useCatalogSync'
 import { useLeaveGuard } from '@renderer/components/workflow/useLeaveGuard'
@@ -36,6 +39,12 @@ import {
   catalogRows,
   catalogTabRoute
 } from '@renderer/components/workflow/catalog'
+import { PackageModals } from '@renderer/components/packages/PackageModals'
+import {
+  CHANGED_ELSEWHERE,
+  NOT_REGISTERED,
+  exportMenuItem
+} from '@renderer/components/packages/exportMenuItem'
 import { useCatalogDelete } from '@renderer/components/workflow/catalogDelete'
 import {
   CatalogHeader,
@@ -57,7 +66,6 @@ const getAgent = (id: number): Promise<Agent> => window.api.getAgent(id)
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 
-const MODEL_OPTIONS = [{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }]
 const TOOL_OPTIONS = COMMON_TOOLS.map((value) => ({ value, label: value }))
 const NEW_AGENT_TOOLS = ['Read', 'Grep', 'mcp__pamis']
 const CLAUDE_SKILL = 'claude:'
@@ -197,6 +205,7 @@ function AgentEditor({
   const navigate = useNavigate()
   const save = useSaveState()
   const catalogDelete = useCatalogDelete()
+  const packages = usePackages()
   const readOnly = agent.source === 'claude'
   const [name, setName] = useState(agent.name)
   const [description, setDescription] = useState(agent.description)
@@ -239,8 +248,8 @@ function AgentEditor({
     else if (next !== sync.base().name) persist({ name: next })
   }
 
-  const commitModel = (value: string): void => {
-    const next = value.trim() || null
+  const commitModel = (next: string | null): void => {
+    setModel(next ?? '')
     if (next !== sync.base().model) persist({ model: next })
   }
 
@@ -309,20 +318,26 @@ function AgentEditor({
   const duplicate = async (): Promise<void> => {
     if (!stored) return
     try {
-      const copy = await window.api.createAgent({
-        name: `${stored.name} (cópia)`,
-        description: stored.description,
-        instructions: stored.instructions,
-        model: stored.model,
-        allowed_tools: stored.allowed_tools,
-        skill_ids: stored.skill_ids,
-        team_id: stored.team_id
-      })
+      const copy = await window.api.duplicateAgent(stored.id)
       message.success(`Cópia criada: ${copy.name}`)
     } catch (error) {
       message.error(`Não consegui duplicar: ${errorMessage(error)}`)
     }
   }
+
+  const exportThis = (): void => {
+    if (agent.id === null) return
+    const target = { kind: 'agent', id: agent.id } as const
+    if (readOnly) void packages.startExport(target)
+    else
+      void packages.saveThenExport(target, () =>
+        sync.settle(async () => editorRef.current?.flushSave())
+      )
+  }
+  const exportItem = exportMenuItem(
+    exportThis,
+    agent.id === null ? NOT_REGISTERED : sync.conflict ? CHANGED_ELSEWHERE : null
+  )
 
   const actions = isNew ? (
     <Button
@@ -334,18 +349,21 @@ function AgentEditor({
     >
       Criar agente
     </Button>
-  ) : readOnly ? null : (
+  ) : (
     <>
-      <SaveIndicator state={save.state} />
+      {!readOnly && <SaveIndicator state={save.state} />}
       <Dropdown
         trigger={['click']}
         placement="bottomRight"
         menu={{
-          items: [
-            { key: 'dup', icon: <CopyPlus {...ICON} />, label: 'Duplicar' },
-            { type: 'divider' },
-            { key: 'del', icon: <Trash2 {...ICON} />, label: 'Excluir…', danger: true }
-          ],
+          items: readOnly
+            ? [exportItem]
+            : [
+                { key: 'dup', icon: <CopyPlus {...ICON} />, label: 'Duplicar' },
+                exportItem,
+                { type: 'divider' },
+                { key: 'del', icon: <Trash2 {...ICON} />, label: 'Excluir…', danger: true }
+              ],
           onClick: ({ key }) => {
             if (key === 'dup') void duplicate()
             if (key === 'del' && stored)
@@ -355,6 +373,7 @@ function AgentEditor({
       >
         <Button aria-label="Mais ações" icon={<Ellipsis size={16} strokeWidth={1.75} />} />
       </Dropdown>
+      <PackageModals packages={packages} />
     </>
   )
 
@@ -392,19 +411,13 @@ function AgentEditor({
           />
         </Field>
         <Field label="Modelo">
-          <AutoComplete
-            value={model}
+          <ModelField
+            value={model || null}
             disabled={readOnly}
-            allowClear
-            options={MODEL_OPTIONS}
             placeholder="Herdar do workflow"
-            aria-label="Modelo"
-            onChange={(value?: string) => setModel(value ?? '')}
-            onSelect={(value?: string) => commitModel(value ?? '')}
-            onClear={() => commitModel('')}
-            onBlur={() => commitModel(model)}
-            style={{ width: '100%' }}
+            onCommit={commitModel}
           />
+          {!readOnly && <div style={{ fontSize: 12 }}>{modelHint(model)}</div>}
         </Field>
         <Field label="Ferramentas" align="start">
           <Select
@@ -599,10 +612,11 @@ function AgentEditor({
           readOnly={readOnly}
         >
           {readOnly ? (
-            <ClaudeFileBody path={path} />
+            <ClaudeFileBody path={path} label="Instruções" />
           ) : (
             <MarkdownEditor
               editorRef={editorRef}
+              label="Instruções"
               markdown={agent.instructions}
               placeholder="Escreva as instruções: o papel do agente, como trabalhar e como responder. Digite / para ver os blocos."
               onChange={() => {

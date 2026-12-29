@@ -8,12 +8,12 @@ import { guardStepTools, stepRefusal } from './stepPolicy'
 
 type Handler = (...params: unknown[]) => Promise<CallToolResult>
 
-function guardedServer(): { server: McpServer; handlers: Map<string, Handler> } {
+function guardedServer(iterative = false): { server: McpServer; handlers: Map<string, Handler> } {
   const handlers = new Map<string, Handler>()
   const server = {
     registerTool: (name: string, _def: unknown, handler: Handler) => handlers.set(name, handler)
   } as unknown as McpServer
-  guardStepTools(server)
+  guardStepTools(server, iterative)
   return { server, handlers }
 }
 
@@ -31,6 +31,20 @@ describe('stepRefusal', () => {
     expect(stepRefusal('manage_structure', { action: 'merge_tag' })).not.toBeNull()
     expect(stepRefusal('manage_notebooks', { action: 'delete' })).not.toBeNull()
     expect(stepRefusal('manage_structure', { action: 'create' })).toBeNull()
+  })
+
+  it('recusa integrações e marcar o Feed', () => {
+    expect(stepRefusal('integrations', { action: 'backup' })).toContain('integrations')
+    expect(stepRefusal('feed', { action: 'mark', all: true })).not.toBeNull()
+  })
+
+  it('só o membro iterativo publica pergunta no Feed', () => {
+    for (const kind of ['confirmar', 'texto']) {
+      expect(stepRefusal('feed', { action: 'publish', kind, title: 'x' })).toContain('iterativo')
+      expect(stepRefusal('feed', { action: 'publish', kind, title: 'x' }, true)).toBeNull()
+    }
+    expect(stepRefusal('feed', { action: 'publish', kind: 'informativo', title: 'x' })).toBeNull()
+    expect(stepRefusal('feed', { action: 'publish', title: 'x' })).toBeNull()
   })
 
   it('recusa entregar tarefa a time e qualquer confirm_token', () => {
@@ -77,5 +91,16 @@ describe('guardStepTools', () => {
     await client.callTool({ name: 'update_task', arguments: { id: 1 } })
     expect(run).toHaveBeenCalledTimes(1)
     await client.close()
+  })
+
+  it('passa o modo iterativo do passo para a pergunta no Feed', async () => {
+    const ask = { action: 'publish', kind: 'confirmar', title: 'Posso?' }
+    for (const iterative of [false, true]) {
+      const { server, handlers } = guardedServer(iterative)
+      const publish = vi.fn(async () => ({ content: [] }))
+      server.registerTool('feed', { inputSchema: {} }, publish)
+      await handlers.get('feed')!(ask, {})
+      expect(publish).toHaveBeenCalledTimes(iterative ? 1 : 0)
+    }
   })
 })

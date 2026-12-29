@@ -9,7 +9,8 @@ import {
   mermaidErrorLine,
   movePath,
   movePaths,
-  toTreeData
+  toTreeData,
+  treeWidth
 } from './filesView'
 
 describe('fileKind e defaultView', () => {
@@ -85,5 +86,38 @@ describe('erros do Mermaid', () => {
     expect(errorFirstLine(new Error('Parse error on line 3:\nresto'))).toBe(
       'Parse error on line 3:'
     )
+  })
+})
+
+describe('treeWidth', () => {
+  it('mantém a largura pedida que cabe no painel', () => {
+    expect(treeWidth(320, 1000)).toEqual({ width: 320, min: 200, max: 600 })
+  })
+
+  it('prende a largura entre 200 e 600', () => {
+    expect(treeWidth(50, 1400).width).toBe(200)
+    expect(treeWidth(900, 1400).width).toBe(600)
+    expect(treeWidth(-10, 1400).width).toBe(200)
+  })
+
+  it('deixa pelo menos 360px para o arquivo, descontada a divisória', () => {
+    expect(treeWidth(600, 720)).toEqual({ width: 356, min: 200, max: 356 })
+    expect(treeWidth(600, 963.5).max).toBe(599)
+    expect(treeWidth(600, 964).max).toBe(600)
+  })
+
+  it('arredonda para pixel inteiro', () => {
+    expect(treeWidth(300.6, 1000).width).toBe(301)
+  })
+
+  it('vale antes da primeira medida e com o painel escondido', () => {
+    expect(treeWidth(320, Infinity)).toEqual({ width: 320, min: 200, max: 600 })
+    expect(treeWidth(320, 0)).toEqual({ width: 200, min: 200, max: 200 })
+  })
+
+  it('volta ao padrão com valor que não é número', () => {
+    for (const bad of [NaN, Infinity, null, undefined, 'abc', '320', {}]) {
+      expect(treeWidth(bad as number, 1000).width).toBe(280)
+    }
   })
 })

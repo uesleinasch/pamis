@@ -49,7 +49,7 @@ describe('pacote Linux', () => {
 
   it('arquivos, atalho do menu e descrição usam Pamis', () => {
     expect(builder.match(/artifactName: pamis-\$\{version\}\.\$\{ext\}/g)).toHaveLength(2)
-    expect(builder).toMatch(/^ {4}Name: Pamis$/m)
+    expect(builder).toMatch(/^ {2}desktop:\n {4}entry:\n {6}Name: Pamis$/m)
     expect(pkg.description).toMatch(/^Pamis/)
     expect(builder).toMatch(/^ {2}description: (?!.*(CrafyTask|TickTask))/m)
   })

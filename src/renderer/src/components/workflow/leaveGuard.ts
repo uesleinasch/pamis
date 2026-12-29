@@ -58,3 +58,23 @@ export function createLeaveGuard(here: string, idx: unknown): LeaveGuard {
     settle: () => void (asking = false)
   }
 }
+
+export interface PopDispatcher<E extends { cancelBubble: boolean }> {
+  add: (handler: (event: E) => void) => void
+  delete: (handler: (event: E) => void) => void
+  dispatch: (event: E) => void
+}
+
+export function createPopDispatcher<E extends { cancelBubble: boolean }>(): PopDispatcher<E> {
+  const handlers = new Set<(event: E) => void>()
+  return {
+    add: (handler) => void handlers.add(handler),
+    delete: (handler) => void handlers.delete(handler),
+    dispatch: (event) => {
+      for (const handler of handlers) {
+        if (event.cancelBubble) return
+        handler(event)
+      }
+    }
+  }
+}

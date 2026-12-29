@@ -1,8 +1,9 @@
+import { ModelField } from '@renderer/components/tasks/ModelField'
+import { modelHint } from '@renderer/components/tasks/modelHint'
 import type { ReactNode } from 'react'
 import {
   Alert,
   App,
-  AutoComplete,
   Button,
   Card,
   Flex,
@@ -29,24 +30,10 @@ import type { Team, UpdateTeamInput } from '@shared/types'
 import { TEAM_DEFAULT_LIMITS } from '@shared/teamTree'
 import { ColorSwatches } from '@renderer/components/color/ColorSwatches'
 import { OptCard } from '@renderer/components/workflow/WfOptions'
+import { F } from '@renderer/components/workflow/WfProps'
 import { isFactoryLimits } from './teamMeta'
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
-const MODELS = [{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }]
-
-const F = ({
-  label,
-  extra,
-  children
-}: {
-  label: string
-  extra?: ReactNode
-  children: ReactNode
-}): React.JSX.Element => (
-  <Form.Item label={label} extra={extra} style={{ marginBottom: 14 }}>
-    {children}
-  </Form.Item>
-)
 
 export function CardTitle({
   icon: Icon,
@@ -119,6 +106,7 @@ export function TeamConfigTab({
           >
             <Space.Compact style={{ width: '100%', maxWidth: 480 }}>
               <Input
+                aria-label="Pasta de trabalho"
                 className="ct-wf-mono"
                 value={team.working_dir ?? ''}
                 placeholder="~/Code/…"
@@ -141,14 +129,18 @@ export function TeamConfigTab({
               </Tooltip>
             </Space.Compact>
           </F>
-          <F label="Modelo padrão" extra="O workflow, o agente e o nó podem trocar.">
-            <AutoComplete
-              value={team.default_model ?? ''}
-              allowClear
-              options={MODELS}
+          <F
+            label="Modelo padrão"
+            extra={modelHint(
+              team.default_model,
+              'O workflow, a tarefa, o agente e o nó podem trocar.'
+            )}
+          >
+            <ModelField
+              value={team.default_model}
               placeholder="Padrão do Claude Code"
-              onChange={(v: string) => onChange({ default_model: v?.trim() ? v : null })}
-              style={{ width: 240 }}
+              width={240}
+              onCommit={(default_model) => onChange({ default_model })}
             />
           </F>
         </Card>

@@ -1,8 +1,10 @@
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import type { RunSettings } from './workflowQueries'
 import { describe, expect, it } from 'vitest'
 import type { AgentSkill } from '@shared/types'
 import {
+  closeFailedNotice,
   findClaudeBinary,
   fullAccessDirChanges,
   guardLaunch,
@@ -18,9 +20,12 @@ import {
   readRunDirs,
   resumeRefusal,
   rolledBack,
+  runDirRefusal,
   runWorkingDir,
   runsToStart,
   skillPluginDir,
+  stepLeftovers,
+  runSettingsFor,
   skillPluginFiles,
   withSupportSkills,
   stepSkills,
@@ -109,6 +114,38 @@ describe('pausedInLane', () => {
   it('a aguardando resposta também segura a faixa', () => {
     const runs = [run(1, 'aguardando', 1, 9)]
     expect(pausedInLane({ workflow_id: 2, team_id: 9 }, runs)?.status).toBe('aguardando')
+  })
+})
+
+describe('runSettingsFor', () => {
+  const settings = (permission: 'restrito' | 'total', rules: string[]): RunSettings => ({
+    workflow: {
+      id: 1,
+      permission_mode: permission,
+      allowed_tools: rules.map((rule) => ({ rule }))
+    } as RunSettings['workflow'],
+    team: null,
+    members: []
+  })
+
+  it('sem retrato, usa o de agora', () => {
+    const now = settings('total', [])
+    expect(runSettingsFor(null, now)).toBe(now)
+  })
+
+  it('com retrato, a permissão é a do começo e as regras permitidas são as de agora', () => {
+    const got = runSettingsFor(settings('restrito', []), settings('total', ['Bash(ls)']))
+    expect(got.workflow.permission_mode).toBe('restrito')
+    expect(got.workflow.allowed_tools).toEqual([{ rule: 'Bash(ls)' }])
+  })
+})
+
+describe('stepLeftovers', () => {
+  it('sobra só o log: token, agentes e plugin do passo saem', () => {
+    expect(
+      stepLeftovers(['3.jsonl', '3.mcp.json', '3.agents.json', '3.plugin', '4.jsonl'])
+    ).toEqual(['3.mcp.json', '3.agents.json', '3.plugin'])
+    expect(stepLeftovers(['3.jsonl'])).toEqual([])
   })
 })
 
@@ -271,6 +308,21 @@ describe('runWorkingDir', () => {
     expect(runWorkingDir({ ...all, task: null, workflow: null }, '/home')).toBe('/p')
     expect(runWorkingDir({ ...none, team: '/time' }, '/home')).toBe('/time')
     expect(runWorkingDir(none, '/home')).toBe('/home')
+  })
+})
+
+describe('runDirRefusal', () => {
+  const none = { task: null, workflow: null, project: null, team: null }
+
+  it('recusa pasta protegida explícita em qualquer permissão', () => {
+    expect(runDirRefusal({ ...none, task: '/etc' }, '/home/u', false)).toMatch(/Pasta protegida/)
+    expect(runDirRefusal({ ...none, team: '/' }, '/home/u', true)).toMatch(/Pasta protegida/)
+    expect(runDirRefusal({ ...none, workflow: '/tmp' }, '/home/u', true)).toBeNull()
+  })
+
+  it('sem pasta, recusa só a permissão total na pasta pessoal', () => {
+    expect(runDirRefusal(none, '/home/u', false)).toBeNull()
+    expect(runDirRefusal(none, '/home/u', true)).toContain('permissão total na sua pasta pessoal')
   })
 })
 
@@ -533,5 +585,31 @@ describe('questionFeedText', () => {
     expect(title).toHaveLength(200)
     expect(title.endsWith('…')).toBe(true)
     expect(body).toBe(long)
+  })
+})
+
+describe('closeFailedNotice', () => {
+  it('a falha ao fechar a execução vira erro no Feed, ligado à execução', () => {
+    const notice = closeFailedNotice(
+      { run: { id: 12, task_id: 7 }, workflow: { id: 3, name: 'Revisar PR' }, team: { id: 2 } },
+      'A execução não pode ir de cancelada para falhou.'
+    )
+    expect(notice).toEqual({
+      origin: 'workflow',
+      tone: 'erro',
+      title: 'Revisar PR: a execução #12 não fechou',
+      body: 'Não consegui gravar o fim da execução: A execução não pode ir de cancelada para falhou.',
+      workflow_id: 3,
+      run_id: 12,
+      task_id: 7,
+      team_id: 2,
+      route: '/workflows/runs/12'
+    })
+    expect(
+      closeFailedNotice(
+        { run: { id: 1, task_id: null }, workflow: { id: 3, name: 'X' }, team: null },
+        'e'
+      )
+    ).toMatchObject({ task_id: null, team_id: null })
   })
 })

@@ -14,7 +14,7 @@ Conectar o Google é opcional. Ao conectar, o app pede só estas permissões:
 | Permissão                     | Para quê                                                                                                    |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `calendar.app.created`        | Criar e manter uma agenda "Pamis" com os eventos das tarefas que você marcar. O app não lê suas outras agendas. |
-| `drive.file`                  | Criar e ler apenas os arquivos que a própria Pamis colocar no seu Google Drive.                         |
+| `drive.file`                  | Criar e atualizar, na pasta "Pamis", as notas de tarefas e cadernos que você mandar para o Drive. O app só vê os arquivos que ele mesmo criou. |
 | `openid` e `userinfo.email`   | Mostrar em Configurações qual conta está conectada.                                                         |
 
 Os dados vão direto do seu computador para as APIs do Google. Eles não passam por servidor da

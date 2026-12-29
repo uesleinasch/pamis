@@ -6,6 +6,7 @@ const FIELD_LABELS: Record<string, string> = {
   category: 'categoria',
   energy: 'energia',
   project: 'projeto',
+  parent_task_id: 'tarefa pai',
   milestone: 'marco',
   contexts: 'contextos',
   tags: 'tags',
@@ -22,7 +23,9 @@ const FIELD_LABELS: Record<string, string> = {
   start_command: 'comando inicial',
   git_branch: 'branch',
   pr_url: 'PR',
-  workflow: 'workflow'
+  worktree_dir: 'worktree',
+  workflow: 'workflow',
+  work_mode: 'modo de trabalho'
 }
 
 function shortName(name: string): string {
@@ -61,6 +64,11 @@ export function dependencySummary(action: 'add' | 'remove', dependsOnId: number)
     : `Deixou de depender de #${dependsOnId}`
 }
 
+export function sequenceChangedSummary(action: 'set' | 'place' | 'remove'): string {
+  if (action === 'set') return 'Ordem das subtarefas alterada'
+  return action === 'place' ? 'Posição na sequência alterada' : 'Tirada da sequência'
+}
+
 export function manualTimeSummary(minutes: number): string {
   return `Tempo manual: +${plural(minutes, 'minuto', 'minutos')}`
 }
@@ -85,11 +93,38 @@ export function exportSummary(): string {
   return 'Markdown local regravado'
 }
 
+export function driveExportSummary(): string {
+  return 'Enviada ao Google Drive'
+}
+
 export function subtasksCreatedSummary(subtasks: { id: number; name: string }[]): string {
   if (subtasks.length === 1) {
     return `Subtarefa criada: #${subtasks[0].id} ${shortName(subtasks[0].name)}`
   }
   return `${subtasks.length} subtarefas criadas: ${subtasks.map((subtask) => `#${subtask.id}`).join(', ')}`
+}
+
+function subtaskMovedSummary(
+  direction: 'in' | 'out',
+  subtask: { id: number; name: string }
+): string {
+  return `Subtarefa ${direction === 'in' ? 'recebida' : 'retirada'}: #${subtask.id} ${shortName(subtask.name)}`
+}
+
+export function subtaskMoves(
+  task: { id: number; name: string; parent_task_id?: number | null },
+  parentId: number | null | undefined
+): { task_id: number; summary: string }[] {
+  const from = task.parent_task_id ?? null
+  if (parentId === undefined || parentId === from) return []
+  return [
+    ...(from ? [{ task_id: from, summary: subtaskMovedSummary('out', task) }] : []),
+    ...(parentId ? [{ task_id: parentId, summary: subtaskMovedSummary('in', task) }] : [])
+  ]
+}
+
+export function findingSummary(id: number, text: string, files: { path: string }[]): string {
+  return `Achado #${id}: ${text} (${files.map((file) => file.path).join(', ')})`
 }
 
 export function subtaskDeletedSummary(subtask: { id: number; name: string }): string {

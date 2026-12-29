@@ -289,7 +289,9 @@ async function applyShortcut(config: HandyConfig): Promise<void> {
       DICTATION_SLOT
     )
   } catch (error) {
-    throw new Error(`Não foi possível definir o atalho no sistema: ${errorText(error)}`)
+    throw new Error(`Não foi possível definir o atalho no sistema: ${errorText(error)}`, {
+      cause: error
+    })
   }
 }
 
@@ -448,7 +450,7 @@ export async function installHandy(): Promise<HandyStatus> {
     if (config.enabled) await startHandy()
   } catch (error) {
     lastError = `Falha ao instalar o Handy: ${errorText(error)}`
-    throw new Error(lastError)
+    throw new Error(lastError, { cause: error })
   } finally {
     installing = null
     progress = null

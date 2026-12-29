@@ -17,8 +17,9 @@ beforeEach(() => {
     CREATE TABLE tasks (
       id INTEGER PRIMARY KEY, name TEXT, status TEXT, project_id INTEGER,
       total_seconds INTEGER DEFAULT 0, updated_at TEXT, is_archived INTEGER DEFAULT 0,
-      status_changed_at TEXT
+      status_changed_at TEXT, parent_task_id INTEGER, sequence INTEGER
     );
+    CREATE TABLE task_dependencies (task_id INTEGER, depends_on_task_id INTEGER);
     CREATE TABLE time_entries (id INTEGER PRIMARY KEY, task_id INTEGER, start_time TEXT, end_time TEXT);
     INSERT INTO time_entries (task_id, start_time, end_time) VALUES
       (11, '2026-11-06T10:00:00.000Z', '2026-11-06T11:00:00.000Z');
@@ -87,5 +88,25 @@ describe('listProjectsQuery', () => {
     expect(getProjectQuery(db, 1)?.next_action).toBe('Deploy')
     choose(15)
     expect(getProjectQuery(db, 1)?.next_action).toBe('Deploy')
+  })
+
+  it('sem escolhida, a próxima ação é a primeira da sequência que dá para fazer', () => {
+    const next = (): string | undefined => getProjectQuery(db, 1)?.next_action
+    db.prepare(
+      `INSERT INTO tasks (id, name, status, project_id, updated_at, sequence) VALUES
+        (20, 'Feita', 'finalizada', 1, '2026-11-01', 1),
+        (21, 'Espera', 'aguardando', 1, '2026-11-01', 2),
+        (22, 'Presa', 'proximas', 1, '2026-11-01', 3),
+        (23, 'Vez dela', 'inbox', 1, '2026-11-01', 4),
+        (24, 'Depois', 'proximas', 1, '2026-11-01', 5)`
+    ).run()
+    db.prepare('INSERT INTO task_dependencies VALUES (22, 23)').run()
+    expect(next()).toBe('Vez dela')
+    db.prepare("UPDATE tasks SET status = 'finalizada' WHERE id = 23").run()
+    expect(next()).toBe('Presa')
+    db.prepare('UPDATE projects SET next_task_id = 24 WHERE id = 1').run()
+    expect(next()).toBe('Depois')
+    db.prepare("UPDATE tasks SET status = 'finalizada' WHERE sequence IS NOT NULL").run()
+    expect(next()).toBe('Deploy')
   })
 })

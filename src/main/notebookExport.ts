@@ -53,6 +53,43 @@ export function defaultPageFileName(pageId: number): string {
   return `${safeFileName(page?.title ?? '', UNTITLED_PAGE)}.md`
 }
 
+export interface PageInNotebook {
+  notebookId: number
+  notebookFolder: string
+  relPath: string
+}
+
+export function locatePageInNotebook(pageId: number): PageInNotebook {
+  const db = notebookDb()
+  const page = getPage(db, pageId)
+  const section = page ? getSection(db, page.section_id) : undefined
+  const notebook = section ? getNotebook(db, section.notebook_id) : undefined
+  if (!page || !notebook) throw new Error('Página não encontrada.')
+  const sections = listSections(db, notebook.id)
+  const pages = sections.flatMap((s) => listPages(db, s.id))
+  const entry = planNotebookExport(sections, pages).find((e) => e.pageId === pageId)
+  if (!entry) throw new Error('Página não encontrada.')
+  return {
+    notebookId: notebook.id,
+    notebookFolder: safeFileName(notebook.name, 'Caderno'),
+    relPath: entry.relPath
+  }
+}
+
+/** A página no mesmo lugar e com o mesmo `assets/` que teria no export do caderno inteiro. */
+export async function exportPageInNotebookTree(
+  pageId: number,
+  destRoot: string
+): Promise<PageInNotebook> {
+  const located = locatePageInNotebook(pageId)
+  await writePageFile(
+    pageId,
+    path.join(destRoot, ...located.relPath.split('/')),
+    path.join(destRoot, 'assets')
+  )
+  return located
+}
+
 /**
  * O caderno inteiro numa pasta `<destDir>/<caderno>/`: uma pasta por seção, um `.md` por página e
  * as imagens de todas as páginas num `assets/` comum.

@@ -1,4 +1,4 @@
-import type { JiraChildIssue, JiraIssueKind, TaskStatus } from '@shared/types'
+import type { JiraChildIssue, JiraIssueKind, PublishFeedInput, TaskStatus } from '@shared/types'
 import type { JiraIssue, JiraIssueType, JiraStatusCategory } from './jiraApi'
 import { adfToProsemirror, isEmptyDoc, parseDoc, type DocNode } from './jiraAdf'
 
@@ -200,6 +200,64 @@ export function planDescriptionImport(
     content: [...(fromJira.content ?? []), { type: 'horizontalRule' }, ...(local?.content ?? [])]
   }
   return { type: 'merge', notes: JSON.stringify(merged) }
+}
+
+export interface DescriptionHashes {
+  jira_desc_hash: string | null
+  jira_notes_hash: string | null
+}
+
+export function hasUnsentNotes(state: DescriptionHashes, notesHash: string): boolean {
+  return state.jira_desc_hash !== null && notesHash !== state.jira_notes_hash
+}
+
+export type DescriptionPush = 'skip' | 'push' | 'conflict'
+
+export function planDescriptionPush(
+  state: DescriptionHashes,
+  notesHash: string,
+  remoteHash: string
+): DescriptionPush {
+  if (!hasUnsentNotes(state, notesHash)) return 'skip'
+  return remoteHash === state.jira_desc_hash ? 'push' : 'conflict'
+}
+
+export function discardedNotesFeed(
+  key: string,
+  taskId: number,
+  localMarkdown: string
+): PublishFeedInput {
+  return {
+    origin: 'integracao',
+    sub_origin: 'Jira',
+    tone: 'aviso',
+    title: `A descrição da ${key} mudou no Jira e substituiu as notas`,
+    body:
+      'Alguém editou a descrição no Jira antes de a sua edição das notas ser enviada. A do Jira ' +
+      'venceu e a sua não foi enviada. O que estava nas notas:\n\n' +
+      (localMarkdown || '(vazio)'),
+    task_id: taskId
+  }
+}
+
+export function returnedIssueKeys(ops: ImportOp[], imported: readonly string[]): string[] {
+  const known = new Set(imported)
+  return ops.filter((op) => op.type === 'create' && known.has(op.key)).map((op) => op.key)
+}
+
+export function returnedIssueFeed(key: string, taskId: number, summary: string): PublishFeedInput {
+  return {
+    origin: 'integracao',
+    sub_origin: 'Jira',
+    tone: 'aviso',
+    title: `${key} voltou na importação do Jira`,
+    body:
+      `A tarefa "${summary}" tinha sido apagada na Pamis, mas a issue ${key} continua ` +
+      'atribuída a você no Jira, então a importação a trouxe de volta. Para ela não voltar, ' +
+      'tire a atribuição no Jira ou tire a issue dos boards e consultas da importação.',
+    task_id: taskId,
+    dedupe_key: `jira:voltou:${key}:${taskId}`
+  }
 }
 
 const JIRA_CLOUD_HOST = /^[a-z0-9-]+\.atlassian\.net$/

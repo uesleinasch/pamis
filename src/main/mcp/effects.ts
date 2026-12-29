@@ -1,6 +1,13 @@
 import type { BrowserWindow } from 'electron'
 import type { DrawingRenderPayload, DrawingRenderResult } from '@shared/drawingRender'
-import type { FeedItem, PublishFeedInput, TaskStatus } from '@shared/types'
+import type {
+  DriveNotebookResult,
+  DriveTarget,
+  DriveTargetStatus,
+  FeedItem,
+  PublishFeedInput,
+  TaskStatus
+} from '@shared/types'
 
 export interface IntegrationActions {
   setGcalSync: (taskId: number, enabled: boolean) => Promise<void>
@@ -10,12 +17,15 @@ export interface IntegrationActions {
   jiraTransition: (taskId: number, transitionId: string) => Promise<void>
   createBackup: () => Promise<unknown>
   exportTask: (taskId: number) => Promise<boolean>
+  sendToDrive: (target: DriveTarget) => Promise<DriveTargetStatus>
+  sendNotebookToDrive: (notebookId: number) => Promise<DriveNotebookResult>
 }
 
 interface WriteEffectDeps {
   getMainWindow: () => BrowserWindow | null
   autoSync: (id: number) => void
   changeStatus: (id: number, status: TaskStatus) => void
+  startTimer: (id: number) => boolean
   renderDrawing: (payload: DrawingRenderPayload) => Promise<DrawingRenderResult>
   resetTaskTime: (id: number) => void
   editTimeEntry: (entryId: number, startIso: string, endIso: string) => number
@@ -23,8 +33,8 @@ interface WriteEffectDeps {
   integrations: IntegrationActions
   syncTagChange: (taskIds: number[]) => void
   syncCalendar: (taskIds: number[]) => void
-  releaseTasks: (taskIds: number[]) => void
-  disposeProjectTerminals: (projectIds: number[]) => void
+  deleteTasks: (taskIds: number[]) => Promise<number[]>
+  deleteProject: (projectId: number) => void
   recordHistory: (taskId: number, summary: string) => void
   publishFeed: (input: PublishFeedInput) => FeedItem | null
   navigate: (route: string) => void
@@ -66,6 +76,11 @@ export function changeTaskStatus(id: number, status: TaskStatus): void {
   if (!deps) throw new Error('A Pamis ainda está iniciando; tente de novo em instantes.')
   deps.changeStatus(id, status)
   broadcastRefresh()
+}
+
+export function startTaskTimer(id: number): boolean {
+  if (!deps) throw new Error('A Pamis ainda está iniciando; tente de novo em instantes.')
+  return deps.startTimer(id)
 }
 
 export function recordOperation(taskId: number, summary: string | null): void {
@@ -143,19 +158,12 @@ export function afterCalendarChange(taskIds: number[]): void {
   deps.syncCalendar([...new Set(taskIds)])
 }
 
-export function afterProjectDeleted(projectId: number): void {
-  if (!deps) {
-    warnDepsMissing('o encerramento dos terminais do projeto apagado')
-    return
-  }
-  deps.disposeProjectTerminals([projectId])
+/** Apaga o projeto com os mesmos efeitos da exclusão pela tela. */
+export function deleteProjectWithEffects(projectId: number): void {
+  ready().deleteProject(projectId)
 }
 
-export function afterTasksDeleted(taskIds: number[]): void {
-  if (!deps) {
-    warnDepsMissing('o encerramento dos terminais e das execuções das tasks apagadas')
-    return
-  }
-  if (taskIds.length === 0) return
-  deps.releaseTasks(taskIds)
+/** Apaga as tasks (e as subtarefas) com os mesmos efeitos da exclusão pela tela. */
+export function deleteTasksWithEffects(taskIds: number[]): Promise<number[]> {
+  return ready().deleteTasks(taskIds)
 }

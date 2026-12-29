@@ -240,3 +240,22 @@ describe('reconcileTaskEvents', () => {
     expect(error.status).toBe(403)
   })
 })
+
+const hangUntilAborted = (_url: string, init?: RequestInit): Promise<Response> =>
+  new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+  })
+
+describe('[APP-19] tempo limite das chamadas ao Google', () => {
+  it('servidor que aceita e não responde falha em vez de segurar a fila da task', async () => {
+    const fetch = vi.fn(hangUntilAborted)
+    const api = createCalendarApi({
+      fetch,
+      getAccessToken: async () => 't',
+      sleep: async () => {},
+      timeoutMs: 20
+    })
+    await expect(api.createCalendar('Pamis', 'UTC')).rejects.toThrow()
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+})

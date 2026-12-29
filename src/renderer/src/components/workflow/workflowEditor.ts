@@ -1,3 +1,4 @@
+import { modelLabel } from '@shared/workMode'
 import type {
   Agent,
   Team,
@@ -89,6 +90,30 @@ export function deadlineText(minutes: number | null | undefined): string {
 
 const STEPS: WorkflowNodeType[] = ['membro', 'agente', 'instrucao']
 export const isStep = (node: WorkflowNode): boolean => STEPS.includes(node.type)
+
+export const nodeLabelId = (id: string): string => `ct-wf-node-label-${id}`
+
+interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export function freeSpot(
+  at: { x: number; y: number },
+  size: { width: number; height: number },
+  taken: Box[]
+): { x: number; y: number } {
+  const spot = { ...at }
+  const hits = (b: Box): boolean =>
+    spot.x < b.x + b.width &&
+    b.x < spot.x + size.width &&
+    spot.y < b.y + b.height &&
+    b.y < spot.y + size.height
+  for (let i = 0; i <= taken.length && taken.some(hits); i++) spot.x += size.width + 3 * GRID
+  return spot
+}
 
 export const nodeTitle = (node: WorkflowNode): string =>
   node.title?.trim() || NODE_LABELS[node.type]
@@ -429,7 +454,7 @@ export function effectiveModel(
   ]
   const found = chain.find(([m]) => m?.trim())
   return found
-    ? { model: (found[0] as string).trim(), from: found[1] }
+    ? { model: modelLabel((found[0] as string).trim()), from: found[1] }
     : { model: 'padrão', from: 'do Claude Code' }
 }
 

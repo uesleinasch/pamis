@@ -1,0 +1,232 @@
+---
+paths:
+  - "src/main/workflow*.ts"
+  - "src/main/team*.ts"
+  - "src/main/claude*.ts"
+  - "src/main/package{Export,File,Import,Ipc}.ts"
+  - "src/main/step*.ts"
+  - "src/main/{askUser,commandGuardHook,dangerousCommand,delegationRules,permissionPrompt,runWorktree}.ts"
+  - "src/main/mcp/{stepPolicy,workflowGuide}.ts"
+  - "src/main/mcp/tools/{permission,teams,workflowCatalog,workflows}.ts"
+  - "src/shared/{allowedTools,claudeAgents,claudeStream,packageTypes,teamTree,workflowGraph}.ts"
+  - "src/renderer/src/components/{workflow,teams,packages}/**/*"
+  - "src/renderer/src/pages/{Agent,Catalog,Skill,Team,Teams,WorkflowEditor,WorkflowRun,Workflows}Page.tsx"
+  - "src/renderer/src/hooks/use{Agents,ClaudeAgents,Packages,Skills,Teams,WorkflowRun,Workflows}.ts*"
+---
+
+## Workflows e Times
+
+Workflows são grafos de passos que rodam o Claude Code headless já instalado; Times são
+organogramas de membros (agente + cargo) que recebem tarefas e delegam entre si. Decisões do
+runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md` e
+`docs/ui/19-times.md`; guia §8 "Workflows e Times".
+
+- **Módulos.** Puros e testados: `shared/workflowGraph.ts` (validação, `nextStep`, variáveis,
+  `RUN_RETENTION_DAYS`, `MAX_CONCURRENT_RUNS`), `shared/teamTree.ts` (líder, subordinados,
+  profundidade, `TEAM_DEFAULT_LIMITS`), `shared/claudeStream.ts`, `shared/claudeAgents.ts`,
+  `main/workflowQueries.ts` e `teamQueries.ts` (schema em `ensureWorkflowSchema`/`ensureTeamSchema`,
+  no fim de `initDatabase()`), `workflowEngine.ts` (anda o grafo; `runStep` injetado),
+  `workflowRunPlan.ts` (fila, binário, pasta da execução), `claudeArgs.ts`, `delegationRules.ts`,
+  `teamIntake.ts` (recebimento pelo time), `workflowSchedule.ts`. Lado Electron: `workflowRunner.ts`
+  (processos, logs, token do passo, eventos `workflow:runEvent`) e `workflowService.ts` (o que IPC
+  e MCP compartilham; emite `workflows:refresh`). IPC em `workflowIpc.ts` (`agent:`, `skill:`,
+  `workflow:`, `workflowRun:`, `team:`, `member:`, `teamEntry:`, `claude:`), validado por
+  `workflowSchemas.ts` (zod). Renderer: `components/workflow/`, `components/teams/`, hooks
+  `useWorkflows`, `useWorkflowRun`, `useTeams`, `useClaudeAgents`.
+- **Filas.** No máximo 2 execuções rodando no app (`MAX_CONCURRENT_RUNS`), uma por time e uma por
+  workflow fora de time (`runsToStart`); execução pausada segura a vez do time, não a vaga, e só
+  retoma com vaga (`resumeRefusal`; encerrar sempre pode). Sub-execução (disparada por um passo) não
+  passa pela fila; o limite de delegações conta a árvore da execução raiz (`countDelegations`), e
+  cada sub-execução de `run_workflow` conta como uma delegação; passou, a chamada é recusada.
+  Cancelar a fila (`cancelTeamQueue`) segue o recebimento por `followQueueCancel`. Tarefa entregue ao time (`assignTeam`, único caminho
+  de `tasks.team_id`; tarefa bloqueada é recusada com `BLOCKED_FOR_TEAM`) põe os workflows de entrada
+  na fila, em cadeia (`{{entrada}}` = saída da anterior) ou cada um sozinho, e move a tarefa por
+  `changeTaskStatus`. Ao abrir o app, execuções `rodando`/`pausada` viram `falhou` (o estado da
+  pausa vive só na memória; o de `aguardando` fica no banco e ela sobrevive); `before-quit` e a restauração de backup as cancelam. Nos dois casos
+  `closeInterruptedRuns` (`teamIntake.ts`) segue o recebimento (status da tarefa, cadeia
+  interrompida, histórico) e a `fila` sobrevive. O PID de cada passo fica em
+  `workflow_run_steps.pid`; ao abrir, os órfãos de um crash são mortos (`orphanStepGroups` confere
+  o `--mcp-config` do passo em `/proc/<pid>/cmdline`).
+- **Aguardando resposta.** Run e passo têm o estado `aguardando` (Feed). O nó `pergunta`
+  (`ask` `confirmar`/`texto`, `deadline_minutes` opcional) para o motor sem processo:
+  `recordWaiting` (runner) grava o passo `pergunta` em aguardando e publica no Feed (kind
+  `confirmar`/`texto`, `run_id`/`step_id`/`node_id`, rota da execução); o `EngineState` vai para
+  `workflow_runs.engine_state` (`saveEngineState`, apagado ao sair de aguardando). Por isso a run
+  aguardando sobrevive ao app fechado (`closeInterruptedRuns` só fecha rodando/pausada). Responder
+  (`answerFeed` → `onFeedAnswered` → `resumeWaiting`) relê o estado e chama `answerRun`
+  (`workflowEngine.ts`): confirmar sai por Sim/Não (saída "Sim"/"Não", `{{anterior}}` fica o do
+  passo antes), texto vira saída e `{{anterior}}`. Prazo: `sweepQuestionDeadlines` na varredura de
+  minuto da agenda, só depois de o MCP subir (roda também nessa hora: o caminho pelo Não pode ter
+  nó Membro); confirmar vencido segue por Não, texto vencido falha. Run encerrada expira as
+  perguntas dela (`settleQuestions`, `expired_reason`) e cancela as sub-runs ativas dela
+  (`cancelSubRuns`). **Sub-run na Pergunta** (#1188): a sub-run (run_workflow de membro) também
+  para em aguardando, com `sub` (profundidade e teto) no estado guardado; o passo pai fica em
+  aguardando com o relógio parado (`holdStepWaiting`, o mesmo da pergunta de passo vivo) e o
+  `run_workflow` espera o fim dela (`subCalls`). Se o processo do pai acabar antes, só o passo do
+  grafo de uma run raiz recebe: a run pai fica em aguardando no passo e o fim da sub-run a retoma
+  por `--resume` com `subRunReplyPrompt` (`deliverToParent`); os outros pais (delegação, sub-run)
+  cancelam a sub-run ao perder a chamada, e a abertura/saída fecha a sub-run aguardando que ninguém
+  vai receber (`orphanWaitingSubRuns` em `closeInterruptedRuns`). Sub-run fechada pela saída/crash
+  depois da resposta (estava rodando) é entregue à run pai na abertura, depois do MCP subir
+  (`undeliveredSubRuns` → `deliverToParent`). Aguardando segura a vez do time/workflow (`runsToStart`,
+  `pausedInLane`) mas não ocupa vaga; a resposta retoma na hora, mesmo com as vagas cheias.
+  **Pergunta de passo vivo** (N6/N7): `askFromStep(caller, question, opts)` no runner publica,
+  põe passo (e run, se for o passo do grafo de uma run raiz) em aguardando com o `EngineState` do
+  começo do nó, para o relógio e espera. Se o processo acabar com a pergunta aberta, o motor para
+  em aguardando (`waitingStepId`) e a resposta relança o mesmo passo (`resumeStepId`) com
+  `--resume <claude_session_id>` (gravado no `init` do stream) e `stepReplyPrompt` como prompt.
+  Se só a chamada cair (processo vivo), a resposta ou o prazo vencido vai para `queuedReplies` e o
+  fim do processo para o passo e relança do mesmo jeito (`parksAtEnd`, `stepWaiting.ts`, puro). Cada
+  pergunta ou sub-execução aberta é uma espera do passo (`tree.waits`, por chave `feed:<id>` /
+  `run:<id>`): o passo só volta a rodar quando a última fecha. Sub-execução que para no laço vira
+  `cancelada` no `advance`, sem passar por `pausada`. Na tela, a execução lista as perguntas abertas dela (`useFeed` com `run_id`) com `FeedAnswer`
+  e "Abrir no Feed" (`/feed?id=`); o contador de Workflows da sidebar soma pausadas e aguardando.
+- **Token do passo.** Cada passo recebe um token MCP próprio (`stepTokens` em `mcp/auth.ts`), só
+  em memória, gravado no `--mcp-config` do passo e revogado (arquivo apagado) quando ele termina.
+  Com ele o MCP vê `caller.kind === 'step'`: libera `my_team`/`delegate_to_member`, limita
+  `run_workflow` aos workflows do membro, esconde as tools de escrita do catálogo e recusa as
+  destrutivas, a troca de time, `integrations`, marcar o Feed e qualquer `confirm_token`
+  (`mcp/stepPolicy.ts`). O passo só vê a árvore da execução raiz dele (`runTreeIds`): a run, as
+  sub-runs e os itens do Feed ligados a elas (`workflow_runs` list/get, `feed` list/get/wait);
+  pergunta pelo `feed` (`confirmar`/`texto`) só no modo iterativo, como o `ask_user`.
+- **Permissão de ferramenta.** Passo restrito (e com o MCP ligado) roda com
+  `--permission-prompt-tool mcp__pamis__ask_permission` (`mcp/tools/permission.ts`, só com token
+  de passo): ferramenta fora do `--allowedTools` vira item `permissao` no Feed por `askPermission`
+  → `askFromStep` (runner), e a resposta volta como `{"behavior":"allow"|"deny",…}`. "Sempre
+  permitir" grava a regra em `workflows.allowed_tools` (soma às do agente em `buildClaudeArgs` em
+  todo passo restrito do workflow; a execução em curso também passa a enxergar). Cada entrada é
+  `{ rule, origin? }`, com `origin` = `{ run_id, feed_item_id, at }` do "Sempre permitir" (regra
+  posta à mão não tem); a origem fica no workflow, não vem do `feed_items`, então não some na
+  retenção. `normalizeAllowedTools` (`shared/allowedTools.ts`, puro e testado) lê também o
+  `string[]` antigo; `buildClaudeArgs` recebe só as regras (`toolRules`). O zod
+  (`workflowSchemas.ts`) recusa regra com `-` e repetida. Tela: Opções do workflow → Permissões,
+  campo Ferramentas permitidas (`WfAllowedTools.tsx`).
+  Processo morto com o pedido aberto: o `--resume` usa `permissionReplyPrompt` e, se permitido,
+  leva a regra só naquele relançamento (`resumeGrants`). Regras puras em `permissionPrompt.ts`; todo
+  passo tem tool timeout de 6 h e, com o MCP ligado, o `--permission-prompt-tool` (no total, só
+  chega o que o Claude Code não libera nem com `--dangerously-skip-permissions`).
+- **Auto mode da execução.** `workflow_runs.auto_mode` da execução raiz (`runAutoMode`/
+  `setRunAutoMode` em `workflowQueries.ts`, sobre a árvore) vale para as sub-execuções. Ligado,
+  `autoAnswerOpen` (runner) responde pelo `answerFeed` as perguntas abertas da árvore que
+  `autoModeAnswer` (`shared/feed.ts`) aceita: permissão com regra → `permitir`, Confirmar → `sim`;
+  permissão sem regra (o comando destrutivo) e Texto esperam o usuário. Roda ao ligar
+  (`workflowRun:setAutoMode`, Switch no cabeçalho da execução), depois de `askFromStep` registrar a
+  espera (`openAsks`) e no fim do `advance` que parou num nó Pergunta; essas perguntas são
+  publicadas com `publishFeed(…, { silent: true })`, sem notificação do sistema. Pelo MCP:
+  `workflow_runs` com `action: 'auto_mode'` e `on` (recusado ao token de passo); e2e em
+  `e2e/workflows-auto-mode.test.ts`.
+- **Comando destrutivo.** Todo passo (restrito e total) leva por `--settings` um hook `PreToolUse`
+  do Bash (`commandGuardSettings`/`commandGuardCommand` em `claudeArgs.ts`):
+  `ELECTRON_RUN_AS_NODE=1 <process.execPath> <commandGuardHook?modulePath>`, lido de dentro do
+  `app.asar`, com `onFailure: "block"`. O script roda o detector puro `dangerousCommand.ts`
+  (`git push --force`/`--delete`/`+ref`/`:ref`, `reset --hard`, `clean`, `branch -D`,
+  `checkout -- .`, `restore .`, `stash drop/clear`, `rm -r`, `find -delete` e `-exec`, pipe para
+  `sh`/`bash`/`zsh`; compostos, laços e `if` (`do`, `then`, `!`, `{`), `$()`, `<<<`, comando em
+  variável atribuída no texto, wrappers como `sudo`/`timeout`/`xargs`/`rtk` com as opções que levam
+  valor, `git -C` e `sh -c` incluídos) e devolve `ask`, que vai ao `ask_permission`
+  (Feed) ou, sem MCP, é negado. Regra `ask`/`deny` do Claude Code não serve: ela casa o comando
+  depois de outros hooks o reescreverem (o `rtk` do usuário escapa dela); o `ask` de um hook vence o
+  `allow` dos outros e o bypass. `askPermission` publica o item sem `permission_rule`, então o Feed
+  esconde "Sempre permitir" e nada vai para `allowed_tools` nem para `resumeGrants`: pede toda vez.
+  O mesmo guarda vai em `PreSkillShellCommand` (Claude Code 2.1.332+): o comando embutido no corpo de
+  uma skill roda ao carregá-la sem passar pelo `PreToolUse`, e ali o `ask` bloqueia sem perguntar.
+  A regra do "Sempre permitir" de Bash é o comando exato (`permissionRule`: `Bash(<comando>)`,
+  nunca prefixo; `*` do comando fica na regra como o curinga do Claude Code).
+- **Poda de 7 dias.** `prune()` roda ao iniciar o runner e a cada 24 h: apaga execuções encerradas
+  há mais de `RUN_RETENTION_DAYS` e os logs delas (`userData/workflow-runs/<run>/<passo>.jsonl`),
+  com o plugin de skills de cada passo (`<run>/<passo>.plugin`, `skillPluginDir`, apagado também no
+  fim do passo), e as pastas de
+  `workflow-runs/` sem run no banco (`orphanRunDirs`: depois de restaurar um backup, a run nova
+  reusaria o id e o log da antiga). Nada disso entra no backup. Na abertura e na saída do runner,
+  `removeStepFiles` tira de `workflow-runs/<run>/` tudo o que não é log (`stepLeftovers`): token,
+  `--mcp-config`, agentes e plugin de passos que não acabaram pelo caminho normal. Ao fim normal do
+  passo, o grupo de processos dele recebe SIGTERM e, depois da folga, SIGKILL (`endGroup`): o que o
+  passo deixou em segundo plano não sobrevive.
+- **Colunas locais.** `tasks.team_id`, `tasks.workflow_id` e tudo das tabelas de workflow/time não
+  vão ao Notion nem ao Jira.
+- **Exclusão.** Workflow com execução ativa é recusado (apagar leva as execuções e os logs); time
+  com tarefas, workflows ou execução ativa é recusado; membro usado em nó, ou de time com execução
+  ativa (também pelo organograma, `saveOrg`), é recusado e apagar membro
+  passa os subordinados ao chefe; agente usado por membro ou nó e skill em uso são recusados.
+  Apagar tarefa (IPC `task:delete`/`bulkDelete`/`deleteArchivedBefore` e `delete_tasks` do MCP)
+  passa antes por `cancelRunsOfTasks` (workflowService), com as subtarefas: as execuções ativas
+  dela são canceladas pelo `cancelRun` com o motivo "A tarefa foi apagada." (a fila primeiro; a que
+  tem processo para pelo sinal e guarda o motivo), com o encerramento de sempre (perguntas do Feed,
+  sub-runs, recebimento), e as encerradas ficam no histórico sem tarefa (`ON DELETE SET NULL`). As confirmações de exclusão e o preview do
+  `delete_tasks` dizem quantas serão canceladas (`task:countActiveRuns`). Tirar a tarefa do time
+  cancela a fila do time antigo (a execução em curso termina). Enviar de novo ao time
+  (`resendToTeam`) é recusado enquanto o recebimento anterior tem run ativa (`INTAKE_IN_PROGRESS`).
+- **Agenda.** `workflowSchedule.ts` + varredura por minuto (`startWorkflowScheduler`), só com o app
+  aberto (a bandeja conta): perdidos rodam uma vez ao abrir; ligar, retomar ou mudar zera atrasos;
+  execução ativa ou grafo com erro pula a vez (pausada na faixa avisa uma vez por execução, pelo `dedupe_key` de `scheduleSkipNotice`, também
+  depois de reabrir); marca no
+  futuro (relógio para trás) recomeça a contagem. `workflows.by_task` ("Pela task") decide se o
+  workflow aparece no campo Workflow da tarefa e no Rodar a partir dela.
+- **Binário do Claude Code.** `resolveClaudeBinary()`/`claudeBinary()` (workflowRunner) para toda
+  chamada: o escolhido pelo usuário (`readClaudeBinaryPref`, em `app_prefs`) → locais comuns
+  (`~/.local/bin`, `~/.claude/local`, npm/bun/volta/nvm) → `PATH` → `PATH` do shell de login. O
+  processo roda sem shell; o prompt vai pelo stdin (fechado em seguida), nunca em argv, pelo
+  limite de 128 KB por argumento (`spawn E2BIG`). Falha ao lançar (`guardLaunch`) fecha o passo
+  como `falhou`.
+- **Pasta real da execução.** `runWorkingDir` (task/projeto da task → workflow → projeto do
+  workflow → time → home) é gravada em `workflow_runs.working_dir` quando a execução começa;
+  `runResumeDir` (renderer) usa essa pasta em "Copiar comando" e "Abrir no terminal". `prepare`
+  (runner) falha a execução antes de lançar o processo por `runDirRefusal`: pasta explícita
+  protegida (ver "Pasta protegida") em qualquer permissão, e o fallback home só com permissão
+  `total` (restrito na home segue rodando, porque os workflows sem pasta dependem disso).
+- **Modo de trabalho na execução.** `taskModeOf` (runner) lê o modo da task ao começar: com `parallel`,
+  `runTaskWorktree` (um de cada vez, sobre `runWorktree.ts`, testado com repo real) volta ao
+  `tasks.worktree_dir` ou cria `.claude/worktrees/<id>-<nome>`, e o `working_dir` da run passa a ser
+  ele. Um worktree por task, nunca apagado pela Pamis. `max_subagents` vai por
+  `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`; o modelo segue `resolveModel`: nó, agente, task, workflow, time.
+- **Hooks da Pamis no passo.** Todo passo roda com `PAMIS_STEP=1`: o `mcp-bridge.js hook` do usuário, herdado
+  pelo processo, sai sem entregar a cápsula da task.
+- **Modelo com versão exata.** Toda escrita passa por `settleModel` (`shared/workMode.ts`), no
+  `workflowService.ts`: grava o id completo e recusa apelido novo; o já gravado passa sem mudança e
+  segue rodando. A importação de pacote não passa por ele, para o apelido antigo entrar como veio. Na
+  tela, `ModelField` + `modelHint` (`components/tasks/`).
+- **Retrato da execução.** Ao começar, a run grava em `workflow_runs.settings_snapshot` o workflow,
+  o time, os membros e o modo da task que usou (`saveRunSettings`). A retomada (resposta no Feed, `continueRun`)
+  usa esse retrato e a pasta gravada, não o que mudou depois (`runSettingsFor`); só as regras de
+  "Sempre permitir" (`allowed_tools`) valem as de agora. O `team_snapshot` (organograma gravado por
+  `createRun`) é só exibição: cargos na tela da execução e no `workflow_runs` do MCP.
+- **Agentes do Claude Code no membro.** O membro aponta para `agents` com `source = 'claude'` e
+  `external_name`, criado ou reaproveitado ao escolher na descoberta (`claudeDiscovery.ts`:
+  `~/.claude`, plugins e `<pasta>/.claude` dos projetos ativos). O Claude Code roda sem o agente
+  quando não o acha (código 0), então `claudeAgentRefusal` falha o passo antes, se o agente sumiu ou
+  é de um projeto fora da pasta da execução.
+- **Agentes de apoio do membro.** Decisão em `docs/adr/0004-agentes-de-apoio.md`. Tabela
+  `team_member_agents` (agente, `when_to_use`, ordem; criada em `ensureTeamSchema`), lida em
+  `TeamMember.support_agents` e validada por `checkSupportAgents` (`shared/teamTree.ts`: sem
+  repetido, sem o principal, só agente visível ao time, no máximo `MAX_SUPPORT_AGENTS`). No passo,
+  os apoios viram subagentes nativos: os locais entram no mesmo JSON de `--agents` do principal,
+  como `agentHandle` (`shared/claudeAgents.ts`: `crafytask-agent-<id>`, ou o `external_name` do
+  Claude Code), com `disallowedTools` que tira `Agent`, `delegate_to_member`, `run_workflow` e
+  `ask_user` (só o principal pergunta ao usuário); os do Claude Code não entram no JSON e não há
+  como tirar uma tool só deles (`--disallowedTools` vale para o principal também). `memberIdentity` ganha o bloco "Seus agentes de apoio" e manda
+  chamar pela tool `Agent` com `run_in_background false`. **Lista fechada** (`closedAgentList`,
+  `deniedAgents` em `claudeArgs.ts`): membro com apoio roda com
+  `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1` no `env` do passo (tira os embutidos) mais
+  `--disallowedTools "Agent(<nome>)"` para cada instalado fora da lista (`discoverInstalledClaude`);
+  membro sem apoio fica como antes. Subagente em background gera vários `result` no `stream-json`:
+  o runner fica com o último, que traz o texto final e o custo total.
+- **Modo iterativo do membro.** `team_members.iterative` (padrão 0, coluna guardada em
+  `ensureTeamSchema`), `TeamMember.iterative`, Switch no painel do membro e a linha "Modo
+  iterativo: pergunta a você" no cartão. O token do passo leva `StepIdentity.iterative`: só com
+  ele o MCP registra `ask_user` (`mcp/tools/teams.ts`), que chama `askUser` do runner (recusa com
+  `askUserRefusal` se o membro da execução não está no modo) → `askFromStep` (confirmar ou
+  texto) e devolve a resposta (`askUserReply`, `askUser.ts`, puro). `memberIdentity` ganha
+  `ITERATIVE_INSTRUCTION`: perguntar só quando não der para decidir sozinho.
+- **Pacotes.** Exportar e importar um time, workflow, agente ou skill num `.pamis.json` com tudo o que
+  ele usa; formato e regras em `docs/adr/0006-pacotes.md`, telas em `docs/ui/18-workflows.md`. Puros e
+  testados: `shared/packageTypes.ts` (arquivo e canais), `main/packageExport.ts` (monta),
+  `packageFile.ts` (lê e valida o arquivo hostil), `packageImport.ts` (prévia e gravação numa
+  transação). `packageIpc.ts` é o lado Electron: `package:preview`, `package:export`, `package:open`,
+  `package:import`; o renderer nunca manda caminho, só o `token` do pacote aberto. Renderer:
+  `components/packages/` e `usePackages`. Regras: referências internas no lugar de ids; grava na ordem
+  do arquivo (a ida e volta depende disso); item existente nunca muda; sem `keep_permissions`, nada
+  entra com acesso total nem ferramenta; agenda entra desligada; pasta, projeto e regra com `origin`
+  não saem. **Campo novo em time, workflow, agente ou skill precisa entrar em `packageTypes.ts`,
+  `packageExport.ts`, `packageImport.ts` e no schema de `packageFile.ts`** (que deriva do
+  `workflowSchemas.ts` e recusa campo desconhecido ou faltando), com `PACKAGE_VERSION` maior se já
+  houve release com pacotes e a versão antiga ainda lida.

@@ -1,10 +1,13 @@
 import Database from 'better-sqlite3'
 import { app } from 'electron'
+import { homedir } from 'node:os'
 import path from 'path'
 import { mergeTaskTimes, normalizeTaskTimes, type TaskTimeFields } from '@shared/taskTime'
 import { normalizeWaitingFor } from '@shared/waitingFor'
+import type { SequenceOwner } from '@shared/sequence'
 import type {
   AddTaskHistoryInput,
+  PublishFeedInput,
   TaskHistoryItem,
   TaskHistoryOrigin,
   Task,
@@ -45,6 +48,9 @@ import type {
   UpdateMilestoneInput
 } from '@shared/types'
 import { DEFAULT_CONTEXTS } from '@shared/types'
+import { nextOccurrenceInput } from './recurrence'
+import { createAtomicWriter } from './atomicWrite'
+import { assertWorkingDir } from './protectedPaths'
 import { toStatusCounts, type TaskStatusCounts } from '@shared/taskStatusCounts'
 import type { MentionGroup, MentionType } from '@shared/mentions'
 import { searchMentions as searchMentionsIn } from './mentionQueries'
@@ -56,6 +62,7 @@ import {
   buildTaskStatusCountQuery
 } from './taskQuery'
 import type { LocalJiraChild } from './jiraPlan'
+import type { NextOccurrence } from './taskStatusService'
 import {
   listTagsWithUsage as listTagsWithUsageQuery,
   listTaskIdsWithTag as listTaskIdsWithTagQuery,
@@ -72,6 +79,7 @@ import {
   type ContextUsageRow
 } from './contextQueries'
 import { ensureNotebookSchema } from './notebookQueries'
+import { ensureDriveSchema } from './driveFileQueries'
 import { ensureWorkflowSchema } from './workflowQueries'
 import { taskTeamBadges } from './teamIntake'
 import { ensureTeamSchema } from './teamQueries'
@@ -95,16 +103,43 @@ import {
   type SearchResult
 } from './searchQueries'
 import {
+  addFinding,
+  addFindingCheck,
+  ensureFindingSchema,
+  getFindingById,
+  listFileFindings,
+  listFindings,
+  type NewFinding,
+  type NewFindingCheck
+} from './findingQueries'
+import type { Finding } from './findingRules'
+import { ensureProjectMemorySchema } from './projectMemoryQueries'
+import { loadTaskGraph, type TaskGraph } from './taskGraphQueries'
+import {
   addTaskHistoryEntry,
+  ensureNotesChangedAt,
   ensureTaskHistorySchema,
   getLastCheckpoint,
   getLastSession,
   lastCheckpointsFor,
+  listSessionOpenings,
+  listSessionTasks,
   listTaskHistory,
   type LastSession,
+  type SessionOpening,
+  type SessionTask,
   type TaskHistoryQuery
 } from './taskHistoryQueries'
 import { periodStatsQuery } from './statsQueries'
+import {
+  deleteTaskTrees,
+  descendantTaskIds,
+  newSubtaskRefusal,
+  parentChangeRefusal,
+  repairTaskTree,
+  taskDependencyRefusal
+} from './taskTreeQueries'
+import { clearTrashedAssets, ensureNoteAssetTrash, listTrashedAssets } from './noteAssetTrash'
 import {
   createMilestone,
   deleteMilestone,
@@ -116,6 +151,15 @@ import {
   setTaskMilestone,
   updateMilestone
 } from './milestoneQueries'
+import { ensureWorkModeSchema } from './workModeSchema'
+import { parseWorkMode, serializeWorkMode } from '@shared/workMode'
+import {
+  SUBTASK_ORDER,
+  ensureSequenceSchema,
+  placeInSequence,
+  sequenceIds,
+  setSequence
+} from './sequenceQueries'
 import {
   bumpReviewCounter,
   completeReview,
@@ -138,20 +182,35 @@ import {
   type UnscheduledFilters
 } from './calendarQueries'
 import {
+  addManualEntry,
   deleteTimeEntry as deleteTimeEntryQuery,
   listTimeEntriesInRange,
+  resetTaskEntries,
+  setTaskTotal as setTaskTotalQuery,
+  stopTaskEntry,
   updateTimeEntry as updateTimeEntryQuery,
   type TimeEntryChange
 } from './timeEntryQueries'
+import {
+  cutOpenSessions,
+  ensureTimerSchema,
+  recordHeartbeat,
+  type CutSession
+} from './timerSessions'
+import { runMigration, stampSchemaVersion } from './schemaMigration'
 
 let db: Database.Database
 
-export function initDatabase(): void {
+export const { atomically, afterCommit } = createAtomicWriter((fn) => db.transaction(fn)())
+
+export function initDatabase(): string[] {
   // Resolvido aqui, não em escopo de módulo: app.getPath não pode ser chamado antes de o app estar pronto, e este módulo é importado por caminhos que rodam cedo demais para isso.
   const dbPath = path.join(app.getPath('userData'), 'ticktask.db')
   db = new Database(dbPath)
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
+  const problems: string[] = []
+  const alter = (sql: string): boolean => runMigration(tagDb(), sql, problems)
 
   // Criar tabela tasks
   db.exec(`
@@ -173,22 +232,14 @@ export function initDatabase(): void {
   `)
 
   // Migração: adicionar coluna category se não existir
-  try {
-    db.exec(
-      `ALTER TABLE tasks ADD COLUMN category TEXT DEFAULT 'normal' CHECK(category IN ('urgente', 'prioridade', 'normal', 'time_leak'))`
-    )
-  } catch {
-    // Coluna já existe
-  }
+  alter(
+    `ALTER TABLE tasks ADD COLUMN category TEXT DEFAULT 'normal' CHECK(category IN ('urgente', 'prioridade', 'normal', 'time_leak'))`
+  )
 
   // Migração: adicionar coluna project_id se não existir
-  try {
-    db.exec(
-      `ALTER TABLE tasks ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL`
-    )
-  } catch {
-    // Coluna já existe
-  }
+  alter(
+    `ALTER TABLE tasks ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL`
+  )
 
   // Migração: atualizar CHECK constraint de status para incluir 'someday'
   // SQLite não suporta ALTER CHECK — é necessário recriar a tabela
@@ -299,41 +350,13 @@ export function initDatabase(): void {
 
   // ===================== FASE 2: Migrações adicionais =====================
 
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN scheduled_date DATE')
-  } catch {
-    /* já existe */
-  }
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN due_date DATETIME')
-  } catch {
-    /* já existe */
-  }
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN recurrence_rule TEXT')
-  } catch {
-    /* já existe */
-  }
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN drawing TEXT')
-  } catch {
-    /* já existe */
-  }
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN parent_task_id INTEGER')
-  } catch {
-    /* já existe */
-  }
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN recurrence_source_id INTEGER')
-  } catch {
-    /* já existe */
-  }
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN day_order INTEGER')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE tasks ADD COLUMN scheduled_date DATE')
+  alter('ALTER TABLE tasks ADD COLUMN due_date DATETIME')
+  alter('ALTER TABLE tasks ADD COLUMN recurrence_rule TEXT')
+  alter('ALTER TABLE tasks ADD COLUMN drawing TEXT')
+  alter('ALTER TABLE tasks ADD COLUMN parent_task_id INTEGER')
+  alter('ALTER TABLE tasks ADD COLUMN recurrence_source_id INTEGER')
+  alter('ALTER TABLE tasks ADD COLUMN day_order INTEGER')
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS task_dependencies (
@@ -371,77 +394,33 @@ export function initDatabase(): void {
   `)
 
   // Migração: adicionar area_id à tabela projects
-  try {
-    db.exec(
-      'ALTER TABLE projects ADD COLUMN area_id INTEGER REFERENCES areas(id) ON DELETE SET NULL'
-    )
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE projects ADD COLUMN area_id INTEGER REFERENCES areas(id) ON DELETE SET NULL')
 
   // Migração: adicionar color à tabela projects
-  try {
-    db.exec("ALTER TABLE projects ADD COLUMN color TEXT DEFAULT '#6366f1'")
-  } catch {
-    /* já existe */
-  }
+  alter("ALTER TABLE projects ADD COLUMN color TEXT DEFAULT '#6366f1'")
 
-  try {
-    db.exec('ALTER TABLE projects ADD COLUMN working_dir TEXT')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE projects ADD COLUMN working_dir TEXT')
 
-  try {
-    db.exec(
-      'ALTER TABLE projects ADD COLUMN goal_id INTEGER REFERENCES goals(id) ON DELETE SET NULL'
-    )
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE projects ADD COLUMN goal_id INTEGER REFERENCES goals(id) ON DELETE SET NULL')
 
-  try {
-    db.exec('ALTER TABLE goals ADD COLUMN done_at TEXT')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE goals ADD COLUMN done_at TEXT')
 
-  try {
-    db.exec(
-      'ALTER TABLE projects ADD COLUMN next_task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL'
-    )
-  } catch {
-    /* já existe */
-  }
+  alter(
+    'ALTER TABLE projects ADD COLUMN next_task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL'
+  )
 
   // ===================== FASE 4.2: Energy Tracking =====================
-  try {
-    db.exec(
-      "ALTER TABLE tasks ADD COLUMN energy_level TEXT CHECK(energy_level IN ('alto', 'medio', 'baixo'))"
-    )
-  } catch {
-    /* já existe */
-  }
+  alter(
+    "ALTER TABLE tasks ADD COLUMN energy_level TEXT CHECK(energy_level IN ('alto', 'medio', 'baixo'))"
+  )
 
   // ===================== FASE 5: Notas ricas (Editor.js) =====================
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN notes TEXT')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE tasks ADD COLUMN notes TEXT')
 
   // Tiptap: caminho do arquivo de exportação local (Markdown) por task
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN local_export_path TEXT')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE tasks ADD COLUMN local_export_path TEXT')
 
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN gcal_sync INTEGER NOT NULL DEFAULT 0')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE tasks ADD COLUMN gcal_sync INTEGER NOT NULL DEFAULT 0')
 
   for (const column of [
     'scheduled_time',
@@ -461,29 +440,19 @@ export function initDatabase(): void {
     'start_command',
     'waiting_for',
     'git_branch',
-    'pr_url'
+    'pr_url',
+    'worktree_dir'
   ]) {
-    try {
-      db.exec(`ALTER TABLE tasks ADD COLUMN ${column} TEXT`)
-    } catch {
-      /* já existe */
-    }
+    alter(`ALTER TABLE tasks ADD COLUMN ${column} TEXT`)
   }
 
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_jira_key ON tasks(jira_key)')
 
-  try {
-    db.exec('ALTER TABLE tasks ADD COLUMN archived_at DATETIME')
+  if (alter('ALTER TABLE tasks ADD COLUMN archived_at DATETIME')) {
     db.exec('UPDATE tasks SET archived_at = updated_at WHERE is_archived = 1')
-  } catch {
-    /* já existe */
   }
 
-  try {
-    db.exec('ALTER TABLE time_entries ADD COLUMN jira_worklog_id TEXT')
-  } catch {
-    /* já existe */
-  }
+  alter('ALTER TABLE time_entries ADD COLUMN jira_worklog_id TEXT')
 
   // ===================== FASE 4.3: Blocos de Tempo =====================
 
@@ -518,13 +487,25 @@ export function initDatabase(): void {
   ensureNotebookSchema(tagDb())
   ensureStatusChangedAt(tagDb())
   ensureTaskHistorySchema(tagDb())
+  ensureFindingSchema(tagDb())
   ensureTaskNotesText(tagDb())
+  ensureNotesChangedAt(tagDb())
   ensureReviewSchema(tagDb())
   ensurePrefsSchema(tagDb())
+  ensureProjectMemorySchema(tagDb(), problems)
   ensureMilestoneSchema(tagDb())
+  ensureWorkModeSchema(tagDb(), problems)
+  ensureDriveSchema(tagDb())
+  ensureSequenceSchema(tagDb())
   ensureWorkflowSchema(tagDb())
   ensureTeamSchema(tagDb())
   ensureFeedSchema(tagDb())
+  ensureTimerSchema(tagDb())
+  ensureNoteAssetTrash(tagDb())
+
+  const versionProblem = stampSchemaVersion(tagDb())
+  if (versionProblem) problems.push(versionProblem)
+  return problems
 }
 
 // ===================== MIGRAÇÃO: someday status =====================
@@ -687,6 +668,10 @@ export function feedDb(): SqliteLike {
   return tagDb()
 }
 
+export const cutOpenTimerSessions = (nowMs: number): CutSession[] => cutOpenSessions(tagDb(), nowMs)
+
+export const recordTimerHeartbeat = (nowMs: number): CutSession[] => recordHeartbeat(tagDb(), nowMs)
+
 export function listProjectMilestones(projectId: number): ProjectMilestone[] {
   return listMilestones(tagDb(), projectId)
 }
@@ -707,6 +692,14 @@ export function setProjectMilestoneDone(id: number, done: boolean): ProjectMiles
   return setMilestoneDone(tagDb(), id, done)
 }
 
+export function setTaskSequence(owner: SequenceOwner, ids: number[]): void {
+  setSequence(tagDb(), owner, ids)
+}
+
+export function placeTaskInSequence(taskId: number, position: number | null): SequenceOwner {
+  return placeInSequence(tagDb(), taskId, position)
+}
+
 export function deleteProjectMilestone(id: number): number[] {
   const taskIds = milestoneTaskIds(tagDb(), id)
   deleteMilestone(tagDb(), id)
@@ -721,6 +714,30 @@ export function getTaskHistory(query: TaskHistoryQuery): TaskHistoryItem[] {
   return listTaskHistory(tagDb(), query)
 }
 
+export function getTaskFindings(rootId: number): Finding[] {
+  return listFindings(tagDb(), rootId)
+}
+
+export function getFinding(id: number): Finding | undefined {
+  return getFindingById(tagDb(), id)
+}
+
+export function getFileFindings(path: string): Finding[] {
+  return listFileFindings(tagDb(), path)
+}
+
+export function getTaskGraph(options: { include?: number[]; archived?: boolean }): TaskGraph {
+  return loadTaskGraph(tagDb(), { ...options, home: homedir() })
+}
+
+export function saveFinding(input: NewFinding): { id: number; created: boolean } {
+  return addFinding(tagDb(), input)
+}
+
+export function saveFindingCheck(input: NewFindingCheck): void {
+  addFindingCheck(tagDb(), input)
+}
+
 export function searchEverything(query: string, options?: SearchOptions): SearchResult[] {
   return searchAll(tagDb(), query, options)
 }
@@ -729,15 +746,24 @@ export function getTaskLastSession(taskId: number, includeSubtasks = false): Las
   return getLastSession(tagDb(), taskId, includeSubtasks)
 }
 
+export function getSessionOpenings(taskId: number, sessionId: string): SessionOpening[] {
+  return listSessionOpenings(tagDb(), taskId, sessionId)
+}
+
+export function getSessionTasks(sessionId: string): SessionTask[] {
+  return listSessionTasks(tagDb(), sessionId)
+}
+
 export function getLastCheckpointsFor(taskIds: number[]): Map<number, TaskHistoryItem> {
   return lastCheckpointsFor(tagDb(), taskIds)
 }
 
 export function getTaskLastCheckpoint(
   taskId: number,
-  includeSubtasks = false
+  includeSubtasks = false,
+  having?: 'files' | 'decisions'
 ): TaskHistoryItem | null {
-  return getLastCheckpoint(tagDb(), taskId, includeSubtasks)
+  return getLastCheckpoint(tagDb(), taskId, includeSubtasks, having)
 }
 
 export function updateTag(id: number, data: UpdateTagInput): void {
@@ -892,6 +918,7 @@ export function getTaskContexts(taskId: number): ContextRow[] {
 // ===================== PROJECTS =====================
 
 export function createProject(data: CreateProjectInput): Project {
+  assertWorkingDir(data.working_dir)
   const stmt = db.prepare(`
     INSERT INTO projects (name, description, outcome, status, color, due_date, area_id, goal_id, working_dir)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -955,12 +982,17 @@ export function updateProject(id: number, data: UpdateProjectInput): void {
     values.push(data.goal_id)
   }
   if (data.working_dir !== undefined) {
+    assertWorkingDir(data.working_dir, getProject(id)?.working_dir)
     updates.push('working_dir = ?')
     values.push(data.working_dir || null)
   }
   if (data.next_task_id !== undefined) {
     updates.push('next_task_id = ?')
     values.push(data.next_task_id)
+  }
+  if (data.work_mode !== undefined) {
+    updates.push('work_mode = ?')
+    values.push(serializeWorkMode(data.work_mode))
   }
 
   if (updates.length > 0) {
@@ -969,11 +1001,34 @@ export function updateProject(id: number, data: UpdateProjectInput): void {
     const stmt = db.prepare(`UPDATE projects SET ${updates.join(', ')} WHERE id = ?`)
     stmt.run(...values)
   }
+  if (data.work_mode !== undefined) afterCommit(() => workModeListener?.())
+}
+
+export function listModelsInUse(): string[] {
+  const rows = db
+    .prepare(
+      `SELECT work_mode FROM projects WHERE work_mode IS NOT NULL AND status != 'archived'
+       UNION
+       SELECT work_mode FROM tasks WHERE work_mode IS NOT NULL AND is_archived = 0`
+    )
+    .all() as { work_mode: string }[]
+  return [...new Set(rows.flatMap((row) => parseWorkMode(row.work_mode).model ?? []))]
+}
+
+let workModeListener: (() => void) | null = null
+
+export function onWorkModeChange(listener: () => void): void {
+  workModeListener = listener
 }
 
 export function deleteProject(id: number): void {
   const stmt = db.prepare('DELETE FROM projects WHERE id = ?')
   stmt.run(id)
+}
+
+export function listTaskIdsInProject(projectId: number): number[] {
+  const rows = db.prepare('SELECT id FROM tasks WHERE project_id = ?').all(projectId)
+  return (rows as { id: number }[]).map((row) => row.id)
 }
 
 export function getProjectTasks(projectId: number): Task[] {
@@ -991,6 +1046,10 @@ export function getProjectTasks(projectId: number): Task[] {
 // ===================== TASKS =====================
 
 export function createTask(data: CreateTaskInput): Task {
+  if (data.parent_task_id) {
+    const refusal = newSubtaskRefusal(tagDb(), data.parent_task_id)
+    if (refusal) throw new Error(refusal)
+  }
   const times = normalizeTaskTimes(data)
   const transaction = db.transaction(() => {
     const stmt = db.prepare(`
@@ -1051,6 +1110,10 @@ export function createTask(data: CreateTaskInput): Task {
   return getTask(taskId)!
 }
 
+export function taskParentRefusal(id: number, parentId: number | null): string | null {
+  return parentChangeRefusal(tagDb(), id, parentId)
+}
+
 export function createTaskWithSubtasks(
   parent: CreateTaskInput,
   children: CreateTaskInput[]
@@ -1068,11 +1131,12 @@ const TASK_LIST_COLUMNS = `
   t.id, t.name, SUBSTR(t.description, 1, 240) AS description, t.total_seconds,
   t.time_limit_seconds, t.status, t.category, t.is_running, t.is_archived,
   t.project_id, t.created_at, t.updated_at, t.scheduled_date, t.due_date,
-  t.recurrence_rule, t.parent_task_id, t.recurrence_source_id, t.day_order,
+  t.recurrence_rule, t.parent_task_id, t.recurrence_source_id, t.day_order, t.sequence,
   t.energy_level, t.scheduled_time, t.scheduled_end_time, t.due_time,
   t.external_url, t.jira_key, t.jira_status, t.jira_space, t.jira_issue_type, t.jira_issue_kind,
   t.jira_parent_key, t.jira_parent_summary, t.waiting_for, t.archived_at, t.status_changed_at,
-  t.git_branch, t.pr_url, t.milestone_id, t.team_id,
+  t.notes_changed_at,
+  t.git_branch, t.pr_url, t.worktree_dir, t.milestone_id, t.team_id, t.work_mode,
   p.name as project_name, p.color as project_color
 `
 
@@ -1278,6 +1342,10 @@ export function getTask(id: number): Task | undefined {
   const stmt = db.prepare(`
     SELECT t.*, p.name as project_name, p.color as project_color,
       p.working_dir as project_working_dir,
+      (SELECT owner.work_mode FROM projects owner WHERE owner.id = COALESCE(t.project_id,
+        (SELECT parent.project_id FROM tasks parent WHERE parent.id = t.parent_task_id))
+      ) as project_work_mode,
+      (SELECT parent.work_mode FROM tasks parent WHERE parent.id = t.parent_task_id) as parent_work_mode,
       (SELECT m.name FROM project_milestones m WHERE m.id = t.milestone_id) as milestone_name
     FROM tasks t
     LEFT JOIN projects p ON t.project_id = p.id
@@ -1317,6 +1385,13 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
       updates.push('project_id = ?')
       values.push(data.project_id)
     }
+    const previousParent = data.parent_task_id ? getTask(id)?.parent_task_id : undefined
+    if (data.parent_task_id !== undefined) {
+      const refusal = parentChangeRefusal(tagDb(), id, data.parent_task_id)
+      if (refusal) throw new Error(refusal)
+      updates.push('parent_task_id = ?')
+      values.push(data.parent_task_id)
+    }
     if (data.scheduled_date !== undefined) {
       updates.push('scheduled_date = ?')
       values.push(data.scheduled_date)
@@ -1353,6 +1428,10 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
       updates.push('workflow_id = ?')
       values.push(data.workflow_id)
     }
+    if (data.work_mode !== undefined) {
+      updates.push('work_mode = ?')
+      values.push(serializeWorkMode(data.work_mode))
+    }
     const touchesTime = (
       ['scheduled_date', 'scheduled_time', 'scheduled_end_time', 'due_date', 'due_time'] as const
     ).some((key) => data[key] !== undefined)
@@ -1376,6 +1455,14 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
     }
 
     if (data.milestone_id !== undefined) setTaskMilestone(tagDb(), id, data.milestone_id)
+
+    if (data.parent_task_id) {
+      const owner = { kind: 'task', id: data.parent_task_id } as const
+      const order = sequenceIds(tagDb(), owner)
+      if (order.includes(id) && previousParent !== data.parent_task_id) {
+        setSequence(tagDb(), owner, [...order.filter((taskId) => taskId !== id), id])
+      }
+    }
 
     // Processar tags
     if (data.tagIds !== undefined || data.tagNames !== undefined) {
@@ -1401,6 +1488,7 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
   })
 
   transaction()
+  if (data.work_mode !== undefined) afterCommit(() => workModeListener?.())
 }
 
 export function updateTaskNotes(id: number, notes: string | null): void {
@@ -1412,7 +1500,7 @@ export function updateTaskNotes(id: number, notes: string | null): void {
 
 export function setTaskGitLink(
   id: number,
-  link: { git_branch?: string | null; pr_url?: string | null }
+  link: { git_branch?: string | null; pr_url?: string | null; worktree_dir?: string | null }
 ): void {
   if (link.git_branch !== undefined) {
     db.prepare('UPDATE tasks SET git_branch = ? WHERE id = ?').run(link.git_branch || null, id)
@@ -1420,6 +1508,16 @@ export function setTaskGitLink(
   if (link.pr_url !== undefined) {
     db.prepare('UPDATE tasks SET pr_url = ? WHERE id = ?').run(link.pr_url || null, id)
   }
+  if (link.worktree_dir !== undefined) {
+    db.prepare('UPDATE tasks SET worktree_dir = ? WHERE id = ?').run(link.worktree_dir || null, id)
+  }
+}
+
+export function getTaskDrawing(id: number): string | null | undefined {
+  const row = db.prepare('SELECT drawing FROM tasks WHERE id = ?').get(id) as
+    | { drawing: string | null }
+    | undefined
+  return row ? row.drawing : undefined
 }
 
 export function updateTaskDrawing(id: number, drawing: string | null): void {
@@ -1434,6 +1532,10 @@ export function setTaskWorkspace(
   workspace: { working_dir?: string | null; start_command?: string | null }
 ): void {
   if (workspace.working_dir !== undefined) {
+    const current = db.prepare('SELECT working_dir FROM tasks WHERE id = ?').get(id) as
+      | { working_dir: string | null }
+      | undefined
+    assertWorkingDir(workspace.working_dir, current?.working_dir)
     db.prepare('UPDATE tasks SET working_dir = ? WHERE id = ?').run(
       workspace.working_dir || null,
       id
@@ -1508,43 +1610,30 @@ export function setNoteAssetUpload(
   ).run(fileUploadId, uploadedAt, assetId)
 }
 
-export function clearNoteAssetUpload(assetId: string): void {
-  db.prepare(
-    'UPDATE note_assets SET notion_file_upload_id = NULL, notion_uploaded_at = NULL WHERE asset_id = ?'
-  ).run(assetId)
+export function getDescendantTaskIds(parentId: number): number[] {
+  return descendantTaskIds(tagDb(), [parentId])
 }
 
-// Ids das subtarefas (filhas) de uma tarefa — todas, inclusive arquivadas
-export function getChildTaskIds(parentId: number): number[] {
-  const stmt = db.prepare('SELECT id FROM tasks WHERE parent_task_id = ?')
-  return (stmt.all(parentId) as { id: number }[]).map((r) => r.id)
+export function repairTaskTreeData(): PublishFeedInput[] {
+  return repairTaskTree(tagDb())
 }
 
 export function deleteTask(id: number): void {
-  const transaction = db.transaction(() => {
-    // Excluir subtarefas junto com a tarefa pai
-    db.prepare('DELETE FROM tasks WHERE parent_task_id = ?').run(id)
-    db.prepare('DELETE FROM tasks WHERE id = ?').run(id)
-  })
-  transaction()
+  deleteTaskTrees(tagDb(), [id])
 }
 
 export function deleteTasks(ids: number[]): void {
-  if (ids.length === 0) return
+  deleteTaskTrees(tagDb(), ids)
+}
 
-  const transaction = db.transaction((taskIds: number[]) => {
-    const deleteChildren = db.prepare('DELETE FROM tasks WHERE parent_task_id = ?')
-    const deleteTaskStmt = db.prepare('DELETE FROM tasks WHERE id = ?')
-    for (const id of taskIds) {
-      deleteChildren.run(id)
-      deleteTaskStmt.run(id)
-    }
-  })
+export const listTrashedNoteAssets = (): string[] => listTrashedAssets(tagDb())
 
-  transaction(ids)
+export function clearTrashedNoteAssets(filenames: string[]): void {
+  clearTrashedAssets(tagDb(), filenames)
 }
 
 export function archiveTask(id: number): void {
+  stopTask(id)
   const stmt = db.prepare(
     'UPDATE tasks SET is_archived = 1, archived_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
   )
@@ -1562,6 +1651,7 @@ export function setTasksArchived(ids: number[], archived: boolean): void {
   if (ids.length === 0) return
 
   const transaction = db.transaction((taskIds: number[], value: number) => {
+    if (value === 1) taskIds.forEach((id) => stopTask(id))
     const stmt = db.prepare(
       `UPDATE tasks SET is_archived = ?,
         archived_at = CASE WHEN ? = 1 THEN CURRENT_TIMESTAMP ELSE NULL END,
@@ -1733,21 +1823,6 @@ export function updateTaskStatus(id: number, status: TaskStatus): void {
   stmt.run(status, id)
 }
 
-export function updateTasksStatus(ids: number[], status: TaskStatus): void {
-  if (ids.length === 0) return
-
-  const transaction = db.transaction((taskIds: number[], nextStatus: TaskStatus) => {
-    const stmt = db.prepare(
-      'UPDATE tasks SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-    )
-    for (const id of taskIds) {
-      stmt.run(nextStatus, id)
-    }
-  })
-
-  transaction(ids, status)
-}
-
 export function moveTasksToProject(ids: number[], projectId: number | null): void {
   if (ids.length === 0) return
 
@@ -1784,52 +1859,7 @@ export function startTask(id: number): void {
 }
 
 export function stopTask(id: number): void {
-  const transaction = db.transaction(() => {
-    const selectStmt = db.prepare(`
-      SELECT id, start_time FROM time_entries
-      WHERE task_id = ? AND end_time IS NULL
-      ORDER BY id DESC LIMIT 1
-    `)
-    const entry = selectStmt.get(id) as { id: number; start_time: string } | undefined
-
-    if (entry) {
-      const now = new Date()
-      const startTime = new Date(entry.start_time)
-      const durationSeconds = Math.max(0, Math.floor((now.getTime() - startTime.getTime()) / 1000))
-
-      const updateEntryStmt = db.prepare(`
-        UPDATE time_entries
-        SET end_time = ?, duration_seconds = ?
-        WHERE id = ?
-      `)
-      updateEntryStmt.run(now.toISOString(), durationSeconds, entry.id)
-
-      const updateTaskStmt = db.prepare(`
-        UPDATE tasks
-        SET is_running = 0,
-            total_seconds = total_seconds + ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `)
-      updateTaskStmt.run(durationSeconds, id)
-    } else {
-      const updateTaskStmt = db.prepare(`
-        UPDATE tasks
-        SET is_running = 0, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `)
-      updateTaskStmt.run(id)
-    }
-  })
-
-  transaction()
-}
-
-export function updateTimer(id: number, totalSeconds: number): void {
-  const stmt = db.prepare(
-    'UPDATE tasks SET total_seconds = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-  )
-  stmt.run(totalSeconds, id)
+  stopTaskEntry(tagDb(), id, new Date().toISOString())
 }
 
 export function getTimeEntries(taskId: number): TimeEntry[] {
@@ -1851,48 +1881,11 @@ export function getActiveTimeEntry(taskId: number): TimeEntry | undefined {
 }
 
 export function resetTaskTimer(id: number): void {
-  const transaction = db.transaction(() => {
-    const updateEntryStmt = db.prepare(`
-      UPDATE time_entries
-      SET end_time = datetime('now'), duration_seconds = 0
-      WHERE task_id = ? AND end_time IS NULL
-    `)
-    updateEntryStmt.run(id)
-
-    const updateTaskStmt = db.prepare(`
-      UPDATE tasks
-      SET total_seconds = 0, is_running = 0, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `)
-    updateTaskStmt.run(id)
-
-    const deleteStmt = db.prepare('DELETE FROM time_entries WHERE task_id = ?')
-    deleteStmt.run(id)
-  })
-
-  transaction()
+  resetTaskEntries(tagDb(), id)
 }
 
 export function addManualTimeEntry(taskId: number, seconds: number): void {
-  const transaction = db.transaction(() => {
-    const now = new Date().toISOString()
-
-    const insertStmt = db.prepare(`
-      INSERT INTO time_entries (task_id, start_time, end_time, duration_seconds)
-      VALUES (?, ?, ?, ?)
-    `)
-    insertStmt.run(taskId, now, now, seconds)
-
-    const updateTaskStmt = db.prepare(`
-      UPDATE tasks
-      SET total_seconds = total_seconds + ?,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `)
-    updateTaskStmt.run(seconds, taskId)
-  })
-
-  transaction()
+  addManualEntry(tagDb(), taskId, seconds, new Date().toISOString())
 }
 
 export function updateTimeEntry(id: number, startIso: string, endIso: string): TimeEntryChange {
@@ -1908,12 +1901,7 @@ export function listTimeEntriesRange(fromIso: string, toIso: string): TimeEntryS
 }
 
 export function setTaskTotalTime(taskId: number, totalSeconds: number): void {
-  const stmt = db.prepare(`
-    UPDATE tasks
-    SET total_seconds = ?, updated_at = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `)
-  stmt.run(totalSeconds, taskId)
+  setTaskTotalQuery(tagDb(), taskId, totalSeconds, new Date().toISOString())
 }
 
 // ===================== WEEKLY REVIEWS =====================
@@ -2168,7 +2156,7 @@ export function getSubtasks(parentId: number): Task[] {
     FROM tasks t
     LEFT JOIN projects p ON t.project_id = p.id
     WHERE t.parent_task_id = ? AND t.is_archived = 0
-    ORDER BY t.created_at ASC
+    ORDER BY ${SUBTASK_ORDER}
   `
     )
     .all(parentId) as (Task & { project_name?: string })[]
@@ -2183,7 +2171,7 @@ export function listOpenTasksWithWorkingDir(): Task[] {
     FROM tasks t
     LEFT JOIN projects p ON t.project_id = p.id
     WHERE t.status != 'finalizada' AND t.is_archived = 0
-      AND (t.working_dir IS NOT NULL OR p.working_dir IS NOT NULL)
+      AND (t.working_dir IS NOT NULL OR p.working_dir IS NOT NULL OR t.worktree_dir IS NOT NULL)
     ORDER BY t.updated_at DESC
   `
     )
@@ -2208,6 +2196,10 @@ export function getTaskDependents(taskId: number): number[] {
     SELECT task_id FROM task_dependencies WHERE depends_on_task_id = ?
   `)
   return (stmt.all(taskId) as { task_id: number }[]).map((r) => r.task_id)
+}
+
+export function dependencyRefusal(taskId: number, dependsOnId: number): string | null {
+  return taskDependencyRefusal(tagDb(), taskId, dependsOnId)
 }
 
 export function addTaskDependency(taskId: number, dependsOnId: number): void {
@@ -2259,72 +2251,50 @@ export function updateDayOrder(taskId: number, order: number): void {
 
 // ===================== FASE 2: RECORRÊNCIA =====================
 
-function calculateNextDate(
-  rule: { type: string; dayOfWeek?: number; dayOfMonth?: number },
-  fromDate?: string
-): string {
-  const base = fromDate ? new Date(fromDate + 'T12:00:00') : new Date()
-  const next = new Date(base)
-
-  switch (rule.type) {
-    case 'daily':
-      next.setDate(next.getDate() + 1)
-      break
-    case 'weekly':
-      next.setDate(next.getDate() + 7)
-      break
-    case 'monthly':
-      next.setMonth(next.getMonth() + 1)
-      break
-  }
-
-  return next.toISOString().split('T')[0]
-}
-
 export function createNextRecurrence(sourceTaskId: number): Task | null {
   const source = getTask(sourceTaskId)
-  if (!source || !source.recurrence_rule) return null
-
-  let rule: { type: string; dayOfWeek?: number; dayOfMonth?: number }
-  try {
-    rule = JSON.parse(source.recurrence_rule)
-  } catch {
+  if (!source) return null
+  if (db.prepare('SELECT 1 FROM tasks WHERE recurrence_source_id = ?').get(sourceTaskId)) {
     return null
   }
+  const input = nextOccurrenceInput(source, new Date())
+  if (!input) return null
 
-  const nextDate = calculateNextDate(rule, source.scheduled_date)
-  const tags = getTaskTags(sourceTaskId)
-  const ctxs = getTaskContexts(sourceTaskId)
-
-  return createTask({
-    name: source.name,
-    description: source.description,
-    time_limit_seconds: source.time_limit_seconds,
-    category: source.category,
-    project_id: source.project_id || undefined,
-    scheduled_date: nextDate,
-    recurrence_rule: source.recurrence_rule,
-    recurrence_source_id: sourceTaskId,
-    tagIds: tags.map((t) => t.id),
-    contextIds: ctxs.map((c) => c.id),
-    gcal_sync: Boolean(source.gcal_sync),
-    scheduled_time: source.scheduled_time,
-    scheduled_end_time: source.scheduled_end_time,
-    external_url: source.external_url
-  })
+  return db.transaction(() => {
+    const next = createTask({
+      ...input,
+      tagIds: getTaskTags(sourceTaskId).map((t) => t.id),
+      contextIds: getTaskContexts(sourceTaskId).map((c) => c.id)
+    })
+    // Copia o valor já aceito na origem: assertWorkingDir recusaria pasta gravada antes da trava.
+    db.prepare(
+      'UPDATE tasks SET working_dir = ?, start_command = ?, work_mode = ? WHERE id = ?'
+    ).run(
+      source.working_dir ?? null,
+      source.start_command ?? null,
+      source.work_mode ?? null,
+      next.id
+    )
+    return getTask(next.id)!
+  })()
 }
 
-export function getNextRecurrenceIds(sourceTaskId: number): number[] {
+export function getNextOccurrences(sourceTaskId: number): NextOccurrence[] {
   const rows = db
-    .prepare("SELECT id FROM tasks WHERE recurrence_source_id = ? AND status != 'finalizada'")
-    .all(sourceTaskId) as { id: number }[]
-  return rows.map((row) => row.id)
-}
-
-export function deleteNextRecurrence(sourceTaskId: number): void {
-  db.prepare("DELETE FROM tasks WHERE recurrence_source_id = ? AND status != 'finalizada'").run(
-    sourceTaskId
-  )
+    .prepare(
+      `SELECT t.id, t.status, t.total_seconds, t.notes_text,
+              t.drawing IS NOT NULL AS has_drawing,
+              (SELECT COUNT(*) FROM time_entries WHERE task_id = t.id) AS time_entries,
+              (SELECT COUNT(*) FROM tasks c WHERE c.parent_task_id = t.id) AS subtasks,
+              (SELECT COUNT(*) FROM task_history WHERE task_id = t.id) AS history,
+              (SELECT COUNT(*) FROM note_assets WHERE task_id = t.id) AS note_assets,
+              (SELECT COUNT(*) FROM task_dependencies
+                WHERE task_id = t.id OR depends_on_task_id = t.id) AS dependencies
+         FROM tasks t
+        WHERE t.recurrence_source_id = ? AND t.status != 'finalizada'`
+    )
+    .all(sourceTaskId) as (Omit<NextOccurrence, 'has_drawing'> & { has_drawing: number })[]
+  return rows.map((row) => ({ ...row, has_drawing: Boolean(row.has_drawing) }))
 }
 
 // ===================== FASE 2: PRAZO / NOTIFICAÇÕES =====================

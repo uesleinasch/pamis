@@ -39,8 +39,16 @@ export function FocusOverlay({
   useEffect(() => {
     if (!open) return
     const root = rootRef.current
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const active = document.activeElement
+    const opener = active instanceof HTMLElement && active !== document.body ? active : null
     root?.focus()
+
+    // o menu de / ou @ fecha no próprio keydown (antes da fase de bolha), então o estado vale de antes
+    let popupOpen = false
+    const onKeyDownCapture = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape')
+        popupOpen = document.querySelector('[data-suggestion-popup]') !== null
+    }
 
     const onKeyDown = (event: KeyboardEvent): void => {
       if (!root) return
@@ -62,13 +70,16 @@ export function FocusOverlay({
         }
         return
       }
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      // suggestionPopup.ts não faz preventDefault: com o menu de / ou @ aberto, o Esc é dele
-      if (document.querySelector('[data-suggestion-popup]')) return
+      if (event.key !== 'Escape' || popupOpen) return
+      // o ProseMirror faz preventDefault em todo Esc, sem usá-lo para nada
+      const fromEditor = event.target instanceof Element && !!event.target.closest('.ProseMirror')
+      if (event.defaultPrevented && !fromEditor) return
       onExitRef.current()
     }
+    window.addEventListener('keydown', onKeyDownCapture, true)
     window.addEventListener('keydown', onKeyDown)
     return () => {
+      window.removeEventListener('keydown', onKeyDownCapture, true)
       window.removeEventListener('keydown', onKeyDown)
       requestAnimationFrame(() => {
         const target = opener?.isConnected

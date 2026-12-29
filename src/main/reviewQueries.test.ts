@@ -40,8 +40,9 @@ beforeEach(() => {
       project_id INTEGER, due_date TEXT, total_seconds INTEGER DEFAULT 0,
       is_running INTEGER DEFAULT 0, gcal_sync INTEGER DEFAULT 0,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-      is_archived INTEGER DEFAULT 0, parent_task_id INTEGER
+      is_archived INTEGER DEFAULT 0, parent_task_id INTEGER, sequence INTEGER
     );
+    CREATE TABLE task_dependencies (task_id INTEGER, depends_on_task_id INTEGER);
     CREATE TABLE time_entries (
       id INTEGER PRIMARY KEY, task_id INTEGER, start_time TEXT, end_time TEXT,
       duration_seconds INTEGER

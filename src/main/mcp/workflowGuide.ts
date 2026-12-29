@@ -13,7 +13,7 @@ Cada passo do workflow roda o Claude Code (claude -p) na máquina do usuário. O
 { "id": "revisar", "type": "agente", "position": { "x": 280, "y": 0 }, "title": "Revisar", "prompt": "Revise: {{anterior}}", "agent_id": 3 }
 - id curto e único; position em pixels (colunas a cada 280 px, linhas a cada 160 px).
 - title é opcional (o canvas mostra o tipo quando falta).
-- model (opcional) troca o modelo só deste passo; vazio usa o do agente, do workflow e do time, nesta ordem.
+- model (opcional) troca o modelo só deste passo; vazio usa o do agente, da task, do workflow e do time, nesta ordem. Sempre com a versão: "Opus 5.6" ou "claude-opus-5-6"; apelido (opus) é recusado.
 
 | type | Faz | Campos |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Cada passo do workflow roda o Claude Code (claude -p) na máquina do usuário. O
 | agente | Roda um agente com o prompt. | agent_id, prompt, skill_ids (skills locais extras deste passo, somadas às do agente), model, session |
 | instrucao | Roda o Claude Code sem agente: uma instrução solta ("use a skill X"). | prompt, model, session |
 | membro | Chama um membro do time (o agente dele, com cargo e responsabilidade). Só em workflow de time. | member_id, prompt, can_delegate (false impede este passo de delegar aos subordinados), model, session |
-| condicao | Escolhe a saída sim ou nao olhando o passo anterior. | condition, model (só na condição por IA; vazio usa haiku) |
+| condicao | Escolhe a saída sim ou nao olhando o passo anterior. | condition, model (só na condição por IA; vazio usa o Haiku 5.5) |
 | pergunta | Para a execução e pergunta ao usuário pelo Feed, sem chamar o Claude Code. | prompt (a pergunta; aceita variáveis), ask ("confirmar", padrão, ou "texto"), deadline_minutes (opcional, 1 a 43200) |
 | fim | Encerra a execução. | result: "ok" (padrão) ou "falhou" |
 
@@ -56,7 +56,7 @@ Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganh
 
 ## Workflow
 - team_id: o time dono (null = global, sem nó Membro). project_id e working_dir são opcionais; a pasta da execução é a da task, depois a do workflow, a do projeto, a do time e a pessoal.
-- default_model, permission_mode ("restrito" ou "total"), step_timeout_seconds (30 a 86400), step_budget_usd.
+- default_model (com a versão), permission_mode ("restrito" ou "total"), step_timeout_seconds (30 a 86400), step_budget_usd.
 - Permissão restrita: o passo usa o MCP da Pamis, as ferramentas do agente e as do workflow (allowed_tools do workflow, regras do --allowedTools como "Bash(npm test:*)", somadas em todos os passos). Uma ferramenta fora da lista vira pedido de permissão no Feed (ask_permission); "Sempre permitir … neste workflow" grava a regra em allowed_tools do workflow. Cada item de allowed_tools é { rule, origin? } (origin = run_id, feed_item_id e at do pedido); em write_workflow a regra pode ir como string, e regra repetida ou começando com "-" é recusada.
 - by_task: true faz o workflow aparecer no campo Workflow das tarefas e no Rodar pela task.
 - Agenda: schedule = { "type": "diario", "time": "08:00" } | { "type": "semanal", "days": [1, 3, 5], "time": "08:00" } (0 = domingo) | { "type": "intervalo", "minutes": 120 }, com schedule_enabled: true. Só roda com o app aberto; horários perdidos rodam uma vez ao abrir.

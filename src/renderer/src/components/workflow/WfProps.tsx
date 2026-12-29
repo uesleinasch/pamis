@@ -1,8 +1,7 @@
-import type { ReactNode } from 'react'
+import { Children, cloneElement, isValidElement, useId, type ReactNode } from 'react'
 import {
   Alert,
   App,
-  AutoComplete,
   Button,
   Divider,
   Flex,
@@ -51,6 +50,9 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { ModelField } from '@renderer/components/tasks/ModelField'
+import { modelHint } from '@renderer/components/tasks/modelHint'
+import { modelLabel, modelText } from '@shared/workMode'
 import type { UseClaudeAgentsReturn } from '@renderer/hooks/useClaudeAgents'
 import type {
   Agent,
@@ -62,7 +64,13 @@ import type {
   WorkflowGraph,
   WorkflowNode
 } from '@shared/types'
-import { effectiveRunSettings, MAX_LOOPS_LIMIT } from '@shared/workflowGraph'
+import {
+  canConnect,
+  effectiveRunSettings,
+  hasBranches,
+  MAX_LOOPS_LIMIT,
+  type Connection
+} from '@shared/workflowGraph'
 import { Field, Section } from '@renderer/components/shell/SectionHeader'
 import { KeyCombo } from '@renderer/components/shell/Kbd'
 import { CLAUDE_AGENT, catalogRoute, claudeAgentOptions, type AgentOption } from './catalog'
@@ -87,7 +95,6 @@ import {
 } from './workflowEditor'
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
-const MODELS = [{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }]
 const SHORTCUTS: [string, string][] = [
   ['Delete', 'Apaga a seleção'],
   ['Ctrl+Z', 'Desfaz'],
@@ -114,6 +121,7 @@ export interface WfPropsProps {
   onOptions: () => void
   locked: boolean
   onReconnect: (edgeId: string, target: string) => void
+  onConnect: (connection: Connection) => void
 }
 
 export function Head({
@@ -133,7 +141,7 @@ export function Head({
   )
 }
 
-export const F = ({
+export function F({
   label,
   extra,
   children
@@ -141,11 +149,16 @@ export const F = ({
   label: string
   extra?: ReactNode
   children: ReactNode
-}): React.JSX.Element => (
-  <Form.Item label={label} extra={extra} style={{ marginBottom: 14 }}>
-    {children}
-  </Form.Item>
-)
+}): React.JSX.Element {
+  const id = useId()
+  const [control, ...rest] = Children.toArray(children)
+  return (
+    <Form.Item label={label} htmlFor={id} extra={extra} style={{ marginBottom: 14 }}>
+      {isValidElement<{ id?: string }>(control) ? cloneElement(control, { id }) : control}
+      {rest}
+    </Form.Item>
+  )
+}
 
 export function PermissionLabel({ total }: { total: boolean }): React.JSX.Element {
   return total ? (
@@ -265,8 +278,8 @@ function Summary({
         ? [team.working_dir, 'do time']
         : ['~', 'padrão']
   const model =
-    wf.default_model ??
-    (team?.default_model ? `${team.default_model} · do time` : 'padrão do Claude Code')
+    modelText(wf.default_model) ??
+    (team?.default_model ? `${modelLabel(team.default_model)} · do time` : 'padrão do Claude Code')
   const total = effectiveRunSettings(wf, team).fullAccess
   return (
     <>
@@ -355,7 +368,8 @@ export function WfProps(props: WfPropsProps): React.JSX.Element | null {
     onDuplicate,
     onOptions,
     locked,
-    onReconnect
+    onReconnect,
+    onConnect
   } = props
   const navigate = useNavigate()
   const graph = view.workflow.graph
@@ -418,26 +432,7 @@ export function WfProps(props: WfPropsProps): React.JSX.Element | null {
                   disabled={locked}
                   onChange={(target) => onReconnect(edge.id, target)}
                   popupMatchSelectWidth={false}
-                  options={graph.nodes.map((n) => {
-                    const why = reconnectRefusal(graph, edge, n.id)
-                    const name = `${NODE_LABELS[n.type]} · ${nodeTitle(n)}`
-                    return {
-                      value: n.id,
-                      title: why ? `${name}: ${why}` : name,
-                      disabled: !!why,
-                      label: (
-                        <span className="ct-ellipsis" style={{ display: 'block', maxWidth: 320 }}>
-                          {name}
-                          {why && (
-                            <span style={{ color: 'var(--ant-color-text-tertiary)' }}>
-                              {' '}
-                              · {why}
-                            </span>
-                          )}
-                        </span>
-                      )
-                    }
-                  })}
+                  options={targetOptions(graph, (id) => reconnectRefusal(graph, edge, id))}
                 />
               </F>
               {loop && (
@@ -506,6 +501,9 @@ export function WfProps(props: WfPropsProps): React.JSX.Element | null {
           open={(route) => void navigate(route)}
           onOptions={onOptions}
         />
+        {node.type !== 'fim' && (
+          <NodeLinks graph={graph} node={node} locked={locked} onConnect={onConnect} />
+        )}
         {node.type !== 'inicio' && (
           <>
             <Divider style={{ margin: '8px 0 12px' }} />
@@ -525,6 +523,77 @@ export function WfProps(props: WfPropsProps): React.JSX.Element | null {
         )}
       </div>
     </>
+  )
+}
+
+function targetOptions(
+  graph: WorkflowGraph,
+  refusal: (id: string) => string | null
+): { value: string; title: string; 'aria-label': string; disabled: boolean; label: ReactNode }[] {
+  return graph.nodes.map((n) => {
+    const why = refusal(n.id)
+    const name = `${NODE_LABELS[n.type]} · ${nodeTitle(n)}`
+    const title = why ? `${name}: ${why}` : name
+    return {
+      value: n.id,
+      title,
+      'aria-label': title,
+      disabled: !!why,
+      label: (
+        <span className="ct-ellipsis" style={{ display: 'block', maxWidth: 320 }}>
+          {name}
+          {why && <span style={{ color: 'var(--ant-color-text-tertiary)' }}> · {why}</span>}
+        </span>
+      )
+    }
+  })
+}
+
+function NodeLinks({
+  graph,
+  node,
+  locked,
+  onConnect
+}: {
+  graph: WorkflowGraph
+  node: WorkflowNode
+  locked: boolean
+  onConnect: (connection: Connection) => void
+}): React.JSX.Element {
+  const outputs = hasBranches(node) ? (['sim', 'nao'] as const) : [undefined]
+  return (
+    <Form layout="vertical" component="div">
+      {outputs.map((output) => {
+        const conn = { source: node.id, ...(output ? { output } : {}) }
+        const current = graph.edges.find(
+          (e) => e.source === node.id && (e.output ?? undefined) === output
+        )
+        return (
+          <F
+            key={output ?? 'saida'}
+            label={output ? `${output === 'sim' ? 'Sim' : 'Não'}: ligar a` : 'Ligar a'}
+            extra={
+              locked
+                ? 'Edição travada: destrave o canvas para ligar.'
+                : 'Ou arraste da alça de saída até outro nó.'
+            }
+          >
+            <Select
+              value={current?.target}
+              placeholder="Escolha o próximo nó"
+              disabled={locked}
+              onChange={(target: string) => onConnect({ ...conn, target })}
+              popupMatchSelectWidth={false}
+              options={targetOptions(graph, (id) => {
+                if (id === current?.target) return null
+                const check = canConnect(graph, { ...conn, target: id })
+                return check.ok ? null : check.reason
+              })}
+            />
+          </F>
+        )
+      })}
+    </Form>
   )
 }
 
@@ -671,15 +740,13 @@ function NodeForm({
   const model = isStep(node) && (
     <F
       label="Modelo"
-      extra="Apelido (opus, sonnet, haiku) ou o id completo. Vazio herda na ordem: nó, agente, workflow, time."
+      extra={modelHint(node.model, 'Vazio herda na ordem: agente, tarefa, workflow, time.')}
     >
-      <AutoComplete
-        value={node.model ?? ''}
-        allowClear
-        options={MODELS}
+      <ModelField
+        key={node.id}
+        value={node.model ?? null}
         placeholder={`Herdar: ${inherited.model} ${inherited.from}`}
-        onChange={(v: string) => set({ model: v?.trim() ? v : null })}
-        style={{ width: '100%' }}
+        onCommit={(model) => set({ model })}
       />
     </F>
   )
@@ -1124,14 +1191,15 @@ function NodeForm({
                 onChange={(e) => set({ condition: { type: 'ia', criterion: e.target.value } })}
               />
             </F>
-            <F label="Modelo" extra="Vazio usa haiku, o mais barato.">
-              <AutoComplete
-                value={node.model ?? ''}
-                allowClear
-                options={MODELS}
-                placeholder="haiku"
-                onChange={(v: string) => set({ model: v?.trim() ? v : null })}
-                style={{ width: '100%' }}
+            <F
+              label="Modelo"
+              extra={modelHint(node.model, 'Vazio usa o Haiku 5.5, o mais barato.')}
+            >
+              <ModelField
+                key={node.id}
+                value={node.model ?? null}
+                placeholder="Haiku 5.5"
+                onCommit={(model) => set({ model })}
               />
             </F>
           </>

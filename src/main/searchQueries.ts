@@ -55,6 +55,9 @@ interface Row {
   status?: string
 }
 
+const jsonList = (column: string): string =>
+  `CASE WHEN json_valid(${column}) THEN ${column} ELSE '[]' END`
+
 const QUERIES: Record<SearchKind, (archived: boolean) => string> = {
   task: (archived) => `
     SELECT t.id AS id, t.name AS title,
@@ -75,15 +78,22 @@ const QUERIES: Record<SearchKind, (archived: boolean) => string> = {
     ORDER BY title_match DESC, p.updated_at DESC, p.id DESC
     LIMIT ?`,
   history: (archived) => `
-    SELECT h.id AS id, t.name AS title,
-           h.summary || char(10) || COALESCE(h.done, '') || char(10) || COALESCE(h.remaining, '')
-             AS body,
-           h.created_at AS updated_at, 0 AS title_match, h.task_id AS task_id
-    FROM task_history h JOIN tasks t ON t.id = h.task_id
-    WHERE (h.summary LIKE ? ESCAPE '\\' OR h.done LIKE ? ESCAPE '\\'
-           OR h.remaining LIKE ? ESCAPE '\\')
-      ${archived ? '' : 'AND t.is_archived = 0'}
-    ORDER BY h.created_at DESC, h.id DESC
+    SELECT * FROM (
+      SELECT h.id AS id, t.name AS title,
+             h.summary || char(10) || COALESCE(h.done, '') || char(10) || COALESCE(h.remaining, '')
+               || char(10) || COALESCE((
+                 SELECT group_concat(value, char(10)) FROM json_each(${jsonList('h.decisions')})
+               ), '') || char(10) || COALESCE((
+                 SELECT group_concat(json_extract(value, '$.path')
+                          || COALESCE(': ' || json_extract(value, '$.why'), ''), char(10))
+                 FROM json_each(${jsonList('h.files')}) WHERE type = 'object'
+               ), '') AS body,
+             h.created_at AS updated_at, 0 AS title_match, h.task_id AS task_id
+      FROM task_history h JOIN tasks t ON t.id = h.task_id
+      ${archived ? '' : 'WHERE t.is_archived = 0'}
+    )
+    WHERE body LIKE ? ESCAPE '\\'
+    ORDER BY updated_at DESC, id DESC
     LIMIT ?`,
   project: () => `
     SELECT p.id AS id, p.name AS title,
@@ -97,7 +107,7 @@ const QUERIES: Record<SearchKind, (archived: boolean) => string> = {
     LIMIT ?`
 }
 
-const LIKE_COUNT: Record<SearchKind, number> = { task: 4, page: 3, history: 3, project: 4 }
+const LIKE_COUNT: Record<SearchKind, number> = { task: 4, page: 3, history: 1, project: 4 }
 
 /** Título que casa vem antes de corpo; depois, o mais recente. */
 export function searchAll(

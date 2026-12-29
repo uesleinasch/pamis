@@ -3,7 +3,6 @@ import { Flex, Typography, theme, type GlobalToken } from 'antd'
 import {
   DndContext,
   DragOverlay,
-  KeyboardSensor,
   PointerSensor,
   pointerWithin,
   rectIntersection,
@@ -15,6 +14,7 @@ import {
   type DragEndEvent,
   type KeyboardCoordinateGetter
 } from '@dnd-kit/core'
+import { ImmediateKeyboardSensor } from '@renderer/lib/keyboardSensor'
 import type { Context, Task } from '@shared/types'
 import { GroupDragButton, SortableGroups } from '@renderer/components/SortableGroups'
 import { useBoardPan } from '@renderer/hooks/useBoardPan'
@@ -380,7 +380,7 @@ function DraggableBoard(
   const [activeId, setActiveId] = useState<number | null>(null)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: columnCoordinates })
+    useSensor(ImmediateKeyboardSensor, { coordinateGetter: columnCoordinates })
   )
   const columnOf = (taskId: number): string | undefined =>
     columns.find((col) => col.tasks.some((task) => task.id === taskId))?.key

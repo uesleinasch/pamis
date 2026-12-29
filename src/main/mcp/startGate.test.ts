@@ -25,12 +25,28 @@ describe('mcpStartSettled', () => {
     expect(released).toBe(true)
   })
 
-  it('libera e reporta o erro quando a subida falha', async () => {
+  it('libera e reporta o erro quando todas as tentativas falham', async () => {
     const error = new Error('EADDRINUSE')
+    const start = vi.fn(() => Promise.reject(error))
     const onError = vi.fn()
-    await expect(mcpStartSettled(true, () => Promise.reject(error), onError)).resolves.toBe(
-      undefined
-    )
+    const wait = vi.fn(() => Promise.resolve())
+    await expect(mcpStartSettled(true, start, onError, [1, 2], wait)).resolves.toBe(undefined)
+    expect(start).toHaveBeenCalledTimes(3)
+    expect(onError).toHaveBeenCalledOnce()
     expect(onError).toHaveBeenCalledWith(error)
+  })
+
+  it('tenta de novo com espera crescente e sobe na terceira tentativa', async () => {
+    const start = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error('EADDRINUSE'))
+      .mockRejectedValueOnce(new Error('EADDRINUSE'))
+      .mockResolvedValueOnce(undefined)
+    const onError = vi.fn()
+    const wait = vi.fn(() => Promise.resolve())
+    await mcpStartSettled(true, start, onError, [1_000, 3_000, 10_000], wait)
+    expect(start).toHaveBeenCalledTimes(3)
+    expect(wait.mock.calls).toEqual([[1_000], [3_000]])
+    expect(onError).not.toHaveBeenCalled()
   })
 })

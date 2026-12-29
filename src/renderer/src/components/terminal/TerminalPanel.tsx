@@ -1,10 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { App, Button, ConfigProvider, Input, Modal, Tooltip, theme, type InputRef } from 'antd'
+import { useLocation, useNavigate } from 'react-router-dom'
+import {
+  App,
+  Button,
+  ConfigProvider,
+  Grid,
+  Input,
+  Modal,
+  Tooltip,
+  theme,
+  type InputRef
+} from 'antd'
 import {
   ChevronDown,
   Columns2,
+  FolderKanban,
+  FolderOpen,
+  ListTodo,
   Maximize2,
   Minimize2,
+  Minus,
   Plus,
   RotateCcw,
   SquareTerminal,
@@ -12,7 +27,14 @@ import {
 } from 'lucide-react'
 import type { TerminalSession } from '@shared/types'
 import { usePersistedState } from '@renderer/hooks/usePersistedState'
-import { TERMINAL_HEIGHT_KEY } from '@renderer/lib/terminalPrefs'
+import {
+  TERMINAL_HEIGHT_KEY,
+  TERMINAL_ZOOM_KEY,
+  TERMINAL_ZOOM_MAX,
+  TERMINAL_ZOOM_MIN,
+  TERMINAL_ZOOM_STEP,
+  clampTerminalZoom
+} from '@renderer/lib/terminalPrefs'
 import { sameOwner, useTerminalStore } from '@renderer/stores/terminalStore'
 import { groupOf } from '@renderer/stores/terminalPanes'
 import { buildTheme } from '@renderer/theme/buildTheme'
@@ -27,9 +49,10 @@ import {
   TERMINAL_SHORTCUT_LABEL,
   terminalShortcut
 } from './terminalKeys'
-import { registerTerminalNotifier } from './terminalNotices'
+import { registerTerminalNotifier, terminalNotice } from './terminalNotices'
 
 const MIN_HEIGHT = 120
+const BASE_FONT_SIZE = 13
 const MIN_PANE_SHARE = 0.1
 const BUSY_POLL_MS = 2000
 const TERMINAL_CSS_VAR_KEY = 'ct-term-theme'
@@ -146,16 +169,27 @@ function connectorFor(index: number, size: number): string {
 
 function BarButton({
   title,
+  tooltip = title,
   icon,
+  disabled,
   onClick
 }: {
   title: string
+  tooltip?: string
   icon: React.ReactNode
-  onClick: () => void
+  disabled?: boolean
+  onClick: (event: React.MouseEvent<HTMLElement>) => void
 }): React.JSX.Element {
   return (
-    <Tooltip title={title}>
-      <Button type="text" size="small" aria-label={title} icon={icon} onClick={onClick} />
+    <Tooltip title={tooltip}>
+      <Button
+        type="text"
+        size="small"
+        aria-label={title}
+        icon={icon}
+        disabled={disabled}
+        onClick={onClick}
+      />
     </Tooltip>
   )
 }
@@ -177,6 +211,9 @@ export function TerminalPanel(): React.JSX.Element | null {
 
 function TerminalPanelBody(): React.JSX.Element | null {
   const { token } = theme.useToken()
+  const narrow = Grid.useBreakpoint().sm === false
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
   const sessions = useTerminalStore((s) => s.sessions)
   const groups = useTerminalStore((s) => s.groups)
   const activeId = useTerminalStore((s) => s.activeId)
@@ -185,6 +222,15 @@ function TerminalPanelBody(): React.JSX.Element | null {
   const [weights, setWeights] = useState<Record<string, number>>({})
   const panesRef = useRef<HTMLDivElement>(null)
   const [height, setHeight] = usePersistedState(TERMINAL_HEIGHT_KEY, 280)
+  const [storedZoom, setStoredZoom] = usePersistedState(TERMINAL_ZOOM_KEY, 100)
+  const zoom = clampTerminalZoom(storedZoom)
+  const zoomResetRef = useRef<HTMLButtonElement>(null)
+  const stepZoom = (event: React.MouseEvent<HTMLElement>, step: number): void => {
+    const next = clampTerminalZoom(zoom + step)
+    setStoredZoom(next)
+    const atLimit = next === TERMINAL_ZOOM_MIN || next === TERMINAL_ZOOM_MAX
+    if (atLimit && document.activeElement === event.currentTarget) zoomResetRef.current?.focus()
+  }
   const [dragHeight, setDragHeight] = useState<number | null>(null)
   const [pendingClose, setPendingClose] = useState<TerminalSession | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -246,6 +292,17 @@ function TerminalPanelBody(): React.JSX.Element | null {
     } else await useTerminalStore.getState().close(session.id)
   }
 
+  const goToOwner = (): void => {
+    const route = `/${active.owner.kind}/${active.owner.id}`
+    if (maximized) useTerminalStore.getState().toggleMaximized()
+    if (pathname !== route) void navigate(route)
+  }
+
+  const openDirectory = async (): Promise<void> => {
+    const error = await window.api.terminalOpenDirectory(active.id)
+    if (error) terminalNotice('error', error)
+  }
+
   const weightOf = (id: string): number => weights[id] ?? 1
 
   const startPaneResize = (event: React.MouseEvent, index: number): void => {
@@ -297,7 +354,7 @@ function TerminalPanelBody(): React.JSX.Element | null {
       <TabTitleInput initial={labelOf(session)} onDone={(value) => finishRename(session, value)} />
     ) : (
       <span
-        title="Clique duas vezes para renomear"
+        title={`${labelOf(session)} (clique duas vezes para renomear)`}
         onDoubleClick={(event) => {
           event.stopPropagation()
           setEditingId(`${where}:${session.id}`)
@@ -337,7 +394,7 @@ function TerminalPanelBody(): React.JSX.Element | null {
           className="ct-term-resize"
         />
       )}
-      <div className="ct-term-bar">
+      <div className="ct-term-bar" style={narrow ? { gap: 0 } : undefined}>
         <TerminalSessionMenu
           session={active}
           canDetach={canDetach(active.id)}
@@ -359,16 +416,72 @@ function TerminalPanelBody(): React.JSX.Element | null {
           </div>
         </TerminalSessionMenu>
         {!split && active.exitCode !== null && (
-          <Button
-            type="text"
-            size="small"
-            icon={icon(RotateCcw, 12)}
-            style={{ color: token.colorPrimary }}
-            onClick={() => void useTerminalStore.getState().restart(active.id)}
-          >
-            Reiniciar
-          </Button>
+          <Tooltip title={narrow ? 'Reiniciar' : null}>
+            <Button
+              type="text"
+              size="small"
+              aria-label="Reiniciar"
+              icon={icon(RotateCcw, 12)}
+              style={{ color: token.colorPrimary }}
+              onClick={() => void useTerminalStore.getState().restart(active.id)}
+            >
+              {narrow ? null : 'Reiniciar'}
+            </Button>
+          </Tooltip>
         )}
+        <BarButton
+          title={active.owner.kind === 'project' ? 'Ir para o projeto' : 'Ir para a task'}
+          icon={icon(active.owner.kind === 'project' ? FolderKanban : ListTodo)}
+          onClick={goToOwner}
+        />
+        <BarButton
+          title="Abrir o diretório de trabalho"
+          tooltip={`Abrir o diretório de trabalho: ${active.cwd}`}
+          icon={icon(FolderOpen)}
+          onClick={() => void openDirectory()}
+        />
+        <div
+          role="group"
+          aria-label="Tamanho da fonte"
+          style={{
+            display: 'flex',
+            flex: 'none',
+            border: '1px solid var(--ct-term-border)',
+            borderRadius: token.borderRadiusSM
+          }}
+        >
+          <BarButton
+            title="Diminuir a fonte"
+            icon={icon(Minus)}
+            disabled={zoom === TERMINAL_ZOOM_MIN}
+            onClick={(event) => stepZoom(event, -TERMINAL_ZOOM_STEP)}
+          />
+          <Tooltip title="Voltar a 100%">
+            <Button
+              type="text"
+              size="small"
+              ref={zoomResetRef}
+              aria-label={`Tamanho da fonte ${zoom}%, voltar a 100%`}
+              aria-live="polite"
+              style={{
+                minWidth: 44,
+                padding: '0 4px',
+                fontFamily: token.fontFamilyCode,
+                fontSize: 12,
+                fontVariantNumeric: 'tabular-nums'
+              }}
+              onClick={() => setStoredZoom(100)}
+            >
+              {zoom}%
+            </Button>
+          </Tooltip>
+          <BarButton
+            title="Aumentar a fonte"
+            icon={icon(Plus)}
+            disabled={zoom === TERMINAL_ZOOM_MAX}
+            onClick={(event) => stepZoom(event, TERMINAL_ZOOM_STEP)}
+          />
+        </div>
         <BarButton
           title={
             active.owner.kind === 'project'
@@ -449,6 +562,7 @@ function TerminalPanelBody(): React.JSX.Element | null {
                       session={session}
                       visible={open && index !== -1}
                       focused={focused}
+                      fontSize={(BASE_FONT_SIZE * zoom) / 100}
                     />
                   </RegionBoundary>
                 </div>

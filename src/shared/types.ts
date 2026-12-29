@@ -1,4 +1,5 @@
 import type { TerminalTabIcon } from './terminalTab'
+import type { WorkModePatch } from './workMode'
 
 // ===================== STATUS & CATEGORY =====================
 
@@ -19,6 +20,13 @@ export type TaskHistoryEntryKind = 'checkpoint' | 'operation' | 'note'
 export type TaskHistoryKind = TaskHistoryEntryKind | 'status'
 export type TaskHistoryOrigin = 'app' | 'mcp'
 
+export interface HistoryFile {
+  path: string
+  why?: string
+  /** Hash de blob do git do conteúdo no momento da gravação. */
+  version?: string
+}
+
 export interface TaskHistoryItem {
   id: number
   task_id: number
@@ -33,6 +41,8 @@ export interface TaskHistoryItem {
   created_at: string
   session_id?: string | null
   body?: string | null
+  files?: HistoryFile[]
+  decisions?: string[]
 }
 
 export interface TaskHistoryView {
@@ -48,6 +58,8 @@ export interface AddTaskHistoryInput {
   remaining?: string | null
   session_id?: string | null
   body?: string | null
+  files?: HistoryFile[]
+  decisions?: string[]
 }
 
 // ===================== TAG =====================
@@ -109,6 +121,7 @@ export interface Project {
   last_activity_at?: string
   next_task_id?: number | null
   working_dir?: string | null
+  work_mode?: string | null
 }
 
 export type MilestoneKind = 'inicio' | 'desenvolvimento' | 'fim'
@@ -164,6 +177,7 @@ export interface UpdateProjectInput {
   area_id?: number | null
   goal_id?: number | null
   working_dir?: string | null
+  work_mode?: WorkModePatch | null
   next_task_id?: number | null
 }
 
@@ -259,6 +273,7 @@ export interface Task {
   is_archived: boolean
   archived_at?: string | null
   status_changed_at?: string | null
+  notes_changed_at?: string | null
   project_id?: number
   milestone_id?: number | null
   milestone_name?: string | null
@@ -275,6 +290,7 @@ export interface Task {
   parent_task_id?: number // subtask relationship
   recurrence_source_id?: number // id of the task that spawned this recurrence instance
   day_order?: number // ordering within TodayPage
+  sequence?: number | null
   subtask_count?: number // computed
   completed_subtask_count?: number // computed
   is_blocked?: boolean // computed from dependencies
@@ -295,8 +311,12 @@ export interface Task {
   waiting_for?: string | null
   working_dir?: string | null
   project_working_dir?: string | null
+  work_mode?: string | null
+  parent_work_mode?: string | null
+  project_work_mode?: string | null
   start_command?: string | null
   git_branch?: string | null
+  worktree_dir?: string | null
   pr_url?: string | null
   jira_key?: string | null
   jira_status?: string | null
@@ -363,6 +383,7 @@ export interface UpdateTaskInput {
   tagIds?: number[]
   tagNames?: string[]
   project_id?: number | null
+  parent_task_id?: number | null
   contextIds?: number[]
   // FASE 2 fields
   scheduled_date?: string | null
@@ -377,6 +398,7 @@ export interface UpdateTaskInput {
   due_time?: string | null
   external_url?: string | null
   waiting_for?: string | null
+  work_mode?: WorkModePatch | null
   milestone_id?: number | null
   team_id?: number | null
   workflow_id?: number | null
@@ -385,6 +407,29 @@ export interface UpdateTaskInput {
 export type GoogleClientMode = 'builtin' | 'custom'
 export type GooglePermission = 'calendar' | 'drive'
 export type GooglePermissions = Record<GooglePermission, boolean>
+
+export interface DriveTarget {
+  kind: 'task' | 'page'
+  id: number
+}
+
+export type DriveEventTarget = DriveTarget | { kind: 'notebook'; id: number }
+
+export type DriveSyncState = 'idle' | 'sending' | 'linked' | 'error'
+
+export interface DriveTargetStatus {
+  state: DriveSyncState
+  linked: boolean
+  path: string | null
+  url: string | null
+  error: string | null
+}
+
+export interface DriveNotebookResult {
+  pages: number
+  path: string
+  url: string
+}
 
 export interface GcalStatus {
   clientId: string
@@ -437,11 +482,7 @@ export type JiraField = JiraFieldView & {
   required: boolean
 }
 
-export type JiraFieldInput =
-  | string
-  | number
-  | string[]
-  | null
+export type JiraFieldInput = string | number | string[] | null
 
 export interface JiraIssueFields {
   key: string
@@ -514,6 +555,8 @@ export interface BackupSnapshot {
   createdAt: string
   sizeBytes: number
   counts: BackupCounts
+  /** false: snapshot sem MANIFEST.txt, os arquivos não puderam ser conferidos. */
+  verified?: boolean
 }
 
 export interface BackupStatus {
@@ -544,6 +587,7 @@ export type TaskSort =
   | 'name'
   | 'total_time'
   | 'status_changed'
+  | 'sequence'
 
 export interface TaskListFilters {
   archived?: boolean
@@ -822,7 +866,13 @@ export interface McpStatus {
   port: number
   token: string
   command: string
+  codeMode: boolean
+  codeModePermission: CodeModePermission
+  /** Lido do settings.json do Claude Code: os hooks desta instalação estão lá. */
+  contextHooks: boolean
 }
+
+export type CodeModePermission = 'perguntar' | 'automatico'
 
 export type McpMigrationResult = { ok: true } | { ok: false; error: string }
 
@@ -1233,6 +1283,7 @@ export interface WorkflowRunFilters {
   task_id?: number
   intake_id?: number
   parent_run_id?: number
+  ids?: number[]
   status?: WorkflowRunStatus[]
   limit?: number
   offset?: number
@@ -1319,6 +1370,7 @@ export interface WorkflowRunDetail extends WorkflowRun {
   steps: WorkflowRunStepNode[]
   parent_run_id: number | null
   sub_runs: WorkflowRunSummary[]
+  auto_mode: boolean
 }
 
 export type ClaudeItemSource = 'usuario' | 'projeto' | 'plugin'
@@ -1578,6 +1630,7 @@ export interface FeedListFilters {
   state?: FeedState
   unread?: boolean
   run_id?: number
+  run_ids?: number[]
   search?: string
   from?: string
   to?: string

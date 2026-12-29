@@ -66,7 +66,8 @@ async function postToken(fetchFn: FetchFn, form: Record<string, string>): Promis
   const response = await fetchFn(TOKEN_ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(form).toString()
+    body: new URLSearchParams(form).toString(),
+    signal: AbortSignal.timeout(30_000)
   })
   const body = (await response.json().catch(() => ({}))) as TokenResponse
   if (!response.ok) {

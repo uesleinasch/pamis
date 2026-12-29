@@ -8,7 +8,10 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin()],
     resolve: {
       alias: {
-        '@shared': resolve('src/shared')
+        '@shared': resolve('src/shared'),
+        // O build ESM separa um import() em outro arquivo, que o worker do sandbox (rodado como
+        // texto, ver codeMode/sandbox.ts) não consegue carregar; o CJS vem inteiro.
+        'quickjs-emscripten-core': resolve('node_modules/quickjs-emscripten-core/dist/index.js')
       }
     },
     build: {

@@ -2,12 +2,15 @@ import { App } from 'antd'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTimerStore } from '@renderer/stores/timerStore'
+import { flushPendingSaves } from '@renderer/components/editor/pendingSaves'
 
 export function useShellEvents(): void {
   const { message } = App.useApp()
   const navigate = useNavigate()
 
   useEffect(() => window.api.onNavigate((path) => navigate(path)), [navigate])
+
+  useEffect(() => window.api.onFlushBeforeQuit(flushPendingSaves), [])
 
   useEffect(
     () =>

@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { App, type MenuProps } from 'antd'
-import { CircleCheck, FolderOpen, Trash2, TrendingUp, Trophy } from 'lucide-react'
+import { CircleCheck, Copy, FolderOpen, Trash2, TrendingUp, Trophy } from 'lucide-react'
 import {
   PROJECT_STATUS_LABELS,
   type Area,
@@ -12,6 +12,7 @@ import {
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { NO_AREA, deleteWarning } from './projectList'
 import { NO_GOAL, goalMenuGroups } from './projectGoals'
+import { useCopyProjectId } from './useCopyProjectId'
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 const STATUSES = Object.keys(PROJECT_STATUS_LABELS) as ProjectStatus[]
@@ -23,6 +24,7 @@ export function useProjectMenu(
 ): (project: Project) => MenuProps {
   const navigate = useNavigate()
   const { message, modal } = App.useApp()
+  const copyId = useCopyProjectId()
 
   return useCallback(
     (project: Project): MenuProps => {
@@ -70,6 +72,7 @@ export function useProjectMenu(
             ]
           },
           { type: 'divider' },
+          { key: 'copy', icon: <Copy {...ICON} />, label: `Copiar #${project.id}` },
           { key: 'delete', icon: <Trash2 {...ICON} />, label: 'Excluir…', danger: true }
         ],
         onClick: ({ key, domEvent }) => {
@@ -88,6 +91,7 @@ export function useProjectMenu(
             const goal = goals.find((g) => g.id === Number(value))
             save({ goal_id: goal?.id ?? null }, goal ? `Meta: ${goal.name}` : NO_GOAL)
           }
+          if (kind === 'copy') void copyId(project.id)
           if (kind === 'delete') {
             modal.confirm({
               title: `Excluir o projeto ${project.name}?`,
@@ -108,6 +112,6 @@ export function useProjectMenu(
         }
       }
     },
-    [areas, goals, onChanged, navigate, message, modal]
+    [areas, goals, onChanged, navigate, message, modal, copyId]
   )
 }

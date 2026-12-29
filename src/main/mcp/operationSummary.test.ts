@@ -8,6 +8,7 @@ import {
   manualTimeSummary,
   notesWrittenSummary,
   subtaskDeletedSummary,
+  subtaskMoves,
   subtasksCreatedSummary,
   timeEntrySummary
 } from './operationSummary'
@@ -60,6 +61,17 @@ describe('textos de operação', () => {
     expect(gcalSyncSummary(false)).toContain('desligada')
     expect(jiraTransitionSummary('Em revisão')).toBe('Jira: issue movida para "Em revisão"')
     expect(jiraTransitionSummary(null)).toBe('Jira: transição aplicada')
+  })
+
+  it('troca de pai avisa a antiga e a nova', () => {
+    const task = { id: 5, name: 'Filha', parent_task_id: 1 }
+    const out = { task_id: 1, summary: 'Subtarefa retirada: #5 Filha' }
+    const into = { task_id: 2, summary: 'Subtarefa recebida: #5 Filha' }
+    expect(subtaskMoves(task, 2)).toEqual([out, into])
+    expect(subtaskMoves(task, null)).toEqual([out])
+    expect(subtaskMoves({ ...task, parent_task_id: null }, 2)).toEqual([into])
+    expect(subtaskMoves(task, 1)).toEqual([])
+    expect(subtaskMoves(task, undefined)).toEqual([])
   })
 
   it('subtarefas, com nome longo cortado', () => {

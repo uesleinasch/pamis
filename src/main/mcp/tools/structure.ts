@@ -21,26 +21,31 @@ import {
   deleteArea,
   deleteContext,
   deleteGoal,
-  deleteProject,
   deleteTag,
   listAreas,
   listContexts,
   listGoals,
   listProjects,
   listTagsWithUsage,
+  listTaskIdsWithContext,
   listTaskIdsWithTag,
   mergeTags,
   updateArea,
   updateContext,
   updateGoal,
   updateProject,
+  getProject,
   updateTag
 } from '../../database'
-import { afterProjectDeleted, afterTagChange, broadcastRefresh } from '../effects'
+import { afterTagChange, broadcastRefresh, deleteProjectWithEffects } from '../effects'
 import { fail, ok } from '../reply'
+import { structureReply } from '../structureView'
 import { resolveByName } from '../resolve'
 import type { ToolContext } from '../toolContext'
 import { confirmRisky, service } from './workflows'
+import { protectedDirError } from '../../protectedPaths'
+import { mergeWorkMode, type WorkModeChange } from '@shared/workMode'
+import { WORK_MODE_ARG } from '../workModeGuide'
 
 const ENTITY = z.enum(['project', 'context', 'tag', 'area', 'goal'])
 type Entity = z.infer<typeof ENTITY>
@@ -70,7 +75,8 @@ const PROJECT_FIELD_KEYS = [
   'due_date',
   'area_id',
   'goal_id',
-  'working_dir'
+  'working_dir',
+  'work_mode'
 ]
 const CONTEXT_FIELD_KEYS = ['icon', 'color']
 const TAG_FIELD_KEYS = ['color']
@@ -119,8 +125,25 @@ function validateProjectFields(fields: Fields): ReturnType<typeof fail> | null {
     stringFieldTypeError(fields, 'color') ??
     stringFieldTypeError(fields, 'due_date') ??
     stringFieldTypeError(fields, 'working_dir') ??
+    protectedWorkingDirError(fields) ??
+    workModeError(fields) ??
     projectStatusError(fields)
   )
+}
+
+const PROJECT_WORK_MODE = z.union([WORK_MODE_ARG, z.null()]).optional()
+
+function workModeError(fields: Fields): ReturnType<typeof fail> | null {
+  const parsed = PROJECT_WORK_MODE.safeParse(fields?.work_mode)
+  return parsed.success
+    ? null
+    : fail('validation', `fields.work_mode: ${parsed.error.issues[0].message}`)
+}
+
+function protectedWorkingDirError(fields: Fields): ReturnType<typeof fail> | null {
+  const dir = fields?.working_dir
+  const reason = typeof dir === 'string' ? protectedDirError(dir) : null
+  return reason ? fail('validation', reason) : null
 }
 
 function validateContextFields(fields: Fields): ReturnType<typeof fail> | null {
@@ -360,17 +383,19 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
     {
       title: 'Estrutura do sistema',
       description:
-        'Projetos, contextos, tags (com uso), áreas e metas num só payload. Chame uma vez para poder usar nomes nas outras tools.',
-      inputSchema: {}
+        'Projetos, contextos, tags (com uso), áreas e metas num só payload. Chame uma vez para poder usar nomes nas outras tools. O padrão é resumido: textos cortados, só id, nome e status dos projetos encerrados. detail=full traz tudo.',
+      inputSchema: { detail: z.enum(['compact', 'full']).optional() }
     },
-    async () =>
-      ok({
+    async ({ detail }) => {
+      const lists = {
         projects: listProjects(),
         contexts: listContexts(),
         tags: listTagsWithUsage(),
         areas: listAreas(),
         goals: listGoals()
-      })
+      }
+      return ok(detail === 'full' ? lists : structureReply(lists, ctx.listMaxChars))
+    }
   )
 
   server.registerTool(
@@ -378,7 +403,7 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
     {
       title: 'Gerenciar estrutura',
       description:
-        'Cria, renomeia ou remove projeto, contexto, tag, área ou meta. Projeto aceita fields.goal_id (id ou nome da meta a que serve; null remove). Meta aceita fields.done no update: true conclui (grava done_at), false reabre; list_structure mostra done_at. Remover e mesclar tag exigem confirm_token, e também mudar fields.working_dir de um projeto quando isso muda a pasta de um workflow com permissão total (do projeto ou na fila por uma task dele).',
+        'Cria, renomeia ou remove projeto, contexto, tag, área ou meta. Projeto aceita fields.goal_id (id ou nome da meta a que serve; null remove) e fields.work_mode (modo de trabalho herdado pelas tasks: subagents, max_subagents, parallel, method auto/tdd/sdd e model com a versão exata; muda só as opções enviadas e null remove). Meta aceita fields.done no update: true conclui (grava done_at), false reabre; list_structure mostra done_at. Remover e mesclar tag exigem confirm_token, e também mudar fields.working_dir de um projeto quando isso muda a pasta de um workflow com permissão total (do projeto ou na fila por uma task dele).',
       inputSchema: {
         entity: ENTITY,
         action: z.enum(['create', 'update', 'delete', 'merge_tag']),
@@ -405,8 +430,12 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
             const created = createProject(
               buildProjectCreateInput(name, args.fields, areaResolved.value, goalResolved.value)
             )
+            if (args.fields?.work_mode) {
+              const mode = mergeWorkMode(null, args.fields.work_mode as WorkModeChange)
+              updateProject(created.id, { work_mode: mode })
+            }
             broadcastRefresh()
-            return ok({ created })
+            return ok({ created: getProject(created.id) })
           }
           case 'context': {
             const fieldsError = validateContextFields(args.fields)
@@ -534,6 +563,12 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
               areaResolved.value,
               goalResolved.value
             )
+            if (args.fields?.work_mode !== undefined) {
+              patch.work_mode = mergeWorkMode(
+                getProject(targetId)?.work_mode,
+                args.fields.work_mode as WorkModeChange | null
+              )
+            }
             if (Object.keys(patch).length === 0) {
               return fail('validation', 'Informe name ou fields para atualizar.')
             }
@@ -567,6 +602,7 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
               if (!isUniqueConstraintError(error)) throw error
               return fail('validation', `Já existe um contexto chamado "${patch.name}".`)
             }
+            if (patch.name !== undefined) afterTagChange(listTaskIdsWithContext(targetId))
             break
           }
           case 'tag': {
@@ -582,6 +618,7 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
               if (!(error instanceof Error)) throw error
               return fail('validation', error.message)
             }
+            if (patch.name !== undefined) afterTagChange(listTaskIdsWithTag(targetId))
             break
           }
           case 'area': {
@@ -626,12 +663,16 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
       const consumed = ctx.confirmStore.consume(args.confirm_token, operation)
       if (!consumed.ok) return fail(consumed.code, consumed.message)
 
-      const affectedByTagDeletion = args.entity === 'tag' ? listTaskIdsWithTag(targetId) : []
+      const affectedLabelTasks =
+        args.entity === 'tag'
+          ? listTaskIdsWithTag(targetId)
+          : args.entity === 'context'
+            ? listTaskIdsWithContext(targetId)
+            : []
 
       switch (args.entity) {
         case 'project':
-          deleteProject(targetId)
-          afterProjectDeleted(targetId)
+          deleteProjectWithEffects(targetId)
           break
         case 'context':
           deleteContext(targetId)
@@ -646,7 +687,7 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
           deleteGoal(targetId)
           break
       }
-      if (args.entity === 'tag') afterTagChange(affectedByTagDeletion)
+      afterTagChange(affectedLabelTasks)
       broadcastRefresh()
       return ok({ deleted: targetId })
     }

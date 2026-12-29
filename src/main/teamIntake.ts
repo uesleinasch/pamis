@@ -27,6 +27,8 @@ export { BLOCKED_FOR_TEAM, CHAIN_BROKEN } from '@shared/teamTree'
 export const LEFT_TEAM = 'A tarefa saiu do time.'
 export const QUEUE_CANCELLED = 'Fila cancelada.'
 export const NO_ENTRY_WORKFLOWS = 'O time não tem workflow de entrada ligado.'
+export const INTAKE_IN_PROGRESS =
+  'A tarefa ainda está na fila do time: espere o recebimento terminar ou cancele a fila antes de enviar de novo.'
 export const APP_CLOSED = 'O app fechou com a execução em andamento.'
 export const PARENT_GONE = 'O passo que rodou a sub-execução parou e não vai receber o resultado.'
 
@@ -326,6 +328,13 @@ export function assignTeam(
 export function resendIntake(db: SqliteLike, taskId: number, teamId: number): TeamQueueRun[] {
   let runs: TeamQueueRun[] = []
   db.transaction(() => {
+    const open = db
+      .prepare(
+        `SELECT 1 FROM workflow_runs WHERE task_id = ? AND team_id = ? AND intake_id IS NOT NULL
+           AND status IN (${placeholders(ACTIVE_RUN_STATUSES)})`
+      )
+      .get(taskId, teamId, ...ACTIVE_RUN_STATUSES)
+    if (open) throw new Error(INTAKE_IN_PROGRESS)
     runs = createIntake(db, taskId, teamId)
   })()
   return runs

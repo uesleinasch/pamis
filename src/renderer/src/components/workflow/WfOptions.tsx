@@ -1,8 +1,10 @@
+import { ModelField } from '@renderer/components/tasks/ModelField'
+import { modelHint } from '@renderer/components/tasks/modelHint'
+import { modelLabel } from '@shared/workMode'
 import type { ReactNode } from 'react'
 import {
   Alert,
   App,
-  AutoComplete,
   Drawer,
   Flex,
   Form,
@@ -45,6 +47,7 @@ import { effectiveRunSettings, type WorkflowIssue } from '@shared/workflowGraph'
 import { Section } from '@renderer/components/shell/SectionHeader'
 import { nodeTitle } from './workflowEditor'
 import { WfAllowedTools } from './WfAllowedTools'
+import { F } from './WfProps'
 import type { TeamEntryRef } from '@renderer/components/teams/teamMeta'
 import {
   DEFAULT_SCHEDULE,
@@ -56,7 +59,6 @@ import {
 } from './workflowCentral'
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
-const MODELS = [{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }]
 
 export type WorkflowPatch = Partial<
   Pick<
@@ -124,20 +126,6 @@ export function OptCard({
     </div>
   )
 }
-
-const F = ({
-  label,
-  extra,
-  children
-}: {
-  label: string
-  extra?: ReactNode
-  children: ReactNode
-}): React.JSX.Element => (
-  <Form.Item label={label} extra={extra} style={{ marginBottom: 14 }}>
-    {children}
-  </Form.Item>
-)
 
 const SCHEDULE_KINDS: { value: WorkflowSchedule['type']; label: string }[] = [
   { value: 'diario', label: 'Diário' },
@@ -336,6 +324,7 @@ export function WfOptions({
               >
                 <Space.Compact style={{ width: '100%' }}>
                   <Input
+                    aria-label="Pasta de trabalho"
                     className="ct-wf-mono"
                     value={wf.working_dir ?? ''}
                     placeholder={inheritedDir}
@@ -362,18 +351,18 @@ export function WfOptions({
           </Section>
           <Section icon={Cpu} title="Execução">
             <div>
-              <F label="Modelo padrão" extra="O nó e o agente podem trocar.">
-                <AutoComplete
-                  value={wf.default_model ?? ''}
-                  allowClear
-                  options={MODELS}
+              <F
+                label="Modelo padrão"
+                extra={modelHint(wf.default_model, 'O nó, o agente e a tarefa podem trocar.')}
+              >
+                <ModelField
+                  value={wf.default_model}
                   placeholder={
                     team?.default_model
-                      ? `Herdar: ${team.default_model} do time`
+                      ? `Herdar: ${modelLabel(team.default_model)} do time`
                       : 'Herdar: padrão do Claude Code'
                   }
-                  onChange={(v: string) => onChange({ default_model: v?.trim() ? v : null })}
-                  style={{ width: '100%' }}
+                  onCommit={(default_model) => onChange({ default_model })}
                 />
               </F>
               <F

@@ -62,6 +62,7 @@ export interface JiraApiDeps {
   authorization: string
   fetch: FetchFn
   sleep?: (ms: number) => Promise<void>
+  timeoutMs?: number
 }
 
 export interface JiraApi {
@@ -96,6 +97,8 @@ const MAX_QUERY_ISSUES = 1000
 const ASSIGNED_ISSUES_JQL =
   'assignee = currentUser() AND (statusCategory != Done OR updated >= -30d)'
 
+export const REQUEST_TIMEOUT_MS = 30_000
+
 const defaultSleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 export function createJiraApi(deps: JiraApiDeps): JiraApi {
@@ -114,7 +117,8 @@ export function createJiraApi(deps: JiraApiDeps): JiraApi {
             Accept: 'application/json',
             ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
           },
-          body: body === undefined ? undefined : JSON.stringify(body)
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: AbortSignal.timeout(deps.timeoutMs ?? REQUEST_TIMEOUT_MS)
         })
       } catch (error) {
         if (retried) throw error

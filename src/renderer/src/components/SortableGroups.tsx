@@ -2,7 +2,6 @@ import { createContext, useContext } from 'react'
 import {
   DndContext,
   closestCenter,
-  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
@@ -10,6 +9,7 @@ import {
   type DraggableAttributes,
   type DraggableSyntheticListeners
 } from '@dnd-kit/core'
+import { ImmediateKeyboardSensor } from '@renderer/lib/keyboardSensor'
 import {
   SortableContext,
   horizontalListSortingStrategy,
@@ -38,6 +38,25 @@ interface SortableGroupsProps {
   children: React.ReactNode
 }
 
+function dndAccessibility(
+  keys: string[]
+): React.ComponentProps<typeof DndContext>['accessibility'] {
+  const position = (id: string | number): string =>
+    `posição ${keys.indexOf(String(id)) + 1} de ${keys.length}`
+  return {
+    screenReaderInstructions: {
+      draggable:
+        'Para mudar a ordem, aperte espaço ou Enter, use as setas e aperte espaço ou Enter de novo para soltar, ou Esc para cancelar.'
+    },
+    announcements: {
+      onDragStart: ({ active }) => `Item pego na ${position(active.id)}.`,
+      onDragOver: ({ over }) => (over ? `Sobre a ${position(over.id)}.` : 'Fora da lista.'),
+      onDragEnd: ({ over }) => (over ? `Item solto na ${position(over.id)}.` : 'Item solto.'),
+      onDragCancel: () => 'Movimento cancelado.'
+    }
+  }
+}
+
 export function SortableGroups({
   keys,
   direction,
@@ -48,7 +67,7 @@ export function SortableGroups({
 }: SortableGroupsProps): React.JSX.Element {
   const sensors = useSensors(
     useSensor(PointerSensor),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(ImmediateKeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
 
   const handleDragEnd = ({ active, over }: DragEndEvent): void => {
@@ -57,7 +76,12 @@ export function SortableGroups({
   }
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      accessibility={dndAccessibility(keys)}
+      onDragEnd={handleDragEnd}
+    >
       <SortableContext
         items={keys}
         strategy={
@@ -90,7 +114,7 @@ function SortableItem({ id, className, style, children }: SortableItemProps): Re
     transform,
     transition,
     isDragging
-  } = useSortable({ id })
+  } = useSortable({ id, attributes: { roleDescription: 'item reordenável' } })
 
   return (
     <div

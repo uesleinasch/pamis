@@ -8,10 +8,12 @@ export interface CatalogDoc {
 
 const FRONTMATTER = /^\uFEFF?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/
 
+export const stripFrontmatter = (markdown: string): string => markdown.replace(FRONTMATTER, '')
+
 export function markdownToCatalogDoc(markdown: string): CatalogDoc {
   const match = FRONTMATTER.exec(markdown)
   const frontmatter = match ? match[0].replace(/^\uFEFF/, '').trimEnd() : ''
-  const doc = markdownToProsemirror(match ? markdown.slice(match[0].length) : markdown)
+  const doc = markdownToProsemirror(stripFrontmatter(markdown))
   if (!doc.content.length) doc.content = [{ type: 'paragraph' }]
   return { doc, frontmatter }
 }

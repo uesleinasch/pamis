@@ -1,6 +1,8 @@
 import { Button, Dropdown, Flex, Grid, Table, Tag, Tooltip, Typography, theme } from 'antd'
 import { Bot, Ellipsis, Eye, Lock, Pencil, Puzzle, Trash2, type LucideIcon } from 'lucide-react'
+import { modelLabel } from '@shared/workMode'
 import type { Agent, AgentSkill, AgentSource, AgentUsage, Team } from '@shared/types'
+import { NOT_REGISTERED, exportMenuItem } from '@renderer/components/packages/exportMenuItem'
 import { TeamLabel } from '@renderer/components/teams/TeamLabel'
 import {
   catalogRoute,
@@ -128,10 +130,12 @@ function NameCell({
 function RowMenu({
   row,
   onOpen,
+  onExport,
   onDelete
 }: {
   row: CatalogRow
   onOpen: () => void
+  onExport: (id: number) => void
   onDelete: () => void
 }): React.JSX.Element {
   const readOnly = row.source === 'claude'
@@ -146,6 +150,10 @@ function RowMenu({
             icon: readOnly ? <Eye {...ICON} /> : <Pencil {...ICON} />,
             label: readOnly ? 'Ver' : 'Editar'
           },
+          exportMenuItem(
+            () => row.id !== null && onExport(row.id),
+            row.id === null ? NOT_REGISTERED : null
+          ),
           ...(readOnly
             ? []
             : [
@@ -153,7 +161,10 @@ function RowMenu({
                 { key: 'del', icon: <Trash2 {...ICON} />, label: 'Excluir…', danger: true }
               ])
         ],
-        onClick: ({ key }) => (key === 'open' ? onOpen() : onDelete())
+        onClick: ({ key }) => {
+          if (key === 'open') onOpen()
+          if (key === 'del') onDelete()
+        }
       }}
     >
       <Button
@@ -191,6 +202,7 @@ export interface AgentTableProps {
   skills: AgentSkill[]
   usage: Map<number, AgentUsage>
   onOpen: (route: string) => void
+  onExport: (id: number) => void
   onDelete: (agent: Agent) => void
 }
 
@@ -201,6 +213,7 @@ export function AgentTable({
   skills,
   usage,
   onOpen,
+  onExport,
   onDelete
 }: AgentTableProps): React.JSX.Element {
   const screens = Grid.useBreakpoint()
@@ -245,10 +258,10 @@ export function AgentTable({
       render: (_: unknown, r: CatalogRow) =>
         r.model ? (
           <Typography.Text
-            ellipsis={{ tooltip: r.model }}
+            ellipsis={{ tooltip: modelLabel(r.model) }}
             style={{ fontFamily: token.fontFamilyCode, maxWidth: 94 }}
           >
-            {r.model}
+            {modelLabel(r.model)}
           </Typography.Text>
         ) : (
           <Typography.Text type="secondary">herda</Typography.Text>
@@ -333,6 +346,7 @@ export function AgentTable({
           <RowMenu
             row={r}
             onOpen={() => onOpen(catalogRoute('agents', r))}
+            onExport={onExport}
             onDelete={() => agent && onDelete(agent)}
           />
         )
@@ -358,6 +372,7 @@ export interface SkillTableProps {
   skills: AgentSkill[]
   agents: Agent[]
   onOpen: (route: string) => void
+  onExport: (id: number) => void
   onDelete: (skill: AgentSkill) => void
 }
 
@@ -367,6 +382,7 @@ export function SkillTable({
   skills,
   agents,
   onOpen,
+  onExport,
   onDelete
 }: SkillTableProps): React.JSX.Element {
   const screens = Grid.useBreakpoint()
@@ -434,6 +450,7 @@ export function SkillTable({
           <RowMenu
             row={r}
             onOpen={() => onOpen(catalogRoute('skills', r))}
+            onExport={onExport}
             onDelete={() => skill && onDelete(skill)}
           />
         )

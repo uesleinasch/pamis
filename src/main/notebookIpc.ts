@@ -25,12 +25,11 @@ import {
   reorderSections,
   searchPages,
   updateNotebook,
-  updatePageDrawing,
   updatePageNotes,
   updatePageTitle,
   updateSection
 } from './notebookQueries'
-import { deleteDrawingPreview, saveDrawingPreview } from './drawingAssets'
+import { saveOwnerDrawing } from './drawingAssets'
 import { defaultPageFileName, exportNotebookToDir, exportPageToFile } from './notebookExport'
 import {
   afterNotebookStructureChange,
@@ -105,20 +104,11 @@ export function registerNotebookIpc(getWindow: () => BrowserWindow | null): void
     updatePageNotes(notebookDb(), id, notes)
     autoSyncNotebook({ kind: 'page', id })
   })
-  // Mesma regra do drawing:save da task: o PNG é gravado junto do JSON para as saídas derivadas
-  // (Notion, export, MCP) não servirem um preview defasado.
   ipcMain.handle(
     'page:saveDrawing',
     async (_, id: number, drawing: string | null, preview: Uint8Array | null) => {
-      const owner = { kind: 'page', id } as const
-      if (drawing === null) {
-        updatePageDrawing(notebookDb(), id, null)
-        await deleteDrawingPreview(owner)
-      } else {
-        if (preview) await saveDrawingPreview(owner, preview)
-        updatePageDrawing(notebookDb(), id, drawing)
-      }
-      autoSyncNotebook({ kind: 'page', id })
+      const saved = await saveOwnerDrawing({ kind: 'page', id }, { drawing, preview })
+      if (saved === 'saved') autoSyncNotebook({ kind: 'page', id })
     }
   )
 

@@ -449,13 +449,18 @@ describe('variáveis', () => {
 })
 
 describe('resolução', () => {
-  it('modelo: nó → agente → workflow → time → padrão', () => {
+  it('modelo: nó → agente → task → workflow → time → padrão', () => {
     expect(resolveModel({ node: 'opus', agent: 'sonnet', workflow: 'haiku', team: 'x' })).toBe(
       'opus'
     )
     expect(resolveModel({ node: ' ', agent: 'sonnet', workflow: 'haiku' })).toBe('sonnet')
     expect(resolveModel({ node: null, agent: null, workflow: 'haiku', team: 'x' })).toBe('haiku')
     expect(resolveModel({ team: 'claude-opus-5-5' })).toBe('claude-opus-5-5')
+    expect(resolveModel({ agent: 'a', task: 't', workflow: 'w', team: 'x' })).toBe('a')
+    expect(resolveModel({ agent: null, task: 't', workflow: 'w', team: 'x' })).toBe('t')
+    expect(
+      effectiveRunSettings({ default_model: 'w', permission_mode: null }, null, 't').model
+    ).toBe('t')
     expect(resolveModel({})).toBeNull()
   })
 

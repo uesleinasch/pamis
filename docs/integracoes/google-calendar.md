@@ -15,8 +15,13 @@ Google: entre com a conta cuja agenda vai receber os eventos e permita o acesso 
 Conectado, a seção mostra a conta e as **Permissões**:
 
 - **Agenda** — a agenda Pamis (escopo `calendar.app.created`).
-- **Google Drive** — clique em **Permitir** quando quiser. O app só vê os arquivos que ele mesmo
-  criar no seu Drive (escopo `drive.file`).
+- **Google Drive** — clique em **Permitir** quando quiser, ou deixe o primeiro envio pedir. O app
+  só vê os arquivos que ele mesmo criar no seu Drive (escopo `drive.file`). Com ele, o botão Google
+  Drive das notas da tarefa e da página do caderno, e **Enviar ao Google Drive** no menu do
+  caderno, mandam o mesmo Markdown do export local (com imagens e desenho) para a pasta
+  **Pamis**: `Tarefas/#id Nome/` e `Cadernos/<caderno>/`. A tarefa enviada fica atualizada a
+  cada salvamento até você escolher **Parar de atualizar**; **Abrir pasta**, em Permissões, abre a
+  pasta no Drive.
 
 Para tirar uma permissão, desconecte a conta: o Google revoga o acesso todo de uma vez. A
 [política de privacidade](../privacidade.md) diz o que o app faz com cada permissão.

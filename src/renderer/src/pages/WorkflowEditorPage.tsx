@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App,
   Button,
   Drawer,
+  Dropdown,
   Empty,
   Flex,
   Grid,
@@ -22,6 +23,7 @@ import {
   ClipboardPaste,
   Copy,
   CopyPlus,
+  Ellipsis,
   Maximize,
   Network,
   PanelRightOpen,
@@ -59,9 +61,12 @@ import { projectAgentIssues } from '@shared/claudeAgents'
 import { useAgents } from '@renderer/hooks/useAgents'
 import { useClaudeAgents } from '@renderer/hooks/useClaudeAgents'
 import { useSkills } from '@renderer/hooks/useSkills'
+import { usePackages } from '@renderer/hooks/usePackages'
 import { useProjects } from '@renderer/hooks/useProjects'
 import { useClaudeStatus } from '@renderer/hooks/useWorkflows'
 import { useTeams } from '@renderer/hooks/useTeams'
+import { PackageModals } from '@renderer/components/packages/PackageModals'
+import { CHANGED_ELSEWHERE, exportMenuItem } from '@renderer/components/packages/exportMenuItem'
 import { entryOf } from '@renderer/components/teams/teamMeta'
 import { inlineEditStyle } from '@renderer/lib/inlineEdit'
 import { ExternalChangeAlert, SaveIndicator } from '@renderer/components/workflow/CatalogEditor'
@@ -238,6 +243,7 @@ function WorkflowEditor({
   const [runOpen, setRunOpen] = useState(false)
   const [active, setActive] = useState<WorkflowRunSummary | null>(null)
   const claude = useClaudeStatus()
+  const packages = usePackages()
   const canvas = useRef<WfCanvasApi | null>(null)
   const editor = useRef<HTMLDivElement>(null)
   const latest = useRef(wf)
@@ -609,9 +615,10 @@ function WorkflowEditor({
     try {
       const created = await window.api.runWorkflow(input)
       setRunOpen(false)
-      if (active)
+      if (active) {
         message.info(`Execução #${created.id} na fila: ${wf.name} já tem uma em andamento.`)
-      else message.success(`Execução #${created.id} de ${wf.name} disparada.`)
+        void navigate('/workflows?tab=runs')
+      } else void navigate(`/workflows/runs/${created.id}`)
     } catch (error) {
       message.error(`Não consegui rodar: ${errorMessage(error)}`)
     }
@@ -682,6 +689,7 @@ function WorkflowEditor({
       (active
         ? 'Já há uma execução em andamento: esta entra na fila (Ctrl+Enter)'
         : 'Rodar (Ctrl+Enter)'))
+  const runTipId = useId()
   const activeState = active ? RUN_STATES[active.status] : null
 
   const palette = (
@@ -715,6 +723,7 @@ function WorkflowEditor({
         onOptions={() => setOptionsOpen(true)}
         locked={locked || !canEdit}
         onReconnect={onReconnect}
+        onConnect={onConnect}
       />
     </RegionBoundary>
   )
@@ -857,19 +866,39 @@ function WorkflowEditor({
                 disabled={save.state === 'saved'}
                 onClick={() => void persist()}
               >
-                {wide ? 'Salvar' : null}
+                {screens.xxl ? 'Salvar' : null}
               </Button>
             </Tooltip>
-            <Tooltip title={runTip}>
-              <Button
-                type="primary"
-                icon={<Play {...ICON} />}
-                disabled={errors > 0 || !!blocked}
-                onClick={() => void tryRun()}
+            <Flex gap={8} style={{ flex: 'none', marginInlineStart: 'auto' }}>
+              <Tooltip title={runTip}>
+                <Button
+                  type="primary"
+                  icon={<Play {...ICON} />}
+                  disabled={errors > 0 || !!blocked}
+                  aria-describedby={runTipId}
+                  onClick={() => void tryRun()}
+                >
+                  Rodar
+                </Button>
+              </Tooltip>
+              <Dropdown
+                trigger={['click']}
+                placement="bottomRight"
+                menu={{
+                  items: [
+                    exportMenuItem(
+                      () => void packages.saveThenExport({ kind: 'workflow', id: wf.id }, persist),
+                      sync.conflict ? CHANGED_ELSEWHERE : null
+                    )
+                  ]
+                }}
               >
-                Rodar
-              </Button>
-            </Tooltip>
+                <Button aria-label="Mais ações" icon={<Ellipsis {...ICON} />} />
+              </Dropdown>
+            </Flex>
+            <span id={runTipId} className="sr-only">
+              {runTip}
+            </span>
           </Flex>
         </Flex>
       </div>
@@ -944,6 +973,7 @@ function WorkflowEditor({
         entry={entry}
         onChange={change}
       />
+      <PackageModals packages={packages} />
       <RunWorkflowModal
         workflow={runOpen ? wf : null}
         active={active}

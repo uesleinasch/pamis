@@ -3,6 +3,7 @@ import fs from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
 import { HIDDEN_FLAG } from './launchArgs'
+import { launcherPath } from './launcherPath'
 
 const DESKTOP_FILE = 'ticktask.desktop'
 
@@ -14,12 +15,6 @@ function autostartDir(): string {
 
 function autostartFile(): string {
   return join(autostartDir(), DESKTOP_FILE)
-}
-
-// Em AppImage o process.execPath aponta para dentro do volume temporário montado, que não
-// existe no próximo boot; APPIMAGE guarda o caminho real do arquivo distribuído.
-function launcherPath(): string {
-  return process.env.APPIMAGE ?? process.execPath
 }
 
 function desktopEntry(): string {

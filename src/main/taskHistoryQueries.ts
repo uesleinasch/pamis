@@ -1,8 +1,10 @@
 import type {
   AddTaskHistoryInput,
+  HistoryFile,
   TaskHistoryEntryKind,
   TaskHistoryItem,
-  TaskHistoryOrigin
+  TaskHistoryOrigin,
+  TaskStatus
 } from '@shared/types'
 import type { SqliteLike, SqliteParam } from './tagQueries'
 
@@ -11,7 +13,9 @@ export const TASK_HISTORY_ENTRY_KINDS: readonly TaskHistoryEntryKind[] = [
   'operation',
   'note'
 ]
+export const SESSION_OPENED_SUMMARY = 'Sessão de trabalho aberta'
 export const TASK_HISTORY_TEXT_LIMIT = 4000
+export const TASK_HISTORY_DECISION_LIMITS = { count: 5, text: 240 }
 export const TASK_HISTORY_DEFAULT_LIMIT = 50
 export const TASK_HISTORY_MAX_LIMIT = 200
 
@@ -40,11 +44,75 @@ export function ensureTaskHistorySchema(db: SqliteLike): void {
   if (!columns.some((column) => column.name === 'body')) {
     db.prepare('ALTER TABLE task_history ADD COLUMN body TEXT').run()
   }
+  if (!columns.some((column) => column.name === 'files')) {
+    db.prepare('ALTER TABLE task_history ADD COLUMN files TEXT').run()
+  }
+  if (!columns.some((column) => column.name === 'decisions')) {
+    db.prepare('ALTER TABLE task_history ADD COLUMN decisions TEXT').run()
+  }
+}
+
+export function ensureNotesChangedAt(db: SqliteLike): void {
+  const columns = db.prepare("PRAGMA table_info('tasks')").all() as { name: string }[]
+  if (!columns.some((column) => column.name === 'notes_changed_at')) {
+    db.prepare('ALTER TABLE tasks ADD COLUMN notes_changed_at DATETIME').run()
+  }
+  db.prepare(
+    `CREATE TRIGGER IF NOT EXISTS tasks_notes_changed_at AFTER UPDATE OF notes ON tasks
+     WHEN NEW.notes IS NOT OLD.notes
+     BEGIN
+       UPDATE tasks SET notes_changed_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
+     END`
+  ).run()
 }
 
 function clean(value: string | null | undefined): string | null {
   const trimmed = value?.trim()
   return trimmed ? trimmed.slice(0, TASK_HISTORY_TEXT_LIMIT) : null
+}
+
+function toJson(items: unknown[] | undefined): string | null {
+  return items?.length ? JSON.stringify(items) : null
+}
+
+function parseList(json: string | null): unknown[] {
+  try {
+    const value: unknown = JSON.parse(json ?? '[]')
+    return Array.isArray(value) ? value : []
+  } catch {
+    return []
+  }
+}
+
+const optionalText = (value: unknown): boolean => value === undefined || typeof value === 'string'
+
+function isHistoryFile(value: unknown): value is HistoryFile {
+  const file = value as HistoryFile | null
+  return typeof file?.path === 'string' && optionalText(file.why) && optionalText(file.version)
+}
+
+type HistoryRow = Omit<TaskHistoryItem, 'files' | 'decisions'> & {
+  files: string | null
+  decisions: string | null
+}
+
+function toItem({
+  files: filesJson,
+  decisions: decisionsJson,
+  ...row
+}: HistoryRow): TaskHistoryItem {
+  const files = parseList(filesJson).filter(isHistoryFile)
+  const decisions = parseList(decisionsJson).filter((item) => typeof item === 'string')
+  return { ...row, ...(files.length > 0 && { files }), ...(decisions.length > 0 && { decisions }) }
+}
+
+export function listHistoryFiles(
+  db: SqliteLike
+): { task_id: number; files: HistoryFile[]; at: string }[] {
+  const rows = db
+    .prepare('SELECT task_id, files, created_at AS at FROM task_history WHERE files IS NOT NULL')
+    .all() as { task_id: number; files: string; at: string }[]
+  return rows.map((row) => ({ ...row, files: parseList(row.files).filter(isHistoryFile) }))
 }
 
 export function addTaskHistoryEntry(
@@ -54,11 +122,13 @@ export function addTaskHistoryEntry(
 ): number {
   const summary = clean(input.summary)
   if (!summary) throw new Error('O resumo da entrada de histórico não pode ser vazio.')
+  const decisions = input.decisions?.map((item) => item.replace(/\s+/g, ' ').trim()).filter(Boolean)
   const result = db
     .prepare(
       `INSERT INTO task_history
-         (task_id, kind, origin, summary, done, remaining, session_id, body, task_status)
-       SELECT id, ?, ?, ?, ?, ?, ?, ?, status FROM tasks WHERE id = ?`
+         (task_id, kind, origin, summary, done, remaining, session_id, body, files, decisions,
+          task_status)
+       SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, status FROM tasks WHERE id = ?`
     )
     .run(
       input.kind ?? 'checkpoint',
@@ -68,6 +138,8 @@ export function addTaskHistoryEntry(
       clean(input.remaining),
       clean(input.session_id),
       input.body ?? null,
+      toJson(input.files),
+      toJson([...new Set(decisions)]),
       input.task_id
     ) as { changes: number | bigint; lastInsertRowid: number | bigint }
   if (Number(result.changes) === 0) throw new Error(`Task ${input.task_id} não existe.`)
@@ -100,21 +172,21 @@ export function listTaskHistory(db: SqliteLike, query: TaskHistoryQuery): TaskHi
   params.push(limit)
   const bodyColumn = query.withBody ? ', body' : ''
 
-  return db
+  const rows = db
     .prepare(
       `SELECT id, task_id, task_name, kind, origin, summary, done, remaining,
-              from_status, to_status, created_at, session_id${bodyColumn}
+              from_status, to_status, created_at, session_id, files, decisions${bodyColumn}
        FROM (
          SELECT h.id AS id, h.task_id AS task_id, t.name AS task_name, h.kind AS kind,
                 h.origin AS origin, h.summary AS summary, h.done AS done,
                 h.remaining AS remaining, NULL AS from_status, h.task_status AS to_status,
                 h.created_at AS created_at, 1 AS source_order, h.session_id AS session_id,
-                h.body AS body
+                h.body AS body, h.files AS files, h.decisions AS decisions
          FROM task_history h JOIN tasks t ON t.id = h.task_id
          WHERE ${scope}
          UNION ALL
          SELECT e.id, e.task_id, t.name, 'status', NULL, NULL, NULL, NULL,
-                e.from_status, e.to_status, e.changed_at, 0, NULL, NULL
+                e.from_status, e.to_status, e.changed_at, 0, NULL, NULL, NULL, NULL
          FROM task_status_events e JOIN tasks t ON t.id = e.task_id
          WHERE ${scope}
        )
@@ -122,13 +194,15 @@ export function listTaskHistory(db: SqliteLike, query: TaskHistoryQuery): TaskHi
        ORDER BY created_at DESC, source_order DESC, id DESC
        LIMIT ?`
     )
-    .all(...params) as TaskHistoryItem[]
+    .all(...params) as HistoryRow[]
+  return rows.map(toItem)
 }
 
 export function getLastCheckpoint(
   db: SqliteLike,
   taskId: number,
-  includeSubtasks = false
+  includeSubtasks = false,
+  having?: 'files' | 'decisions'
 ): TaskHistoryItem | null {
   const scope = includeSubtasks ? SCOPE_WITH_SUBTASKS : SCOPE_SELF
   const params: SqliteParam[] = includeSubtasks ? [taskId, taskId] : [taskId]
@@ -137,14 +211,15 @@ export function getLastCheckpoint(
       `SELECT h.id AS id, h.task_id AS task_id, t.name AS task_name, h.kind AS kind,
               h.origin AS origin, h.summary AS summary, h.done AS done,
               h.remaining AS remaining, NULL AS from_status, h.task_status AS to_status,
-              h.created_at AS created_at, h.session_id AS session_id
+              h.created_at AS created_at, h.session_id AS session_id, h.files AS files,
+              h.decisions AS decisions
        FROM task_history h JOIN tasks t ON t.id = h.task_id
-       WHERE h.kind = 'checkpoint' AND ${scope}
+       WHERE h.kind = 'checkpoint' AND ${scope} ${having ? `AND h.${having} IS NOT NULL` : ''}
        ORDER BY h.created_at DESC, h.id DESC
        LIMIT 1`
     )
     .get(...params)
-  return (row as TaskHistoryItem | undefined) ?? null
+  return row ? toItem(row as HistoryRow) : null
 }
 
 export function lastCheckpointsFor(
@@ -196,4 +271,46 @@ export function getLastSession(
     )
     .get(...params)
   return (row as LastSession | undefined) ?? null
+}
+
+export interface SessionOpening {
+  task_id: number
+  opened_at: string
+}
+
+export interface SessionTask {
+  id: number
+  name: string
+  status: TaskStatus
+  parent_task_id: number | null
+}
+
+/** As tasks ainda abertas em que a sessão deu work_session start. */
+export function listSessionTasks(db: SqliteLike, sessionId: string): SessionTask[] {
+  return db
+    .prepare(
+      `SELECT t.id, t.name, t.status, t.parent_task_id FROM tasks t
+       WHERE t.status != 'finalizada' AND t.is_archived = 0 AND EXISTS (
+         SELECT 1 FROM task_history h
+         WHERE h.task_id = t.id AND h.session_id = ? AND h.kind = 'operation' AND h.summary = ?)
+       ORDER BY t.id`
+    )
+    .all(sessionId, SESSION_OPENED_SUMMARY) as SessionTask[]
+}
+
+/** A última abertura (work_session start) da sessão na task, na pai e em cada subtarefa. */
+export function listSessionOpenings(
+  db: SqliteLike,
+  taskId: number,
+  sessionId: string
+): SessionOpening[] {
+  return db
+    .prepare(
+      `SELECT h.task_id AS task_id, MAX(h.created_at) AS opened_at
+       FROM task_history h JOIN tasks t ON t.id = h.task_id
+       WHERE h.session_id = ? AND h.kind = 'operation' AND h.summary = ?
+         AND (${SCOPE_WITH_SUBTASKS} OR t.id = (SELECT parent_task_id FROM tasks WHERE id = ?))
+       GROUP BY h.task_id`
+    )
+    .all(sessionId, SESSION_OPENED_SUMMARY, taskId, taskId, taskId) as SessionOpening[]
 }

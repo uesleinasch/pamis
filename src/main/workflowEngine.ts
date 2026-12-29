@@ -18,7 +18,7 @@ import {
   type StepResult
 } from '@shared/workflowGraph'
 
-export const CONDITION_MODEL = 'haiku'
+export const CONDITION_MODEL = 'claude-haiku-5-5'
 const REGEX_TIMEOUT_MS = 200
 
 export type EngineStatus = Exclude<WorkflowRunStatus, 'fila'>

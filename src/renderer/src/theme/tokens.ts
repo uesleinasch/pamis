@@ -75,6 +75,8 @@ export const PALETTE: Record<ThemeMode, Palette> = {
 
 export const FONT_FAMILY = "'Geist Variable', system-ui, sans-serif"
 export const FONT_FAMILY_CODE = "'Geist Mono Variable', ui-monospace, monospace"
+export const FONT_FAMILY_TERMINAL =
+  "'Geist Mono Variable', 'Symbols Nerd Font', 'MesloLGS NF', ui-monospace, monospace"
 
 export type SeedTokens = NonNullable<ThemeConfig['token']>
 

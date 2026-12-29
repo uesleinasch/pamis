@@ -32,6 +32,7 @@ projeto.
 | Trocar de terminal | clique na lista à direita (aparece com 2 ou mais terminais) |
 | Renomear | duplo clique no nome (ou botão direito → **Renomear**) |
 | Cor e ícone | botão direito → **Cor ▸** / **Ícone ▸** |
+| Abrir a pasta do terminal no gerenciador de arquivos | botão da pasta no cabeçalho (abre a pasta em que o terminal começou, mesmo depois de um `cd`) |
 | Encerrar a sessão | `×` no cabeçalho ou no item da lista (pede confirmação se há processo rodando) |
 | Reiniciar uma sessão encerrada | **Reiniciar** |
 | Nova linha sem enviar | `Shift + Enter` (útil no Claude Code e em outros programas de terminal) |

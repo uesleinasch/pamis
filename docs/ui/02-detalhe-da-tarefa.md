@@ -20,6 +20,9 @@ design (§7, "Detalhe da task"); esta página descreve o que o código faz hoje.
 | `md` e `lg` | `Drawer` de 400px à direita, com o nome da tarefa no título, aberto pelo botão **Painel** |
 | abaixo de `md` | não há inspetor: abas **Notas · Tempo · Detalhes · Relações** abaixo do cabeçalho |
 
+Trocar de arranjo não remonta a área de trabalho (`MovableSlot`): a aba aberta e o que ainda não foi
+gravado, como a anotação do Histórico, continuam.
+
 ```
 ┌ Cabeçalho ───────────────────────────────────────────────────────────────┐
 │ ← Tarefas / Projeto                                                      │
@@ -70,6 +73,14 @@ na aba Desenho) e cresce com o conteúdo.
   (fica na tela; o menu passa a oferecer Desarquivar) ou Desarquivar, Excluir tarefa… (confirmação que cita notas, desenho, Notion e
   Google e, se houver, quantas execuções de workflow ainda não encerradas são canceladas).
 
+### Aviso de outra tarefa no mesmo repositório — `SameRepoBanner`
+
+`Alert` âmbar no topo, só com a tarefa em Executando e o trabalho paralelo desligado: "Outra tarefa
+está em andamento neste diretório" ("neste repositório", quando a outra está em outro worktree ou há mais de uma), com
+link para cada uma, fechável, e **Trabalhar em paralelo**, que liga a opção no modo de trabalho da
+tarefa. Vem de `git:neighbors` (`repoNeighbors.ts`), relido em `tasks:refresh`. A tarefa pai, as
+subtarefas dela e as que trabalham em paralelo não contam.
+
 ### Barra de propriedades — `TaskPropertyBar`
 
 As pílulas moram em `tasks/propertyPills.tsx`, com `value`/`onChange`, e o modal Nova tarefa usa as
@@ -88,6 +99,7 @@ na pílula). Cada mudança grava na hora; campos de texto gravam ao sair ou com 
 | Contextos (`MapPin` quando vazia) | sempre | `CheckableTag` por contexto; a pílula mostra dois e "+N"; sem contextos, `Empty` com o link "Criar em Contextos e tags" |
 | Prazo (`Flag`) | sempre | data + hora (`DatePicker`/`TimePicker`), "Remover prazo"; vermelha se vencido, âmbar se hoje |
 | Energia | sempre | três botões com `EnergyMeter`; clicar no ativo limpa |
+| Modo de trabalho (`Bot`) | sempre | `WorkModePill` (`tasks/WorkModePill.tsx`), `Popover` de 320px: Usar subagentes, Máximo ao mesmo tempo (só com o anterior ligado), Trabalho paralelo, Método e Modelo. Valor herdado mostra a origem ("da tarefa pai", "do projeto", "padrão"); valor próprio mostra "Voltar a herdar" (`Undo2`). O modelo é a versão exata: grava ao escolher ou ao sair do campo, recusa apelido e, vazio, volta a herdar. A pílula resume o que foge do padrão ("TDD · 3 subagentes · paralelo · Opus 5.6"). Grava `work_mode` por `task:update` |
 | Programado (`CalendarClock`) | com valor, ou por "+ Propriedade" | data + início/fim (`TimePicker.RangePicker`; o fim só libera com início, e fim antes do início avisa e não grava), "Remover agendamento" |
 | Recorrência (`Repeat`) | idem | `Select` (Não repete, diária, semanal, mensal; regra fora disso aparece como Personalizada) |
 | Tags (`Tags`) | idem | `Select` em modo tags; nome novo vira tag (`tag:getOrCreate`) |
@@ -96,7 +108,8 @@ na pílula). Cada mudança grava na hora; campos de texto gravam ao sair ou com 
 Fim ≤ início do agendamento é descartado pelo main (`normalizeTaskTimes`). Tasks importadas do Jira
 trazem o link da issue, e nelas as **Notas** espelham a descrição da issue: a importação as
 substitui quando a descrição muda no Jira, e salvar as notas envia a descrição de volta (~2s
-depois). O editor aberto não recarrega sozinho se uma importação trouxer descrição nova.
+depois). Uma importação que traz descrição nova chega ao editor aberto como qualquer escrita de
+fora (ver "Escrita de fora com a tarefa aberta").
 
 ### Aviso de bloqueio
 
@@ -119,7 +132,9 @@ Só existe na task (página de caderno não recebe a prop `history`). A aba aber
 `TaskWorkspace`, não entra em `NotesTab` nem na preferência persistida, e os editores continuam
 montados por baixo (`display: none`) para não perder edição em curso.
 
-- **Onde parei** (`Flag`): o último checkpoint da própria task, com resumo, Feito e Falta.
+- **Onde parei** (`Flag`): o último checkpoint da própria task, com resumo, Feito, Falta,
+  Decisões e Arquivos (`CheckpointDetails`: caminho em mono e `: motivo`, 3 visíveis e "Mostrar mais
+  N"/"Mostrar menos"). Só aparece o que o checkpoint tem.
 - **Filtros:** `Segmented` Tudo · Checkpoints · Movimentações; `Switch` Subtarefas (só em task com
   subtarefa, ligado por padrão) junta o histórico das filhas, com o nome da subtarefa em cada item.
 - **Anotar** (`Pencil`; some em task arquivada): abre `HistoryComposer`, um Tiptap com as extensões
@@ -134,11 +149,12 @@ montados por baixo (`display: none`) para não perder edição em curso.
   clicável); as demais (MCP, anotações antigas) seguem como texto simples.
 - **Linha do tempo** (`Timeline`), da mais nova para a mais antiga: movimentação de status (chips de
   origem e destino, ou "Criada em"), checkpoint, operação e anotação, com a origem (`Bot` Claude,
-  `User` Você). Vem de `task:history` (`listTaskHistory`, até 200 itens) e recarrega no
+  `User` Você). Decisões e Arquivos do checkpoint ficam recolhidos em "Ver 2 decisões e 5 arquivos"
+  (`aria-expanded`). Vem de `task:history` (`listTaskHistory`, até 200 itens) e recarrega no
   `tasks:refresh`, então o que o MCP grava aparece sozinho. Horas saem de `formatHistoryTime`
   (`lib/taskHistoryView.ts`), que lê o `created_at` do banco como UTC.
 
-As duas ações (`NotesActions`) são botões `text` com tooltip, também na barra do modo foco:
+As três ações (`NotesActions`) são botões `text` com tooltip, também na barra do modo foco:
 
 - **Salvar em arquivo local** (`Save`) — na primeira vez abre o seletor de arquivo e grava a nota
   como Markdown com frontmatter YAML + imagens copiadas; depois cada auto-save (de nota ou desenho)
@@ -147,6 +163,15 @@ As duas ações (`NotesActions`) são botões `text` com tooltip, também na bar
 - **Salvar e sincronizar com o Notion** (`RefreshCw`, gira enquanto sincroniza) — força o save e
   empurra a nota para o Notion. Além disso, a cada **60
   segundos** a página sincroniza sozinha se houver alteração pendente e o Notion estiver configurado.
+- **Google Drive** (`components/drive/DriveButton.tsx`) — o primeiro clique salva as notas e envia
+  o mesmo pacote do arquivo local para `Pamis/Tarefas/#id Nome/` no Drive (sem conta ou sem a
+  permissão do Drive, abre o navegador para permitir antes, com o aviso "Conclua no navegador que
+  acabou de abrir."). A task fica vinculada: o main reenvia a cada salvamento de nota ou desenho e
+  a cada mudança da task (`scheduleDriveTaskPush`, 3 s de espera, fila única). Ícones: `CloudUpload`
+  (nunca enviada), carregando (enviando), `CloudCheck` (vinculada; clique abre Abrir no Google
+  Drive · Enviar agora · Parar de atualizar) e `CloudAlert` em `colorWarning` (falha; tooltip com o
+  motivo, clique tenta de novo). O estado chega pelo evento `drive:status`. Parar de atualizar não
+  apaga o que está no Drive.
 
 ### Aba Arquivos — `TaskFilesPanel`
 
@@ -156,10 +181,17 @@ primeira abertura e depois fica montada (`display: none`), para não perder o ra
 diagrama ao trocar de aba. Código em `components/files/`; regras puras em `filesView.ts` (testado),
 textos nos `.tsx`.
 
-- **Mestre-detalhe:** à esquerda (280px) a barra com a pasta de trabalho efetiva em mono e os
-  botões Novo arquivo, Nova pasta e Atualizar; abaixo, o `Tree` do antd (`FileTree`, `blockNode`,
+- **Mestre-detalhe:** à esquerda (280px por padrão) a barra com a pasta de trabalho efetiva em mono
+  e os botões Novo arquivo, Nova pasta e Atualizar; abaixo, o `Tree` do antd (`FileTree`, `blockNode`,
   `showLine`, mesma árvore de Cadernos). À direita o arquivo aberto (`FileViewer`). Abaixo de 720px
   de largura do painel (`usePaneWidth`) vira lista → arquivo, com "Arquivos" (`ArrowLeft`).
+- **Divisória:** entre a árvore e o arquivo (`FilesSplit`, limites em `treeWidth`). Arrastar muda a
+  largura da árvore, duplo clique volta a 280px e, com foco, as setas esquerda e direita mudam 16px.
+  A árvore vai de 200 a 600px e o arquivo fica com pelo menos 360px; num painel de 720px, a árvore
+  para em 356px (a divisória ocupa 4px). A largura é uma só para todas as tarefas, na chave
+  `pamis:filesTreeWidth`, gravada ao soltar, na seta e no duplo clique. Painel que encolhe ajusta só
+  a exibição: ao alargar, volta a largura escolhida. É `role="separator"` com o nome "Largura da
+  lista de arquivos". No modo lista → arquivo não há divisória, e a lista da aba Git não tem uma.
 - **Leitura por pasta:** `useTaskFiles` lê só a raiz ao abrir a aba; cada pasta lê o conteúdo
   quando é aberta (`loadData` do `Tree`, `files:list`). Pastas antes dos arquivos, ordem
   alfabética; só `.git` fica oculto. Pasta com mais de 2000 itens termina na linha "Mostrando os
@@ -267,6 +299,11 @@ um número em mono à direita.
   a sessão em andamento e ajusta `total_seconds` pela diferença.
 - **Ajustes de tempo:** Adicionar, Total e Limite, cada um com campo mono `HH:MM:SS` e botão (Enter
   também confirma; valor fora do formato avisa e não grava). **Remover limite** grava 0.
+  Adicionar e Total lançam a diferença como sessão manual, com início e fim no momento do ajuste:
+  entra na soma das sessões e no worklog do Jira como qualquer sessão, mas não ocupa horário na
+  grade do calendário nem no foco por hora do dashboard. Assim `total_seconds` fica igual à soma
+  das sessões encerradas. Total abaixo dessa soma é recusado com aviso: para diminuir,
+  edite ou exclua sessões (`setTaskTotal` em `timeEntryQueries.ts`).
 
 ### Detalhes — `TaskDetailsPanel`
 
@@ -319,7 +356,9 @@ Cada seção usa `Field` (rótulo de 92px à esquerda, controle à direita).
   (`task:update`, `terminal:setTaskWorkspace`, `terminal:pickDirectory`, `task:bulkMoveToProject`;
   regra em `taskDirChanges`). Mover de projeto pelo menu de contexto ou pela barra de seleção abre o
   mesmo modal (ver `01-lista-de-tarefas.md`). Tarefa com pasta própria: trocar o projeto não muda a pasta e não
-  pergunta. Com diretório, **Comando ao abrir o terminal** (mono, grava
+  pergunta. Com o trabalho paralelo ligado, **Worktree**: "Criado quando o trabalho começar" ou, depois
+  que o agente grava pelo MCP (`update_task`, `worktree_dir`), a pasta e a branch em mono; com pasta
+  gravada, o campo aparece mesmo com o paralelo desligado. Com diretório, **Comando ao abrir o terminal** (mono, grava
   ao sair ou com Enter). **Abrir terminal** mostra o painel de terminal na sessão desta task (sem
   diretório, pede a pasta antes; se o painel já mostra esta task, não fecha). Erros dessas ações
   aparecem como aviso. Diretório e comando são locais: não vão ao Notion nem ao Jira.
@@ -328,6 +367,11 @@ Cada seção usa `Field` (rótulo de 92px à esquerda, controle à direita).
 
 **Tarefa pai** (`CornerLeftUp`) — só numa subtarefa, no lugar de Subtarefas: `#id` em Geist Mono,
 o nome (link que abre a pai, com reticências e o mesmo tooltip do cabeçalho) e o `StatusChip` dela; `Spin` enquanto carrega e "Não foi possível carregar a tarefa pai." se a leitura falhar.
+Abaixo, o `Select` "Trocar a tarefa pai…" busca como o de Depende de (mesmo `TaskPicker`) e lista só
+tarefas abertas que não são subtarefa, sem a pai atual. Escolher grava na hora (`task:update` com
+`parent_task_id`), mostra "Tarefa pai trocada" e atualiza a trilha do cabeçalho; a subtarefa entra
+no fim da ordem da nova pai. O main recusa (`parentChangeRefusal`) subtarefa que tem subtarefas e
+dependência direta com a nova pai, e o motivo aparece num `message.error`.
 
 **Subtarefas** — só quando a tarefa não é ela mesma uma subtarefa (`!task.parent_task_id`): não há
 hierarquia de três níveis. O `SectionHeader` mostra `feitas/total`.
@@ -335,8 +379,15 @@ hierarquia de três níveis. O `SectionHeader` mostra `feitas/total`.
 - `Alert` "Subtarefas bloqueadas: conclua as dependências da tarefa pai primeiro." quando a pai está
   bloqueada;
 - `Progress` pequeno com a porcentagem;
-- cada subtarefa: `Checkbox` (desabilitado para as abertas se a pai está bloqueada) + nome que
-  **navega para a subtarefa** (riscado quando finalizada);
+- cada subtarefa (`SequenceList`), na ordem de execução: alça para arrastar, número, `Checkbox`
+  (desabilitado para as abertas se a pai está bloqueada), nome que **navega para a subtarefa**
+  (riscado quando finalizada) e **Subir**/**Descer**. A ordem fica em `tasks.sequence`
+  (`subtask:reorder`) e é a mesma da visão Sequência do projeto; sem ordem gravada, vale a de
+  criação, e a subtarefa nova entra no fim. A finalizada mantém o número. Abaixo do nome, a aberta
+  tem o **modelo** (`SubtaskModel`): Herdar ou uma versão exata; as outras opções do modo de trabalho
+  ficam na tela da própria subtarefa. Com o trabalho paralelo ligado, antes do modelo vem **Livre**
+  (`GitBranch`) ou **Espera a 1, 2** (`Lock`): o número é o passo na lista, e `#id` quando a
+  dependência é de fora dela. Com a tarefa pai bloqueada, só o aviso aparece;
 - botão tracejado **Nova subtarefa**, que vira campo inline (Enter confirma, Esc ou Cancelar
   descartam o texto) com Adicionar (desabilitado com o nome vazio) / Cancelar.
 
@@ -346,7 +397,8 @@ Marcar o checkbox alterna entre `finalizada` e `inbox` — não devolve ao statu
 já não bloqueia, ou da cor de Prioridade e "pendente" quando bloqueia (vem de `blocked_by`), com
 cadeado, nome e "×" para remover. Abaixo, um `Select` "Adicionar dependência…" que **busca no main**
 (`listTasks` com `search` e `limit`, 250ms de debounce) e mostra até 10 tarefas com o `StatusChip` à
-direita.
+direita. Escolher a própria tarefa ou uma que já depende dela (direta ou indiretamente) é recusado
+no main com a mesma regra do MCP (`dependencyRefusal`), e o motivo aparece num `message.error`.
 
 **Issues filhas no Jira** — em task do Jira que não é subtarefa. Ao abrir, busca no Jira as issues
 com `parent = <chave>` (`jira:getChildren`) — **todas**, inclusive as de outras pessoas, que a
@@ -368,15 +420,40 @@ Excalidraw recebe o tema atual (`theme`).
 
 Conteúdo com `class="notes-editor-content p-5 min-h-[200px]"`. Auto-save com **debounce de 400ms**
 (`window.api.updateTaskNotes`). Além disso, enquanto o painel está aberto, um intervalo de **60
-segundos** sincroniza com o Notion se houver alterações pendentes e o Notion estiver configurado.
+segundos** sincroniza com o Notion se houver alterações pendentes e o Notion estiver configurado;
+sair da tarefa (ou trocar de tarefa) com alteração ainda não sincronizada sincroniza na hora.
+Salvar que falha mostra `message.error` "As notas não foram salvas: <motivo>" (uma por vez, chave
+`notes-save`); a edição continua pendente e a próxima tecla tenta de novo.
+
+#### Escrita de fora com a tarefa aberta
+
+A página relê a tarefa a cada `tasks:refresh` (`useTaskDetail`), então notas gravadas pelo MCP
+(`write_notes`) ou pela importação do Jira chegam ao editor aberto. A regra fica no editor
+(`TaskNotesEditor`, decisão pura em `notesSync.ts`) e vale também para a página de caderno:
+
+- **Sem edição local pendente**, o editor troca o conteúdo pelo novo na hora.
+- **Com edição pendente** (digitação ainda no debounce, save em andamento ou que falhou), nada é
+  sobrescrito: acima do editor aparece o `ExternalChangeAlert` "Esta nota mudou fora daqui e você
+  tem mudanças não salvas." com **Manter as minhas** (primário: grava o que está na tela) e
+  **Recarregar** (texto: descarta a edição e mostra a versão de fora). Enquanto o aviso está aberto
+  o editor não grava, e sair da tela (ou trocar de página no caderno) abre "Sair sem salvar?"
+  (`useLeaveGuard`): Ficar volta ao aviso, Descartar sai com a versão de fora.
+- Uma releitura que devolve algo que o próprio editor gravou (os últimos 10 envios) é ignorada.
+
+O desenho segue a mesma regra (`TaskDrawingEditor`, `write_drawing` do MCP): sem edição pendente a
+cena é trocada pela nova; com edição pendente o aviso "Este desenho (O desenho desta página) mudou
+fora daqui…" aparece acima do Excalidraw, com os mesmos botões. Só conta como edição pendente uma
+mudança nos elementos ou na cor de fundo; seleção, zoom e rolagem não. Notas e Desenho ficam
+montados depois de abertos (a aba escondida fica com `hidden`), então trocar de aba com o aviso
+aberto não descarta nada: o aviso continua lá na volta. Esvaziar o desenho apaga o PNG.
 
 Recursos disponíveis:
 
 | Recurso | Como se aciona | Detalhes |
 | --- | --- | --- |
 | **Barra flutuante** | selecionar texto | negrito, itálico, tachado, código, marca-texto, **tamanho da fonte** (12/14/16/18/24/32 + Padrão), link (via `window.prompt`) |
-| **Menu de barra** | digitar `/` | Título 1/2/3, Lista, Lista numerada, Checklist, Citação, Código, Divisor, Tabela, Imagem — navegável por ↑↓ e Enter |
-| **Menções** | digitar `@` | busca tarefas, páginas de caderno, projetos e contextos (sem arquivados), em grupos de até 5 com "Mais N resultados" (pede o grupo de novo, até 50); cada item mostra a origem embaixo (projeto / tarefa pai, caderno / seção, área) e a tarefa o ícone do status. A busca aceita espaço e para de buscar depois de um texto terminado em espaço sem resultado. O popup (`suggestionPopup.ts` + `popupPlacement.ts`, o mesmo do `/`) vira para cima perto do fim da janela, encosta a 8px das bordas e rola por dentro. Vira um chip azul-índigo no texto; contexto não dobra o `@`. Clicar no chip salva a nota e abre a task, o projeto ou a página (contexto não navega) |
+| **Menu de barra** | digitar `/` | Título 1/2/3, Lista, Lista numerada, Checklist, Citação, Código, Divisor, Tabela, Imagem — navegável por ↑↓ e Enter; o mouse só troca o item quando se move |
+| **Menções** | digitar `@` | busca tarefas, páginas de caderno, projetos e contextos (sem arquivados), em grupos de até 5 com "Mais N resultados" (pede o grupo de novo, até 50); cada item mostra a origem embaixo (projeto / tarefa pai, caderno / seção, área) e a tarefa o ícone do status. A busca aceita espaço e para de buscar depois de um texto terminado em espaço sem resultado. O popup (`suggestionPopup.ts` + `popupPlacement.ts`, o mesmo do `/`) só segue o mouse quando ele se move: o ponteiro parado sob a lista que aparece ou rola não troca o item escolhido pelas setas. Vira para cima perto do fim da janela, encosta a 8px das bordas e rola por dentro. Vira um chip azul-índigo no texto; contexto não dobra o `@`. Clicar no chip salva a nota e abre a task, o projeto ou a página (contexto não navega) |
 | **Alça de arraste** | passar o mouse à esquerda de um bloco | `GripVertical` para reordenar blocos |
 | **Menu de tabela** | botão direito | dentro de tabela: adicionar/excluir coluna e linha, mesclar, dividir, excluir tabela (vermelho); fora: "Inserir tabela" |
 | **Imagens** | colar ou arrastar arquivo | gravadas em `userData/notes-assets`, referenciadas pelo esquema `ticktask-asset://` |
@@ -400,9 +477,9 @@ um `Loader2` girando ocupa a área.
 ### Persistência do conteúdo entre remontagens
 
 O editor grava direto pelo IPC, sem passar pelo hook de detalhe da tarefa. Para que uma remontagem
-(trocar entre Notas e Desenho, ou cruzar a largura `md`, que move a área de trabalho para dentro das
-abas) não restaure um conteúdo velho, a página guarda o último JSON salvo em estado local
-(`savedNotes` / `savedDrawing`) e o usa na remontagem. Trocar de tarefa limpa esses caches, sai do
+(por exemplo, a `RegionBoundary` que se recupera de um erro) não restaure um conteúdo velho, a página guarda o último JSON salvo em estado local (`savedNotes` / `savedDrawing`) e o usa
+na remontagem; quando a releitura traz `notes` (ou `drawing`) diferente, o cache correspondente é
+descartado e vale o do banco. Trocar de tarefa limpa esses caches, sai do
 modo foco e volta para a aba **Notas**.
 
 ## Estados especiais

@@ -7,17 +7,19 @@ import type {
   TaskListFilters,
   UpdateTaskInput
 } from '@shared/types'
+import { mergeWorkMode } from '@shared/workMode'
+import { WORK_MODE_ARG, workModeView, type WorkModeView } from '../workModeGuide'
 import { z } from 'zod'
 import {
   addTaskDependency,
   archiveTask,
+  atomically,
   countTasks,
   countTimeBlocksForTask,
   createTaskWithSubtasks,
-  deleteTasks,
-  filterGcalSyncedIds,
   getActiveTimeEntry,
-  getChildTaskIds,
+  getDescendantTaskIds,
+  dependencyRefusal,
   getGtdMetrics,
   getReviewHealthIndicators,
   getSubtasks,
@@ -33,11 +35,14 @@ import {
   removeTaskDependency,
   setTaskGitLink,
   setTaskWorkspace,
+  taskParentRefusal,
   unarchiveTask,
   updateTask,
   workflowDb
 } from '../../database'
 import { taskTeamState } from '../../teamIntake'
+import { BLOCKED_PARENT_MESSAGE } from '../../taskStatusService'
+import { NESTED_SUBTASK_MESSAGE } from '../../taskTreeQueries'
 import { listTeams } from '../../teamQueries'
 import { activeTaskRuns, getWorkflow, listWorkflows } from '../../workflowQueries'
 import { taskDirChangeTexts } from '../../workflowRunPlan'
@@ -46,10 +51,8 @@ import { mergeTaskTimes, taskTimeError } from '@shared/taskTime'
 import { isSafeHttpUrl } from '@shared/externalUrl'
 import { needsConfirmation } from '../confirmGuard'
 import {
-  afterCalendarChange,
   afterTaskWrite,
-  afterTasksDeleted,
-  broadcastRefresh,
+  deleteTasksWithEffects,
   changeTaskStatus,
   recordOperation
 } from '../effects'
@@ -57,8 +60,10 @@ import {
   dependencySummary,
   fieldsChangedSummary,
   subtaskDeletedSummary,
+  subtaskMoves,
   subtasksCreatedSummary
 } from '../operationSummary'
+import { capList } from '../listCap'
 import { fail, ok } from '../reply'
 import { resolveByName } from '../resolve'
 import { GIT_BRANCH } from '../gitLinkSchema'
@@ -69,6 +74,8 @@ import { taskReading, type ReadingTask, type TaskReading } from '../taskReading'
 import { describeElements } from './drawing'
 import { notesToMarkdown } from './notes'
 import { confirmRisky } from './workflows'
+import { protectedDirError } from '../../protectedPaths'
+import { startCommandError } from '../../dangerousCommand'
 
 const STATUS = z.enum(['inbox', 'aguardando', 'proximas', 'executando', 'finalizada', 'someday'])
 const CATEGORY = z.enum(['urgente', 'prioridade', 'normal', 'time_leak'])
@@ -80,7 +87,7 @@ const WAITING_FOR = z.string().transform(normalizeWaitingFor)
 const DETAIL = z
   .enum(['compact', 'full'])
   .describe(
-    'compact (padrão): só os campos com valor. full: a task inteira, sem o corpo das notas.'
+    'compact (padrão): só os campos com valor. full: todos os campos com valor, sem o corpo das notas.'
   )
 
 const STARTED_WITHOUT_TIMER_HINT =
@@ -96,8 +103,20 @@ const RECURRENCE = z
 const WORKING_DIR = z
   .string()
   .refine((value) => value.startsWith('/'), 'Use um caminho absoluto.')
+  .superRefine((value, ctx) => {
+    const reason = protectedDirError(value)
+    if (reason) ctx.addIssue({ code: 'custom', message: reason })
+  })
   .describe('Pasta de trabalho do terminal da task.')
-const START_COMMAND = z.string().describe('Comando que o terminal da task roda ao abrir.')
+const START_COMMAND = z
+  .string()
+  .superRefine((value, ctx) => {
+    const reason = startCommandError(value)
+    if (reason) ctx.addIssue({ code: 'custom', message: reason })
+  })
+  .describe(
+    'Comando que o terminal da task roda ao abrir. Comando git ou rm destrutivo é recusado: o usuário configura pela tela.'
+  )
 const PR_URL = z
   .string()
   .refine(isSafeHttpUrl, 'Use um link http:// ou https://.')
@@ -113,7 +132,7 @@ function recurrenceRule(value: z.infer<typeof RECURRENCE>): string {
 
 type Resolution = { ok: true; id: number } | { ok: false; response: ReturnType<typeof fail> }
 
-function resolveProject(input: string | number): Resolution {
+export function resolveProject(input: string | number): Resolution {
   const resolved = resolveByName(listProjects(), input)
   if (resolved.ok) return { ok: true, id: resolved.id }
   return {
@@ -233,9 +252,16 @@ function readingTask(task: Task): ReadingTask {
   }
 }
 
-export function taskReadingFor(task: Task): TaskReading {
+const isOpen = (task: Task): boolean => task.status !== 'finalizada'
+
+export function taskReadingFor(task: Task): TaskReading & { work_mode?: WorkModeView } {
   const subtasks = getSubtasks(task.id).map((subtask) => getTask(subtask.id) ?? subtask)
-  return taskReading(readingTask(task), subtasks.map(readingTask))
+  const siblings = task.parent_task_id ? getSubtasks(task.parent_task_id) : []
+  const mode = workModeView(task, subtasks.filter(isOpen), siblings.filter(isOpen))
+  return {
+    ...taskReading(readingTask(task), subtasks.map(readingTask)),
+    ...(mode && { work_mode: mode })
+  }
 }
 
 export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
@@ -244,7 +270,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Buscar tasks',
       description:
-        'Lista tasks com filtros, em formato compacto (detail=full devolve todos os campos). Não inclui subtarefas nem o corpo das notas. Use get_task para o detalhe completo de uma task.',
+        'Lista tasks com filtros, em formato compacto (detail=full devolve todos os campos). next_offset na resposta diz que há mais: repita com offset=next_offset. Não inclui subtarefas nem o corpo das notas. Use get_task para o detalhe completo de uma task.',
       inputSchema: {
         status: STATUS.optional(),
         category: CATEGORY.optional(),
@@ -257,7 +283,10 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         dueBefore: z.string().optional(),
         dueAfter: z.string().optional(),
         archived: z.boolean().optional(),
-        sort: z.enum(['updated', 'due_date']).optional(),
+        sort: z
+          .enum(['updated', 'due_date', 'sequence'])
+          .optional()
+          .describe('sequence: ordem de execução do projeto; fora dela, no fim.'),
         limit: z.number().int().min(1).max(200).optional(),
         offset: z.number().int().min(0).optional(),
         detail: DETAIL.optional()
@@ -300,9 +329,17 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         filters.contextId = contexts.ids[0]
       }
 
+      const total = countTasks(filters)
+      const page = listTasks(filters).map((task) => viewTask(task, args.detail))
+      const tasks = capList(page, ctx.listMaxChars)
+      const next = (args.offset ?? 0) + tasks.length
       return ok({
-        total: countTasks(filters),
-        tasks: listTasks(filters).map((task) => viewTask(task, args.detail))
+        total,
+        ...(tasks.length > 0 && next < total && { next_offset: next }),
+        ...(tasks.length < page.length && {
+          hint: `Vieram ${tasks.length} das ${page.length} tasks desta página, pelo tamanho da resposta. Continue com offset=${next} ou filtre mais.`
+        }),
+        tasks
       })
     }
   )
@@ -312,7 +349,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Detalhe de uma task',
       description:
-        'Traz uma task completa: campos, notas em Markdown, subtarefas, dependências, registros de tempo, o workflow da tarefa e o time com o estado da fila do recebimento. Para trabalhar nela, reading traz as notas das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read) e as regras de trabalho.',
+        'Traz uma task completa: campos, notas em Markdown, subtarefas, dependências, registros de tempo, o workflow da tarefa e o time com o estado da fila do recebimento. Para trabalhar nela, reading traz as notas das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read), as regras de trabalho e, quando definido, o modo de trabalho (work_mode: subagentes, trabalho paralelo, método e modelo).',
       inputSchema: { id: z.number().int().positive() }
     },
     async ({ id }) => {
@@ -327,7 +364,10 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         team: taskTeamState(workflowDb(), id),
         workflow: workflow ? { id: workflow.id, name: workflow.name } : null,
         notes_markdown: notesMarkdown,
-        subtasks: getSubtasks(id).map(compactTask),
+        subtasks: getSubtasks(id).map((subtask, index) => ({
+          step: index + 1,
+          ...compactTask(subtask)
+        })),
         depends_on: getTaskDependencies(id),
         blocked_task_ids: getTaskDependents(id),
         time_entries: getTimeEntries(id),
@@ -370,7 +410,8 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
               energy: ENERGY.optional(),
               due_date: DATE.optional(),
               project: z.union([z.string(), z.number()]).optional(),
-              tags: z.array(z.string()).optional()
+              tags: z.array(z.string()).optional(),
+              work_mode: WORK_MODE_ARG.optional()
             })
           )
           .max(MAX_SUBTASKS)
@@ -390,13 +431,21 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         ),
         team: TEAM_ARG.optional().describe(`${TEAM_ARG.description}${TEAM_CONFIRM}`),
         workflow: WORKFLOW_ARG.optional(),
+        work_mode: WORK_MODE_ARG.optional().describe(
+          'Modo de trabalho desta task. O que não vier é herdado da task pai ou do projeto.'
+        ),
         detail: DETAIL.optional(),
         confirm_token: z.string().optional()
       }
     },
     async (args) => {
-      if (args.parent_task_id !== undefined && !getTask(args.parent_task_id)) {
-        return fail('not_found', `Task pai ${args.parent_task_id} não existe.`)
+      if (args.parent_task_id !== undefined) {
+        const parent = getTask(args.parent_task_id)
+        if (!parent) return fail('not_found', `Task pai ${args.parent_task_id} não existe.`)
+        if (parent.parent_task_id) return fail('validation', NESTED_SUBTASK_MESSAGE)
+        if (args.status === 'finalizada' && parent.is_blocked) {
+          return fail('app_state', BLOCKED_PARENT_MESSAGE)
+        }
       }
       if (args.parent_task_id !== undefined && args.subtasks?.length) {
         return fail(
@@ -512,8 +561,15 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
           setTaskGitLink(task.id, { git_branch: args.git_branch, pr_url: args.pr_url })
         }
         if (milestoneId !== undefined) updateTask(task.id, { milestone_id: milestoneId })
-        if (args.status !== undefined) {
-          updateTask(task.id, { status: args.status })
+        if (args.work_mode) {
+          updateTask(task.id, { work_mode: mergeWorkMode(null, args.work_mode) })
+        }
+        subtasks.forEach((subtask, index) => {
+          const mode = args.subtasks?.[index].work_mode
+          if (mode) updateTask(subtask.id, { work_mode: mergeWorkMode(null, mode) })
+        })
+        if (args.status !== undefined && args.status !== task.status) {
+          changeTaskStatus(task.id, args.status)
         }
         if (teamId !== undefined) (await teamService()).assignTaskToTeam(task.id, teamId, 'mcp')
       } finally {
@@ -525,8 +581,9 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         afterTaskWrite(task.id)
       }
 
+      const hint = args.status === 'executando' && { hint: STARTED_WITHOUT_TIMER_HINT }
       if (subtasks.length === 0) {
-        return ok({ created: task.id, task: viewTask(getTask(task.id)!, args.detail) })
+        return ok({ created: task.id, task: viewTask(getTask(task.id)!, args.detail), ...hint })
       }
 
       const refused: { id: number; reason: string }[] = []
@@ -549,7 +606,8 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         created: task.id,
         task: viewTask(getTask(task.id)!, args.detail),
         subtasks: getSubtasks(task.id).map(({ id, name, status }) => ({ id, name, status })),
-        ...(refused.length > 0 && { status_refused: refused })
+        ...(refused.length > 0 && { status_refused: refused }),
+        ...hint
       })
     }
   )
@@ -568,6 +626,12 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         category: CATEGORY.optional(),
         energy: ENERGY.optional(),
         project: z.union([z.string(), z.number(), z.null()]).optional(),
+        parent_task_id: z
+          .union([z.number().int().positive(), z.null()])
+          .optional()
+          .describe(
+            'Nova task pai: move a subtarefa, que entra no fim da ordem da nova pai; null a torna uma task comum. Recusa pai que é subtarefa, task que tem subtarefas e dependência entre as duas. Projeto e tags não mudam.'
+          ),
         milestone: z
           .union([z.string(), z.number(), z.null()])
           .optional()
@@ -600,6 +664,10 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         working_dir: z.union([WORKING_DIR, z.null()]).optional(),
         start_command: z.union([START_COMMAND, z.null()]).optional(),
         git_branch: z.union([GIT_BRANCH, z.null()]).optional().describe('null remove.'),
+        worktree_dir: z
+          .union([WORKING_DIR.describe('Caminho absoluto.'), z.null()])
+          .optional()
+          .describe('Worktree do git em que a task é feita; null depois de remover a pasta.'),
         pr_url: z.union([PR_URL, z.null()]).optional().describe('null remove.'),
         team: z
           .union([TEAM_ARG, z.null()])
@@ -608,6 +676,12 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
             `Time que recebe a task (nome ou id); trocar ou null cancela o que ela ainda tem na fila do time antigo (a execução em curso termina). O mesmo time não dispara de novo. Task bloqueada por dependência é recusada.${TEAM_CONFIRM}`
           ),
         workflow: z.union([WORKFLOW_ARG, z.null()]).optional().describe('null remove.'),
+        work_mode: z
+          .union([WORK_MODE_ARG, z.null()])
+          .optional()
+          .describe(
+            'Modo de trabalho: muda só as opções enviadas; null numa opção, ou no lugar de tudo, volta a herdar da task pai ou do projeto.'
+          ),
         detail: DETAIL.optional(),
         confirm_token: z.string().optional()
       }
@@ -647,6 +721,15 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         }
       }
 
+      if (args.parent_task_id !== undefined) {
+        if (args.parent_task_id !== null && !getTask(args.parent_task_id)) {
+          return fail('not_found', `Task pai ${args.parent_task_id} não existe.`)
+        }
+        const refusal = taskParentRefusal(args.id, args.parent_task_id)
+        if (refusal) return fail('validation', refusal)
+        patch.parent_task_id = args.parent_task_id
+      }
+
       if (args.milestone !== undefined) {
         if (args.milestone === null) {
           patch.milestone_id = null
@@ -666,6 +749,10 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
 
       if (args.tags !== undefined) {
         patch.tagNames = args.tags
+      }
+
+      if (args.work_mode !== undefined) {
+        patch.work_mode = mergeWorkMode(current.work_mode, args.work_mode)
       }
 
       if (args.workflow !== undefined) {
@@ -699,6 +786,12 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         if (refusal) return refusal
       }
 
+      let teamChange:
+        | {
+            teamId: number | null
+            assign: Awaited<ReturnType<typeof teamService>>['assignTaskToTeam']
+          }
+        | undefined
       if (args.team !== undefined) {
         let teamId: number | null = null
         if (args.team !== null) {
@@ -723,35 +816,35 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
           )
           if (refusal) return refusal
         }
-        const { assignTaskToTeam } = await teamService()
-        try {
-          assignTaskToTeam(args.id, teamId, 'mcp')
-        } catch (error) {
-          return fail('app_state', error instanceof Error ? error.message : String(error))
-        }
+        teamChange = { teamId, assign: (await teamService()).assignTaskToTeam }
       }
 
-      if (args.status !== undefined && args.status !== current.status) {
-        try {
-          changeTaskStatus(args.id, args.status)
-        } catch (error) {
-          return fail('app_state', error instanceof Error ? error.message : String(error))
-        }
-      }
-
-      if (Object.keys(patch).length > 0) updateTask(args.id, patch)
-      if (args.working_dir !== undefined || args.start_command !== undefined) {
-        setTaskWorkspace(args.id, {
-          working_dir: args.working_dir,
-          start_command: args.start_command
+      try {
+        atomically(() => {
+          teamChange?.assign(args.id, teamChange.teamId, 'mcp')
+          if (args.status !== undefined && args.status !== current.status) {
+            changeTaskStatus(args.id, args.status)
+          }
+          if (Object.keys(patch).length > 0) updateTask(args.id, patch)
+          if (args.working_dir !== undefined || args.start_command !== undefined) {
+            setTaskWorkspace(args.id, {
+              working_dir: args.working_dir,
+              start_command: args.start_command
+            })
+          }
+          const { git_branch, pr_url, worktree_dir } = args
+          if ([git_branch, pr_url, worktree_dir].some((value) => value !== undefined)) {
+            setTaskGitLink(args.id, { git_branch, pr_url, worktree_dir })
+          }
         })
-      }
-
-      if (args.git_branch !== undefined || args.pr_url !== undefined) {
-        setTaskGitLink(args.id, { git_branch: args.git_branch, pr_url: args.pr_url })
+      } catch (error) {
+        return fail('app_state', error instanceof Error ? error.message : String(error))
       }
 
       recordOperation(args.id, fieldsChangedSummary(args))
+      for (const move of subtaskMoves(current, args.parent_task_id)) {
+        recordOperation(move.task_id, move.summary)
+      }
       afterTaskWrite(args.id)
       const startedWithoutTimer =
         args.status === 'executando' &&
@@ -899,11 +992,13 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
               id: task!.id,
               name: task!.name,
               status: task!.status,
-              subtasks: getChildTaskIds(task!.id).length,
+              subtasks: getDescendantTaskIds(task!.id).length,
               total_seconds: task!.total_seconds,
               time_blocks: countTimeBlocksForTask(task!.id),
-              workflow_runs: activeTaskRuns(workflowDb(), [task!.id, ...getChildTaskIds(task!.id)])
-                .length
+              workflow_runs: activeTaskRuns(workflowDb(), [
+                task!.id,
+                ...getDescendantTaskIds(task!.id)
+              ]).length
             }))
           }
         )
@@ -912,19 +1007,12 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
       const consumed = ctx.confirmStore.consume(args.confirm_token, operation)
       if (!consumed.ok) return fail(consumed.code, consumed.message)
 
-      const removedIds = [...ids, ...ids.flatMap((id) => getChildTaskIds(id))]
-      const calendarIds = filterGcalSyncedIds(removedIds)
-      afterTasksDeleted(removedIds)
       for (const task of found) {
         if (task!.parent_task_id && !ids.includes(task!.parent_task_id)) {
           recordOperation(task!.parent_task_id, subtaskDeletedSummary(task!))
         }
       }
-      deleteTasks(ids)
-      // deleteTasks também apaga as subtarefas em cascata; a task pai deixou de existir,
-      // então sincronizar no Notion não faz sentido — só avisamos a janela para recarregar.
-      broadcastRefresh()
-      afterCalendarChange(calendarIds)
+      await deleteTasksWithEffects(ids)
       return ok({ deleted: ids })
     }
   )
@@ -989,28 +1077,13 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
       }
     },
     async ({ action, task_id, depends_on_id }) => {
-      if (task_id === depends_on_id) {
-        return fail('validation', 'Uma task não pode depender dela mesma.')
-      }
       for (const id of [task_id, depends_on_id]) {
         if (!getTask(id)) return fail('not_found', `Task ${id} não existe.`)
       }
 
       if (action === 'add') {
-        const seen = new Set<number>()
-        const queue = [depends_on_id]
-        while (queue.length > 0) {
-          const id = queue.pop()!
-          if (id === task_id) {
-            return fail(
-              'validation',
-              `A task ${depends_on_id} já depende da ${task_id}; isso criaria um ciclo.`
-            )
-          }
-          if (seen.has(id)) continue
-          seen.add(id)
-          queue.push(...getTaskDependencies(id).map((dependency) => dependency.depends_on_task_id))
-        }
+        const refusal = dependencyRefusal(task_id, depends_on_id)
+        if (refusal) return fail('validation', refusal)
         addTaskDependency(task_id, depends_on_id)
       } else {
         removeTaskDependency(task_id, depends_on_id)

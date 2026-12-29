@@ -2,7 +2,13 @@ import type { DrawingRenderPayload, DrawingRenderResult } from '@shared/drawingR
 import type { MentionGroup, MentionType } from '@shared/mentions'
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
-import type { GitDiffRequest, GitDiffResult, GitOpResult, GitStatusResult } from '@shared/gitTypes'
+import type {
+  GitDiffRequest,
+  GitDiffResult,
+  GitOpResult,
+  GitStatusResult,
+  RepoNeighbor
+} from '@shared/gitTypes'
 import type {
   FileReadResult,
   FilesCountResult,
@@ -15,6 +21,19 @@ import type {
   FilesWriteResult
 } from '@shared/filesTypes'
 import type {
+  ExportedPackage,
+  ExportPreview,
+  ImportInput,
+  ImportPreview,
+  ImportResult,
+  PackageResult,
+  PackageTarget
+} from '@shared/packageTypes'
+import type {
+  DriveEventTarget,
+  DriveNotebookResult,
+  DriveTarget,
+  DriveTargetStatus,
   FeedCounts,
   FeedItem,
   FeedListFilters,
@@ -73,6 +92,7 @@ import type {
   ContextWithUsage,
   UpdateTagInput,
   McpMigrationResult,
+  CodeModePermission,
   McpStatus,
   HandyStatus,
   HandyUpdateInfo,
@@ -249,6 +269,7 @@ const api = {
   updateWorkflow: (id: number, input: UpdateWorkflowInput): Promise<Workflow> =>
     ipcRenderer.invoke('workflow:update', id, input),
   deleteWorkflow: (id: number): Promise<void> => ipcRenderer.invoke('workflow:delete', id),
+  duplicateAgent: (id: number): Promise<Agent> => ipcRenderer.invoke('agent:duplicate', id),
   duplicateWorkflow: (id: number): Promise<Workflow> =>
     ipcRenderer.invoke('workflow:duplicate', id),
   runWorkflow: (input: WorkflowRunInput): Promise<WorkflowRun> =>
@@ -260,6 +281,8 @@ const api = {
   getWorkflowRunLog: (runId: number, stepId: number): Promise<string | null> =>
     ipcRenderer.invoke('workflowRun:log', runId, stepId),
   cancelWorkflowRun: (id: number): Promise<void> => ipcRenderer.invoke('workflowRun:cancel', id),
+  setWorkflowRunAutoMode: (id: number, on: boolean): Promise<void> =>
+    ipcRenderer.invoke('workflowRun:setAutoMode', id, on),
   resumeWorkflowRunLoop: (id: number, action: ResumeAction): Promise<void> =>
     ipcRenderer.invoke('workflowRun:resumeLoop', id, action),
   getClaudeStatus: (): Promise<ClaudeStatus> => ipcRenderer.invoke('claude:status'),
@@ -267,6 +290,14 @@ const api = {
   discoverClaude: (): Promise<ClaudeDiscovery> => ipcRenderer.invoke('claude:discover'),
   readClaudeItem: (path: string): Promise<string> => ipcRenderer.invoke('claude:readItem', path),
   showClaudeItem: (path: string): Promise<void> => ipcRenderer.invoke('claude:showItem', path),
+  previewPackage: (target: PackageTarget): Promise<PackageResult<ExportPreview>> =>
+    ipcRenderer.invoke('package:preview', target),
+  exportPackage: (target: PackageTarget): Promise<PackageResult<ExportedPackage | null>> =>
+    ipcRenderer.invoke('package:export', target),
+  openPackage: (): Promise<PackageResult<ImportPreview | null>> =>
+    ipcRenderer.invoke('package:open'),
+  importPackage: (input: ImportInput): Promise<PackageResult<ImportResult>> =>
+    ipcRenderer.invoke('package:import', input),
   onWorkflowsRefresh: (callback: () => void): (() => void) => {
     const handler = (): void => callback()
     ipcRenderer.on('workflows:refresh', handler)
@@ -341,8 +372,6 @@ const api = {
   // Timer
   startTask: (id: number): Promise<void> => ipcRenderer.invoke('task:start', id),
   stopTask: (id: number): Promise<void> => ipcRenderer.invoke('task:stop', id),
-  updateTimer: (id: number, seconds: number): Promise<void> =>
-    ipcRenderer.invoke('task:updateTimer', id, seconds),
   resetTask: (id: number): Promise<void> => ipcRenderer.invoke('task:reset', id),
   addManualTime: (id: number, seconds: number): Promise<void> =>
     ipcRenderer.invoke('task:addManualTime', id, seconds),
@@ -388,6 +417,8 @@ const api = {
   },
 
   gitStatus: (taskId: number): Promise<GitStatusResult> => ipcRenderer.invoke('git:status', taskId),
+  gitNeighbors: (taskId: number): Promise<RepoNeighbor[]> =>
+    ipcRenderer.invoke('git:neighbors', taskId),
   gitDiff: (taskId: number, request: GitDiffRequest): Promise<GitDiffResult> =>
     ipcRenderer.invoke('git:diff', taskId, request),
   gitStage: (taskId: number, paths: string[] | null): Promise<GitOpResult> =>
@@ -554,6 +585,10 @@ const api = {
 
   // ===================== FASE 2: Subtarefas =====================
   listSubtasks: (parentId: number): Promise<Task[]> => ipcRenderer.invoke('subtask:list', parentId),
+  reorderSubtasks: (parentId: number, taskIds: number[]): Promise<void> =>
+    ipcRenderer.invoke('subtask:reorder', parentId, taskIds),
+  setProjectSequence: (projectId: number, taskIds: number[]): Promise<void> =>
+    ipcRenderer.invoke('project:setSequence', projectId, taskIds),
   createSubtask: (data: { name: string; parent_task_id: number }): Promise<Task> =>
     ipcRenderer.invoke('subtask:create', data),
 
@@ -650,6 +685,26 @@ const api = {
   gcalConnect: (permission?: GooglePermission, mode?: GoogleClientMode): Promise<GcalStatus> =>
     ipcRenderer.invoke('gcal:connect', permission, mode),
   gcalDisconnect: (): Promise<GcalStatus> => ipcRenderer.invoke('gcal:disconnect'),
+  driveStatus: (target: DriveTarget): Promise<DriveTargetStatus> =>
+    ipcRenderer.invoke('drive:status', target),
+  driveSend: (target: DriveTarget): Promise<DriveTargetStatus> =>
+    ipcRenderer.invoke('drive:send', target),
+  driveUnlink: (target: DriveTarget): Promise<DriveTargetStatus> =>
+    ipcRenderer.invoke('drive:unlink', target),
+  driveSendNotebook: (notebookId: number): Promise<DriveNotebookResult> =>
+    ipcRenderer.invoke('drive:sendNotebook', notebookId),
+  driveRootUrl: (): Promise<string> => ipcRenderer.invoke('drive:rootUrl'),
+  onDriveStatus: (
+    callback: (target: DriveEventTarget, status: DriveTargetStatus | null) => void
+  ): (() => void) => {
+    const handler = (
+      _: Electron.IpcRendererEvent,
+      target: DriveEventTarget,
+      status: DriveTargetStatus | null
+    ): void => callback(target, status)
+    ipcRenderer.on('drive:status', handler)
+    return () => ipcRenderer.removeListener('drive:status', handler)
+  },
   gcalSetAutoSync: (enabled: boolean): Promise<GcalStatus> =>
     ipcRenderer.invoke('gcal:setAutoSync', enabled),
   gcalSetTaskSync: (taskId: number, enabled: boolean): Promise<void> =>
@@ -710,24 +765,20 @@ const api = {
     ipcRenderer.invoke('goal:update', id, data),
   deleteGoal: (id: number): Promise<void> => ipcRenderer.invoke('goal:delete', id),
 
-  // Sync notification events
-  onSyncStart: (callback: (event: unknown, taskName?: string) => void): void => {
-    ipcRenderer.on('notion:syncStart', callback)
-  },
-  offSyncStart: (callback: (event: unknown, taskName?: string) => void): void => {
-    ipcRenderer.removeListener('notion:syncStart', callback)
-  },
-  onSyncSuccess: (callback: (event: unknown, taskName?: string) => void): void => {
-    ipcRenderer.on('notion:syncSuccess', callback)
-  },
-  offSyncSuccess: (callback: (event: unknown, taskName?: string) => void): void => {
-    ipcRenderer.removeListener('notion:syncSuccess', callback)
-  },
-  onSyncError: (callback: (event: unknown, error?: string) => void): void => {
-    ipcRenderer.on('notion:syncError', callback)
-  },
-  offSyncError: (callback: (event: unknown, error?: string) => void): void => {
-    ipcRenderer.removeListener('notion:syncError', callback)
+  onNotionSync: (
+    callback: (status: 'syncing' | 'success' | 'error', detail?: string) => void
+  ): (() => void) => {
+    const start = (_: unknown, detail?: string): void => callback('syncing', detail)
+    const success = (_: unknown, detail?: string): void => callback('success', detail)
+    const error = (_: unknown, detail?: string): void => callback('error', detail)
+    ipcRenderer.on('notion:syncStart', start)
+    ipcRenderer.on('notion:syncSuccess', success)
+    ipcRenderer.on('notion:syncError', error)
+    return () => {
+      ipcRenderer.removeListener('notion:syncStart', start)
+      ipcRenderer.removeListener('notion:syncSuccess', success)
+      ipcRenderer.removeListener('notion:syncError', error)
+    }
   },
 
   // ===================== INICIALIZAÇÃO =====================
@@ -776,6 +827,13 @@ const api = {
     ipcRenderer.on('app:rendererRecovered', listener)
     return () => ipcRenderer.removeListener('app:rendererRecovered', listener)
   },
+  onFlushBeforeQuit: (flush: () => Promise<void>): (() => void) => {
+    const listener = (): void => {
+      void flush().finally(() => ipcRenderer.send('app:flushedBeforeQuit'))
+    }
+    ipcRenderer.on('app:flushBeforeQuit', listener)
+    return () => ipcRenderer.removeListener('app:flushBeforeQuit', listener)
+  },
   onNavigate: (callback: (path: string) => void): (() => void) => {
     const listener = (_: Electron.IpcRendererEvent, path: string): void => callback(path)
     ipcRenderer.on('app:navigate', listener)
@@ -795,6 +853,12 @@ const api = {
   mcpGetStatus: (): Promise<McpStatus> => ipcRenderer.invoke('mcp:getStatus'),
   mcpSetEnabled: (enabled: boolean): Promise<McpStatus> =>
     ipcRenderer.invoke('mcp:setEnabled', enabled),
+  mcpSetCodeMode: (codeMode: boolean): Promise<McpStatus> =>
+    ipcRenderer.invoke('mcp:setCodeMode', codeMode),
+  mcpSetCodeModePermission: (permission: CodeModePermission): Promise<McpStatus> =>
+    ipcRenderer.invoke('mcp:setCodeModePermission', permission),
+  mcpSetContextHooks: (on: boolean): Promise<McpStatus | null> =>
+    ipcRenderer.invoke('mcp:setContextHooks', on),
   mcpRegenerateToken: (): Promise<McpStatus> => ipcRenderer.invoke('mcp:regenerateToken'),
   mcpLegacyRegistration: (): Promise<string[]> => ipcRenderer.invoke('mcp:legacyRegistration'),
   mcpMigrateRegistration: (): Promise<McpMigrationResult> =>
@@ -829,6 +893,8 @@ const api = {
   ): Promise<TerminalSession | null> => ipcRenderer.invoke('terminal:customize', id, patch),
   terminalGetBuffer: (id: string): Promise<TerminalBuffer | null> =>
     ipcRenderer.invoke('terminal:getBuffer', id),
+  terminalOpenDirectory: (id: string): Promise<string> =>
+    ipcRenderer.invoke('terminal:openDirectory', id),
   terminalPickDirectory: (taskId: number): Promise<string | null> =>
     ipcRenderer.invoke('terminal:pickDirectory', taskId),
   terminalPickProjectDirectory: (projectId: number): Promise<string | null> =>

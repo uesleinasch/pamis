@@ -9,6 +9,7 @@ import { registerStructureTools } from './structure'
 import { registerTaskTools } from './tasks'
 
 vi.mock('../../database', () => ({
+  atomically: (fn: () => unknown) => fn(),
   createTaskWithSubtasks: vi.fn(() => ({ parent: { id: 9 }, subtasks: [] })),
   getTask: vi.fn(() => ({ id: 5, status: 'inbox', project_id: null })),
   listProjects: () => [{ id: 1, name: 'Site' }],
@@ -214,5 +215,54 @@ describe('pasta da task pelo MCP', () => {
     expect(refused.code).toBe('app_state')
     expect(refused.message).toContain('#5')
     expect(service.taskDirChanges).toHaveBeenCalledWith(5, { project_id: 1 })
+  })
+})
+
+describe('pasta protegida pelo MCP', () => {
+  type Def = { inputSchema: Record<string, { safeParse: (v: unknown) => { success: boolean } }> }
+
+  function defs(): Map<string, Def> {
+    const registered = new Map<string, Def>()
+    const server = {
+      registerTool: (name: string, def: Def) => registered.set(name, def)
+    } as unknown as McpServer
+    const ctx = { caller: { kind: 'user' }, confirmStore: createConfirmStore() } as ToolContext
+    registerTaskTools(server, ctx)
+    return registered
+  }
+
+  it('create_task e update_task recusam no schema, subpasta do HOME passa', () => {
+    const all = defs()
+    for (const name of ['create_task', 'update_task']) {
+      const dir = all.get(name)!.inputSchema.working_dir
+      expect(dir.safeParse('/etc').success).toBe(false)
+      expect(dir.safeParse('/').success).toBe(false)
+      expect(dir.safeParse('/srv/app').success).toBe(true)
+    }
+  })
+
+  it('create_task e update_task recusam start_command destrutivo no schema', () => {
+    const all = defs()
+    for (const name of ['create_task', 'update_task']) {
+      const command = all.get(name)!.inputSchema.start_command
+      expect(command.safeParse('git reset --hard && npm run dev').success).toBe(false)
+      expect(command.safeParse('rm -rf node_modules; npm i').success).toBe(false)
+      expect(command.safeParse('npm run dev').success).toBe(true)
+    }
+  })
+
+  it('manage_structure recusa a pasta do projeto sem gravar', async () => {
+    const result = body(
+      await tools().get('manage_structure')!({
+        entity: 'project',
+        action: 'update',
+        target: 1,
+        fields: { working_dir: '/etc/nginx' }
+      })
+    )
+    expect(result.code).toBe('validation')
+    expect(result.message).toMatch(/Pasta protegida/)
+    expect(db.updateProject).not.toHaveBeenCalled()
+    expect(service.projectDirChanges).not.toHaveBeenCalled()
   })
 })

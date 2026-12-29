@@ -2,7 +2,12 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { getTask } from '../../database'
 import { broadcastRefresh, integrations, recordOperation } from '../effects'
-import { exportSummary, gcalSyncSummary, jiraTransitionSummary } from '../operationSummary'
+import {
+  driveExportSummary,
+  exportSummary,
+  gcalSyncSummary,
+  jiraTransitionSummary
+} from '../operationSummary'
 import { fail, ok } from '../reply'
 import type { ToolContext } from '../toolContext'
 
@@ -20,20 +25,52 @@ export function registerIntegrationTools(server: McpServer, ctx: ToolContext): v
     {
       title: 'Integrações',
       description:
-        'Aciona as integrações já configuradas no app. gcal_sync liga ou desliga a task na agenda do Google (task_id, enabled). notion_sync envia a task ao Notion agora (task_id). jira_import importa as issues agora. jira_transitions lista as transições possíveis da issue da task (task_id); jira_transition aplica uma (task_id, transition_id) — muda o status no Jira, não o da task, e sempre exige confirm_token. export_task regrava o arquivo Markdown local da task (task_id; a task precisa já ter um arquivo escolhido no app). backup cria um snapshot agora. Integração não configurada devolve app_state.',
+        'Aciona as integrações já configuradas no app. gcal_sync liga ou desliga a task na agenda do Google (task_id, enabled). notion_sync envia a task ao Notion agora (task_id). jira_import importa as issues agora. jira_transitions lista as transições possíveis da issue da task (task_id); jira_transition aplica uma (task_id, transition_id) — muda o status no Jira, não o da task, e sempre exige confirm_token. export_task regrava o arquivo Markdown local da task (task_id; a task precisa já ter um arquivo escolhido no app); com destination=drive, envia a task à pasta Pamis do Google Drive e a deixa vinculada, reenviando a cada salvamento. export_page (page_id) e export_notebook (notebook_id) enviam uma página ou o caderno inteiro ao Google Drive. O Drive precisa estar permitido no app (Configurações → Google). backup cria um snapshot agora. Integração não configurada devolve app_state.',
       inputSchema: {
-        action: z.enum([...TASK_ACTIONS, 'jira_import', 'backup']),
+        action: z.enum([
+          ...TASK_ACTIONS,
+          'jira_import',
+          'backup',
+          'export_page',
+          'export_notebook'
+        ]),
         task_id: z.number().int().positive().optional(),
+        page_id: z.number().int().positive().optional(),
+        notebook_id: z.number().int().positive().optional(),
+        destination: z
+          .enum(['local', 'drive'])
+          .optional()
+          .describe('export_task: local (padrão) ou drive.'),
         enabled: z.boolean().optional(),
         transition_id: z.string().min(1).optional(),
         confirm_token: z.string().optional()
       }
     },
-    async ({ action, task_id, enabled, transition_id, confirm_token }) => {
+    async ({
+      action,
+      task_id,
+      page_id,
+      notebook_id,
+      destination,
+      enabled,
+      transition_id,
+      confirm_token
+    }) => {
       try {
         const api = integrations()
         if (action === 'jira_import') return ok({ imported: await api.jiraImport() })
         if (action === 'backup') return ok({ backup: await api.createBackup() })
+        if (action === 'export_page') {
+          if (page_id === undefined) return fail('validation', 'export_page exige page_id.')
+          const status = await api.sendToDrive({ kind: 'page', id: page_id })
+          return ok({ page_id, drive: { path: status.path, url: status.url } })
+        }
+        if (action === 'export_notebook') {
+          if (notebook_id === undefined) {
+            return fail('validation', 'export_notebook exige notebook_id.')
+          }
+          return ok({ notebook_id, drive: await api.sendNotebookToDrive(notebook_id) })
+        }
 
         if (task_id === undefined) return fail('validation', `action=${action} exige task_id.`)
         const task = getTask(task_id)
@@ -79,6 +116,12 @@ export function registerIntegrationTools(server: McpServer, ctx: ToolContext): v
             return ok({ task_id, jira_status: jiraStatus })
           }
           case 'export_task': {
+            if (destination === 'drive') {
+              const status = await api.sendToDrive({ kind: 'task', id: task_id })
+              recordOperation(task_id, driveExportSummary())
+              broadcastRefresh()
+              return ok({ task_id, drive: { path: status.path, url: status.url } })
+            }
             const exported = await api.exportTask(task_id)
             if (!exported) {
               return fail(

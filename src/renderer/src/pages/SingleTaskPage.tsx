@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router-dom'
 import { App, Button, Card, ConfigProvider, Drawer, Empty, Flex, Grid, Spin } from 'antd'
+import { SameRepoBanner } from '@renderer/components/tasks/SameRepoBanner'
 import { ArchivedTaskBanner } from '@renderer/components/tasks/ArchivedTaskBanner'
 import { ArrowLeft } from 'lucide-react'
 import type { TaskStatus, UpdateTaskInput, Workflow } from '@shared/types'
@@ -19,6 +21,8 @@ import { NotesActions } from '@renderer/components/editor/NotesActions'
 import { TaskHeader, type InspectorPlacement } from '@renderer/components/tasks/TaskHeader'
 import { TaskHistoryPanel } from '@renderer/components/tasks/TaskHistoryPanel'
 import { TaskWorkspace } from '@renderer/components/tasks/TaskWorkspace'
+import { MovableSlot } from '@renderer/components/tasks/MovableSlot'
+import { useMovableHost } from '@renderer/hooks/useMovableHost'
 import { TaskGitPanel } from '@renderer/components/git/TaskGitPanel'
 import { TaskFilesPanel } from '@renderer/components/files/TaskFilesPanel'
 import { changedCount } from '@renderer/components/git/gitView'
@@ -47,6 +51,15 @@ import {
 import { TaskTeamChip } from '@renderer/components/teams/TaskTeamChip'
 import { useTaskTeam } from '@renderer/components/teams/useTaskTeam'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
+
+async function syncNotesOnLeave(taskId: number): Promise<void> {
+  try {
+    const config = await window.api.notionGetConfig()
+    if (config?.apiKey && config.databaseId) await window.api.syncTaskNotes(taskId)
+  } catch (e) {
+    console.error('Sync das notas ao sair falhou:', e)
+  }
+}
 
 export function SingleTaskPage(): React.JSX.Element {
   const navigate = useNavigate()
@@ -83,8 +96,10 @@ export function SingleTaskPage(): React.JSX.Element {
   const [inspectorOpen, setInspectorOpen] = usePersistedState('ticktask:taskInspectorOpen', true)
   const [inspectorDrawer, setInspectorDrawer] = useState(false)
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('tempo')
+  const [closedRepoNotice, setClosedRepoNotice] = useState<number | null>(null)
   const [narrowTab, setNarrowTab] = useState<DetailTab>('notas')
   const [focus, setFocus] = useState(false)
+  const workspaceHost = useMovableHost()
   const [jiraFieldsOpen, setJiraFieldsOpen] = useState(false)
   const [runTarget, setRunTarget] = useState<Workflow | null>(null)
   const workflows = useWorkflowList()
@@ -103,7 +118,7 @@ export function SingleTaskPage(): React.JSX.Element {
   localExportRef.current = localExportPath
 
   // O editor grava direto pelo IPC, sem passar pelo useTaskDetail: `task.notes` envelhece enquanto
-  // a página vive, e uma remontagem do editor (trocar de largura) voltaria ao conteúdo da entrada.
+  // a página vive, e uma remontagem do editor voltaria ao conteúdo da entrada.
   const [savedNotes, setSavedNotes] = useState<string | null>(null)
   const [savedDrawing, setSavedDrawing] = useState<string | null>(null)
   const [notesTab, setNotesTab] = useState<NotesTab>('notes')
@@ -119,6 +134,9 @@ export function SingleTaskPage(): React.JSX.Element {
   useEffect(() => {
     if (placement === 'side') setInspectorDrawer(false)
   }, [placement])
+
+  useEffect(() => setSavedNotes(null), [task?.notes])
+  useEffect(() => setSavedDrawing(null), [task?.drawing])
 
   const initialNotes = useMemo(
     () => parseNotes(savedNotes ?? task?.notes),
@@ -258,6 +276,10 @@ export function SingleTaskPage(): React.JSX.Element {
     }
   }, [taskId, message])
 
+  const flushNotes = useCallback(async (): Promise<void> => {
+    await notesEditorRef.current?.flushSave()
+  }, [])
+
   const handleExportLocalChoose = useCallback(async (): Promise<void> => {
     if (exportingLocal) return
     setExportingLocal(true)
@@ -312,7 +334,12 @@ export function SingleTaskPage(): React.JSX.Element {
         notesSyncingRef.current = false
       }
     }, notesSyncInterval * 1000)
-    return () => clearInterval(interval)
+    return () => {
+      clearInterval(interval)
+      if (!notesDirtyRef.current) return
+      notesDirtyRef.current = false
+      void syncNotesOnLeave(taskId)
+    }
   }, [taskId, notesSyncInterval])
 
   const showRelations = useCallback((): void => {
@@ -365,7 +392,16 @@ export function SingleTaskPage(): React.JSX.Element {
     readOnly ? <ConfigProvider componentDisabled>{node}</ConfigProvider> : node
   const banner = readOnly ? (
     <ArchivedTaskBanner archivedAt={task.archived_at} onUnarchive={() => void handleUnarchive()} />
-  ) : null
+  ) : (
+    <SameRepoBanner
+      key={task.id}
+      task={task}
+      narrow={narrow}
+      closed={closedRepoNotice === task.id}
+      onClose={() => setClosedRepoNotice(task.id)}
+      update={updateTask}
+    />
+  )
 
   const header = (
     <TaskHeader
@@ -424,7 +460,7 @@ export function SingleTaskPage(): React.JSX.Element {
     />
   )
 
-  const workspace = (
+  const workspace = createPortal(
     <TaskWorkspace
       owner={{ kind: 'task', id: task.id }}
       title={task.name}
@@ -436,6 +472,8 @@ export function SingleTaskPage(): React.JSX.Element {
       onFocusChange={setFocus}
       notesActions={
         <NotesActions
+          taskId={task.id}
+          beforeDriveSend={flushNotes}
           localExportPath={localExportPath}
           exportingLocal={exportingLocal}
           onExportLocal={handleExportLocalChoose}
@@ -493,7 +531,8 @@ export function SingleTaskPage(): React.JSX.Element {
       onDrawingChange={handleNotesChange}
       onDrawingSaved={handleDrawingSaved}
       readOnly={readOnly}
-    />
+    />,
+    workspaceHost
   )
 
   const panels = {
@@ -570,8 +609,16 @@ export function SingleTaskPage(): React.JSX.Element {
     </>
   )
 
+  // Cada arranjo só diz onde a área de trabalho fica: montar outra perderia a aba e os rascunhos.
+  const page = (layout: React.JSX.Element): React.JSX.Element => (
+    <>
+      {layout}
+      {workspace}
+    </>
+  )
+
   if (placement === 'tabs') {
-    return (
+    return page(
       <div className="h-full" style={{ overflowY: 'auto' }}>
         <PageContainer>
           {banner}
@@ -580,7 +627,7 @@ export function SingleTaskPage(): React.JSX.Element {
             task={task}
             activeKey={narrowTab}
             onChange={setNarrowTab}
-            notes={workspace}
+            notes={<MovableSlot host={workspaceHost} />}
             panels={panels}
           />
         </PageContainer>
@@ -589,7 +636,7 @@ export function SingleTaskPage(): React.JSX.Element {
     )
   }
 
-  return (
+  return page(
     <div className="h-full" style={{ overflowY: 'auto' }}>
       <PageContainer
         style={{ minHeight: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}
@@ -599,7 +646,9 @@ export function SingleTaskPage(): React.JSX.Element {
           {header}
         </div>
         <Flex gap={16} style={{ flex: 1, minHeight: 520 }}>
-          <div style={{ flex: '1 1 0', minWidth: 0 }}>{workspace}</div>
+          <div style={{ flex: '1 1 0', minWidth: 0 }}>
+            <MovableSlot host={workspaceHost} />
+          </div>
           {placement === 'side' && inspectorOpen && (
             <Card
               size="small"

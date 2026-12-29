@@ -7,12 +7,15 @@ export const ASSET_DIRS = ['notes-assets', 'drawings']
 export const CONFIG_FILES = ['notion-config.json', 'mcp-config.json']
 export const MANIFEST_FILE = 'MANIFEST.txt'
 export const PARTIAL_SUFFIX = '.partial'
+export const RESTORE_STAGING = 'restore-staging'
+export const PRE_RESTORE_KEEP = 3
 
 export const SNAPSHOT_ITEMS = [DB_FILE, ...ASSET_DIRS, ...CONFIG_FILES]
+// O -wal e o -shm saem antes do banco: um WAL antigo ao lado do banco restaurado o corromperia.
 export const RESTORE_REPLACED_ITEMS = [
-  DB_FILE,
   `${DB_FILE}-wal`,
   `${DB_FILE}-shm`,
+  DB_FILE,
   ...ASSET_DIRS,
   ...CONFIG_FILES
 ]
@@ -54,8 +57,19 @@ export function planAutoPrune(
   return { keep: sorted.slice(0, keep), prune: sorted.slice(keep) }
 }
 
+const PRE_RESTORE_PREFIX = 'pre-restore-'
+
 export function preRestoreName(date: Date): string {
-  return `pre-restore-${snapshotName(date)}`
+  return `${PRE_RESTORE_PREFIX}${snapshotName(date)}`
+}
+
+export function planPreRestorePrune(names: string[], keep = PRE_RESTORE_KEEP): string[] {
+  const stamps = names
+    .filter((name) => name.startsWith(PRE_RESTORE_PREFIX))
+    .map((name) => name.slice(PRE_RESTORE_PREFIX.length))
+  return sortSnapshotNames(stamps)
+    .slice(keep)
+    .map((stamp) => `${PRE_RESTORE_PREFIX}${stamp}`)
 }
 
 export interface ManifestInput {
@@ -91,4 +105,44 @@ export function parseManifestCounts(text: string): BackupCounts {
     return match ? Number(match[1]) : null
   }
   return { tasks: read('tasks'), projects: read('projetos'), timeEntries: read('entradas tempo') }
+}
+
+export interface ManifestHash {
+  file: string
+  sha256: string
+}
+
+const HASH_LINE = /^([0-9a-f]{64}) [ *](?:\.\/)?(.+)$/
+
+/** As linhas `sha256:` do MANIFEST; null se ele não tiver a seção ou citar caminho fora do snapshot. */
+export function parseManifestHashes(text: string): ManifestHash[] | null {
+  const lines = text.split('\n')
+  const start = lines.indexOf('sha256:')
+  if (start < 0) return null
+  const hashes: ManifestHash[] = []
+  for (const line of lines.slice(start + 1)) {
+    if (!line.trim()) continue
+    const match = HASH_LINE.exec(line)
+    if (!match) return null
+    const file = match[2]
+    if (file.startsWith('/') || file.split('/').includes('..')) return null
+    hashes.push({ file, sha256: match[1] })
+  }
+  return hashes
+}
+
+const listSome = (files: string[]): string =>
+  files.length > 3 ? `${files.slice(0, 3).join(', ')} e mais ${files.length - 3}` : files.join(', ')
+
+export function manifestProblem(missing: string[], changed: string[]): string | null {
+  const problems: string[] = []
+  if (missing.length) problems.push(`faltam ${missing.length} arquivo(s): ${listSome(missing)}`)
+  if (changed.length) {
+    problems.push(
+      `${changed.length} arquivo(s) diferente(s) do ${MANIFEST_FILE}: ${listSome(changed)}`
+    )
+  }
+  return problems.length
+    ? `O backup está incompleto ou foi alterado (${problems.join('; ')}). Nada foi restaurado.`
+    : null
 }

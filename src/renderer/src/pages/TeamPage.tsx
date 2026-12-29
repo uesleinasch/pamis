@@ -38,6 +38,8 @@ import { useSaveState } from '@renderer/components/workflow/useSaveState'
 import { useRemoteChanges } from '@renderer/components/workflow/useRemoteChanges'
 import { notFoundAsNull, sameData } from '@renderer/components/workflow/editorSync'
 import { ProblemsButton } from '@renderer/components/workflow/WfOptions'
+import { PackageModals } from '@renderer/components/packages/PackageModals'
+import { CHANGED_ELSEWHERE, exportMenuItem } from '@renderer/components/packages/exportMenuItem'
 import { TeamConfigTab } from '@renderer/components/teams/TeamConfigTab'
 import { TeamEntryTab } from '@renderer/components/teams/TeamEntryTab'
 import { TeamQueueTab, TeamTasksTab } from '@renderer/components/teams/TeamWorkTabs'
@@ -47,6 +49,7 @@ import { orgGraph } from '@renderer/components/teams/orgChart'
 import { TeamDot, TeamQueueChip } from '@renderer/components/teams/TeamLabel'
 import { useTeamDelete } from '@renderer/components/teams/useTeamDelete'
 import { isTeamTab, teamQueueState, type TeamTab } from '@renderer/components/teams/teamMeta'
+import { usePackages } from '@renderer/hooks/usePackages'
 import { useTeams } from '@renderer/hooks/useTeams'
 import { subscribeLive, useLiveLoad } from '@renderer/hooks/useLiveLoad'
 import { inlineEditStyle } from '@renderer/lib/inlineEdit'
@@ -122,6 +125,7 @@ function TeamView({ initial, onGone }: { initial: Team; onGone: () => void }): R
   const summary = useTeams(true)?.find((t) => t.id === initial.id)
   const deleteTeam = useTeamDelete()
   const save = useSaveState()
+  const packages = usePackages()
   const [team, setTeam] = useState(initial)
   const latest = useRef(initial)
   const dirty = useRef(false)
@@ -172,10 +176,11 @@ function TeamView({ initial, onGone }: { initial: Team; onGone: () => void }): R
   const persistTeam = useCallback(
     () =>
       serial(async () => {
-        if (!dirty.current || !latest.current.name.trim() || conflictOpen()) return
+        if (!dirty.current) return true
+        if (!latest.current.name.trim() || conflictOpen()) return false
         dirty.current = false
         const t = latest.current
-        await track(
+        return track(
           window.api.updateTeam(t.id, toInput(t)).then(saved, (error: unknown) => {
             dirty.current = true
             throw error
@@ -185,7 +190,7 @@ function TeamView({ initial, onGone }: { initial: Team; onGone: () => void }): R
     [serial, saved, conflictOpen, track]
   )
   const persist = useCallback(
-    async () => void (await Promise.all([persistTeam(), orgPersist()])),
+    async () => (await Promise.all([persistTeam(), orgPersist()])).every(Boolean),
     [persistTeam, orgPersist]
   )
 
@@ -253,7 +258,7 @@ function TeamView({ initial, onGone }: { initial: Team; onGone: () => void }): R
   }
 
   const remove = (): void =>
-    deleteTeam(team, summary?.task_count ?? 0, () => {
+    deleteTeam(team, () => {
       dirty.current = false
       void navigate('/teams')
     })
@@ -367,6 +372,10 @@ function TeamView({ initial, onGone }: { initial: Team; onGone: () => void }): R
             menu={{
               items: [
                 { key: 'wfs', icon: <Waypoints {...ICON} />, label: 'Ver workflows do time' },
+                exportMenuItem(
+                  () => void packages.saveThenExport({ kind: 'team', id: team.id }, persist),
+                  sync.conflict || org.conflict ? CHANGED_ELSEWHERE : null
+                ),
                 { type: 'divider' },
                 {
                   key: 'del',
@@ -402,6 +411,7 @@ function TeamView({ initial, onGone }: { initial: Team; onGone: () => void }): R
         <RegionBoundary region="aba Organograma" resetKeys={[team.id]}>
           <TeamOrgTab team={team} org={org} />
         </RegionBoundary>
+        <PackageModals packages={packages} />
       </div>
     )
 
@@ -419,6 +429,7 @@ function TeamView({ initial, onGone }: { initial: Team; onGone: () => void }): R
           </RegionBoundary>
         </Flex>
       </PageContainer>
+      <PackageModals packages={packages} />
     </div>
   )
 }

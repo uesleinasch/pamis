@@ -25,6 +25,7 @@ import type {
   WorkflowRunSummary
 } from '@shared/types'
 import { RUN_STATES } from '@renderer/components/workflow/runStateMeta'
+import { searchedId } from '@renderer/components/projects/projectList'
 import { ACTIVE_RUN } from '@renderer/components/workflow/runView'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { useTimerStore } from '@renderer/stores/timerStore'
@@ -250,13 +251,16 @@ export function CommandPalette(): React.JSX.Element {
     }
 
     if (term) {
-      const matching = projects.filter((project) => matchesQuery(project.name, term))
+      const id = searchedId(term)
+      const matching = projects
+        .filter((project) => project.id === id || matchesQuery(project.name, term))
+        .sort((a, b) => Number(b.id === id) - Number(a.id === id))
       for (const project of matching.slice(0, PROJECT_LIMIT)) {
         list.push({
           id: `project-${project.id}`,
           group: 'Projetos',
           label: project.name,
-          hint: project.status === 'archived' ? 'Arquivado' : undefined,
+          hint: project.status === 'archived' ? `#${project.id} · Arquivado` : `#${project.id}`,
           icon: Folder,
           run: go(`/project/${project.id}`)
         })

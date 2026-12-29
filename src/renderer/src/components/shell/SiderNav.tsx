@@ -124,9 +124,15 @@ function NavLabel({
   )
 }
 
-function routeItem(item: NavRoute, counts: NavCounts): NonNullable<MenuProps['items']>[number] {
+function routeItem(
+  item: NavRoute,
+  counts: NavCounts,
+  selected: NavKey | null
+): NonNullable<MenuProps['items']>[number] {
   const indicator = indicatorFor(item.key, counts)
+  const current = item.key === selected ? { 'aria-current': 'page' } : {}
   return {
+    ...current,
     key: item.key,
     icon: icon(ICONS[item.key]),
     title: indicator ? `${item.label} · ${indicator.hint}` : item.label,
@@ -172,7 +178,7 @@ export function SiderNav({
     type: 'group',
     key: group.label,
     label: collapsed ? null : group.label,
-    children: group.items.map((item) => routeItem(item, counts))
+    children: group.items.map((item) => routeItem(item, counts, selected))
   }))
 
   const terminalsHint =
@@ -197,7 +203,9 @@ export function SiderNav({
 
   const footerItems: MenuProps['items'] = [
     ...NAV_FOOTER.flatMap((item) =>
-      item.key === 'archived' ? [terminalsItem, routeItem(item, counts)] : [routeItem(item, counts)]
+      item.key === 'archived'
+        ? [terminalsItem, routeItem(item, counts, selected)]
+        : [routeItem(item, counts, selected)]
     ),
     ...(onToggleCollapsed
       ? [

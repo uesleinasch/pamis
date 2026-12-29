@@ -4,11 +4,15 @@ import type { SqliteLike } from './tagQueries'
 import { ensureStatusChangedAt } from './healthQueries'
 import {
   TASK_HISTORY_TEXT_LIMIT,
+  SESSION_OPENED_SUMMARY,
   addTaskHistoryEntry,
+  ensureNotesChangedAt,
   ensureTaskHistorySchema,
   getLastCheckpoint,
   getLastSession,
   lastCheckpointsFor,
+  listSessionOpenings,
+  listSessionTasks,
   listTaskHistory
 } from './taskHistoryQueries'
 
@@ -21,6 +25,7 @@ beforeEach(() => {
   raw.exec(`
     CREATE TABLE tasks (
       id INTEGER PRIMARY KEY, name TEXT, status TEXT, parent_task_id INTEGER,
+      is_archived INTEGER DEFAULT 0,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
   `)
@@ -89,6 +94,67 @@ describe('addTaskHistoryEntry', () => {
     raw.exec('DELETE FROM tasks WHERE id = 3')
     expect(raw.prepare('SELECT COUNT(*) AS n FROM task_history').get()).toEqual({ n: 0 })
   })
+})
+
+describe('arquivos e decisões', () => {
+  const files = [{ path: 'src/a.ts', why: 'falta o teste', version: 'abc' }, { path: 'b.md' }]
+
+  it('grava e devolve nas leituras; entrada sem os campos vem sem as chaves', () => {
+    addTaskHistoryEntry(
+      db,
+      { task_id: 1, summary: 'com', files, decisions: [' Só  UTF-8 ', '', 'Só UTF-8'] },
+      'mcp'
+    )
+    const saved = { files, decisions: ['Só UTF-8'] }
+    expect(getLastCheckpoint(db, 1)).toMatchObject(saved)
+    expect(listTaskHistory(db, { taskId: 1 })[0]).toMatchObject(saved)
+
+    const plain = addTaskHistoryEntry(
+      db,
+      { task_id: 1, summary: 'sem', files: [], decisions: [' '] },
+      'mcp'
+    )
+    const row = raw.prepare('SELECT files, decisions FROM task_history WHERE id = ?').get(plain)
+    expect({ ...row }).toEqual({ files: null, decisions: null })
+    const last = getLastCheckpoint(db, 1)!
+    expect(last.summary).toBe('sem')
+    expect(last).not.toHaveProperty('files')
+    expect(last).not.toHaveProperty('decisions')
+    expect(getLastCheckpoint(db, 1, false, 'files')?.summary).toBe('com')
+    expect(getLastCheckpoint(db, 1, false, 'decisions')?.summary).toBe('com')
+  })
+
+  it('banco antigo ganha as colunas sem perder entradas', () => {
+    raw.exec(`
+      DROP TABLE task_history;
+      CREATE TABLE task_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER NOT NULL, kind TEXT NOT NULL,
+        origin TEXT NOT NULL, summary TEXT NOT NULL, done TEXT, remaining TEXT, task_status TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP, session_id TEXT, body TEXT
+      );
+      INSERT INTO task_history (task_id, kind, origin, summary) VALUES (1, 'checkpoint', 'mcp', 'antiga');
+    `)
+    ensureTaskHistorySchema(db)
+    ensureTaskHistorySchema(db)
+    expect(getLastCheckpoint(db, 1)?.summary).toBe('antiga')
+    addTaskHistoryEntry(db, { task_id: 1, summary: 'nova', files }, 'mcp')
+    expect(getLastCheckpoint(db, 1, false, 'files')).toMatchObject({ summary: 'nova', files })
+  })
+
+  it.each(['{quebrado', '"texto"', 'null', '[1, null, {"why": "x"}, {"path": 3}]'])(
+    'JSON inválido (%s) vira entrada sem os campos',
+    (json) => {
+      const id = addTaskHistoryEntry(db, { task_id: 1, summary: 'x' }, 'mcp')
+      raw
+        .prepare('UPDATE task_history SET files = ?, decisions = ? WHERE id = ?')
+        .run(json, json, id)
+      for (const item of [getLastCheckpoint(db, 1), listTaskHistory(db, { taskId: 1 })[0]]) {
+        expect(item?.summary).toBe('x')
+        expect(item).not.toHaveProperty('files')
+        expect(item).not.toHaveProperty('decisions')
+      }
+    }
+  )
 })
 
 describe('listTaskHistory', () => {
@@ -224,5 +290,87 @@ describe('sessão do cliente no histórico', () => {
 
     expect(getLastSession(db, 1)).toMatchObject({ session_id: 'antiga', task_id: 1 })
     expect(getLastSession(db, 1, true)).toMatchObject({ session_id: 'filha', task_id: 2 })
+  })
+})
+
+describe('ensureNotesChangedAt', () => {
+  const changedAt = (): string | null =>
+    (
+      raw.prepare('SELECT notes_changed_at AS v FROM tasks WHERE id = 1').get() as {
+        v: string | null
+      }
+    ).v
+
+  it('marca só quando o valor das notas muda, também ao limpar', () => {
+    raw.exec('ALTER TABLE tasks ADD COLUMN notes TEXT')
+    raw.exec("UPDATE tasks SET notes = 'a'")
+    ensureNotesChangedAt(db)
+    ensureNotesChangedAt(db)
+    expect(changedAt()).toBeNull()
+    raw.exec("UPDATE tasks SET notes = 'a', name = 'x' WHERE id = 1")
+    expect(changedAt()).toBeNull()
+    raw.exec("UPDATE tasks SET notes = 'b' WHERE id = 1")
+    expect(changedAt()).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+    raw.exec('UPDATE tasks SET notes_changed_at = NULL')
+    raw.exec('UPDATE tasks SET notes = NULL WHERE id = 1')
+    expect(changedAt()).not.toBeNull()
+  })
+
+  it('volta depois de a tabela ser recriada sem o trigger', () => {
+    raw.exec('ALTER TABLE tasks ADD COLUMN notes TEXT')
+    ensureNotesChangedAt(db)
+    raw.exec('DROP TRIGGER tasks_notes_changed_at')
+    ensureNotesChangedAt(db)
+    raw.exec("UPDATE tasks SET notes = 'b' WHERE id = 1")
+    expect(changedAt()).not.toBeNull()
+  })
+})
+
+describe('listSessionOpenings', () => {
+  const open = (task_id: number, session_id: string, at: string): void =>
+    stamp(
+      addTaskHistoryEntry(
+        db,
+        { task_id, kind: 'operation', summary: SESSION_OPENED_SUMMARY, session_id },
+        'mcp'
+      ),
+      at
+    )
+
+  it('traz a última abertura na task, na pai e nas subtarefas, só da sessão pedida', () => {
+    open(1, 's', '2026-11-20 10:00:00')
+    open(1, 's', '2026-11-20 11:00:00')
+    open(2, 's', '2026-11-20 12:00:00')
+    open(3, 's', '2026-11-20 13:00:00')
+    open(1, 'outra', '2026-11-20 14:00:00')
+    const both = [
+      { task_id: 1, opened_at: '2026-11-20 11:00:00' },
+      { task_id: 2, opened_at: '2026-11-20 12:00:00' }
+    ]
+    expect(listSessionOpenings(db, 1, 's')).toEqual(both)
+    expect(listSessionOpenings(db, 2, 's')).toEqual(both)
+    expect(listSessionOpenings(db, 1, 'nova')).toEqual([])
+  })
+
+  it('checkpoint com session_id não conta como abertura', () => {
+    addTaskHistoryEntry(db, { task_id: 1, summary: 'x', session_id: 's' }, 'mcp')
+    expect(listSessionOpenings(db, 1, 's')).toEqual([])
+    expect(listSessionTasks(db, 's')).toEqual([])
+  })
+
+  it('listSessionTasks traz cada task aberta pela sessão, sem finalizada nem arquivada', () => {
+    open(1, 's', '2026-11-20 10:00:00')
+    open(2, 's', '2026-11-20 11:00:00')
+    open(2, 's', '2026-11-20 12:00:00')
+    open(3, 'outra', '2026-11-20 13:00:00')
+    const part = { id: 2, name: 'Parte A', status: 'proximas', parent_task_id: 1 }
+    expect(listSessionTasks(db, 's')).toEqual([
+      { id: 1, name: 'Épico', status: 'proximas', parent_task_id: null },
+      part
+    ])
+    raw.exec('UPDATE tasks SET is_archived = 1 WHERE id = 1')
+    expect(listSessionTasks(db, 's')).toEqual([part])
+    raw.exec("UPDATE tasks SET status = 'finalizada' WHERE id = 2")
+    expect(listSessionTasks(db, 's')).toEqual([])
   })
 })

@@ -138,6 +138,7 @@ describe('workflowSchemas', () => {
   it('valida estados no filtro e a ação do laço', () => {
     expect(parseInput(RUN_FILTERS, { status: ['fila', 'ok'] })).toEqual({ status: ['fila', 'ok'] })
     expect(() => parseInput(RUN_FILTERS, { status: ['parada'] })).toThrow(/status\.0/)
+    expect(parseInput(RUN_FILTERS, { ids: [3, 4] })).toEqual({ ids: [3, 4] })
     expect(parseInput(RESUME_ACTION, { type: 'continuar', loops: 2 })).toEqual({
       type: 'continuar',
       loops: 2

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { App, Form, Input, Modal } from 'antd'
 import type { Team } from '@shared/types'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
@@ -15,6 +15,7 @@ export function NewTeamModal({
   onCreated: (team: Team) => void
 }): React.JSX.Element {
   const { message } = App.useApp()
+  const nameId = useId()
   const [name, setName] = useState('')
   const [color, setColor] = useState(DEFAULT_TEAM_COLOR)
   const [saving, setSaving] = useState(false)
@@ -53,8 +54,9 @@ export function NewTeamModal({
       destroyOnHidden
     >
       <Form layout="vertical" requiredMark={false} component="div">
-        <Form.Item label="Nome" required>
+        <Form.Item label="Nome" htmlFor={nameId} required>
           <Input
+            id={nameId}
             autoFocus
             value={name}
             maxLength={200}

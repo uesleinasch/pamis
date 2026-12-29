@@ -1,18 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { App, Button, Empty, Flex, Spin, theme } from 'antd'
 import { ArrowLeft, FolderOpen, RotateCcw } from 'lucide-react'
 import { entryNameError, type FileEntry, type FilesFailure } from '@shared/filesTypes'
 import { useTaskFiles } from '@renderer/hooks/useTaskFiles'
 import { usePaneWidth } from '@renderer/hooks/usePaneWidth'
+import { usePersistedState } from '@renderer/hooks/usePersistedState'
 import { useTaskDirPick } from '@renderer/components/tasks/useTaskDirConfirm'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { useLeaveGuard, type LeaveTexts } from '@renderer/components/workflow/useLeaveGuard'
 import { FileTree, type FileEdit } from './FileTree'
 import { FileViewer } from './FileViewer'
-import { dropPaths, isUnder, movePath, movePaths, type FileDraft, type FileView } from './filesView'
+import {
+  DEFAULT_TREE_WIDTH,
+  TREE_DIVIDER_WIDTH,
+  dropPaths,
+  isUnder,
+  movePath,
+  movePaths,
+  treeWidth,
+  type FileDraft,
+  type FileView
+} from './filesView'
 
 const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const
 const STACK_BELOW = 720
+const TREE_STEP = 16
 const WRITE_DENIED = 'Sem permissão para mudar esta pasta.'
 const LEAVE_TEXTS: LeaveTexts = {
   title: 'Sair sem salvar o diagrama?',
@@ -56,6 +68,70 @@ function deleteText(entry: FileEntry, count: { count: number; more: boolean } | 
   if (n === 0) return 'A pasta vazia sai da pasta de trabalho. Não dá para desfazer.'
   const inside = n === 1 ? 'o item dentro dela saem' : `os ${n} itens dentro dela saem`
   return `A pasta e ${inside} da pasta de trabalho. Não dá para desfazer.`
+}
+
+interface FilesSplitProps {
+  paneWidth: number
+  tree: React.ReactNode
+  viewer: React.ReactNode
+}
+
+function FilesSplit({ paneWidth, tree, viewer }: FilesSplitProps): React.JSX.Element {
+  const [chosen, setChosen] = usePersistedState('pamis:filesTreeWidth', DEFAULT_TREE_WIDTH)
+  const [dragged, setDragged] = useState<number | null>(null)
+  const grab = useRef<{ x: number; width: number } | null>(null)
+  const { width, min, max } = treeWidth(dragged ?? chosen, paneWidth)
+
+  const widthAt = (x: number): number => {
+    const from = grab.current
+    return from ? treeWidth(from.width + x - from.x, paneWidth).width : width
+  }
+
+  return (
+    <div
+      className="ct-gitpane"
+      style={{ '--ct-files-tree-width': `${width}px` } as React.CSSProperties}
+    >
+      {tree}
+      <div
+        className="ct-files-divider"
+        style={{ width: TREE_DIVIDER_WIDTH }}
+        role="separator"
+        tabIndex={0}
+        aria-orientation="vertical"
+        aria-label="Largura da lista de arquivos"
+        aria-valuenow={width}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        title="Arraste para mudar a largura. Clique duas vezes para voltar ao padrão."
+        onPointerDown={(event) => {
+          if (event.button !== 0) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+          grab.current = { x: event.clientX, width }
+        }}
+        onPointerMove={(event) => {
+          if (grab.current) setDragged(widthAt(event.clientX))
+        }}
+        onPointerUp={(event) => {
+          const next = widthAt(event.clientX)
+          if (grab.current && next !== grab.current.width) setChosen(next)
+        }}
+        onLostPointerCapture={() => {
+          grab.current = null
+          setDragged(null)
+        }}
+        onDoubleClick={() => setChosen(DEFAULT_TREE_WIDTH)}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+          event.preventDefault()
+          const step = event.key === 'ArrowLeft' ? -TREE_STEP : TREE_STEP
+          const next = treeWidth(width + step, paneWidth).width
+          if (next !== width) setChosen(next)
+        }}
+      />
+      <div className="ct-gitpane-main">{viewer}</div>
+    </div>
+  )
 }
 
 export function TaskFilesPanel({
@@ -389,10 +465,7 @@ export function TaskFilesPanel({
         tree
       )
     ) : (
-      <>
-        {tree}
-        <div className="ct-gitpane-main">{viewer}</div>
-      </>
+      <FilesSplit paneWidth={width} tree={tree} viewer={viewer} />
     )
   }
 

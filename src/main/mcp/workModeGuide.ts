@@ -1,0 +1,142 @@
+import { z } from 'zod'
+import { worktreeFolder } from '../runWorktree'
+import type { Task } from '@shared/types'
+import {
+  MAX_SUBAGENTS,
+  WORK_METHODS,
+  exactModelId,
+  modelAgentName,
+  modelLabel,
+  resolveWorkMode,
+  type ResolvedWorkMode
+} from '@shared/workMode'
+
+export const WORK_MODE_ARG = z
+  .strictObject({
+    subagents: z.boolean().nullable().describe('Usar subagentes: a sessão principal orquestra.'),
+    max_subagents: z.number().int().min(1).max(MAX_SUBAGENTS).nullable(),
+    parallel: z
+      .boolean()
+      .nullable()
+      .describe('Trabalho paralelo, cada frente no próprio worktree.'),
+    method: z.enum(WORK_METHODS).nullable(),
+    model: z
+      .string()
+      .refine((value) => exactModelId(value) !== null, {
+        message: 'Informe o modelo com a versão, como Opus 5.6 ou claude-opus-5-6.'
+      })
+      .nullable()
+      .describe('Versão exata: "Opus 5.6" ou "claude-opus-5-6". Apelido (opus) é recusado.')
+  })
+  .partial()
+
+type ModeTask = Pick<Task, 'id' | 'name' | 'work_mode' | 'parent_work_mode' | 'project_work_mode'> &
+  Partial<Pick<Task, 'status' | 'blocked_by' | 'worktree_dir' | 'git_branch'>>
+
+export interface ParallelSubtasks {
+  free: Pick<Partial<Task>, 'id' | 'name' | 'status'>[]
+  waiting: { id: number; name: string; waits_for: number[] }[]
+}
+
+export interface WorkModeView {
+  settings: Partial<ResolvedWorkMode>
+  subtask_models?: { id: number; model: string; agent: string }[]
+  parallel_subtasks?: ParallelSubtasks
+  instructions: string[]
+}
+
+function modelInstruction(model: string): string {
+  const agent = modelAgentName(model)
+  return `Modelo: ${modelLabel(model)} (${model}). Se esta sessão já roda nele, siga. Senão, delegue a execução ao agente ${agent} pela ferramenta Agent (subagent_type ${agent}), sem passar o parâmetro model, que só aceita apelido. Se o agente não existir nesta sessão, avise o usuário: ele passa a valer numa sessão nova, ou a sessão pode ser aberta com claude --model ${model}. Não troque por outra versão sem dizer.`
+}
+
+function orchestration(max: number, parallel: boolean): string[] {
+  return [
+    `Orquestre com subagentes, no máximo ${max} ao mesmo tempo. A sessão principal decide, delega e confere; o trabalho pesado vai para os subagentes.`,
+    'Ficam na sessão principal: a Pamis, as perguntas ao usuário, commits, push e merge. Vão para subagente: leitura de código e docs, testes, implementação, revisão e investigação de falha.',
+    'O subagente não vê a conversa. O pedido leva objetivo, critérios de aceite, arquivos a ler, decisões tomadas, limites, critério de pronto e as regras do projeto que valem para o trabalho. Ele devolve um resumo de até 30 linhas: o que fez, arquivos, resultado real dos testes, dúvidas e riscos.',
+    parallel
+      ? 'Só um subagente escreve por vez em cada worktree.'
+      : 'Só um subagente escreve por vez na árvore de trabalho. Em paralelo, só leitura.',
+    'Confira pelo git diff e pela saída dos testes, não só pelo resumo.'
+  ]
+}
+
+function parallelInstructions(task: ModeTask): string[] {
+  const dir = task.worktree_dir
+  const folder = `.claude/worktrees/${worktreeFolder(task)}`
+  return [
+    dir
+      ? `Trabalho paralelo ligado: esta task já tem worktree em ${dir}${task.git_branch ? `, na branch ${task.git_branch}` : ''}. Trabalhe nele, não na pasta principal. Se a pasta não existir mais, recrie com git worktree add na mesma branch.`
+      : `Trabalho paralelo ligado: antes da primeira mudança, crie um git worktree só desta task em ${folder}, a partir da raiz do repositório principal: git worktree add "${folder}" -b <branch da task> <branch base>. Confira com git check-ignore se a pasta é ignorada; se não for, acrescente .claude/worktrees/ ao .git/info/exclude. Grave na task com update_task (worktree_dir com o caminho absoluto, e git_branch): a próxima sessão volta para ele.`,
+    'Worktree novo não tem as dependências nem os arquivos ignorados pelo git: instale com o comando do projeto dentro dele antes de testar.',
+    'Integre uma task por vez: atualize a branch com a base, rode os testes, integre e só então passe para a próxima, que se atualiza com a base nova. Conflito se resolve sem descartar o trabalho da outra task.',
+    'Depois de integrado e com git status limpo, rode git worktree remove, sem --force, e update_task (worktree_dir: null). Worktree com mudança ou commit não integrado nunca é apagado sem o usuário pedir.'
+  ]
+}
+
+function parallelSubtasks(subtasks: ModeTask[]): ParallelSubtasks {
+  const blockers = (subtask: ModeTask): number[] => subtask.blocked_by ?? []
+  return {
+    free: subtasks
+      .filter((subtask) => blockers(subtask).length === 0)
+      .map(({ id, name, status }) => ({ id, name, status })),
+    waiting: subtasks
+      .filter((subtask) => blockers(subtask).length > 0)
+      .map((subtask) => ({ id: subtask.id, name: subtask.name, waits_for: blockers(subtask) }))
+  }
+}
+
+const METHOD_TEXT = {
+  tdd: 'Método TDD: escreva primeiro o teste que falha, faça passar com o mínimo de código e só então refatore. Um comportamento por vez.',
+  sdd: 'Método SDD: escreva primeiro a especificação (comportamento, limites e critérios de aceite) nas notas da task e só implemente depois que o usuário aprovar.'
+}
+
+export function workModeView(
+  task: ModeTask,
+  openSubtasks: ModeTask[],
+  openSiblings: ModeTask[] = []
+): WorkModeView | null {
+  const mode = resolveWorkMode(task)
+  const model = mode.model.value
+  const subtaskModels = openSubtasks.flatMap((subtask) => {
+    const own = resolveWorkMode(subtask).model.value
+    return own && own !== model ? [{ id: subtask.id, model: own, agent: modelAgentName(own) }] : []
+  })
+
+  const queue = openSubtasks.length > 0 ? openSubtasks : openSiblings
+  const showQueue = mode.parallel.value && queue.length > 0
+
+  const instructions = [
+    ...(mode.parallel.value || mode.subagents.value
+      ? ['Leia parallel_guide antes da primeira mudança: ele detalha as instruções abaixo.']
+      : []),
+    ...(mode.subagents.value ? orchestration(mode.max_subagents.value, mode.parallel.value) : []),
+    ...(mode.parallel.value ? parallelInstructions(task) : []),
+    ...(showQueue
+      ? [
+          'Em parallel_subtasks, free pode andar ao mesmo tempo, cada uma no próprio worktree; a que está em executando já tem alguém nela. waiting só começa quando as de waits_for forem finalizadas.'
+        ]
+      : []),
+    ...(mode.method.value === 'auto' ? [] : [METHOD_TEXT[mode.method.value]]),
+    ...(model ? [modelInstruction(model)] : []),
+    ...(subtaskModels.length > 0
+      ? [
+          'As subtarefas em subtask_models têm modelo próprio: delegue cada uma ao agente indicado, sem o parâmetro model.'
+        ]
+      : [])
+  ]
+  if (instructions.length === 0) {
+    if (mode.method.source === 'default') return null
+    instructions.push('Método automático: escolha o método e diga ao usuário qual usou.')
+  }
+
+  return {
+    settings: Object.fromEntries(
+      Object.entries(mode).filter(([, option]) => option.source !== 'default')
+    ),
+    ...(subtaskModels.length > 0 && { subtask_models: subtaskModels }),
+    ...(showQueue && { parallel_subtasks: parallelSubtasks(queue) }),
+    instructions
+  }
+}

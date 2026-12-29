@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Form, Input, Modal } from 'antd'
 import { ColorSwatches } from '@renderer/components/color/ColorSwatches'
 
@@ -24,6 +24,7 @@ export function NameColorDialog({
   onCancel,
   onSubmit
 }: NameColorDialogProps): React.JSX.Element {
+  const nameId = useId()
   const [name, setName] = useState(initial.name)
   const [color, setColor] = useState(initial.color)
   const [saving, setSaving] = useState(false)
@@ -58,8 +59,9 @@ export function NameColorDialog({
       destroyOnHidden
     >
       <Form layout="vertical" requiredMark={false}>
-        <Form.Item label="Nome" required>
+        <Form.Item label="Nome" htmlFor={nameId} required>
           <Input
+            id={nameId}
             autoFocus
             value={name}
             placeholder={placeholder}

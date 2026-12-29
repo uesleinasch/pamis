@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Area, Project } from '@shared/types'
+import type { Area, Project, Task } from '@shared/types'
 import {
   deleteWarning,
   dueHint,
@@ -9,6 +9,8 @@ import {
   lacksNextAction,
   noNextActionNotice,
   progressPercent,
+  searchedId,
+  splitSequence,
   stalledNotice,
   statusCounts,
   visibleProjects,
@@ -25,6 +27,22 @@ const project = (patch: Partial<Project>): Project => ({
   task_count: 0,
   completed_task_count: 0,
   ...patch
+})
+
+describe('splitSequence', () => {
+  it('separa as abertas com e sem ordem e deixa a finalizada fora das duas', () => {
+    const task = (id: number, sequence: number | null, status = 'proximas'): Task =>
+      ({ id, sequence, status }) as Task
+    const { sequence, outside } = splitSequence([
+      task(3, 1, 'finalizada'),
+      task(1, 2),
+      task(2, 3, 'aguardando'),
+      task(4, null),
+      task(5, null, 'finalizada')
+    ])
+    expect(sequence.map((t) => t.id)).toEqual([1, 2])
+    expect(outside.map((t) => t.id)).toEqual([4])
+  })
 })
 
 const projects = [
@@ -83,6 +101,30 @@ describe('lista de projetos', () => {
     expect(names({ onlyWithoutNext: true })).toEqual(['Mudança'])
     expect(names({ goalId: 7 })).toEqual(['Livro', 'Site'])
     expect(names({ goalId: null })).toHaveLength(4)
+  })
+
+  it('busca por id exato, com e sem #, dentro da aba, sem perder o número que está no texto', () => {
+    const numbered = [
+      project({ id: 1, name: 'Horta' }),
+      project({ id: 12, name: 'Site' }),
+      project({ id: 13, name: 'Doze vezes 12' }),
+      project({ id: 14, name: 'Festa', outcome: 'Mesa #12 reservada', status: 'someday' })
+    ]
+    const ids = (search: string, tab: ProjectFilters['tab'] = 'all'): number[] =>
+      visibleProjects(numbered, { ...base, search, tab }).map((p) => p.id)
+    expect(ids('12')).toEqual([12, 13, 14])
+    expect(ids(' #12 ')).toEqual([12, 14])
+    expect(ids('#12', 'active')).toEqual([12])
+    expect(ids('#12', 'done')).toEqual([])
+    expect(ids('#1')).toEqual([1, 14])
+    expect(ids('#')).toEqual([14])
+  })
+
+  it('só número inteiro, com ou sem #, vale como id', () => {
+    expect(searchedId('12')).toBe(12)
+    expect(searchedId(' #12 ')).toBe(12)
+    for (const text of ['', '#', '##12', '12a', 'site 12', '1.2'])
+      expect(searchedId(text)).toBeNull()
   })
 
   it('ordena por prazo (sem prazo no fim), progresso, recentes e nome', () => {

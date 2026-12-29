@@ -95,10 +95,12 @@ describe('subRunRefusal', () => {
     expect(subRunRefusal(null, 6, limits, usage())).toContain('Só um membro')
   })
 
-  it('conta na profundidade e no gasto, não no número de delegações', () => {
+  it('conta na profundidade, no gasto e no número de delegações da árvore', () => {
     expect(subRunRefusal([6], 6, limits, usage({ depth: 3 }))).toContain('saltos')
     expect(subRunRefusal([6], 6, limits, usage({ remainingUsd: -0.1 }))).toContain('teto')
-    expect(subRunRefusal([6], 6, limits, usage({ delegations: 10 }))).toBeNull()
+    expect(subRunRefusal([6], 6, limits, usage({ delegations: 10 }))).toContain(
+      'limite de delegações'
+    )
   })
 })
 

@@ -7,6 +7,7 @@ export interface DirTask {
   parent_task_id?: number | null
   working_dir?: string | null
   project_working_dir?: string | null
+  worktree_dir?: string | null
 }
 
 export interface DirProject {
@@ -54,6 +55,8 @@ export function matchByDirectory<T extends DirTask, P extends DirProject>(
 ): DirectoryMatch<T, P> {
   const dir = normalizeDir(directory, home)
   const dirOfTask = (task: T): string | null => {
+    const worktree = task.worktree_dir && normalizeDir(task.worktree_dir, home)
+    if (worktree && contains(worktree, dir)) return worktree
     const own = effectiveWorkingDir(task).dir
     return own ? normalizeDir(own, home) : null
   }
@@ -67,7 +70,7 @@ export function matchByDirectory<T extends DirTask, P extends DirProject>(
 }
 
 // A task pai fica em executando junto com a subtarefa em andamento; a sessão é da subtarefa.
-function withoutParentsOf<T extends DirTask>(tasks: T[]): T[] {
+export function withoutParentsOf<T extends DirTask>(tasks: T[]): T[] {
   const parentIds = new Set(tasks.map((task) => task.parent_task_id).filter(Boolean))
   return tasks.filter((task) => !parentIds.has(task.id))
 }

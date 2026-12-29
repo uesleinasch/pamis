@@ -4,8 +4,10 @@ import type { WorkflowRunDetail, WorkflowRunStepNode } from '@shared/types'
 import { effectiveRunSettings, MAX_LOOPS_LIMIT } from '@shared/workflowGraph'
 import { workflowDb } from '../../database'
 import { listMembers } from '../../teamQueries'
+import { runTreeIds } from '../../workflowQueries'
 import { RUN_STATUS } from '../../workflowSchemas'
 import { fail, ok } from '../reply'
+import { OUTSIDE_RUN_TREE } from '../stepPolicy'
 import type { ToolContext } from '../toolContext'
 import { childCallOptions, errorText, runner } from './teams'
 
@@ -149,9 +151,9 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
     'workflow_runs',
     {
       title: 'Execuções de workflows',
-      description: `Execuções (runs) de workflows. action=list lista as mais recentes primeiro, com filtros opcionais. action=get lê uma execução: estado, saída, erro, custo e a árvore de passos (nó, membro, volta do laço, saída de cada um). action=cancel cancela uma execução na fila, rodando, pausada ou aguardando (as perguntas dela no Feed expiram). Status aguardando: a execução espera a resposta do usuário a uma Pergunta no Feed (tool feed, state aguardando) e segue sozinha quando ele responde. action=resume responde à pausa do laço (status pausada, pause_reason): resume=continuar dá mais "loops" voltas (1 a ${MAX_LOOPS_LIMIT}), resume=sair segue pela saída do laço, resume=encerrar cancela.`,
+      description: `Execuções (runs) de workflows. action=list lista as mais recentes primeiro, com filtros opcionais. action=get lê uma execução: estado, saída, erro, custo e a árvore de passos (nó, membro, volta do laço, saída de cada um). action=cancel cancela uma execução na fila, rodando, pausada ou aguardando (as perguntas dela no Feed expiram). Status aguardando: a execução espera a resposta do usuário a uma Pergunta no Feed (tool feed, state aguardando) e segue sozinha quando ele responde. action=resume responde à pausa do laço (status pausada, pause_reason): resume=continuar dá mais "loops" voltas (1 a ${MAX_LOOPS_LIMIT}), resume=sair segue pela saída do laço, resume=encerrar cancela. action=auto_mode com on=true liga o auto mode da execução (vale para ela e as sub-execuções): os pedidos de permissão são permitidos e as perguntas Confirmar respondidas Sim sozinhos, os abertos na hora; comando destrutivo e pergunta de texto continuam esperando o usuário. on=false desliga.`,
       inputSchema: {
-        action: z.enum(['list', 'get', 'cancel', 'resume']),
+        action: z.enum(['list', 'get', 'cancel', 'resume', 'auto_mode']),
         run_id: z.number().int().positive().optional(),
         workflow_id: z.number().int().positive().optional(),
         team_id: z.number().int().positive().optional(),
@@ -160,22 +162,39 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
         limit: z.number().int().min(1).max(100).optional(),
         offset: z.number().int().min(0).optional(),
         resume: z.enum(['continuar', 'sair', 'encerrar']).optional(),
-        loops: z.number().int().min(1).max(MAX_LOOPS_LIMIT).optional()
+        loops: z.number().int().min(1).max(MAX_LOOPS_LIMIT).optional(),
+        on: z.boolean().optional()
       }
     },
-    async ({ action, run_id, resume, loops, ...filters }) => {
+    async ({ action, run_id, resume, loops, on, ...filters }) => {
       try {
-        const { cancelWorkflowRun, getRunDetail, listRuns, resumeWorkflowRun, runRoute } =
-          await service()
+        const {
+          cancelWorkflowRun,
+          getRunDetail,
+          listRuns,
+          resumeWorkflowRun,
+          runRoute,
+          setRunAutoMode
+        } = await service()
+        const tree = caller.kind === 'step' ? runTreeIds(workflowDb(), caller.runId) : null
         if (action === 'list') {
           const limit = filters.limit ?? LIST_DEFAULT_LIMIT
-          const runs = listRuns({ ...filters, limit })
+          const runs = listRuns({ ...filters, limit, ...(tree ? { ids: tree } : {}) })
           return ok({ runs, limit, offset: filters.offset ?? 0 })
         }
         if (run_id === undefined) return fail('validation', `action=${action} exige run_id.`)
-        if (action === 'get') return ok(runView(getRunDetail(run_id), runRoute))
+        if (action === 'get') {
+          if (tree && !tree.includes(run_id)) return fail('forbidden', OUTSIDE_RUN_TREE)
+          return ok(runView(getRunDetail(run_id), runRoute))
+        }
         if (fromStep) {
           return fail('app_state', 'Um passo de workflow não cancela nem retoma execuções.')
+        }
+        if (action === 'auto_mode') {
+          if (on === undefined) return fail('validation', 'action=auto_mode exige on.')
+          setRunAutoMode(run_id, on)
+          const run = getRunDetail(run_id)
+          return ok({ run_id, auto_mode: run.auto_mode, status: run.status })
         }
         if (action === 'cancel') {
           cancelWorkflowRun(run_id)

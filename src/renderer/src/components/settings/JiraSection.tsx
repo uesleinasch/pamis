@@ -142,13 +142,19 @@ export function JiraSection({
 
   async function handleImport(): Promise<void> {
     setBusy('import')
-    const result = await window.api.jiraImportNow().catch(() => null)
-    setBusy(null)
-    if (result) {
-      message.success(
-        `Jira: ${result.created} novas, ${result.updated} atualizadas, ${result.unchanged} sem mudança.`
-      )
+    try {
+      const result = await window.api.jiraImportNow()
+      if (result) {
+        message.success(
+          `Jira: ${result.created} novas, ${result.updated} atualizadas, ${result.unchanged} sem mudança.`
+        )
+      } else {
+        message.info('Já há uma importação do Jira em andamento.')
+      }
+    } catch (error) {
+      message.error(errorMessage(error))
     }
+    setBusy(null)
     try {
       onStatusChange(await window.api.jiraGetStatus())
     } catch (error) {

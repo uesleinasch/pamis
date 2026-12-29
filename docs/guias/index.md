@@ -12,6 +12,7 @@ Passo a passo para usar a Pamis no dia a dia. Se é sua primeira vez, comece pel
 | [Notas e desenho](notas-e-desenho.md) | editor rico, comandos `/`, menções `@`, Excalidraw |
 | [Cadernos](cadernos.md) | anotações livres em Caderno → Seção → Página |
 | [Terminal embutido](terminal.md) | terminal por tarefa, abas, divisão, timer automático |
+| [Vários agentes no mesmo projeto](trabalho-paralelo.md) | modo de trabalho, cópia por tarefa, subtarefas livres, integração |
 | [Workflows e times: primeiros passos](workflows-primeiros-passos.md) | primeiro agente, workflow, execução, agenda e time |
 | [Workflows e times](workflows-e-times.md) | nós, variáveis, gatilhos, filas, delegação, limites e exclusão |
 | [Feed](feed.md) | o sino, o painel e como responder às perguntas |

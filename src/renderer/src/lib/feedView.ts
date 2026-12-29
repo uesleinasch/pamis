@@ -161,7 +161,8 @@ export function feedGroups(items: FeedItem[], pinPending: boolean, now: Date): F
 
 export const FEED_DELETE_BLOCKED_TIP = 'Responda ou cancele a execução antes de apagar'
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+export const plural = (n: number, one: string, many: string): string =>
+  `${n} ${n === 1 ? one : many}`
 const keptQuestions = (kept: number): string =>
   plural(kept, 'pergunta esperando resposta', 'perguntas esperando resposta')
 

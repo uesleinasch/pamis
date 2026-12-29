@@ -2,12 +2,18 @@ import { describe, expect, it } from 'vitest'
 import {
   buildIssueUrl,
   classifyIssueType,
+  discardedNotesFeed,
+  hasUnsentNotes,
   mapJiraStatusToLocal,
   mergeChildIssues,
   normalizeJiraSite,
   planDescriptionImport,
+  planDescriptionPush,
   planImport,
-  type ExistingJiraTask
+  returnedIssueFeed,
+  returnedIssueKeys,
+  type ExistingJiraTask,
+  type ImportOp
 } from './jiraPlan'
 import type { JiraIssue, JiraIssueType } from './jiraApi'
 import type { DocNode } from './jiraAdf'
@@ -357,5 +363,71 @@ describe('mergeChildIssues', () => {
         taskId: 20
       }
     ])
+  })
+})
+
+describe('planDescriptionPush', () => {
+  const synced = { jira_desc_hash: 'remoto-1', jira_notes_hash: 'notas-1' }
+
+  it('não envia sem edição local', () => {
+    expect(planDescriptionPush(synced, 'notas-1', 'remoto-1')).toBe('skip')
+    expect(planDescriptionPush(synced, 'notas-1', 'remoto-2')).toBe('skip')
+  })
+
+  it('não envia antes da primeira sincronização', () => {
+    const first = { jira_desc_hash: null, jira_notes_hash: null }
+    expect(planDescriptionPush(first, 'notas-2', 'remoto-1')).toBe('skip')
+    expect(hasUnsentNotes(first, 'notas-2')).toBe(false)
+  })
+
+  it('envia a edição local quando o Jira não mudou', () => {
+    expect(planDescriptionPush(synced, 'notas-2', 'remoto-1')).toBe('push')
+  })
+
+  it('descrição mudada no Jira vence a edição local', () => {
+    expect(planDescriptionPush(synced, 'notas-2', 'remoto-2')).toBe('conflict')
+  })
+
+  it('merge da primeira sincronização (notesHash vazio) ainda é enviado', () => {
+    expect(
+      planDescriptionPush({ jira_desc_hash: 'remoto-1', jira_notes_hash: '' }, 'x', 'remoto-1')
+    ).toBe('push')
+  })
+
+  it('aviso de notas descartadas leva a tarefa e o texto local', () => {
+    const feed = discardedNotesFeed('ABC-1', 7, 'Nota local.')
+    expect(feed).toMatchObject({ origin: 'integracao', sub_origin: 'Jira', task_id: 7 })
+    expect(feed.title).toContain('ABC-1')
+    expect(feed.body).toContain('Nota local.')
+  })
+})
+
+describe('returnedIssueKeys', () => {
+  const create = (key: string): ImportOp => ({
+    type: 'create',
+    key,
+    fields: {} as never
+  })
+
+  it('só issue já importada antes e criada de novo conta como volta', () => {
+    const ops: ImportOp[] = [
+      create('ABC-1'),
+      create('ABC-2'),
+      { type: 'noop', key: 'ABC-3', id: 3 },
+      { type: 'update', key: 'ABC-4', id: 4, patch: {} }
+    ]
+    expect(returnedIssueKeys(ops, ['ABC-1', 'ABC-3', 'ABC-4'])).toEqual(['ABC-1'])
+  })
+
+  it('sem histórico de importação ninguém volta', () => {
+    expect(returnedIssueKeys([create('ABC-1')], [])).toEqual([])
+  })
+
+  it('aviso explica que voltou porque segue atribuída e não repete na mesma task', () => {
+    const feed = returnedIssueFeed('ABC-1', 9, 'Revisar contrato')
+    expect(feed).toMatchObject({ origin: 'integracao', task_id: 9 })
+    expect(feed.title).toContain('ABC-1')
+    expect(feed.body).toContain('atribuída')
+    expect(feed.dedupe_key).toBe('jira:voltou:ABC-1:9')
   })
 })

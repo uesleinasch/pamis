@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkflowSchedule } from '@shared/types'
-import { isScheduleDue, scheduleRestarts, scheduleTick } from './workflowSchedule'
+import {
+  isScheduleDue,
+  scheduleRestarts,
+  scheduleSkipNotice,
+  scheduleTick
+} from './workflowSchedule'
 
 const at = (day: number, hour: number, minute = 0): Date => new Date(2026, 11, day, hour, minute)
 const daily: WorkflowSchedule = { type: 'diario', time: '06:00' }
@@ -100,5 +105,29 @@ describe('scheduleRestarts', () => {
     expect(scheduleRestarts(on, {})).toBe(false)
     expect(scheduleRestarts(on, { schedule_enabled: false })).toBe(false)
     expect(scheduleRestarts(off, { schedule: { type: 'diario', time: '07:00' } })).toBe(false)
+  })
+})
+
+describe('scheduleSkipNotice', () => {
+  const wf = { id: 4, name: 'Resumo' }
+
+  it('a vez pulada por execução parada avisa uma vez por execução, também depois de reabrir', () => {
+    const first = scheduleSkipNotice(wf, 'Vez pulada.', { id: 9 })
+    expect(first).toMatchObject({
+      origin: 'workflow',
+      tone: 'aviso',
+      title: 'Workflow "Resumo" não rodou na agenda',
+      body: 'Vez pulada.',
+      workflow_id: 4
+    })
+    expect(scheduleSkipNotice(wf, 'Outra.', { id: 9 }).dedupe_key).toBe(first.dedupe_key)
+    expect(scheduleSkipNotice(wf, 'Vez pulada.', { id: 10 }).dedupe_key).not.toBe(first.dedupe_key)
+    expect(scheduleSkipNotice({ id: 5, name: 'X' }, 'Vez pulada.', { id: 9 }).dedupe_key).not.toBe(
+      first.dedupe_key
+    )
+  })
+
+  it('o grafo com erro avisa a cada vez pulada', () => {
+    expect(scheduleSkipNotice(wf, 'Vez pulada: erro.').dedupe_key).toBeUndefined()
   })
 })

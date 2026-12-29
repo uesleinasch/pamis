@@ -5,7 +5,13 @@ import type { ConfirmStore } from './confirmGuard'
 import * as mcpServer from './server'
 import { PROMPT_NAMES } from './prompts'
 import { isAuthorized, stepTokens } from './auth'
-import { isMcpRunning, mcpAddress, startMcpServer, stopMcpServer } from './transport'
+import {
+  isMcpRunning,
+  mcpAddress,
+  setCodeModePermission,
+  startMcpServer,
+  stopMcpServer
+} from './transport'
 
 vi.mock('./server', async (importOriginal) => {
   const original = await importOriginal<typeof import('./server')>()
@@ -15,7 +21,14 @@ vi.mock('./server', async (importOriginal) => {
 const TOKEN = 'a'.repeat(64)
 
 function buildConfig(port: number): McpConfig {
-  return { enabled: true, port, token: TOKEN, bulkThreshold: 5 }
+  return {
+    enabled: true,
+    port,
+    token: TOKEN,
+    bulkThreshold: 5,
+    codeMode: false,
+    codeModePermission: 'perguntar'
+  }
 }
 
 describe('isAuthorized', () => {
@@ -101,6 +114,51 @@ describe('startMcpServer', () => {
   })
 })
 
+describe('rota /hook', () => {
+  afterEach(async () => {
+    await stopMcpServer()
+  })
+
+  const post = async (token: string, body: string): Promise<number> => {
+    const response = await fetch(`http://${mcpAddress()}/hook`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body
+    })
+    return response.status
+  }
+
+  it('recusa sem token, token de passo, corpo inválido e corpo grande demais', async () => {
+    await startMcpServer(buildConfig(0))
+    const step = stepTokens.issue({ runId: 1, stepId: 1, memberId: null, teamId: null, depth: 0 })
+    const event = { hook_event_name: 'SubagentStart', session_id: 's', cwd: '/repo' }
+    try {
+      expect(await post('errado', JSON.stringify(event))).toBe(401)
+      expect(await post(step, JSON.stringify(event))).toBe(403)
+    } finally {
+      stepTokens.revoke(step)
+    }
+    for (const invalid of [
+      '',
+      '{',
+      JSON.stringify({ ...event, hook_event_name: 'Stop' }),
+      JSON.stringify({ ...event, hook_event_name: 'SessionStart' }),
+      JSON.stringify({ ...event, session_id: 'a b' }),
+      JSON.stringify({ ...event, cwd: 'relativa' }),
+      JSON.stringify({ ...event, hook_event_name: 'PostToolUse', tool_name: 'Read' }),
+      JSON.stringify({
+        ...event,
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Bash',
+        file_path: '/repo/a'
+      })
+    ]) {
+      expect(await post(TOKEN, invalid)).toBe(400)
+    }
+    expect(await post(TOKEN, 'x'.repeat(20_000))).toBe(413)
+  })
+})
+
 describe('integração HTTP', () => {
   const PORT = 48765
 
@@ -150,6 +208,11 @@ describe('integração HTTP', () => {
       expect.arrayContaining([
         'list_workflows',
         'workflow_guide',
+        'parallel_guide',
+        'task_capsule',
+        'task_findings',
+        'task_graph',
+        'project_memory',
         'manage_agents',
         'manage_teams',
         'write_workflow'
@@ -234,7 +297,9 @@ describe('confirmação entre requisições', () => {
     await initialize()
     await initialize()
 
-    const [primeira, segunda] = createMcpServer.mock.calls.map((args) => args[1] as ConfirmStore | undefined)
+    const [primeira, segunda] = createMcpServer.mock.calls.map(
+      (args) => args[1] as ConfirmStore | undefined
+    )
     const operation = { kind: 'delete_tasks', payload: { ids: [1, 2] } }
     const token = primeira!.issue(operation)
     expect(segunda!.consume(token, operation)).toEqual({ ok: true })
@@ -336,5 +401,64 @@ describe('stopMcpServer', () => {
     expect(isMcpRunning()).toBe(false)
 
     await new Promise<void>((resolve) => blocker.close(() => resolve()))
+  })
+})
+
+describe('rota /mcp/code', () => {
+  const PORT = 48770
+
+  afterEach(async () => {
+    await stopMcpServer()
+  })
+
+  it('serve o modo código ao usuário, recusa o passo e não conhece outras rotas', async () => {
+    await startMcpServer(buildConfig(PORT))
+    const post = (path: string, token: string | null, method: string): Promise<Response> =>
+      fetch(`http://127.0.0.1:${PORT}${path}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: {} })
+      })
+    const toolNames = async (response: Response): Promise<string[]> => {
+      const body = await response.text()
+      const dataLine = body.split('\n').find((line) => line.startsWith('data: '))
+      return JSON.parse((dataLine ?? '').slice('data: '.length)).result.tools.map(
+        (tool: { name: string }) => tool.name
+      )
+    }
+
+    const code = await post('/mcp/code', TOKEN, 'tools/list')
+    expect(code.status).toBe(200)
+    expect((await toolNames(code)).sort()).toEqual(['api_search', 'execute', 'execute_write'])
+
+    setCodeModePermission('automatico')
+    const automatic = await post('/mcp/code', TOKEN, 'tools/list')
+    expect((await toolNames(automatic)).sort()).toEqual(['api_search', 'execute'])
+
+    const classic = await post('/mcp', TOKEN, 'tools/list')
+    expect(await toolNames(classic)).toContain('get_task')
+
+    const anonymous = await post('/mcp/code', null, 'tools/list')
+    await anonymous.text()
+    expect(anonymous.status).toBe(401)
+
+    const stepToken = stepTokens.issue({ runId: 1, stepId: 2, memberId: 3, teamId: 4, depth: 0 })
+    const fromStep = await post('/mcp/code', stepToken, 'tools/list')
+    await fromStep.text()
+    expect(fromStep.status).toBe(403)
+    const stepClassic = await post('/mcp', stepToken, 'tools/list')
+    await stepClassic.text()
+    expect(stepClassic.status).toBe(200)
+    stepTokens.revoke(stepToken)
+
+    for (const path of ['/mcp/outra', '/mcp/code/x', '/']) {
+      const unknown = await post(path, TOKEN, 'tools/list')
+      await unknown.text()
+      expect(unknown.status).toBe(404)
+    }
   })
 })

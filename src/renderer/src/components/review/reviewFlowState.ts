@@ -116,7 +116,12 @@ export function markedCount(review: WeeklyReview): number {
 }
 
 export function unmarkedSteps(review: WeeklyReview): ReviewStepKey[] {
-  return REVIEW_STEP_KEYS.filter((key) => review.steps[key] !== 'done')
+  return REVIEW_STEP_KEYS.filter((key) => !review.steps[key])
+}
+
+export function notDoneSteps(review: WeeklyReview): ReviewStepKey[] {
+  const skipped = REVIEW_STEP_KEYS.filter((key) => review.steps[key] === 'skipped')
+  return [...skipped, ...unmarkedSteps(review)]
 }
 
 export function elapsedMinutes(review: WeeklyReview, now: Date): number {

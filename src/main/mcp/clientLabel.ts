@@ -1,5 +1,9 @@
 const LABEL_LIMIT = 80
 
+// Repetido de src/mcp-bridge/protocol.ts de propósito: um módulo importado pelo main e pela ponte
+// vira chunk separado no build, e a ponte é copiada para o userData como arquivo único.
+export const CLIENT_HEADER = 'x-pamis-client'
+
 const KNOWN_CLIENTS: Record<string, string> = {
   'claude-code': 'Claude Code',
   'claude-ai': 'Claude Desktop',

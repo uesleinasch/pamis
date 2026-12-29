@@ -459,6 +459,7 @@ export function FeedPage(): React.JSX.Element {
               { value: ALL, label: 'Todas as origens' },
               ...FEED_ORIGINS.map((key) => ({
                 value: key,
+                'aria-label': FEED_ORIGIN_LABEL[key],
                 label: optionLabel(FEED_ORIGIN_ICON[key], FEED_ORIGIN_LABEL[key])
               }))
             ]}
@@ -473,6 +474,7 @@ export function FeedPage(): React.JSX.Element {
               { value: ALL, label: 'Qualquer status' },
               ...FEED_STATES.map((key) => ({
                 value: key,
+                'aria-label': FEED_STATE_META[key].label,
                 label: optionLabel(FEED_STATE_META[key].icon, FEED_STATE_META[key].label)
               }))
             ]}

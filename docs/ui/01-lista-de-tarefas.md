@@ -90,7 +90,9 @@ de reabertura contraditórios.
 ## ③ Filtros
 
 `components/tasks/TaskFilters.tsx`: um `Popover` sob o botão (abaixo de `md`, um `Drawer` que sobe
-de baixo). Campos, em `Select` do antd com busca onde a lista é longa:
+de baixo). Campos, em `Select` do antd com busca onde a lista é longa. As opções de projeto, tag e
+contexto (também as do "Mover para projeto") são relidas a cada `tasks:refresh`: o que o MCP cria
+com a lista aberta entra sem sair da tela.
 
 | Campo | Comportamento |
 | --- | --- |

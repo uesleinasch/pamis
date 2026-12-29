@@ -20,6 +20,7 @@ import {
   queuedRunIds,
   receivedSummary,
   resendIntake,
+  INTAKE_IN_PROGRESS,
   runEndSummary,
   taskTeamBadges,
   taskTeamState,
@@ -438,6 +439,17 @@ describe('fila do time', () => {
     expect(taskTeamState(db, taskId)?.intake.map((r) => r.id)).toEqual([again[0].id])
   })
 
+  it('enviar de novo com o recebimento na fila ou rodando é recusado', () => {
+    const team = teamWith('Jacto', [{ name: 'A1' }])
+    const first = assignTeam(db, taskId, null, team).runs
+    expect(() => resendIntake(db, taskId, team)).toThrow(INTAKE_IN_PROGRESS)
+    updateRun(db, first[0].id, { status: 'rodando' })
+    expect(() => resendIntake(db, taskId, team)).toThrow(INTAKE_IN_PROGRESS)
+    expect(taskTeamState(db, taskId)?.intake.map((r) => r.id)).toEqual([first[0].id])
+    updateRun(db, first[0].id, { status: 'falhou' })
+    expect(resendIntake(db, taskId, team)).toHaveLength(1)
+  })
+
   it('cancelar a fila sem run em curso fecha o recebimento: tarefa em Próximas e aviso', () => {
     const team = teamWith('Jacto', [
       { name: 'A1', mode: 'isolado' },
@@ -474,7 +486,10 @@ describe('fila do time', () => {
     const first = assignTeam(db, taskId, null, team).runs
     updateRun(db, first[0].id, { status: 'rodando' })
     updateRun(db, first[0].id, { status: 'ok' })
+    const setStatus = db.prepare('UPDATE workflow_runs SET status = ? WHERE id = ?')
+    setStatus.run('ok', first[1].id)
     resendIntake(db, taskId, team)
+    setStatus.run('fila', first[1].id)
     const { fx, calls } = effects([
       { id: taskId, name: 'Revisar contrato', status: 'executando', team_id: team }
     ])

@@ -82,7 +82,7 @@ Paleta nova precisa passar contraste WCAG AA (4,5:1 para texto, 3:1 para ícone 
 - `message`, `Modal.confirm` e `notification` estáticos: use `App.useApp()`.
 - Pizza, rosca e funil; status, categoria ou energia como cor de série de gráfico.
 - Status só com cor; vermelho fora de erro e prazo vencido.
-- `h-screen` em página; fonte ou asset remoto (o app é offline e a CSP bloqueia; fontes vêm de `@fontsource`).
+- `h-screen` em página; fonte ou asset remoto (o app é offline e a CSP bloqueia; fontes vêm de `@fontsource`; a exceção é a Symbols Nerd Font em `assets/fonts/`, só para o terminal).
 - Renomear identificadores da era TickTask (ver "Marca: Pamis" no CLAUDE.md).
 - Efeito global no escopo de módulo sem a guarda de `stores/timerWindow.ts`: as três janelas carregam o mesmo bundle.
 - Comentário narrativo no código. A justificativa fica no guia.

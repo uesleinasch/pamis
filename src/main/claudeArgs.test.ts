@@ -5,6 +5,7 @@ import {
   MAX_ARG_BYTES,
   agentHandle,
   buildClaudeArgs,
+  commandGuardCommand,
   closedAgentList,
   deniedAgents,
   memberIdentity,
@@ -106,6 +107,18 @@ describe('buildClaudeArgs', () => {
       'sonnet'
     )
     expect(buildClaudeArgs(base)).not.toContain('--model')
+  })
+
+  it('modelo da task vence workflow e time, e perde para o agente', () => {
+    const input = {
+      ...base,
+      taskModel: 'claude-opus-5-6',
+      workflow: { default_model: 'haiku', permission_mode: null },
+      team: { default_model: 'haiku', permission_mode: null }
+    }
+    expect(flag(buildClaudeArgs(input), '--model')).toBe('claude-opus-5-6')
+    const withAgent = { ...input, agent: agent({ model: 'claude-sonnet-5-6' }) }
+    expect(flag(buildClaudeArgs(withAgent), '--model')).toBe('claude-sonnet-5-6')
   })
 
   it('agente local vai por --agents com --agent', () => {
@@ -252,7 +265,29 @@ describe('buildClaudeArgs', () => {
     expect(args).toContain('--dangerously-skip-permissions')
     expect(args).not.toContain('--allowedTools')
     expect(args).not.toContain('--permission-mode')
-    expect(args).not.toContain('--permission-prompt-tool')
+    expect(flag(args, '--permission-prompt-tool')).toBe('mcp__pamis__ask_permission')
+  })
+
+  it('o hook de comando destrutivo vai em todo modo de permissão', () => {
+    const command = commandGuardCommand(
+      '/opt/TickTask App/ticktask',
+      "/home/u/.config/it's/command-guard.js"
+    )
+    expect(command).toBe(
+      "ELECTRON_RUN_AS_NODE=1 '/opt/TickTask App/ticktask' '/home/u/.config/it'\\''s/command-guard.js'"
+    )
+    for (const permission_mode of ['restrita', 'total'] as const) {
+      const args = buildClaudeArgs({
+        ...base,
+        workflow: { default_model: null, permission_mode },
+        commandGuard: command
+      })
+      const guard = [{ matcher: 'Bash', hooks: [{ type: 'command', command, onFailure: 'block' }] }]
+      expect(JSON.parse(flag(args, '--settings')!)).toEqual({
+        hooks: { PreToolUse: guard, PreSkillShellCommand: guard }
+      })
+    }
+    expect(buildClaudeArgs(base)).not.toContain('--settings')
   })
 
   it('teto de gasto é o menor entre o do passo e o que sobra da run', () => {
@@ -508,6 +543,7 @@ describe('agentes de apoio', () => {
     it('nega os instalados fora da lista, sem negar apoio nem principal', () => {
       expect(closedAgentList(closed)).toBe(true)
       expect(deniedAgents(closed, installedList)).toEqual(['outro', 'meu-plugin:auditor'])
+      expect(deniedAgents(closed, ['chefe', 'pamis-opus-5-6'])).toEqual(['pamis-opus-5-6'])
     })
 
     it('sem membro ou sem apoio não nega nada', () => {

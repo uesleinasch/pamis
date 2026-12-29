@@ -9,10 +9,14 @@ import { registerAppTools } from './tools/app'
 import { registerBriefingTools } from './tools/briefing'
 import { registerDrawingTools } from './tools/drawing'
 import { registerFeedTools } from './tools/feed'
+import { registerFindingTools } from './tools/findings'
+import { registerGraphTools } from './tools/graph'
 import { registerHistoryTools } from './tools/history'
 import { registerIntegrationTools } from './tools/integrations'
 import { registerMilestoneTools } from './tools/milestones'
+import { registerSequenceTools } from './tools/sequence'
 import { registerNotebookTools } from './tools/notebooks'
+import { registerProjectMemoryTools } from './tools/projectMemory'
 import { registerNotesTools } from './tools/notes'
 import { registerPermissionTools } from './tools/permission'
 import { registerPlanningTools } from './tools/planning'
@@ -24,19 +28,22 @@ import { registerTimerTools } from './tools/timer'
 import { registerWorkSessionTools } from './tools/workSession'
 import { registerWorkflowCatalogTools } from './tools/workflowCatalog'
 import { registerWorkflowTools } from './tools/workflows'
+import { refuseUnknownParams } from './unknownParams'
 
 export function createMcpServer(
   bulkThreshold: number,
   confirmStore: ConfirmStore,
   caller: McpCaller,
-  client?: string
+  client?: string,
+  listMaxChars?: number
 ): McpServer {
   const server = new McpServer(
     { name: 'pamis', version: '1.0.0' },
     { instructions: MCP_INSTRUCTIONS }
   )
-  const ctx = { confirmStore, bulkThreshold, caller, client }
-  if (caller.kind === 'step') guardStepTools(server)
+  const ctx = { confirmStore, bulkThreshold, caller, client, listMaxChars }
+  refuseUnknownParams(server)
+  if (caller.kind === 'step') guardStepTools(server, !!caller.iterative)
 
   server.registerTool(
     'server_info',
@@ -50,12 +57,16 @@ export function createMcpServer(
   registerTaskTools(server, ctx)
   registerStructureTools(server, ctx)
   registerMilestoneTools(server, ctx)
+  registerSequenceTools(server)
   registerTimerTools(server, ctx)
   registerNotesTools(server, ctx)
   registerHistoryTools(server)
+  registerFindingTools(server)
+  registerGraphTools(server)
   registerWorkSessionTools(server)
   registerDrawingTools(server, ctx)
   registerNotebookTools(server, ctx)
+  registerProjectMemoryTools(server)
   registerPlanningTools(server, ctx)
   registerIntegrationTools(server, ctx)
   registerAppTools(server, ctx)

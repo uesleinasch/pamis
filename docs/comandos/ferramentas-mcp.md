@@ -8,14 +8,31 @@ A lista ajuda a saber o que é possível.
 Ferramentas marcadas com **confirmação** devolvem primeiro uma prévia e só executam quando o
 assistente repete a chamada com o `confirm_token` — ele deve mostrar a prévia para você antes.
 
+!!! note "Modo código"
+    Com o [modo código](../integracoes/mcp.md#modo-codigo) ligado, o assistente vê só
+    `api_search` e `execute`, e cada ferramenta desta página vira `pamis.<nome>` dentro do script
+    (`await pamis.get_task({ id: 12 })`), com os mesmos argumentos e a mesma confirmação.
+
+## Modo código
+
+| Ferramenta | O que faz |
+| --- | --- |
+| `api_search` | mostra a assinatura das ferramentas: sem argumentos, o índice; `names`, as pedidas; `query`, busca por palavra |
+| `execute` | roda um script JavaScript que chama as ferramentas como `pamis.<nome>` e devolve só o resultado; até 120 s e 50 chamadas; confirmação sempre em outra execução |
+
 ## Tarefas
 
 | Ferramenta | O que faz |
 | --- | --- |
 | `search_tasks` | lista tarefas com filtros (status, categoria, energia, projeto, contexto, busca, datas); não inclui subtarefas |
 | `get_task` | detalhe completo: campos, notas em Markdown, subtarefas, dependências, registros de tempo |
+| `parallel_guide` | como trabalhar em paralelo no mesmo repositório: worktree, subagentes, integração, conflito e limpeza |
+| `task_capsule` | resumo de até 6.000 caracteres para retomar uma tarefa já lida (depois de compactar a conversa ou num subagente); diz o que reler se as notas mudaram |
+| `task_findings` | achados compartilhados: o que os agentes de uma mesma tarefa pai descobriram no código, com arquivos e situação (comprovado, conferido, não conferido, conferir de novo); grava, lista, abre e confirma |
+| `task_graph` | o que já foi feito perto disto: tarefas ligadas a uma tarefa, caminho entre duas tarefas, e quem mexeu num arquivo com os achados sobre ele; inclui as finalizadas |
+| `project_memory` | memória do projeto: grava, busca e remove fatos curtos que valem para todas as tarefas de um projeto, numa página do caderno "Memória dos projetos", que você lê e corrige |
 | `create_task` | cria uma tarefa; projeto/contexto por nome ou id, tags criadas se não existirem; aceita horários e link externo |
-| `update_task` | altera campos; `tags`/`contexts` substituem a lista inteira |
+| `update_task` | altera campos; `tags`/`contexts` substituem a lista inteira; `parent_task_id` troca a tarefa pai (`null` solta) |
 | `bulk_update_tasks` | altera status/projeto/arquivamento de várias tarefas — **confirmação** acima de 5 itens |
 | `delete_tasks` | exclui tarefas e subtarefas — sempre com **confirmação** |
 

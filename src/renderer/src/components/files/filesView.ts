@@ -99,3 +99,19 @@ export interface FileDraft {
   base: number | null
   conflict?: 'changed' | 'deleted'
 }
+
+export const DEFAULT_TREE_WIDTH = 280
+export const TREE_DIVIDER_WIDTH = 4
+const MIN_TREE_WIDTH = 200
+const MAX_TREE_WIDTH = 600
+const MIN_FILE_WIDTH = 360
+
+export function treeWidth(
+  wanted: number,
+  paneWidth: number
+): { width: number; min: number; max: number } {
+  const room = Math.floor(paneWidth - MIN_FILE_WIDTH - TREE_DIVIDER_WIDTH)
+  const max = Math.max(MIN_TREE_WIDTH, Math.min(MAX_TREE_WIDTH, room))
+  const width = Number.isFinite(wanted) ? Math.round(wanted) : DEFAULT_TREE_WIDTH
+  return { width: Math.min(max, Math.max(MIN_TREE_WIDTH, width)), min: MIN_TREE_WIDTH, max }
+}

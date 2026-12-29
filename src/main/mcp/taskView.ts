@@ -23,6 +23,7 @@ export interface CompactTask {
   jira_key?: string
   parent_id?: number
   git_branch?: string
+  worktree_dir?: string
   pr_url?: string
 }
 
@@ -57,18 +58,37 @@ export function compactTask(task: Task): CompactTask {
     jira_key: filled(task.jira_key),
     parent_id: task.parent_task_id || undefined,
     git_branch: filled(task.git_branch),
+    worktree_dir: filled(task.worktree_dir),
     pr_url: filled(task.pr_url)
   }
   return JSON.parse(JSON.stringify(view)) as CompactTask
 }
 
-export function fullTask(task: Task): Task {
-  const clean: Task = { ...task }
-  delete clean.notes
-  delete clean.team_badge
-  return clean
+const HIDDEN = [
+  'notes',
+  'notes_text',
+  'drawing',
+  'jira_desc_hash',
+  'jira_notes_hash',
+  'team_badge',
+  'work_mode',
+  'parent_work_mode',
+  'project_work_mode'
+]
+
+const isEmpty = (value: unknown): boolean =>
+  value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)
+
+export function withoutEmpty<T extends object>(row: T, hidden: string[] = []): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(row).filter(([key, value]) => !hidden.includes(key) && !isEmpty(value))
+  ) as Partial<T>
 }
 
-export function viewTask(task: Task, detail: TaskDetail = 'compact'): CompactTask | Task {
+export function fullTask(task: Task): Partial<Task> {
+  return withoutEmpty(task, HIDDEN)
+}
+
+export function viewTask(task: Task, detail: TaskDetail = 'compact'): CompactTask | Partial<Task> {
   return detail === 'full' ? fullTask(task) : compactTask(task)
 }

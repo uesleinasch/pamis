@@ -5,7 +5,7 @@ import '@xterm/xterm/css/xterm.css'
 import type { TerminalSession } from '@shared/types'
 import { App, Button } from 'antd'
 import { TERMINAL } from '@renderer/theme/semantic'
-import { FONT_FAMILY_CODE } from '@renderer/theme/tokens'
+import { FONT_FAMILY_TERMINAL } from '@renderer/theme/tokens'
 import { readTerminalAutoTimer } from '@renderer/lib/terminalPrefs'
 import { useTimerStore } from '@renderer/stores/timerStore'
 import { SHIFT_ENTER_SEQUENCE, isShiftEnter, terminalShortcut } from './terminalKeys'
@@ -50,13 +50,21 @@ interface TerminalViewProps {
   session: TerminalSession
   visible: boolean
   focused: boolean
+  fontSize: number
 }
 
-export function TerminalView({ session, visible, focused }: TerminalViewProps): React.JSX.Element {
+export function TerminalView({
+  session,
+  visible,
+  focused,
+  fontSize
+}: TerminalViewProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null)
   const terminalRef = useRef<{ terminal: Terminal; refit: () => void } | null>(null)
   const sessionRef = useRef(session)
   sessionRef.current = session
+  const fontSizeRef = useRef(fontSize)
+  fontSizeRef.current = fontSize
   const { notification } = App.useApp()
   const notificationRef = useRef(notification)
   notificationRef.current = notification
@@ -67,8 +75,8 @@ export function TerminalView({ session, visible, focused }: TerminalViewProps): 
     const id = session.id
     const terminal = new Terminal({
       theme: TERMINAL.xterm,
-      fontFamily: FONT_FAMILY_CODE,
-      fontSize: 13,
+      fontFamily: FONT_FAMILY_TERMINAL,
+      fontSize: fontSizeRef.current,
       lineHeight: 1.2,
       cursorBlink: true,
       scrollback: 5000,
@@ -91,6 +99,7 @@ export function TerminalView({ session, visible, focused }: TerminalViewProps): 
 
     let disposed = false
     let replayedSeq: number | null = null
+    let queuedExit: number | null = null
     const queued: Array<{ chunk: string; seq: number }> = []
 
     const offData = window.api.onTerminalData((sessionId, chunk, seq) => {
@@ -99,18 +108,22 @@ export function TerminalView({ session, visible, focused }: TerminalViewProps): 
       else if (seq > replayedSeq) terminal.write(chunk)
     })
     const offExit = window.api.onTerminalExit((sessionId, exitCode) => {
-      if (sessionId === id) terminal.write(exitMessage(exitCode))
+      if (sessionId !== id) return
+      if (replayedSeq === null) queuedExit = exitCode
+      else terminal.write(exitMessage(exitCode))
     })
 
-    void window.api.terminalGetBuffer(id).then((buffer) => {
+    const fontsReady = document.fonts
+      .load(`${fontSizeRef.current}px ${FONT_FAMILY_TERMINAL}`, 'W\ue0b0')
+      .catch(() => undefined)
+    void Promise.all([window.api.terminalGetBuffer(id), fontsReady]).then(([buffer]) => {
       if (disposed) return
       replayedSeq = buffer?.seq ?? 0
       if (buffer?.data) terminal.write(buffer.data)
       for (const item of queued) if (item.seq > replayedSeq) terminal.write(item.chunk)
       queued.length = 0
-      if (sessionRef.current.exitCode !== null) {
-        terminal.write(exitMessage(sessionRef.current.exitCode))
-      }
+      const exitCode = queuedExit ?? sessionRef.current.exitCode
+      if (exitCode !== null) terminal.write(exitMessage(exitCode))
     })
 
     const input = terminal.onData((data) => {
@@ -141,6 +154,13 @@ export function TerminalView({ session, visible, focused }: TerminalViewProps): 
       terminal.dispose()
     }
   }, [session.id])
+
+  useEffect(() => {
+    const current = terminalRef.current
+    if (!current) return
+    current.terminal.options.fontSize = fontSize
+    current.refit()
+  }, [fontSize])
 
   useEffect(() => {
     const current = terminalRef.current

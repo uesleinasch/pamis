@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Alert, App, Button, Flex, Switch, Tag, Typography, theme } from 'antd'
-import { KeyRound } from 'lucide-react'
-import type { McpStatus } from '@shared/types'
+import { KeyRound, Lock, ShieldCheck, Zap } from 'lucide-react'
+import type { CodeModePermission, McpStatus } from '@shared/types'
+import { OptCard } from '@renderer/components/workflow/WfOptions'
 import { useMcpRegistrationStore } from '@renderer/stores/mcpRegistrationStore'
 import { SettingRow, SettingsCard } from './SettingsLayout'
 import { errorMessage } from './settingsStatus'
@@ -17,6 +18,10 @@ export function McpSection({
   const { message, modal } = App.useApp()
   const [regenerating, setRegenerating] = useState(false)
   const [switching, setSwitching] = useState(false)
+  const [switchingCode, setSwitchingCode] = useState(false)
+  const [switchingContext, setSwitchingContext] = useState(false)
+  const [contextFailed, setContextFailed] = useState(false)
+  const contextErrorId = useId()
   const registration = useMcpRegistrationStore()
   const [successClosed, setSuccessClosed] = useState(false)
   const checkRegistration = registration.check
@@ -38,6 +43,56 @@ export function McpSection({
       message.error(errorMessage(error))
     } finally {
       setSwitching(false)
+    }
+  }
+
+  async function toggleCodeMode(checked: boolean): Promise<void> {
+    setSwitchingCode(true)
+    try {
+      onStatusChange(await window.api.mcpSetCodeMode(checked))
+      message.success(
+        `Modo código ${checked ? 'ligado' : 'desligado'}. Vale na próxima sessão do cliente.`
+      )
+    } catch (error) {
+      message.error(errorMessage(error))
+    } finally {
+      setSwitchingCode(false)
+    }
+  }
+
+  async function toggleContext(checked: boolean): Promise<void> {
+    setSwitchingContext(true)
+    setContextFailed(false)
+    try {
+      const next = await window.api.mcpSetContextHooks(checked)
+      if (next) {
+        onStatusChange(next)
+        message.success(
+          `Contexto automático ${checked ? 'ligado' : 'desligado'}. Vale na próxima sessão do Claude Code.`
+        )
+      } else if (checked) {
+        setContextFailed(true)
+      } else {
+        message.error(
+          'Não foi possível desligar: o arquivo de configurações do Claude Code está com erro.'
+        )
+      }
+    } catch {
+      message.error('Não foi possível mudar o arquivo de configurações do Claude Code.')
+    } finally {
+      setSwitchingContext(false)
+    }
+  }
+
+  async function pickPermission(permission: CodeModePermission): Promise<void> {
+    if (permission === status.codeModePermission) return
+    try {
+      onStatusChange(await window.api.mcpSetCodeModePermission(permission))
+      message.success(
+        `${permission === 'automatico' ? 'Automático.' : 'Pedir aprovação para mudanças.'} Vale na próxima sessão do cliente.`
+      )
+    } catch (error) {
+      message.error(errorMessage(error))
     }
   }
   const mono = { fontFamily: token.fontFamilyCode, fontVariantNumeric: 'tabular-nums' as const }
@@ -155,6 +210,57 @@ export function McpSection({
           />
         </SettingRow>
         <SettingRow
+          title="Modo código"
+          description="O assistente junta várias operações da Pamis num passo só. Vale na próxima sessão do cliente."
+        >
+          <Switch
+            checked={status.codeMode}
+            aria-label="Modo código"
+            loading={switchingCode}
+            onChange={(checked) => void toggleCodeMode(checked)}
+          />
+        </SettingRow>
+        {status.codeMode && (
+          <SettingRow
+            title="Mudanças feitas pelo assistente"
+            description="O que o assistente pode fazer sem perguntar. Vale na próxima sessão do cliente."
+            vertical
+          >
+            <Flex vertical gap={8} role="radiogroup" aria-label="Mudanças feitas pelo assistente">
+              <OptCard
+                on={status.codeModePermission === 'perguntar'}
+                icon={ShieldCheck}
+                title="Pedir aprovação (padrão)"
+                desc="O assistente consulta à vontade e pede a sua aprovação antes de criar, mudar ou apagar algo."
+                onClick={() => void pickPermission('perguntar')}
+              />
+              <OptCard
+                on={status.codeModePermission === 'automatico'}
+                icon={Zap}
+                title="Automático"
+                desc="O assistente consulta e muda o que precisar, sem pedir a cada vez."
+                onClick={() => void pickPermission('automatico')}
+              />
+            </Flex>
+            <Flex
+              gap={6}
+              align="flex-start"
+              style={{ marginTop: 8, color: token.colorTextSecondary, fontSize: 12 }}
+            >
+              <Lock
+                size={12}
+                strokeWidth={1.75}
+                aria-hidden
+                style={{ flex: 'none', marginTop: 2 }}
+              />
+              <span style={{ minWidth: 0 }}>
+                Nos dois modos, a Pamis não aceita pasta do sistema como pasta de trabalho, e os
+                workflows pedem a sua permissão antes de apagar pastas ou mexer no histórico do git.
+              </span>
+            </Flex>
+          </SettingRow>
+        )}
+        <SettingRow
           title="Nome do servidor"
           description='É como o assistente chama o app: "salve na Pamis".'
         >
@@ -175,6 +281,34 @@ export function McpSection({
           >
             {status.command}
           </Typography.Paragraph>
+        </SettingRow>
+        <SettingRow
+          title="Contexto automático"
+          description={
+            <span>
+              O Claude Code já começa sabendo em qual tarefa você está e não perde o fio quando a
+              conversa é resumida. Vale na próxima sessão.
+              {contextFailed && (
+                <Typography.Text
+                  id={contextErrorId}
+                  type="danger"
+                  role="alert"
+                  style={{ display: 'block', fontSize: 12, marginTop: 4 }}
+                >
+                  Não foi possível ligar: o arquivo de configurações do Claude Code está com erro.
+                  Corrija o arquivo e ligue de novo.
+                </Typography.Text>
+              )}
+            </span>
+          }
+        >
+          <Switch
+            checked={status.contextHooks}
+            aria-label="Contexto automático"
+            aria-describedby={contextFailed ? contextErrorId : undefined}
+            loading={switchingContext}
+            onChange={(checked) => void toggleContext(checked)}
+          />
         </SettingRow>
         <SettingRow
           title="Regenerar token"
