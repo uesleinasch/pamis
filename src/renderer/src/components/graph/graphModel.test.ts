@@ -3,6 +3,7 @@ import type { GraphLink, GraphView, GraphViewNode } from '@shared/graphView'
 import {
   NO_GRAPH_FILTERS,
   adjacency,
+  hiddenDone,
   onlyNear,
   projectGraph,
   reach,
@@ -62,6 +63,17 @@ describe('filtros', () => {
   it('só abertas esconde a finalizada e o arquivo que só ela mexeu', () => {
     expect(ids(taskGraph(view, NO_GRAPH_FILTERS))).toEqual(['t1', 't2', 't4', 'f1', 'c1', 'a1'])
     expect(ids(taskGraph(view, { ...NO_GRAPH_FILTERS, open: false }))).toHaveLength(8)
+  })
+
+  it('conta as finalizadas ligadas ao nó que só o filtro de abertas esconde', () => {
+    const count = (change = {}, id = 't4'): number =>
+      hiddenDone(view, { ...NO_GRAPH_FILTERS, ...change }, id)
+    expect(count()).toBe(1)
+    expect(count({}, 't1')).toBe(0)
+    expect(count({ open: false })).toBe(0)
+    expect(count({ links: ['pai'] })).toBe(0)
+    expect(count({ kinds: ['fato'] })).toBe(0)
+    expect(count({ projects: [2] })).toBe(0)
   })
 
   it('projeto, tipo de nó e tipo de ligação', () => {

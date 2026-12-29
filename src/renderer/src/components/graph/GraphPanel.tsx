@@ -25,6 +25,9 @@ interface GraphPanelProps {
   onSelect: (id: string, event: GraphPick) => void
   onCenter: (id: string) => void
   onOpenProjects: (ids: number[]) => void
+  /** Tarefas finalizadas ligadas ao nó que o filtro esconde. */
+  hidden: number
+  onShowDone: () => void
 }
 
 type Relation = { other: ScreenNode; edge: ScreenEdge }
@@ -149,7 +152,9 @@ export function GraphPanel({
   path,
   onSelect,
   onCenter,
-  onOpenProjects
+  onOpenProjects,
+  hidden,
+  onShowDone
 }: GraphPanelProps): React.JSX.Element {
   const navigate = useNavigate()
   const byId = new Map(nodes.map((item) => [item.id, item]))
@@ -221,7 +226,7 @@ export function GraphPanel({
           />
         </Field>
       )}
-      {relations.size === 0 && (
+      {relations.size === 0 && hidden === 0 && (
         <Typography.Text type="secondary">Nenhuma ligação com os filtros atuais.</Typography.Text>
       )}
       {[...relations].map(([title, items]) => (
@@ -239,6 +244,16 @@ export function GraphPanel({
           <SharedGroup items={items} />
         </Section>
       ))}
+      {hidden > 0 && (
+        <Flex align="center" justify="space-between" gap="4px 12px" wrap>
+          <Typography.Text type="secondary">
+            {plural(hidden, 'tarefa finalizada escondida', 'tarefas finalizadas escondidas')}
+          </Typography.Text>
+          <Button size="small" onClick={onShowDone}>
+            Mostrar finalizadas
+          </Button>
+        </Flex>
+      )}
       <Section icon={Route} title="Caminho até">
         <Select
           showSearch={{ optionFilterProp: 'label' }}

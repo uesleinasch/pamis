@@ -11,6 +11,7 @@ import { cutText } from '@renderer/components/graph/graphMeta'
 import {
   NO_GRAPH_FILTERS,
   adjacency,
+  hiddenDone,
   onlyNear,
   projectGraph,
   shortestPath,
@@ -128,6 +129,10 @@ export function GraphPage(): React.JSX.Element {
     () => (current && goal ? shortestPath(adjacency(edges), current.id, goal) : null),
     [current, goal, edges]
   )
+  const hidden = useMemo(
+    () => (data && level === 'tarefas' && selected ? hiddenDone(data, filters, selected) : 0),
+    [data, level, filters, selected]
+  )
   const select = (id: string | null): void => {
     setSelected(id)
     setTarget(null)
@@ -172,6 +177,11 @@ export function GraphPage(): React.JSX.Element {
       setKept(null)
       select(null)
     }
+  }
+  const showDone = (): void => {
+    changeFilters({ open: false })
+    setKept(selected)
+    if (selected) setArrival({ id: selected })
   }
   const showProjects = (ids: number[]): void => {
     setLevel('tarefas')
@@ -262,6 +272,8 @@ export function GraphPage(): React.JSX.Element {
         }}
         onCenter={(id) => center.current(id)}
         onOpenProjects={showProjects}
+        hidden={hidden}
+        onShowDone={showDone}
       />
     </RegionBoundary>
   )

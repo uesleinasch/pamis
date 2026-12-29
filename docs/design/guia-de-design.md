@@ -985,6 +985,7 @@ Relações entre projetos, tarefas, fatos, páginas de caderno e arquivos. Prot�
   aviso diz quantos havia.
 - **Nó escolhido:** o resto esmaece. O painel lista as relações, abre a tarefa ou o fato, mostra só o que está perto (1 a
   3 passos, sempre a partir do nó escolhido) e acha o caminho até outro nó. Painel ao lado a partir de `xl`; abaixo, Drawer.
+  Com Só tarefas abertas ligado, diz quantas finalizadas ligadas ao nó estão escondidas, com Mostrar finalizadas.
 - **Mover:** arrastar fundo e nós, roda do mouse para zoom, setas, `+`, `-` e Shift+1. Longe, os rótulos somem e o nome
   da moldura cresce. O zoom vai até 10%.
 - **Lista:** as mesmas ligações em tabela, mais os nós sem ligação, para teclado, leitor de tela e janela estreita. De 100 em
