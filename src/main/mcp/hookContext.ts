@@ -7,11 +7,17 @@ import { withoutParentsOf, type DirTask } from './workDirMatch'
 export const HOOK_BODY_LIMIT = 16 * 1024
 const LIST_LIMIT = 10
 const FINDINGS_LIMIT = 1200
+export const FILE_TOOLS = ['Read', 'Edit', 'Write', 'NotebookEdit'] as const
 
 // Campo de versão futura do Claude Code com outro formato não pode derrubar o contexto.
 const LABEL = z.string().optional().catch(undefined)
 
-const COMMON = { session_id: SESSION_ID, cwd: z.string().max(4096).startsWith('/') }
+const COMMON = {
+  session_id: SESSION_ID,
+  cwd: z.string().max(4096).startsWith('/'),
+  /** Quando a ponte desiste (época, ms): resposta depois disso não chega ao agente. */
+  expires_at: z.number().optional()
+}
 
 export const HOOK_INPUT = z.discriminatedUnion('hook_event_name', [
   z.object({
@@ -24,10 +30,20 @@ export const HOOK_INPUT = z.discriminatedUnion('hook_event_name', [
     agent_id: LABEL,
     agent_type: LABEL,
     ...COMMON
+  }),
+  z.object({
+    hook_event_name: z.literal('PostToolUse'),
+    tool_name: z.enum(FILE_TOOLS),
+    file_path: z.string().min(1).max(4096),
+    agent_id: LABEL,
+    agent_type: LABEL,
+    ...COMMON
   })
 ])
 
-export type HookInput = z.infer<typeof HOOK_INPUT>
+type AnyHookInput = z.infer<typeof HOOK_INPUT>
+export type FileToolInput = Extract<AnyHookInput, { hook_event_name: 'PostToolUse' }>
+export type HookInput = Exclude<AnyHookInput, FileToolInput>
 export type HookTask = Pick<DirTask, 'id' | 'status' | 'parent_task_id'> & { name: string }
 
 export interface HookSources {
@@ -58,6 +74,27 @@ export function agentName(type = '', id = ''): string | undefined {
   return `${clean(type).slice(0, FINDING_LIMITS.agent - 9) || 'agente'}-${suffix}`
 }
 
+/** As tasks que podem ser a do trabalho em curso; nulo em pasta que a Pamis não conhece. */
+export function workTasks(
+  opened: HookTask[],
+  cwd: string,
+  ofDirectory: HookSources['ofDirectory']
+): HookTask[] | null {
+  const running = opened.filter(isRunning)
+  const candidates = withoutParentsOf(running.length > 0 ? running : opened)
+  if (candidates.length > 0) return candidates
+  const here = ofDirectory(cwd)
+  if (!here.project && here.tasks.length === 0) return null
+  return withoutParentsOf(here.tasks.filter(isRunning))
+}
+
+/** A task dos achados: a única candidata, a pai comum das irmãs ou nenhuma. */
+export function findingsTask(candidates: HookTask[]): number | undefined {
+  if (candidates.length === 1) return candidates[0].id
+  const roots = new Set(candidates.map((task) => task.parent_task_id ?? task.id))
+  return roots.size === 1 ? [...roots][0] : undefined
+}
+
 /** Texto para o contexto do Claude Code; vazio quando não há o que dizer. */
 export function hookText(input: HookInput, sources: HookSources): string {
   const { session_id, cwd } = input
@@ -65,13 +102,8 @@ export function hookText(input: HookInput, sources: HookSources): string {
   const resuming = !subagent && (input.source === 'compact' || input.source === 'resume')
 
   const opened = subagent || resuming ? sources.openedBySession(session_id) : []
-  const running = opened.filter(isRunning)
-  let candidates = withoutParentsOf(running.length > 0 ? running : opened)
-  if (candidates.length === 0) {
-    const here = sources.ofDirectory(cwd)
-    if (!here.project && here.tasks.length === 0) return ''
-    candidates = withoutParentsOf(here.tasks.filter(isRunning))
-  }
+  const candidates = workTasks(opened, cwd, sources.ofDirectory)
+  if (!candidates) return ''
 
   const [first] = candidates
   const toChoose = 'Mais de uma task da Pamis pode ser a deste trabalho.'
@@ -88,13 +120,13 @@ export function hookText(input: HookInput, sources: HookSources): string {
       `${toChoose} Chame task_capsule (task_id) na certa, sem session_id:`,
       candidates
     )
-    const rootOf = (task: HookTask): number => task.parent_task_id ?? task.id
-    if (candidates.some((task) => rootOf(task) !== rootOf(first))) return text
+    const parent = findingsTask(candidates)
+    if (!parent) return text
     const room = Math.min(FINDINGS_LIMIT, SUBAGENT_CAPSULE_LIMIT - text.length - 2)
-    return joined(text, sources.findings(rootOf(first), room, agent, false))
+    return joined(text, sources.findings(parent, room, agent, false))
   }
 
-  const session = `Id desta sessão: ${session_id}. Passe-o como session_id em work_session e task_capsule da Pamis.`
+  const session = `Id desta sessão: ${session_id}. Passe-o como session_id em work_session, task_capsule e task_findings da Pamis.`
   if (!first) return session
   if (!resuming) {
     return `${list('Tasks da Pamis em executando nesta pasta:', candidates)}\n\n${session}`

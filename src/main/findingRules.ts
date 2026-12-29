@@ -106,8 +106,13 @@ function findingLine({ id, status, text, files }: RankedFinding): string {
 }
 
 /** Só linhas inteiras, da mais confiável para a menos, em até `max` caracteres. */
-export function findingIndex(findings: RankedFinding[], max: number, more: string): string {
-  const lines = findings.map(findingLine)
+export function findingIndex(
+  findings: RankedFinding[],
+  max: number,
+  more: string,
+  lineOf = findingLine
+): string {
+  const lines = findings.map(lineOf)
   const all = lines.join('\n')
   if (all.length <= max) return all
   const rest = (count: number): string => `- e mais ${count}: ${more}`
@@ -115,6 +120,16 @@ export function findingIndex(findings: RankedFinding[], max: number, more: strin
   if (room < 0) return ''
   const cut = lines.findIndex((line) => (room -= line.length + 1) < 0)
   return [...lines.slice(0, cut), rest(lines.length - cut)].join('\n')
+}
+
+/** Os achados cuja linha entrou inteira no texto. */
+export function shownIn(
+  findings: RankedFinding[],
+  text: string,
+  lineOf = findingLine
+): RankedFinding[] {
+  const lines = new Set(text.split('\n'))
+  return findings.filter((finding) => lines.has(lineOf(finding)))
 }
 
 /** O bloco do subagente: índice, como abrir e como gravar; vazio se nem a parte fixa couber. */

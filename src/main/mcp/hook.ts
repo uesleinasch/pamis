@@ -1,13 +1,27 @@
 import { app } from 'electron'
 import type http from 'http'
-import { join } from 'path'
+import { isAbsolute, join, relative, resolve } from 'path'
 import { getSessionTasks, getTask } from '../database'
-import { findingBlock } from '../findingRules'
+import { findingBlock, shownIn, type RankedFinding } from '../findingRules'
 import { shellQuote } from '../gnomeKeybinding'
 import { launcherPath } from '../launcherPath'
-import { HOOK_BODY_LIMIT, HOOK_INPUT, hookText } from './hookContext'
+import { realPath, workFolder } from '../workFiles'
+import { createAgentNotices, type NoticeAgent } from './agentNotices'
+import {
+  HOOK_BODY_LIMIT,
+  HOOK_INPUT,
+  agentName,
+  findingsTask,
+  hookText,
+  workTasks,
+  type FileToolInput,
+  type HookInput,
+  type HookTask
+} from './hookContext'
 import { openFindings } from './tools/findings'
 import { subagentCapsule, taskCapsule, tasksOfDirectory } from './tools/workSession'
+
+const notices = createAgentNotices()
 
 async function readBody(req: http.IncomingMessage): Promise<string | null> {
   const chunks: Buffer[] = []
@@ -35,6 +49,74 @@ function parseJson(body: string): unknown {
   }
 }
 
+function fileFindings(
+  agent: NoticeAgent,
+  candidates: HookTask[],
+  taskId: number,
+  paths: string[]
+): RankedFinding[] {
+  const task = getTask(taskId)
+  if (!task) return []
+  const known = candidates.length === 1
+  const owners = known ? [task] : [task, ...candidates.map(({ id }) => getTask(id)!)]
+  const saved = new Set(
+    owners
+      .map((owner) => workFolder(owner))
+      .filter((folder) => folder !== null)
+      .flatMap((folder) => [folder, realPath(folder)])
+      .flatMap((folder) => paths.map((path) => relative(folder, path)))
+  )
+  return openFindings(
+    task,
+    known ? undefined : null,
+    (finding) => finding.files.some((file) => saved.has(file.path)) && notices.wants(agent, finding)
+  )
+}
+
+function toolText(input: FileToolInput, agent: NoticeAgent, late: () => boolean): string {
+  const { session_id, cwd, tool_name } = input
+  const given = resolve(cwd, input.file_path)
+  const file = realPath(given)
+  const candidates = workTasks(getSessionTasks(session_id), cwd, tasksOfDirectory) ?? []
+  if (tool_name !== 'Read') {
+    notices.edited(agent, file, candidates.length === 1 ? candidates[0].id : undefined)
+  }
+  const taskId = findingsTask(candidates)
+  const findings = taskId ? fileFindings(agent, candidates, taskId, [given, file]) : []
+  if (late()) return ''
+  const inside = relative(cwd, given)
+  const shown = inside.startsWith('..') || isAbsolute(inside) ? given : inside
+  return notices.notice(agent, { file, shown, taskId, findings })
+}
+
+function startText(input: HookInput, agent: NoticeAgent, late: () => boolean): string {
+  const compacted =
+    input.hook_event_name === 'SessionStart' && ['compact', 'clear'].includes(input.source)
+  if (compacted) notices.forget(agent)
+  // Sem agent_id, a entrega ao subagente contaria como entrega à sessão principal.
+  const anonymous = input.hook_event_name === 'SubagentStart' && !agent.id
+  const delivered = (findings: RankedFinding[], text: string): string => {
+    if (!anonymous && !late()) notices.received(agent, shownIn(findings, text))
+    return text
+  }
+  return hookText(input, {
+    openedBySession: getSessionTasks,
+    ofDirectory: tasksOfDirectory,
+    capsule: (id, sessionId) => {
+      const task = getTask(id)!
+      return delivered(openFindings(task), taskCapsule(task, sessionId).capsule)
+    },
+    subagentCapsule: (id, limit) => subagentCapsule(getTask(id)!, limit),
+    findings: (taskId, max, name, known) => {
+      const task = getTask(taskId)
+      if (!task) return ''
+      const findings = known ? openFindings(task) : openFindings(task, null)
+      const command = bridgeCommand()
+      return delivered(findings, findingBlock(findings, { taskId, agent: name, command, max }))
+    }
+  })
+}
+
 export async function handleHookRequest(
   req: http.IncomingMessage,
   res: http.ServerResponse
@@ -49,17 +131,14 @@ export async function handleHookRequest(
     res.writeHead(400).end()
     return
   }
-  const text = hookText(input.data, {
-    openedBySession: getSessionTasks,
-    ofDirectory: tasksOfDirectory,
-    capsule: (id, sessionId) => taskCapsule(getTask(id)!, sessionId).capsule,
-    subagentCapsule: (id, limit) => subagentCapsule(getTask(id)!, limit),
-    findings: (taskId, max, agent, known) => {
-      const task = getTask(taskId)
-      if (!task) return ''
-      const findings = known ? openFindings(task) : openFindings(task, null)
-      return findingBlock(findings, { taskId, agent, command: bridgeCommand(), max })
-    }
-  })
+  const { data } = input
+  const id = 'agent_id' in data ? data.agent_id : undefined
+  const name = 'agent_type' in data ? agentName(data.agent_type, id) : undefined
+  const agent = { session: data.session_id, id, name }
+  const late = (): boolean => Date.now() >= (data.expires_at ?? Infinity)
+  const text =
+    data.hook_event_name === 'PostToolUse'
+      ? toolText(data, agent, late)
+      : startText(data, agent, late)
   res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ text }))
 }

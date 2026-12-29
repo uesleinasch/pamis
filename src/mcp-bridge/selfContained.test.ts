@@ -8,7 +8,14 @@ import {
   HOOK_ROUTE as MAIN_HOOK_ROUTE,
   ROUTE as MAIN_ROUTE
 } from '../main/mcp/transport'
-import { CLASSIC_ROUTE, CLIENT_HEADER as BRIDGE_HEADER, CODE_ROUTE, HOOK_ROUTE } from './protocol'
+import { FILE_TOOLS as MAIN_FILE_TOOLS } from '../main/mcp/hookContext'
+import {
+  CLASSIC_ROUTE,
+  CLIENT_HEADER as BRIDGE_HEADER,
+  CODE_ROUTE,
+  FILE_TOOLS,
+  HOOK_ROUTE
+} from './protocol'
 
 const SRC = join(__dirname, '..')
 const IMPORT = /(?:from\s+|import\s*\(\s*|require\(\s*)['"]([^'"]+)['"]/g
@@ -56,5 +63,9 @@ describe('ponte stdio em arquivo único', () => {
       MAIN_CODE_ROUTE,
       MAIN_HOOK_ROUTE
     ])
+  })
+
+  it('atende as mesmas ferramentas de arquivo que o servidor', () => {
+    expect(FILE_TOOLS).toEqual([...MAIN_FILE_TOOLS])
   })
 })
