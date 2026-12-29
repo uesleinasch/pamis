@@ -26,12 +26,12 @@ import { resolveProject } from './tasks'
 const LIMITS = { tasks: 15, maxTasks: 50, findings: 10, files: 3, context: 140, name: 100 }
 const MAX_CHARS = { tasks: 4000, findings: 3000 }
 
-const cut = (value: string | null | undefined, max: number): string => {
+export const cut = (value: string | null | undefined, max: number): string => {
   const flat = value?.replace(/\s+/g, ' ').trim() ?? ''
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat
 }
 
-function fit<T>(items: T[], max: number): T[] {
+export function fit<T>(items: T[], max: number): T[] {
   let room = max
   const end = items.findIndex((item) => (room -= JSON.stringify(item).length + 1) < 0)
   return end < 0 ? items : items.slice(0, end)

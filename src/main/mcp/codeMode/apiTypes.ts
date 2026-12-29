@@ -47,7 +47,8 @@ export const API_GROUPS: Record<string, string[]> = {
     'create_page',
     'write_page',
     'delete_page',
-    'manage_notebooks'
+    'manage_notebooks',
+    'project_memory'
   ],
   Planejamento: ['agenda', 'plan_day', 'weekly_review', 'briefing'],
   Integrações: ['integrations'],

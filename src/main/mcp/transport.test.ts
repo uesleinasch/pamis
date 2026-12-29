@@ -212,6 +212,7 @@ describe('integração HTTP', () => {
         'task_capsule',
         'task_findings',
         'task_graph',
+        'project_memory',
         'manage_agents',
         'manage_teams',
         'write_workflow'

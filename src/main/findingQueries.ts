@@ -58,6 +58,10 @@ export function listFindings(db: SqliteLike, rootId: number): Finding[] {
   ])
 }
 
+export function getFindingById(db: SqliteLike, id: number): Finding | undefined {
+  return readFindings(db, 'f.id = ?', [id])[0]
+}
+
 /** De qualquer task: o caminho é relativo, então quem chama filtra pela pasta ou pelo projeto. */
 export function listFileFindings(db: SqliteLike, path: string): Finding[] {
   return readFindings(

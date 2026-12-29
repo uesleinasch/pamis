@@ -1,5 +1,6 @@
 import type { HistoryFile } from '@shared/types'
-import { findingIndex, type RankedFinding } from '../findingRules'
+import { findingIndex, indexLines, type RankedFinding } from '../findingRules'
+import type { Fact } from '../projectMemory'
 import type { SessionOpening } from '../taskHistoryQueries'
 import type { FileMark } from '../workFiles'
 
@@ -9,6 +10,8 @@ export const SUBAGENT_CAPSULE_LIMIT = 2500
 const FIELD_LIMIT = 200
 const FILE_LIMIT = 20
 const FINDINGS_LIMIT = 700
+const MEMORY_LIMIT = 500
+const FACT_LIMIT = 240
 
 export interface CapsuleTask {
   id: number
@@ -45,6 +48,8 @@ export interface CapsuleInput {
   decisions: { task_id: number; decisions?: string[] } | null
   files: { task_id: number; items: Array<HistoryFile & { mark?: FileMark }> } | null
   findings: RankedFinding[]
+  /** Só os fatos do projeto ligados à task. */
+  memory: Fact[]
   blockers: Array<{ id: number; name: string }>
   openSubtasks: CapsuleTask[]
   mustRead: string[]
@@ -96,9 +101,9 @@ export function citedFiles(texts: string[]): string[] {
   return [...new Set(found)].slice(0, FILE_LIMIT)
 }
 
-function field(value: string): string {
+function field(value: string, max = FIELD_LIMIT): string {
   const flat = value.replace(/\s+/g, ' ').trim()
-  return flat.length > FIELD_LIMIT ? `${clip(flat, FIELD_LIMIT - 1)}…` : flat
+  return flat.length > max ? `${clip(flat, max - 1)}…` : flat
 }
 
 export function label(task: CapsuleTask): string {
@@ -118,6 +123,11 @@ function clip(text: string, max: number): string {
 const MARKS: Record<FileMark, string> = {
   gone: ' (não existe mais)',
   changed: ' (mudou depois)'
+}
+
+function factLine({ text, task_id, date }: Fact): string {
+  const source = [task_id && `#${task_id}`, date].filter(Boolean).join(', ')
+  return `- ${field(text, FACT_LIMIT)}${source && ` (${source})`}`
 }
 
 const bare = (line: string): string => line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').trim()
@@ -160,6 +170,7 @@ function sections(input: CapsuleInput): Section[] {
   const moreOf = (owner: { task_id: number } | null, items: unknown[]): string =>
     owner && items.length > 0 ? `${historyOf(owner.task_id)} e ${readNotes}` : readNotes
   const findings = `task_findings action=list task_id=${task.id}`
+  const memory = `project_memory action=search task_id=${task.id}`
   const list = (items: string[]): string => items.map((item) => `- ${item}`).join('\n')
 
   return [
@@ -208,6 +219,12 @@ function sections(input: CapsuleInput): Section[] {
       max: FINDINGS_LIMIT + 20,
       more: findings
     },
+    {
+      title: 'Memória do projeto',
+      body: indexLines(input.memory.map(factLine), MEMORY_LIMIT, memory),
+      max: MEMORY_LIMIT + 30,
+      more: memory
+    },
     { title: 'Feito', body: checkpoint?.done ?? '', max: 600, more: history },
     {
       title: 'Bloqueios',
@@ -249,7 +266,7 @@ function sections(input: CapsuleInput): Section[] {
         .filter((owner) => owner.notes.headings.length > 0)
         .map(
           ({ id, notes: { headings } }) =>
-            `read_notes task_id=${id} heading="<título>":\n${list(headings.map(field))}`
+            `read_notes task_id=${id} heading="<título>":\n${list(headings.map((heading) => field(heading)))}`
         )
         .join('\n'),
       max: 400,

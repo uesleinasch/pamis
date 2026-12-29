@@ -112,7 +112,10 @@ export function findingIndex(
   more: string,
   lineOf = findingLine
 ): string {
-  const lines = findings.map(lineOf)
+  return indexLines(findings.map(lineOf), max, more)
+}
+
+export function indexLines(lines: string[], max: number, more: string): string {
   const all = lines.join('\n')
   if (all.length <= max) return all
   const rest = (count: number): string => `- e mais ${count}: ${more}`

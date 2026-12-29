@@ -106,12 +106,14 @@ import {
   addFinding,
   addFindingCheck,
   ensureFindingSchema,
+  getFindingById,
   listFileFindings,
   listFindings,
   type NewFinding,
   type NewFindingCheck
 } from './findingQueries'
 import type { Finding } from './findingRules'
+import { ensureProjectMemorySchema } from './projectMemoryQueries'
 import { loadTaskGraph, type TaskGraph } from './taskGraphQueries'
 import {
   addTaskHistoryEntry,
@@ -490,6 +492,7 @@ export function initDatabase(): string[] {
   ensureNotesChangedAt(tagDb())
   ensureReviewSchema(tagDb())
   ensurePrefsSchema(tagDb())
+  ensureProjectMemorySchema(tagDb(), problems)
   ensureMilestoneSchema(tagDb())
   ensureWorkModeSchema(tagDb(), problems)
   ensureDriveSchema(tagDb())
@@ -713,6 +716,10 @@ export function getTaskHistory(query: TaskHistoryQuery): TaskHistoryItem[] {
 
 export function getTaskFindings(rootId: number): Finding[] {
   return listFindings(tagDb(), rootId)
+}
+
+export function getFinding(id: number): Finding | undefined {
+  return getFindingById(tagDb(), id)
 }
 
 export function getFileFindings(path: string): Finding[] {

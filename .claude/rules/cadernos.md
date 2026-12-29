@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/main/notebook*.ts"
+  - "src/main/projectMemory*.ts"
   - "src/main/notionNotebook*.ts"
   - "src/main/mcp/tools/notebooks.ts"
   - "src/shared/notebookTree.ts"
@@ -36,5 +37,8 @@ Notas e Desenho da task. Decisões em `docs/adr/0001-cadernos.md`; tela em `docs
   task, projeto ou `/notebooks?page=<id>` (`mention/mentionRoute.ts`).
 - MCP em `mcp/tools/notebooks.ts`; export local em `notebookExport.ts` (+ `notebookExportPlan.ts`,
   puro), reaproveitando `copyNoteAssets`/`writeDrawingFiles` de `localExport.ts`.
+- Memória do projeto: página comum, achada por `notebook_pages.memory_project_id`
+  (`projectMemoryQueries.ts`), no caderno guardado em `app_prefs` (`memory_notebook`). Cada item de lista é um
+  fato; `projectMemory.ts` (puro) muda só o item e preserva o resto, que o usuário edita à mão.
 - `notion.ts` não pode chamar `app.getPath` no escopo do módulo: as tools do MCP o importam e o
   `transport.test.ts` carrega todas elas sob o Node puro.
