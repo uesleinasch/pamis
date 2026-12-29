@@ -9,6 +9,22 @@ export type MemorySource = (typeof MEMORY_SOURCES)[number]
 export const MEMORY_RATINGS = ['util', 'velha', 'errada'] as const
 export type MemoryRating = (typeof MEMORY_RATINGS)[number]
 
+export const MEMORY_TEXT_MAX = 240
+
+const SECRETS = [
+  /\b(?:sk|rk|pk)[-_][A-Za-z0-9_-]{12,}/,
+  /\b(?:gh[pousr]_|github_pat_|glpat-|xox[abeoprs]-|ATATT|AIza|npm_)[A-Za-z0-9_-]{8,}/,
+  /\b(?:AKIA|ASIA)[A-Z0-9]{12,}/,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /:\/\/[^\s/:@]+:[^\s/@]+@/,
+  /\bbearer\s+(?=\S*\d)[A-Za-z0-9._~+/-]{12,}/i,
+  /(?:senha|password|passwd|pwd|secret|segredo|token|api[_-]?key)["'`]?\s*[:=]\s*["'`]?(?=\S*\d)\S{6,}/i
+]
+
+export const hasSecret = (...texts: (string | null | undefined)[]): boolean =>
+  texts.some((text) => text && SECRETS.some((secret) => secret.test(text)))
+
 export interface MemoryOldText {
   text: string
   source: MemorySource

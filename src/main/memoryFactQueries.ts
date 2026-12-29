@@ -2,6 +2,7 @@ import {
   MEMORY_KINDS,
   MEMORY_RATINGS,
   MEMORY_SOURCES,
+  hasSecret,
   type MemoryFact,
   type MemoryFactInput,
   type MemoryOldText,
@@ -10,7 +11,7 @@ import {
 import type { PMDoc } from '@shared/markdownToProsemirror'
 import type { HistoryFile } from '@shared/types'
 import { citedFiles } from './mcp/capsule'
-import { cleanFact, flat, hasSecret, planFact, type FactPlan } from './memoryRules'
+import { cleanFact, flat, planFact, type FactPlan } from './memoryRules'
 import { factId, readFacts } from './projectMemory'
 import type { SqliteLike, SqliteParam } from './tagQueries'
 import { WORK_FILE_LIMITS, filesToSave, refreshFiles } from './workFiles'

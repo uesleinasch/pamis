@@ -142,6 +142,7 @@ nav:
           - Workflows: ui/18-workflows.md
           - Times: ui/19-times.md
           - Feed: ui/20-feed.md
+          - Memória: ui/21-memoria.md
       - Identidade visual:
           - design/index.md
           - Guia de design: design/guia-de-design.md

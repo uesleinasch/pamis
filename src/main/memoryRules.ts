@@ -1,4 +1,9 @@
-import type { MemoryFact, MemoryFactInput, MemoryFileState } from '@shared/memory'
+import {
+  hasSecret,
+  type MemoryFact,
+  type MemoryFactInput,
+  type MemoryFileState
+} from '@shared/memory'
 import type { HistoryFile } from '@shared/types'
 import { MEMORY_LIMITS, factId, similarFacts } from './projectMemory'
 import { WORK_FILE_LIMITS, pathInside, type FileNow } from './workFiles'
@@ -9,20 +14,6 @@ export const FACT_LIMITS = {
   words: 12,
   word: 40
 }
-
-const SECRETS = [
-  /\b(?:sk|rk|pk)[-_][A-Za-z0-9_-]{12,}/,
-  /\b(?:gh[pousr]_|github_pat_|glpat-|xox[abeoprs]-|ATATT|AIza|npm_)[A-Za-z0-9_-]{8,}/,
-  /\b(?:AKIA|ASIA)[A-Z0-9]{12,}/,
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /:\/\/[^\s/:@]+:[^\s/@]+@/,
-  /\bbearer\s+(?=\S*\d)[A-Za-z0-9._~+/-]{12,}/i,
-  /(?:senha|password|passwd|pwd|secret|segredo|token|api[_-]?key)["'`]?\s*[:=]\s*["'`]?(?=\S*\d)\S{6,}/i
-]
-
-export const hasSecret = (...texts: (string | null | undefined)[]): boolean =>
-  texts.some((text) => text && SECRETS.some((secret) => secret.test(text)))
 
 export const flat = (value: string): string => value.replace(/\s+/g, ' ').trim()
 

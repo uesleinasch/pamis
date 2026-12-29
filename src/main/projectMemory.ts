@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import type { PMDoc, PMNode } from '@shared/markdownToProsemirror'
+import { MEMORY_TEXT_MAX } from '@shared/memory'
 import { citedFiles } from './mcp/capsule'
 
-export const MEMORY_LIMITS = { text: 240, facts: 100, similar: 5 }
+export const MEMORY_LIMITS = { text: MEMORY_TEXT_MAX, facts: 100, similar: 5 }
 
 export interface Fact {
   /** Derivado da frase: muda quando ela é editada. */
