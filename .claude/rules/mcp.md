@@ -34,7 +34,9 @@ the same parent task found; its index goes into the capsule and the subagent con
 own; a file links tasks only inside the same project or work folder. `project_memory` (`tools/projectMemory.ts`
 over the pure `projectMemory.ts`) keeps project-wide facts in a notebook page; reading and writing it stay in
 one synchronous step, and the capsule gets only the facts linked to the task. See
-`docs/mcp-server.md` for the tool list and known limitations.
+`docs/mcp-server.md` for the tool list and known limitations. Every tool refuses an unknown parameter at one point
+(`unknownParams.ts`, before any handler), so a new tool needs nothing for it. A list that can grow goes through
+`capList` with `ctx.listMaxChars` (unset in code mode) and says the total and how to get the rest.
 
 `mcp-bridge.js hook` (`mcp-bridge/hook.ts`) é o comando dos hooks `SessionStart`, `SubagentStart` e `PostToolUse` do Claude
 Code: faz `POST /hook` (`mcp/hook.ts`, escolha da task e textos em `mcp/hookContext.ts`, puro) e imprime

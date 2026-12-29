@@ -64,16 +64,31 @@ export function compactTask(task: Task): CompactTask {
   return JSON.parse(JSON.stringify(view)) as CompactTask
 }
 
-export function fullTask(task: Task): Task {
-  const clean: Task = { ...task }
-  delete clean.notes
-  delete clean.team_badge
-  delete clean.work_mode
-  delete clean.parent_work_mode
-  delete clean.project_work_mode
-  return clean
+const HIDDEN = [
+  'notes',
+  'notes_text',
+  'drawing',
+  'jira_desc_hash',
+  'jira_notes_hash',
+  'team_badge',
+  'work_mode',
+  'parent_work_mode',
+  'project_work_mode'
+]
+
+const isEmpty = (value: unknown): boolean =>
+  value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)
+
+export function withoutEmpty<T extends object>(row: T, hidden: string[] = []): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(row).filter(([key, value]) => !hidden.includes(key) && !isEmpty(value))
+  ) as Partial<T>
 }
 
-export function viewTask(task: Task, detail: TaskDetail = 'compact'): CompactTask | Task {
+export function fullTask(task: Task): Partial<Task> {
+  return withoutEmpty(task, HIDDEN)
+}
+
+export function viewTask(task: Task, detail: TaskDetail = 'compact'): CompactTask | Partial<Task> {
   return detail === 'full' ? fullTask(task) : compactTask(task)
 }

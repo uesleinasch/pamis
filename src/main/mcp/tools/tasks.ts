@@ -63,6 +63,7 @@ import {
   subtaskMoves,
   subtasksCreatedSummary
 } from '../operationSummary'
+import { capList } from '../listCap'
 import { fail, ok } from '../reply'
 import { resolveByName } from '../resolve'
 import { GIT_BRANCH } from '../gitLinkSchema'
@@ -86,7 +87,7 @@ const WAITING_FOR = z.string().transform(normalizeWaitingFor)
 const DETAIL = z
   .enum(['compact', 'full'])
   .describe(
-    'compact (padrão): só os campos com valor. full: a task inteira, sem o corpo das notas.'
+    'compact (padrão): só os campos com valor. full: todos os campos com valor, sem o corpo das notas.'
   )
 
 const STARTED_WITHOUT_TIMER_HINT =
@@ -269,7 +270,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Buscar tasks',
       description:
-        'Lista tasks com filtros, em formato compacto (detail=full devolve todos os campos). Não inclui subtarefas nem o corpo das notas. Use get_task para o detalhe completo de uma task.',
+        'Lista tasks com filtros, em formato compacto (detail=full devolve todos os campos). next_offset na resposta diz que há mais: repita com offset=next_offset. Não inclui subtarefas nem o corpo das notas. Use get_task para o detalhe completo de uma task.',
       inputSchema: {
         status: STATUS.optional(),
         category: CATEGORY.optional(),
@@ -328,9 +329,17 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         filters.contextId = contexts.ids[0]
       }
 
+      const total = countTasks(filters)
+      const page = listTasks(filters).map((task) => viewTask(task, args.detail))
+      const tasks = capList(page, ctx.listMaxChars)
+      const next = (args.offset ?? 0) + tasks.length
       return ok({
-        total: countTasks(filters),
-        tasks: listTasks(filters).map((task) => viewTask(task, args.detail))
+        total,
+        ...(tasks.length > 0 && next < total && { next_offset: next }),
+        ...(tasks.length < page.length && {
+          hint: `Vieram ${tasks.length} das ${page.length} tasks desta página, pelo tamanho da resposta. Continue com offset=${next} ou filtre mais.`
+        }),
+        tasks
       })
     }
   )

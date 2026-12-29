@@ -28,18 +28,21 @@ import { registerTimerTools } from './tools/timer'
 import { registerWorkSessionTools } from './tools/workSession'
 import { registerWorkflowCatalogTools } from './tools/workflowCatalog'
 import { registerWorkflowTools } from './tools/workflows'
+import { refuseUnknownParams } from './unknownParams'
 
 export function createMcpServer(
   bulkThreshold: number,
   confirmStore: ConfirmStore,
   caller: McpCaller,
-  client?: string
+  client?: string,
+  listMaxChars?: number
 ): McpServer {
   const server = new McpServer(
     { name: 'pamis', version: '1.0.0' },
     { instructions: MCP_INSTRUCTIONS }
   )
-  const ctx = { confirmStore, bulkThreshold, caller, client }
+  const ctx = { confirmStore, bulkThreshold, caller, client, listMaxChars }
+  refuseUnknownParams(server)
   if (caller.kind === 'step') guardStepTools(server, !!caller.iterative)
 
   server.registerTool(

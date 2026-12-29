@@ -130,7 +130,7 @@ test.describe('arquivo', () => {
       .click()
     await expect(page.getByText('2 tarefas voltaram para as listas')).toBeVisible()
     await expect(names(page)).toHaveText(['Rascunho de post', 'Relatório Q1'])
-    const { tasks } = await pamis.mcp('search_tasks', { query: 'Ideia de app' })
+    const { tasks } = await pamis.mcp('search_tasks', { search: 'Ideia de app' })
     expect(tasks.map((t: { name: string }) => t.name)).toContain('Ideia de app')
   })
 

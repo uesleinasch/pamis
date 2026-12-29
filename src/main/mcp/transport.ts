@@ -7,6 +7,7 @@ import type { McpConfig } from './config'
 import { createCodeModeServer } from './codeMode/server'
 import { createConfirmStore, type ConfirmStore } from './confirmGuard'
 import { handleHookRequest } from './hook'
+import { LIST_MAX_CHARS } from './listCap'
 import { createMcpServer } from './server'
 
 const HOST = '127.0.0.1'
@@ -66,7 +67,7 @@ async function handleMcpRequest(
         client,
         codeModePermission
       )
-    : createMcpServer(config.bulkThreshold, confirmStore, caller, client)
+    : createMcpServer(config.bulkThreshold, confirmStore, caller, client, LIST_MAX_CHARS)
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
 
   res.on('close', () => {
