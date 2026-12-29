@@ -50,6 +50,8 @@ describe('isReadCall', () => {
     expect(isReadCall('feed', {})).toBe(false)
     expect(isReadCall('feed', undefined)).toBe(false)
     expect(isReadCall('task_history', { action: 'add', task_id: 1 })).toBe(false)
+    expect(isReadCall('task_findings', { action: 'list', task_id: 1 })).toBe(true)
+    expect(isReadCall('task_findings', { action: 'confirm', task_id: 1 })).toBe(false)
     expect(isReadCall('manage_teams', { action: 'get', entity: 'entry' })).toBe(false)
     expect(isReadCall('tool_nova', {})).toBe(false)
   })

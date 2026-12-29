@@ -12,7 +12,7 @@ paths:
 ## Database
 
 - File: `app.getPath('userData')/ticktask.db` (em dev, `ticktask-dev/` — ver **Commands**). Opened with `journal_mode = WAL` and `foreign_keys = ON`. `initDatabase()` runs at startup.
-- 33 tables: `tasks`, `time_entries`, `tags`, `task_tags`, `projects`, `contexts`, `task_contexts`, `weekly_reviews`, `task_dependencies`, `areas`, `goals`, `time_blocks`, `note_assets`, `notebooks`, `notebook_sections`, `notebook_pages`, `task_status_events`, `task_history`, `app_prefs`, `project_milestones`, `drive_files`, plus Workflows e Times (`workflowQueries.ts`, `teamQueries.ts`): `agents`, `agent_skills`, `agent_skill_links`, `workflows`, `workflow_runs`, `workflow_run_steps`, `agent_teams`, `team_members`, `team_member_workflows`, `team_member_agents`, `team_entry_workflows`, e o Feed (`feedQueries.ts`): `feed_items`.
+- 35 tables: `tasks`, `time_entries`, `tags`, `task_tags`, `projects`, `contexts`, `task_contexts`, `weekly_reviews`, `task_dependencies`, `areas`, `goals`, `time_blocks`, `note_assets`, `notebooks`, `notebook_sections`, `notebook_pages`, `task_status_events`, `task_history`, `task_findings`, `task_finding_checks`, `app_prefs`, `project_milestones`, `drive_files`, plus Workflows e Times (`workflowQueries.ts`, `teamQueries.ts`): `agents`, `agent_skills`, `agent_skill_links`, `workflows`, `workflow_runs`, `workflow_run_steps`, `agent_teams`, `team_members`, `team_member_workflows`, `team_member_agents`, `team_entry_workflows`, e o Feed (`feedQueries.ts`): `feed_items`.
 - **Migrations are imperative, inline in `initDatabase()`** — `CREATE TABLE IF NOT EXISTS` plus `ALTER TABLE`s through `alter()` (`runMigration` in `schemaMigration.ts`: only "duplicate column" is silent; any other failure is logged and returned by `initDatabase()`, and the boot posts it to the Feed). The schema version is `PRAGMA user_version` (`SCHEMA_VERSION`; bump it with every new migration): a newer database opened by an older app also goes to the Feed. Changing a `CHECK` constraint requires the create-new-table-and-copy dance (see `migrateTasksTableForSomedayStatus` in `src/main/database.ts`, used to widen the task `status` CHECK). There is no migration framework — follow the existing pattern.
 - **Boot protegido.** If `initDatabase()` throws, `recoverFromDatabaseFailure` (`databaseFailure.ts`,
   texts in the pure `bootGuard.ts`) shows a native dialog with the reason and "Restaurar backup…"
@@ -89,6 +89,10 @@ paths:
   the field); paths and versions come from `workFiles.ts` (relative to the work folder, git blob hash). The MCP tool
   `task_history` reads and appends; the task screen shows it in
   the Histórico tab (`TaskHistoryPanel`, IPC `task:history`/`task:addHistory`).
+- `task_findings` (one row per finding, on the parent task, with `source_task_id`) and
+  `task_finding_checks` (proved, checked, contradicted) are insert-only (`findingQueries.ts`). Status and
+  score are never stored: `findingRules.ts` (pure, tested) derives them on read. `listFindings` also
+  matches by origin, so changing a task's parent hides nothing.
 - Dashboard period stats (`stats:period`, `StatsPeriod` → `PeriodStats`) come from
   `statsQueries.ts` (pure, tested): sessions clipped to the period and to now, split per local day
   and hour, compared with the previous period of the same length, project filter in SQL.

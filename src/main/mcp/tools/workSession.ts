@@ -38,6 +38,7 @@ import { GIT_BRANCH, SESSION_ID } from '../gitLinkSchema'
 import { PARALLEL_GUIDE } from '../parallelGuide'
 import { fail, ok, refusalOf } from '../reply'
 import { compactTask } from '../taskView'
+import { openFindings } from './findings'
 import { nodesToMarkdown, notesToMarkdown, parseNotes } from './notes'
 import { nextInSequence } from './sequence'
 import { taskReadingFor } from './tasks'
@@ -109,6 +110,7 @@ function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
     checkpoint: getTaskLastCheckpoint(task.id, true),
     decisions: getTaskLastCheckpoint(task.id, true, 'decisions'),
     files: savedFiles(task.id),
+    findings: openFindings(task),
     blockers: getTaskDependencies(task.id)
       .filter((item) => task.blocked_by?.includes(item.depends_on_task_id))
       .map((item) => ({ id: item.depends_on_task_id, name: item.depends_on_task_name ?? '' })),
@@ -132,12 +134,12 @@ export function taskCapsule(
   return { capsule: buildCapsule(input), read_first: input.readFirst }
 }
 
-export function subagentCapsule(task: Task): string {
+export function subagentCapsule(task: Task, limit: number): string {
   const objective = notesSections(task, /objetivo/i)
     .map(({ markdown }) => markdown.trim())
     .filter(Boolean)
     .join('\n\n')
-  return buildSubagentCapsule(capsuleInput(task), objective || (task.description ?? ''))
+  return buildSubagentCapsule(capsuleInput(task), objective || (task.description ?? ''), limit)
 }
 
 function moveTo(id: number, status: TaskStatus): string | null {

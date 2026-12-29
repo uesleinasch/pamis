@@ -28,6 +28,7 @@ assistente repete a chamada com o `confirm_token` — ele deve mostrar a prévia
 | `get_task` | detalhe completo: campos, notas em Markdown, subtarefas, dependências, registros de tempo |
 | `parallel_guide` | como trabalhar em paralelo no mesmo repositório: worktree, subagentes, integração, conflito e limpeza |
 | `task_capsule` | resumo de até 6.000 caracteres para retomar uma tarefa já lida (depois de compactar a conversa ou num subagente); diz o que reler se as notas mudaram |
+| `task_findings` | achados compartilhados: o que os agentes de uma mesma tarefa pai descobriram no código, com arquivos e situação (comprovado, conferido, não conferido, conferir de novo); grava, lista, abre e confirma |
 | `create_task` | cria uma tarefa; projeto/contexto por nome ou id, tags criadas se não existirem; aceita horários e link externo |
 | `update_task` | altera campos; `tags`/`contexts` substituem a lista inteira; `parent_task_id` troca a tarefa pai (`null` solta) |
 | `bulk_update_tasks` | altera status/projeto/arquivamento de várias tarefas — **confirmação** acima de 5 itens |

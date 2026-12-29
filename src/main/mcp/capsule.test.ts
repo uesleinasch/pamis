@@ -9,6 +9,7 @@ import {
   type CapsuleInput,
   type CapsuleNotes
 } from './capsule'
+import type { RankedFinding } from '../findingRules'
 
 const NO_NOTES: CapsuleNotes = { markdown: '', headings: [], decisions: [] }
 
@@ -21,6 +22,7 @@ function input(patch: Partial<CapsuleInput> = {}): CapsuleInput {
     checkpoint: null,
     decisions: null,
     files: null,
+    findings: [],
     blockers: [],
     openSubtasks: [],
     mustRead: [],
@@ -28,6 +30,22 @@ function input(patch: Partial<CapsuleInput> = {}): CapsuleInput {
     ...patch
   }
 }
+
+const finding = (id: number, text: string): RankedFinding => ({
+  id,
+  task_id: 3,
+  source_task_id: 12,
+  agent: 'a',
+  session_id: null,
+  text,
+  files: [{ path: 'src/main/csv.ts' }],
+  symbols: [],
+  snippet: null,
+  created_at: '2026-12-28 11:00:00',
+  checks: [],
+  status: 'não conferido',
+  score: 0
+})
 
 const titles = (text: string): string[] =>
   [...text.matchAll(/^## ([^(\n]+?)(?: \(|$)/gm)].map(([, title]) => title)
@@ -152,6 +170,7 @@ describe('buildCapsule', () => {
           why: text.slice(0, 160)
         }))
       },
+      findings: many(100, (index) => finding(index, 'a'.repeat(240))),
       blockers: many(200, item),
       openSubtasks: many(200, item),
       mustRead: many(200, (index) => `get_task id=${index}`),
@@ -174,6 +193,7 @@ describe('buildCapsule', () => {
     const lastLine = text.split('\n').at(-1)!
     for (const title of [
       'Decisões',
+      'Achados',
       'Feito',
       'Bloqueios',
       'Subtarefas abertas',
@@ -184,6 +204,22 @@ describe('buildCapsule', () => {
       expect(titles(text).includes(title) || lastLine.includes(title)).toBe(true)
     }
     expect(lastLine).toMatch(/^Ficou de fora por espaço: .*Referências e desenhos/)
+  })
+
+  it('achados: uma linha por achado, com teto próprio e o caminho para o resto', () => {
+    const few = buildCapsule(input({ findings: [finding(8, 'O separador vem do locale')] }))
+    expect(few).toContain(
+      '## Achados\n- #8 [não conferido] O separador vem do locale (src/main/csv.ts)'
+    )
+    const text = buildCapsule(
+      input({ findings: many(40, (index) => finding(index, 'f'.repeat(90))) })
+    )
+    const body = text.split('## Achados\n')[1].split('\n\n')[0]
+    expect(body.length).toBeLessThanOrEqual(700)
+    expect(body).toMatch(/\n- e mais \d+: task_findings action=list task_id=12$/)
+    expect(buildSubagentCapsule(input({ findings: [finding(8, 'x')] }), '')).not.toContain(
+      'Achados'
+    )
   })
 
   it('corta no fim de linha', () => {

@@ -137,6 +137,7 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `work_session` | Sessão de trabalho numa task. `start` põe a task (e a pai) em `executando` (pai finalizada não é reaberta: a resposta avisa em `parent_not_moved`), liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, `notes_markdown` e os campos de `reading` (ver "Contexto para trabalhar na task"); `pause` para o timer, grava um checkpoint e move para `aguardando` (com `waiting_for`) ou `proximas`; `finish` para o timer, grava o checkpoint final e move para `finalizada`, junto com as subtarefas abertas (recusado, o timer segue ligado); `status` lista o que está em `executando` (subtarefas também) e os timers ligados. Com `directory` no lugar de `task_id`, `start` acha a task pela pasta (`working_dir` da task ou do projeto; a pasta mais específica vence): abre a que está em `executando` (a subtarefa, não a pai), devolve `ambiguous` com as candidatas ou `not_found`; `status` lista só o que é daquela pasta. `pause` e `finish` aceitam `done`, `files` e `decisions` (`pause`, também `remaining`). `start`, `pause` e `finish` aceitam `session_id` (gravado no histórico) e `git_branch` (gravada na task); `start` devolve `git_branch`, `pr_url` e `previous_session` (`session_id`, `at` e `resume`: `claude --resume <id>`), a última sessão que escreveu no histórico da task ou de uma subtarefa. Com modo de trabalho definido, `start` devolve `work_mode`. Com outra task em `executando` no mesmo repositório (worktrees inclusive), `start` avisa em `same_repo_tasks`, sem travar; task com trabalho paralelo ligado não conta. |
 | `parallel_guide` | Guia para trabalhar em paralelo no mesmo repositório: o que pode andar junto, worktree, subagentes, integração, conflito e limpeza. |
 | `task_capsule` | Resumo de até 6.000 caracteres para retomar uma task já lida; `read_first` diz o que ler antes (ver "Cápsula da task"). Só leitura. |
+| `task_findings` | Achados dos agentes de uma mesma task pai: `add`, `list` (filtro `file`), `get` e `confirm` (`proved`, `checked`, `contradicted`). Ver "Achados compartilhados". |
 | `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`, `files`, `decisions`; ver "Arquivos e decisões do checkpoint"), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
 | `agenda` | Tasks agendadas e blocos de tempo de um dia, semana ou mês. |
 | `plan_day` | Agenda tasks numa data (itens de `schedule` aceitam `start_time`/`end_time`, gravados como horário da task), ordena o dia (a `order` só pesa entre as tasks sem horário e sem prazo de hoje com hora), cria/remove blocos de tempo; acima do `bulkThreshold` exige `confirm_token`. |
@@ -283,6 +284,7 @@ O que a tela faz e por onde o MCP faz o mesmo.
 | Notas | `read_notes`, `write_notes` |
 | Desenho | `read_drawing`, `write_drawing`, `drawing_guide` |
 | Histórico e memória da task | `task_history`, `work_session` |
+| Achados compartilhados pelos agentes | `task_findings`; ainda sem tela própria (a gravação aparece no Histórico da task pai) |
 | Projetos, contextos, tags, áreas e metas | `list_structure`, `manage_structure` |
 | Hoje, calendário e blocos de tempo | `agenda`, `plan_day` |
 | Revisão semanal e indicadores de saúde | `weekly_review`, `organize_overview` |
@@ -526,6 +528,51 @@ não é podado: cresce com o uso (um limite por task fica para avaliar depois).
   `version`. O cliente não envia esse campo.
 - As leituras devolvem os dois campos só nas entradas que os têm.
 
+### Achados compartilhados
+
+`task_findings` guarda o que os agentes de uma mesma task pai descobrem no código. Um achado é uma
+frase (até 240 caracteres) que aponta para 1 a 5 arquivos, com símbolos (até 5) e trecho (até 300)
+opcionais, quem achou (`agent`, declarado, e `session_id`) e a data. Mora na task pai: `task_id` de
+subtarefa resolve para ela, e a de origem fica guardada. Os arquivos seguem as regras dos do
+checkpoint (`path` relativo, `version` calculada pela Pamis).
+
+- `add` (`agent`, `text`, `files`): sempre uma linha nova, então dois agentes não se sobrescrevem.
+  Achado igual (mesma frase, sem contar caixa, espaços e ponto final, e mesmos arquivos) devolve o que
+  existe, com `created: false`, e não conta como confirmação. Gravar deixa uma entrada `operation` no
+  histórico da task pai.
+- `list`: até 50, do mais ao menos confiável, sem os contestados; `file` filtra. `get`: o achado
+  inteiro, com as confirmações e as provas.
+- `confirm` (`id`, `agent`, `kind`): `proved` e `contradicted` exigem `proof`; `checked` é recusado ao
+  autor. Confirmar guarda a versão dos arquivos naquele momento; arquivo que não existe na pasta da
+  task impede `proved` e `checked`.
+
+A situação é calculada a cada leitura (`findingRules.ts`, puro e testado), com os arquivos da pasta da
+task de quem lê; sem pasta conhecida, nada é marcado como mudado:
+
+| Situação | Quando | Peso |
+| --- | --- | --- |
+| `comprovado` | há `proved` na versão atual dos arquivos | +10 |
+| `conferido` | outro agente conferiu a versão atual | +1 por agente diferente |
+| `não conferido` | só o registro | 0 |
+| `conferir de novo` | um arquivo mudou ou sumiu desde a última confirmação (ou o registro) | -1 |
+| `contestado` | `contradicted` sem `proved` depois | fora do índice |
+
+O peso só ordena e decide o corte; nenhuma resposta o mostra. O índice (`#id [situação] frase
+(arquivo)`) entra na cápsula e no contexto do subagente. Task pai finalizada tem índice vazio, mas `list` e
+`get` continuam. Task que ganha pai leva os achados; subtarefa que muda de pai deixa os dela na antiga e
+também os vê na nova.
+
+Um agente sem o MCP grava pelo shell, com os mesmos caminhos do comando de registro:
+
+```bash
+ELECTRON_RUN_AS_NODE=1 "<executável>" "<userData>/mcp-bridge.js" finding \
+  --task 12 --agent revisor --file src/csv.ts "O separador vem do locale"
+```
+
+`--file` e `--symbol` repetem; `--snippet` e `--session` são opcionais. Diferente do `hook`, a falha
+aparece: mensagem no stderr e código 1, em até 5 s, sem abrir a Pamis. Num passo de workflow
+(`PAMIS_STEP`) ele não grava: o passo tem o MCP dele.
+
 ## Instruções ao cliente
 
 O servidor envia `instructions` no `initialize` (`mcp/instructions.ts`): o que está sendo feito fica
@@ -558,7 +605,7 @@ task na mesma sessão ou num subagente, `task_capsule({ task_id, session_id? })`
 - `capsule`: Markdown de até 6.000 caracteres (`mcp/capsule.ts`, puro, testado). Por ordem de
   prioridade: cabeçalho (status, task pai, branch, worktree, PR e quando as notas mudaram), o que ler
   antes, falta, estado, decisões (as do último checkpoint que as tiver e as seções das notas da task e da pai com "decis"
-  no título), feito,
+  no título), achados da task pai (até 700 caracteres), feito,
   bloqueios, subtarefas abertas, arquivos (os do último checkpoint que os tiver, com "(não existe
   mais)" ou "(mudou depois)" quando a pasta é conhecida, e os citados no texto), títulos das notas e
   referências. Seção cortada
@@ -575,7 +622,7 @@ A data vem de `tasks.notes_changed_at`, mantida por trigger; vazia quer dizer se
 
 `mcp-bridge.js hook` entrega o contexto da task sem depender de o modelo pedir. O Claude Code roda o
 comando nos eventos `SessionStart` e `SubagentStart`, com o JSON do evento no stdin; a ponte
-(`mcp-bridge/hook.ts`) manda evento, `session_id`, `cwd` e `source` para `POST /hook`, com o mesmo
+(`mcp-bridge/hook.ts`) manda evento, `session_id`, `cwd`, `source`, `agent_id` e `agent_type` para `POST /hook`, com o mesmo
 Bearer, e imprime o texto recebido em `hookSpecificOutput.additionalContext`. A rota
 (`mcp/hook.ts`, regras puras e testadas em `mcp/hookContext.ts`) só lê: não muda status, timer nem
 histórico.
@@ -584,12 +631,13 @@ histórico.
 | --- | --- |
 | `SessionStart` `compact` e `resume` | a cápsula inteira, com o que ler antes, e o id da sessão |
 | `SessionStart` `startup`, `clear` e `fork` | as tasks em executando na pasta (id, nome, status) e o id da sessão |
-| `SubagentStart` | até 2.500 caracteres: id e nome, objetivo (seção das notas com "objetivo" no título ou, sem ela, a descrição), decisões, arquivos citados e a chamada de `task_capsule` para o resto |
+| `SubagentStart` | até 2.500 caracteres: id e nome, objetivo (seção das notas com "objetivo" no título ou, sem ela, a descrição), decisões, arquivos citados, a chamada de `task_capsule` para o resto e os achados da task pai (até 1.200 desse total), com o nome que o subagente usa em `agent` |
 
 A task sai das que a sessão abriu com `work_session start` (abertas; se alguma está em executando, só
 essas) e, sem nenhuma, das que estão em executando na pasta. A pai sai quando uma subtarefa dela
 também é candidata. Com mais de uma, o texto é a lista (até 10) e o pedido de chamar `task_capsule`
-na certa. Pasta conhecida sem nada em executando recebe só o id da sessão (o subagente, nada).
+na certa; se todas são subtarefas da mesma pai, os achados dela vêm junto, sem marcar arquivo mudado
+(não se sabe em que pasta o subagente está). Pasta conhecida sem nada em executando recebe só o id da sessão (o subagente, nada).
 
 O comando sai com código 0 e sem imprimir nada quando não há o que dizer (pasta sem projeto nem
 task aberta da Pamis) e em toda falha: Pamis fechada (ele nunca a abre), MCP desligado, config ausente,
@@ -714,7 +762,7 @@ Configurações → Servidor MCP, linha **Mudanças feitas pelo assistente** (Pe
 
 A classificação de cada tool fica em `codeMode/toolAccess.ts` (`TOOL_ACCESS`), e o índice do
 `api_search` e as declarações mostram `leitura`, `escrita` ou `leitura com action …; escrita no
-resto`. Tools mistas separadas por `action`: `task_history` (`read`), `work_session` e `timer`
+resto`. Tools mistas separadas por `action`: `task_history` (`read`), `task_findings` (`list`, `get`), `work_session` e `timer`
 (`status`), `project_milestones` (`list`), `task_sequence` (`get`), `weekly_review` (`status`, `list`, `past_week`),
 `integrations` (`jira_transitions`), `feed` (`list`, `counts`, `get`, `wait`), `workflow_runs`
 (`list`, `get`) e `manage_agents` (`get`); a chamada sem `action` de leitura é escrita.
