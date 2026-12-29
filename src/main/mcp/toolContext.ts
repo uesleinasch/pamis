@@ -6,4 +6,5 @@ export interface ToolContext {
   bulkThreshold: number
   caller: McpCaller
   client?: string
+  listMaxChars?: number
 }

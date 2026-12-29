@@ -39,6 +39,7 @@ import {
 } from '../../database'
 import { afterTagChange, broadcastRefresh, deleteProjectWithEffects } from '../effects'
 import { fail, ok } from '../reply'
+import { structureReply } from '../structureView'
 import { resolveByName } from '../resolve'
 import type { ToolContext } from '../toolContext'
 import { confirmRisky, service } from './workflows'
@@ -382,17 +383,19 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
     {
       title: 'Estrutura do sistema',
       description:
-        'Projetos, contextos, tags (com uso), áreas e metas num só payload. Chame uma vez para poder usar nomes nas outras tools.',
-      inputSchema: {}
+        'Projetos, contextos, tags (com uso), áreas e metas num só payload. Chame uma vez para poder usar nomes nas outras tools. O padrão é resumido: textos cortados, só id, nome e status dos projetos encerrados. detail=full traz tudo.',
+      inputSchema: { detail: z.enum(['compact', 'full']).optional() }
     },
-    async () =>
-      ok({
+    async ({ detail }) => {
+      const lists = {
         projects: listProjects(),
         contexts: listContexts(),
         tags: listTagsWithUsage(),
         areas: listAreas(),
         goals: listGoals()
-      })
+      }
+      return ok(detail === 'full' ? lists : structureReply(lists, ctx.listMaxChars))
+    }
   )
 
   server.registerTool(

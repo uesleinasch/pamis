@@ -130,6 +130,25 @@ describe('fullTask', () => {
   })
 })
 
+describe('fullTask sem ruído', () => {
+  it('tira vazios, texto repetido das notas, desenho cru e hashes, e mantém false e zero', () => {
+    const view = fullTask({
+      ...task({ due_date: '2026-11-25', total_seconds: 0, is_blocked: false }),
+      notes_text: 'texto',
+      drawing: '{"elements":[]}',
+      jira_desc_hash: 'abc',
+      waiting_for: null,
+      description: '',
+      tags: []
+    } as Task)
+    expect(view).toEqual({
+      ...task({ due_date: '2026-11-25' }),
+      total_seconds: 0,
+      is_blocked: false
+    })
+  })
+})
+
 describe('viewTask', () => {
   it('é compacto por padrão e completo com detail=full', () => {
     const row = task({ description: 'd' })

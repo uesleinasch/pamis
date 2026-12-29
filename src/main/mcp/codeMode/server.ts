@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { McpCaller } from '../auth'
 import type { ConfirmStore } from '../confirmGuard'
 import { registerPrompts } from '../prompts'
+import { refuseUnknownParams } from '../unknownParams'
 import { type ErrorCode, fail, ok } from '../reply'
 import { apiIndex, searchApi } from './apiTypes'
 import { IMAGE_REF_PREFIX, openBridge, type ToolImage } from './bridge'
@@ -88,6 +89,7 @@ export async function createCodeModeServer(
     { name: 'pamis', version: '1.0.0' },
     { instructions: codeModeInstructions(permission) }
   )
+  refuseUnknownParams(server)
 
   server.registerTool(
     'api_search',

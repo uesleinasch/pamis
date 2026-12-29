@@ -121,7 +121,7 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `bulk_update_tasks` | Altera status/projeto/arquivamento de várias tasks; acima do `bulkThreshold` exige `confirm_token`. O status segue as regras de status abaixo; as tasks recusadas voltam em `status_refused`, e as demais mudam. Trocar o projeto de task com execução de acesso total na fila que mudaria de pasta é recusado (ver [Token do passo e limites da delegação](#token-do-passo-e-limites-da-delegacao)). |
 | `delete_tasks` | Deleta tasks permanentemente, incluindo subtarefas em cascata, e cancela as execuções de workflow ainda não encerradas delas (o preview traz `workflow_runs`); tem os efeitos da exclusão pela tela (Notion, Google, terminais, PNG do desenho e imagens das notas); sempre exige `confirm_token`. |
 | `organize_overview` | Retrato GTD: inbox, sem projeto, atrasadas, bloqueadas, someday, métricas. Atrasada = prazo antes de `today`, ou em `today` com `due_time` já passado. |
-| `list_structure` | Projetos, contextos, tags (com uso), áreas e metas num só payload. |
+| `list_structure` | Projetos, contextos, tags (com uso), áreas e metas num só payload, [resumido](#tetos-das-listagens); `detail=full` traz tudo. |
 | `manage_structure` | Cria/atualiza/remove projeto, contexto, tag, área ou meta; projeto aceita `fields.goal_id` (id ou nome da meta; `null` remove); remover e mesclar tag exigem `confirm_token`. Meta aceita `fields.done` no `update` (`true` conclui e grava `done_at`, `false` reabre); `list_structure` traz `done_at`. Projeto aceita `fields.work_mode`, herdado pelas tasks. |
 | `project_milestones` | Marcos do projeto: `list` (em ordem: início, desenvolvimento por data, fim; com tasks feitas/total), `create` (`project`, `name`, `kind` `inicio`/`desenvolvimento`/`fim`, no máximo um início e um fim; `due_date`, `description`), `update`, `complete`/`reopen` (concluir é manual) e `delete` (exige `confirm_token`; as tasks ficam no projeto, sem marco). |
 | `task_sequence` | Ordem de execução das tasks de um projeto (`project`) ou das subtarefas de uma task (`parent_task_id`). `get` devolve a sequência numerada e o que fazer agora (`next_action` com o passo do épico, ou `next_step`) e, no projeto, `outside` (até 50 tasks abertas fora dela); `set` grava a ordem inteira (`task_ids`: no projeto, a aberta omitida sai; nas subtarefas, a omitida mantém o lugar); `place` põe `task_id` em `position` (sem ela, no fim); `remove` tira da sequência do projeto (subtarefa não sai). `get_task` e `work_session start` numeram as subtarefas (`step`), `search_tasks` aceita `sort=sequence` e `work_session finish` devolve `next_in_project`. |
@@ -249,6 +249,18 @@ título, ele não é duplicado. O resto do documento não é tocado.
 - Não pede `confirm_token`: a resposta traz `previous_markdown`, o conteúdo que saiu, para desfazer.
 - `read_notes` e `read_page` aceitam `heading` para ler só uma seção.
 
+## Parâmetro desconhecido
+
+Toda tool, em `/mcp` e no modo código, recusa parâmetro que não existe com `code: validation`, antes
+de qualquer efeito (`mcp/unknownParams.ts`). A mensagem diz o nome errado, sugere o parecido e lista
+os aceitos: `Parâmetro desconhecido em search_tasks: project_id (quis dizer project?). Aceitos: …`.
+Vale também dentro de listas e objetos com formato definido, como `subtasks[0]`. O que a leitura
+devolve e a escrita calcula é aceito de volta e descartado: `version` em `files` e `id`, `team_id`,
+`workflow_name` e `position` em `entries`. Ficam de fora os
+elementos do Excalidraw, que têm formato livre, e `ask_permission`, chamada pelo próprio Claude Code;
+`fields` de `manage_structure` é conferido pela própria tool; em `manage_agents` e `manage_teams`, campo
+desconhecido dentro de `fields` ainda é ignorado sem aviso.
+
 ## Formato compacto
 
 As listagens de tasks (`search_tasks`, `briefing`, `organize_overview`, `agenda`, `timer` e `work_session` com
@@ -264,6 +276,20 @@ ausência de `category` quer dizer `normal`.
 Descrição, datas de criação, tempo acumulado e os demais campos vêm com `detail=full`
 (`search_tasks`, `create_task`, `update_task`) ou com `get_task`. O corpo das notas só sai em
 `read_notes` e no `notes_markdown` de `get_task`.
+
+Em `get_task` e com `detail=full`, a task também vem sem campo nulo, texto vazio ou lista vazia:
+campo ausente quer dizer vazio, e `false` e `0` aparecem. O texto puro das notas (`notes_text`) e o
+desenho cru (`drawing`) não vêm: use `notes_markdown` e `read_drawing`.
+
+## Tetos das listagens
+
+- `search_tasks` traz `total` e, quando há mais, `next_offset`: repita com `offset=next_offset`. Em
+  `/mcp` a página para em cerca de 20 mil caracteres (`mcp/listCap.ts`), mesmo com `limit` maior, e
+  `hint` diz quantas vieram. No modo código não há esse teto, porque o script recebe a lista sem
+  gastar contexto.
+- `list_structure` resume: sem datas, cores nem campos vazios, `description` e `outcome` cortados em
+  160 caracteres, e projeto concluído ou arquivado só com `id`, `name` e `status`. Em `/mcp`, cada
+  lista tem o mesmo teto, e `hint` diz quantos vieram e o total. `detail=full` traz tudo, sem teto.
 
 ## Mapa de cobertura
 
