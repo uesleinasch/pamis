@@ -954,6 +954,7 @@ projetos". Protótipo `#memoria`.
 - **Detalhe e formulário** no mesmo Drawer: onde vale, de onde veio, uso e o texto anterior com data e motivo.
 - **Para revisar:** lista separada por linha, sem card. Aceitar, Editar ou Recusar; mostra em quantos dias a sugestão expira.
 - **Fato parecido:** mostra o antigo e pede Trocar o antigo ou Guardar os dois, na revisão e no formulário.
+- **Também chamado de:** sinônimos do fato, em texto no detalhe e em tags no formulário. A busca procura neles também.
 - Mudar o texto passa a origem para Você; mudar só tipo, lugar ou fixado mantém a origem.
 - Texto com senha ou token não é salvo; o erro fica no campo.
 

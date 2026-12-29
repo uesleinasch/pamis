@@ -11033,19 +11033,19 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     semprova: { label: 'Sem prova', icon: 'CircleDashed', light: STATUS.inbox.light, dark: STATUS.inbox.dark }
   };
   const MEM_FACTS = [
-    { id: 41, text: 'Release só sai quando o usuário pedir: depois do merge, o agente para e não cria tag.', type: 'regra', project: 13, folder: '', source: 'voce', pinned: true, files: [], task: null, date: '2026-11-12', sent: 38, useful: 21, last: '2026-11-17', history: [] },
-    { id: 38, text: 'O sync do Notion passa por uma fila única. Em paralelo, duas páginas criam a mesma seção duas vezes.', type: 'armadilha', project: 13, folder: 'src/main', source: 'prova', pinned: true, files: [{ path: 'src/main/notebookIpc.ts' }, { path: 'src/main/debouncedSerialQueue.ts' }], task: 707, date: '2026-11-10', sent: 14, useful: 9, last: '2026-11-16', history: [] },
-    { id: 44, text: 'Status de tarefa muda só por applyStatusChange, nunca direto na coluna.', type: 'regra', project: 13, folder: 'src/main', source: 'prova', pinned: false, files: [{ path: 'src/main/taskStatusService.ts', state: 'mudou' }], task: 711, date: '2026-11-08', sent: 22, useful: 15, last: '2026-11-17',
+    { id: 41, words: ['publicar', 'versão', 'tag'], text: 'Release só sai quando o usuário pedir: depois do merge, o agente para e não cria tag.', type: 'regra', project: 13, folder: '', source: 'voce', pinned: true, files: [], task: null, date: '2026-11-12', sent: 38, useful: 21, last: '2026-11-17', history: [] },
+    { id: 38, words: ['sincronização', 'concorrência'], text: 'O sync do Notion passa por uma fila única. Em paralelo, duas páginas criam a mesma seção duas vezes.', type: 'armadilha', project: 13, folder: 'src/main', source: 'prova', pinned: true, files: [{ path: 'src/main/notebookIpc.ts' }, { path: 'src/main/debouncedSerialQueue.ts' }], task: 707, date: '2026-11-10', sent: 14, useful: 9, last: '2026-11-16', history: [] },
+    { id: 44, words: ['situação', 'coluna'], text: 'Status de tarefa muda só por applyStatusChange, nunca direto na coluna.', type: 'regra', project: 13, folder: 'src/main', source: 'prova', pinned: false, files: [{ path: 'src/main/taskStatusService.ts', state: 'mudou' }], task: 711, date: '2026-11-08', sent: 22, useful: 15, last: '2026-11-17',
       history: [{ text: 'Status de tarefa muda só pelo handler task:update.', until: '2026-11-08', why: 'O MCP também muda status e não passa pelo handler.' }] },
-    { id: 47, text: 'O protótipo é a fonte da verdade da interface: recurso novo é desenhado e aprovado nele antes do código.', type: 'decisao', project: 13, folder: '', source: 'voce', pinned: false, files: [{ path: 'docs/design/prototipo/index.html' }], task: 711, date: '2026-11-15', sent: 11, useful: 8, last: '2026-11-17', history: [] },
-    { id: 49, text: 'O teste do terminal falha quando a janela abre minimizada.', type: 'armadilha', project: 13, folder: 'src/main/terminal', source: 'semprova', pinned: false, files: [{ path: 'src/main/terminal/ptySession.ts', state: 'sumiu' }], task: 731, date: '2026-11-16', sent: 0, useful: 0, last: null, history: [] },
-    { id: 33, text: 'Pedidos com mais de 200 itens vão em lotes de 100: o ERP corta a conexão acima disso.', type: 'armadilha', project: 4, folder: 'src/lotes', source: 'prova', pinned: false, files: [{ path: 'src/lotes/enviar.ts' }], task: 740, date: '2026-11-13', sent: 6, useful: 5, last: '2026-11-17', history: [] },
-    { id: 29, text: 'Comentário no código só quando ele não consegue mostrar a restrição.', type: 'regra', project: null, folder: '', source: 'voce', pinned: false, files: [], task: null, date: '2026-10-30', sent: 41, useful: 0, last: '2026-11-17', history: [] }
+    { id: 47, words: ['mockup', 'desenho', 'tela'], text: 'O protótipo é a fonte da verdade da interface: recurso novo é desenhado e aprovado nele antes do código.', type: 'decisao', project: 13, folder: '', source: 'voce', pinned: false, files: [{ path: 'docs/design/prototipo/index.html' }], task: 711, date: '2026-11-15', sent: 11, useful: 8, last: '2026-11-17', history: [] },
+    { id: 49, words: ['minimizado'], text: 'O teste do terminal falha quando a janela abre minimizada.', type: 'armadilha', project: 13, folder: 'src/main/terminal', source: 'semprova', pinned: false, files: [{ path: 'src/main/terminal/ptySession.ts', state: 'sumiu' }], task: 731, date: '2026-11-16', sent: 0, useful: 0, last: null, history: [] },
+    { id: 33, words: ['pedido grande', 'envio'], text: 'Pedidos com mais de 200 itens vão em lotes de 100: o ERP corta a conexão acima disso.', type: 'armadilha', project: 4, folder: 'src/lotes', source: 'prova', pinned: false, files: [{ path: 'src/lotes/enviar.ts' }], task: 740, date: '2026-11-13', sent: 6, useful: 5, last: '2026-11-17', history: [] },
+    { id: 29, words: ['comentar'], text: 'Comentário no código só quando ele não consegue mostrar a restrição.', type: 'regra', project: null, folder: '', source: 'voce', pinned: false, files: [], task: null, date: '2026-10-30', sent: 41, useful: 0, last: '2026-11-17', history: [] }
   ];
   const MEM_REVIEW = [
-    { id: 'r1', from: 'achado', text: 'Status de tarefa muda só por applyStatusChange: o timer e a recorrência dependem dela.', type: 'regra', project: 13, folder: 'src/main', files: [{ path: 'src/main/taskStatusService.ts' }], task: 711, date: '2026-11-17', similar: 44, left: 30 },
-    { id: 'r2', from: 'decisao', text: 'O separador do CSV exportado é ponto e vírgula, para abrir direto no Excel em português.', type: 'decisao', project: 13, folder: '', files: [], task: 698, date: '2026-11-14', left: 27 },
-    { id: 'r3', from: 'correcao', text: 'Lote do ERP vai de um em um, nunca em paralelo.', type: 'regra', project: 4, folder: 'src/lotes', files: [{ path: 'src/lotes/enviar.ts' }], task: 740, date: '2026-10-22', left: 4 }
+    { id: 'r1', words: ['situação'], from: 'achado', text: 'Status de tarefa muda só por applyStatusChange: o timer e a recorrência dependem dela.', type: 'regra', project: 13, folder: 'src/main', files: [{ path: 'src/main/taskStatusService.ts' }], task: 711, date: '2026-11-17', similar: 44, left: 30 },
+    { id: 'r2', words: ['planilha', 'exportar'], from: 'decisao', text: 'O separador do CSV exportado é ponto e vírgula, para abrir direto no Excel em português.', type: 'decisao', project: 13, folder: '', files: [], task: 698, date: '2026-11-14', left: 27 },
+    { id: 'r3', words: ['paralelo', 'envio'], from: 'correcao', text: 'Lote do ERP vai de um em um, nunca em paralelo.', type: 'regra', project: 4, folder: 'src/lotes', files: [{ path: 'src/lotes/enviar.ts' }], task: 740, date: '2026-10-22', left: 4 }
   ];
   const MEM_FROM = {
     achado: { label: 'Achado comprovado', icon: 'BadgeCheck', source: 'prova' },
@@ -11104,6 +11104,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <${Input.TextArea} id="mem-text" autoFocus autoSize=${{ minRows: 3, maxRows: 8 }} maxLength=${MEM_MAX} showCount value=${draft.text} onChange=${e => set({ text: e.target.value })} placeholder="Uma frase que valha para as próximas tarefas" />
       <//>
       ${rewritten ? html`<${Form.Item} label="Por que mudou" htmlFor="mem-why"><${Input} id="mem-why" value=${draft.why} onChange=${e => set({ why: e.target.value })} placeholder="Opcional" /><//>` : null}
+      <${Form.Item} label="Também chamado de" htmlFor="mem-words" extra="Outras palavras para achar este fato.">
+        <${Select} id="mem-words" mode="tags" open=${false} suffixIcon=${null} tokenSeparators=${[',']} value=${draft.words} onChange=${words => set({ words: words.map(w => w.trim()).filter(Boolean) })} placeholder="publicar, versão" />
+      <//>
       <${Form.Item} label="Tipo" extra=${MEM_TYPE[draft.type].hint}>
         <${Segmented} block value=${draft.type} onChange=${type => set({ type })} options=${Object.entries(MEM_TYPE).map(([value, d]) => ({ value, icon: lu(d.icon), label: d.label }))} />
       <//>
@@ -11127,6 +11130,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <div style=${{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
         <${Flex} gap=${8} wrap="wrap" align="center"><${MemType} type=${f.type} /><${MemMarks} f=${f} mode=${mode} /><//>
         <div style=${{ fontSize: 16, fontWeight: 500, lineHeight: 1.45, overflowWrap: 'anywhere' }}>${f.text}</div>
+        ${f.words.length ? html`<${Text} type="secondary" style=${{ fontSize: 13, overflowWrap: 'anywhere' }}>Também chamado de: ${f.words.join(', ')}<//>` : null}
       </div>
       ${memChanged(f) ? html`<${Alert} type="warning" showIcon icon=${lu('FileClock')} message="Este fato ainda vale?" description=${f.files.some(x => x.state === 'sumiu') ? 'Um arquivo citado não existe mais.' : 'Um arquivo citado mudou depois que o fato foi gravado.'}
         action=${html`<${Flex} vertical gap=${6}><${Button} size="small" type="primary" onClick=${onChecked}>Ainda vale<//><${Button} size="small" onClick=${onEdit}>Corrigir<//><//>`} />` : null}
@@ -11183,7 +11187,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     </article>`;
   }
 
-  const MEM_NEW = { text: '', type: 'regra', project: 13, folder: '', files: [], pinned: false, why: '' };
+  const MEM_NEW = { text: '', words: [], type: 'regra', project: 13, folder: '', files: [], pinned: false, why: '' };
   function MemoryPage({ mode, go, screens, isMobile, onPending }) {
     const { message, modal } = AntApp.useApp();
     const [facts, setFacts] = useState(MEM_FACTS);
@@ -11206,7 +11210,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const closeForm = () => { setDraft(null); setTried(false); setClash(null); };
     const edit = f => { setClash(null); setTried(false); setDraft({ ...MEM_NEW, ...f, why: '' }); };
     const settle = f => f.files.filter(x => x.state !== 'sumiu').map(({ path }) => ({ path }));
-    const fresh = d => ({ id: Math.max(0, ...facts.map(f => f.id)) + 1, text: d.text.trim(), type: d.type, project: d.project, folder: d.folder.trim().replace(/\/+$/, ''), files: settle(d), pinned: !!d.pinned, source: d.source || 'voce', task: d.task || null, date: TODAY, sent: 0, useful: 0, last: null, history: [] });
+    const fresh = d => ({ id: Math.max(0, ...facts.map(f => f.id)) + 1, text: d.text.trim(), words: d.words, type: d.type, project: d.project, folder: d.folder.trim().replace(/\/+$/, ''), files: settle(d), pinned: !!d.pinned, source: d.source || 'voce', task: d.task || null, date: TODAY, sent: 0, useful: 0, last: null, history: [] });
     const replace = (old, d, why) => {
       const { id, sent, useful, last, history, ...next } = fresh(d);
       patch(old.id, { ...next, pinned: old.pinned || next.pinned, history: [{ text: old.text, until: TODAY, why }].concat(old.history) });
@@ -11220,7 +11224,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       if (draft.id) {
         const before = facts.find(f => f.id === draft.id);
         const text = draft.text.trim();
-        patch(draft.id, { text, type: draft.type, project: draft.project, folder: draft.folder.trim().replace(/\/+$/, ''), files: text === before.text ? draft.files : settle(draft), pinned: draft.pinned, source: text === before.text ? before.source : 'voce',
+        patch(draft.id, { text, words: draft.words, type: draft.type, project: draft.project, folder: draft.folder.trim().replace(/\/+$/, ''), files: text === before.text ? draft.files : settle(draft), pinned: draft.pinned, source: text === before.text ? before.source : 'voce',
           history: text === before.text ? before.history : [{ text: before.text, until: TODAY, why: draft.why.trim() }].concat(before.history) });
       } else if (how === 'trocar') replace(clash, draft, '');
       else setFacts(fs => [fresh(draft)].concat(fs));
@@ -11244,7 +11248,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const toCheck = facts.filter(memChanged).length;
     const rows = facts.filter(f => (project === 'all' || (project === 0 ? !f.project : f.project === project)) && (type === 'all' || f.type === type)
       && (only === 'all' || (only === 'conferir' ? memChanged(f) : only === 'semprova' ? f.source === 'semprova' : f.sent > 0 && !f.useful))
-      && (!needle || (f.text + ' ' + f.folder + ' ' + f.files.map(x => x.path).join(' ')).toLowerCase().includes(needle)));
+      && (!needle || (f.text + ' ' + f.words.join(' ') + ' ' + f.folder + ' ' + f.files.map(x => x.path).join(' ')).toLowerCase().includes(needle)));
     const groups = [{ key: 'pin', name: 'Fixados', icon: 'Pin', items: rows.filter(f => f.pinned) }, { key: 'rest', name: 'Outros fatos', icon: 'Brain', items: rows.filter(f => !f.pinned) }].filter(g => g.items.length);
     const filtered = q || project !== 'all' || type !== 'all' || only !== 'all';
     const clear = () => { setQ(''); setProject('all'); setType('all'); setOnly('all'); };
@@ -11285,7 +11289,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const w = screens.sm ? 'auto' : '100%';
     const factsTab = html`<div>
       ${facts.length ? html`<${Flex} gap=${8} wrap="wrap" align="center" style=${{ marginBottom: 12 }}>
-        <${Input} allowClear placeholder="Buscar no fato, pasta e arquivo" prefix=${lu('Search')} value=${q} onChange=${e => setQ(e.target.value)} style=${{ flex: '1 1 220px', maxWidth: screens.sm ? 320 : 'none' }} aria-label="Buscar na memória" />
+        <${Input} allowClear placeholder="Buscar fato, sinônimo ou arquivo" prefix=${lu('Search')} value=${q} onChange=${e => setQ(e.target.value)} style=${{ flex: '1 1 220px', maxWidth: screens.sm ? 320 : 'none' }} aria-label="Buscar na memória" />
         <${Select} value=${project} onChange=${setProject} style=${{ width: screens.sm ? 190 : '100%' }} aria-label="Projeto" popupMatchSelectWidth=${false} options=${[{ value: 'all', label: 'Qualquer projeto' }, { value: 0, label: 'Só os que valem para todos' }].concat(PROJECTS.filter(p => facts.some(f => f.project === p.id)).map(p => ({ value: p.id, label: p.name })))} />
         <${Select} value=${type} onChange=${setType} style=${{ width: screens.sm ? 150 : 'calc(50% - 4px)' }} aria-label="Tipo" options=${[{ value: 'all', label: 'Todos os tipos' }].concat(Object.entries(MEM_TYPE).map(([value, d]) => ({ value, label: d.plural })))} />
         <${Select} value=${only} onChange=${setOnly} style=${{ width: screens.sm ? 160 : 'calc(50% - 4px)' }} aria-label="Situação" options=${[{ value: 'all', label: 'Qualquer situação' }, { value: 'conferir', label: 'A conferir' }, { value: 'semprova', label: 'Sem prova' }, { value: 'inutil', label: 'Nunca úteis' }]} />
