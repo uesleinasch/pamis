@@ -20,6 +20,9 @@ design (§7, "Detalhe da task"); esta página descreve o que o código faz hoje.
 | `md` e `lg` | `Drawer` de 400px à direita, com o nome da tarefa no título, aberto pelo botão **Painel** |
 | abaixo de `md` | não há inspetor: abas **Notas · Tempo · Detalhes · Relações** abaixo do cabeçalho |
 
+Trocar de arranjo não remonta a área de trabalho (`MovableSlot`): a aba aberta e o que ainda não foi
+gravado, como a anotação do Histórico, continuam.
+
 ```
 ┌ Cabeçalho ───────────────────────────────────────────────────────────────┐
 │ ← Tarefas / Projeto                                                      │
