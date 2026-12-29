@@ -21,7 +21,7 @@ import {
   type AddResult,
   type MemoryImport
 } from './memoryFactQueries'
-import { FACT_LIMITS, fileState, flat, planFact } from './memoryRules'
+import { FACT_LIMITS, cleanFact, fileState, flat, planFact } from './memoryRules'
 import { chooseSuggestions, type Conclusion, type QueuedText } from './memorySuggestions'
 import { updatePageNotes } from './notebookQueries'
 import { detectNotesDialect } from './notionBlocks'
@@ -323,6 +323,59 @@ export function suggestFacts(
     }
   })()
   return chosen.length
+}
+
+export type WordsTarget = { id: number } | { suggestion_id: number }
+
+/** Só preenche o que está vazio. Não mexe em `updated_at`: sinônimo não é edição nem renova o fato. */
+export function fillWords(
+  db: SqliteLike,
+  target: WordsTarget,
+  given: string[]
+): { kind: 'filled' | 'taken'; words: string[] } | { kind: 'missing' } {
+  const [table, open, id] =
+    'id' in target
+      ? ['memory_facts', "(scope = 'todos' OR project_id IS NOT NULL)", target.id]
+      : ['memory_suggestions', NOT_EXPIRED, target.suggestion_id]
+  const row = db.prepare(`SELECT text, words FROM ${table} WHERE id = ? AND ${open}`).get(id) as
+    | { text: string; words: string }
+    | undefined
+  if (!row) return { kind: 'missing' }
+  const old: string[] = JSON.parse(row.words)
+  if (old.length > 0) return { kind: 'taken', words: old }
+  const { words } = cleanFact(
+    { text: row.text, words: given, source: 'usuario', project_id: null },
+    { sameText: true }
+  )
+  if (words.length === 0) throw new Error('Informe ao menos um sinônimo em words.')
+  db.prepare(`UPDATE ${table} SET words = ? WHERE id = ?`).run(JSON.stringify(words), id)
+  return { kind: 'filled', words }
+}
+
+export type Wordless = WordsTarget & { text: string }
+
+/** As sugestões abertas da conclusão e, depois, os fatos do projeto: os fixados e os mais entregues antes. */
+export function withoutWords(
+  db: SqliteLike,
+  { concluded, projectId, limit }: { concluded: number; projectId: number | null; limit: number }
+): Wordless[] {
+  const suggestions = db
+    .prepare(
+      `SELECT id AS suggestion_id, text FROM memory_suggestions
+       WHERE concluded_id = ? AND words = '[]' AND ${NOT_EXPIRED} ORDER BY id LIMIT ?`
+    )
+    .all(concluded, limit) as Wordless[]
+  const facts = db
+    .prepare(
+      `SELECT f.id, f.text FROM memory_facts f
+       WHERE f.words = '[]' AND (f.scope = 'todos' OR f.project_id = ?)
+       ORDER BY f.pinned DESC,
+         (SELECT COUNT(*) FROM memory_fact_uses u WHERE u.fact_id = f.id AND u.kind = 'entrega') DESC,
+         f.id DESC
+       LIMIT ?`
+    )
+    .all(projectId, limit) as Wordless[]
+  return [...suggestions, ...facts].slice(0, limit)
 }
 
 const PAGE_NOTICE: PMNode = {

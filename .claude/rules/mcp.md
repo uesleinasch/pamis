@@ -36,7 +36,9 @@ own; a file links tasks only inside the same project or work folder. `@` mention
 same-project, same-milestone or sibling link never becomes a line there. `project_memory` (`tools/projectMemory.ts`
 over `memoryService.ts`) keeps project-wide facts in `memory_facts`; it never writes source `usuario` nor changes a
 fact that is valid for all projects (`ownOnly`), and the capsule gets the pinned facts and the ones linked to the task. Finishing a task suggests facts by itself: `work_session
-finish` writes the status and the checkpoint in one `atomically`, so the suggestion already sees the checkpoint. See
+finish` writes the status and the checkpoint in one `atomically`, so the suggestion already sees the checkpoint.
+`action=words` (`fillWords`) only fills empty synonyms and must not touch `updated_at`: it is not an edit. `finish` asks for the
+missing ones in `without_words`. See
 `docs/mcp-server.md` for the tool list and known limitations. Every tool refuses an unknown parameter at one point
 (`unknownParams.ts`, before any handler), so a new tool needs nothing for it. A list that can grow goes through
 `capList` with `ctx.listMaxChars` (unset in code mode) and says the total and how to get the rest.

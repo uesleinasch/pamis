@@ -138,6 +138,24 @@ export const saveAgentFact = (
 ): actions.SaveOutcome =>
   written(actions.saveFact(notebookDb(), projectFolder, draft, { ...options, ownOnly: true }))
 
+export function fillMemoryWords(
+  target: actions.WordsTarget,
+  words: string[]
+): ReturnType<typeof actions.fillWords> {
+  const result = actions.fillWords(notebookDb(), target, words)
+  return result.kind === 'filled' ? written(result) : result
+}
+
+/** Nunca lança: a task já foi concluída. */
+export function memoryWithoutWords(concluded: number, projectId: number): actions.Wordless[] {
+  try {
+    return actions.withoutWords(notebookDb(), { concluded, projectId, limit: 3 })
+  } catch (error) {
+    console.error('[memória] itens sem sinônimos não lidos:', error)
+    return []
+  }
+}
+
 export function importOldMemory(): void {
   const { done, refused, unread } = actions.importMemory(notebookDb(), projectFolder)
   for (const pageId of done) afterPageContentChange(pageId)

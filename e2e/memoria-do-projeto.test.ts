@@ -287,6 +287,56 @@ describe('Memória do projeto', () => {
     expect(queue()).toEqual(before)
   })
 
+  it('concluir pede os sinônimos que faltam; words preenche uma vez, e a busca passa a achar', async () => {
+    await project('Sinônimos', dir)
+    const task = await create('Paginar pedidos', { project: 'Sinônimos' })
+    const text = 'Lotes de cem pedidos por chamada'
+    const added = await memory({ action: 'add', task_id: task, text })
+    expect(added.message).toContain('action=words')
+    const other = { action: 'add', task_id: task, text: 'Datas em UTC', words: ['fuso'] }
+    expect((await memory(other)).message).toBeUndefined()
+
+    const finish = (): Promise<Json> =>
+      mcp('work_session', {
+        action: 'finish',
+        task_id: task,
+        summary: 'Pronto',
+        decisions: ['Envio roda de madrugada']
+      })
+    const { without_words } = await finish()
+    expect(without_words.hint).toContain('action=words')
+    const [suggestion, ...rest] = without_words.items
+    expect(suggestion).toEqual({
+      suggestion_id: expect.any(Number),
+      text: 'Envio roda de madrugada'
+    })
+    expect(rest).toContainEqual({ id: added.id, text })
+
+    const { suggestion_id } = suggestion
+    expect(await memory({ action: 'words', suggestion_id, words: ['noturno'] })).toEqual({
+      suggestion_id,
+      words: ['noturno']
+    })
+    expect(app.query('SELECT words FROM memory_suggestions WHERE id = ?', [suggestion_id])).toEqual(
+      [{ words: '["noturno"]' }]
+    )
+
+    const search = { task_id: task, query: 'paginação' }
+    expect(await texts(search)).toEqual([])
+    await memory({ action: 'words', id: added.id, words: ['paginação'] })
+    expect(await texts(search)).toEqual([text])
+
+    for (const target of [{ id: added.id }, { suggestion_id }]) {
+      const again = await refused({ action: 'words', ...target, words: ['outra'] })
+      expect(again.message).toContain('já tem sinônimos')
+    }
+    expect((await refused({ action: 'words', words: ['x'] })).code).toBe('validation')
+    expect((await refused({ action: 'words', id: 9999, words: ['x'] })).code).toBe('not_found')
+    const left = (await finish()).without_words?.items ?? []
+    expect(left.map((item: Json) => item.text)).not.toContain(text)
+    expect(left.map((item: Json) => item.text)).not.toContain(suggestion.text)
+  })
+
   it('cápsula: só os fatos ligados à task e com prova', async () => {
     const linked = await create('Arquivo latin1 do cliente', { project: 'Loja nova' })
     const text = await capsule(linked)
