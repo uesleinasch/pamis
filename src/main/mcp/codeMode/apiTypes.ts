@@ -24,6 +24,7 @@ export const API_GROUPS: Record<string, string[]> = {
     'organize_overview',
     'task_dependencies',
     'task_history',
+    'task_findings',
     'work_session',
     'parallel_guide',
     'task_capsule',

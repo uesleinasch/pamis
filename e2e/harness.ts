@@ -114,6 +114,8 @@ export function e2eApp(options: E2eOptions = {}): {
   bridge: (env?: Record<string, string>) => Bridge
   /** `mcp-bridge.js hook` com o JSON no stdin, como o Claude Code chama. */
   hook: (input: unknown, env?: Record<string, string>) => HookRun
+  /** `mcp-bridge.js finding`, como um agente sem o MCP chama no shell. */
+  finding: (args: string[], env?: Record<string, string>) => HookRun
   backupScript: (args: string[], input?: string) => { status: number; output: string }
   codeMode: (method: string, params: Json) => Promise<Json>
   classic: (method: string, params: Json) => Promise<Json>
@@ -262,6 +264,22 @@ export function e2eApp(options: E2eOptions = {}): {
 
   const dbFile = join(userData, 'ticktask.db')
 
+  function runBridge(
+    args: string[],
+    input: string,
+    extraEnv: Record<string, string> = {}
+  ): HookRun {
+    const startedAt = performance.now()
+    const run = spawnSync(ELECTRON, [join(userData, 'mcp-bridge.js'), ...args], {
+      env: { ...appEnv(), ...extraEnv, ELECTRON_RUN_AS_NODE: '1' },
+      input,
+      encoding: 'utf8',
+      timeout: 15_000
+    })
+    const ms = Math.round(performance.now() - startedAt)
+    return { code: run.status, stdout: run.stdout, stderr: run.stderr, ms }
+  }
+
   return {
     dir,
     home,
@@ -314,17 +332,9 @@ export function e2eApp(options: E2eOptions = {}): {
       proc.once('exit', () => extraProcs.delete(proc))
       return bridgeClient(proc)
     },
-    hook(input, extraEnv = {}) {
-      const startedAt = performance.now()
-      const run = spawnSync(ELECTRON, [join(userData, 'mcp-bridge.js'), 'hook'], {
-        env: { ...appEnv(), ...extraEnv, ELECTRON_RUN_AS_NODE: '1' },
-        input: typeof input === 'string' ? input : JSON.stringify(input),
-        encoding: 'utf8',
-        timeout: 15_000
-      })
-      const ms = Math.round(performance.now() - startedAt)
-      return { code: run.status, stdout: run.stdout, stderr: run.stderr, ms }
-    },
+    hook: (input, env) =>
+      runBridge(['hook'], typeof input === 'string' ? input : JSON.stringify(input), env),
+    finding: (args, env) => runBridge(['finding', ...args], '', env),
     backupScript(args, input = 's\n') {
       try {
         const output = execFileSync(

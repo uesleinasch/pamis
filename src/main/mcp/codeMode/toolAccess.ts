@@ -14,6 +14,7 @@ export const TOOL_ACCESS: Record<string, ToolAccess> = {
   organize_overview: 'read',
   task_dependencies: 'write',
   task_history: { readActions: ['read'] },
+  task_findings: { readActions: ['list', 'get'] },
   work_session: { readActions: ['status'] },
   search: 'read',
   list_structure: 'read',

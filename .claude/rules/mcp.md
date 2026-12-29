@@ -27,13 +27,16 @@ text sent to the client on `initialize` with the task movement rules. `task_caps
 (`mcp/capsule.ts`, pure) is the read-only summary, at most 6,000 characters, for resuming a task already
 read; `read_first` asks for the full reading only when the session never opened it or notes changed. Checkpoint `files` and
 `decisions` have their limits in `checkpointSchema.ts`; `filesToSave` refuses a bad path before any effect, and
-the capsule marks files that are gone or changed. See
+the capsule marks files that are gone or changed. `task_findings` (`tools/findings.ts`) shares what agents of
+the same parent task found; its index goes into the capsule and the subagent context, both with a ceiling. See
 `docs/mcp-server.md` for the tool list and known limitations.
 
 `mcp-bridge.js hook` (`mcp-bridge/hook.ts`) é o comando dos hooks `SessionStart` e `SubagentStart` do Claude
 Code: faz `POST /hook` (`mcp/hook.ts`, escolha da task e textos em `mcp/hookContext.ts`, puro) e imprime
 o contexto. Só leitura; toda falha é silêncio com exit 0 em até 1,8 s, e ele nunca abre a Pamis.
 Token de passo recebe 403, e com `PAMIS_STEP` no ambiente a ponte sai na hora.
+`mcp-bridge.js finding` (`mcp-bridge/finding.ts`) grava um achado pela rota `/mcp`; nele a falha aparece
+(stderr e exit 1, também com `PAMIS_STEP`).
 
 O servidor se chama `pamis`. O cliente é registrado pela ponte stdio (`src/mcp-bridge/`, copiada para
 `userData/mcp-bridge.js`), que lê porta e token do `mcp-config.json` da própria pasta (o

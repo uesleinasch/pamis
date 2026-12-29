@@ -9,6 +9,7 @@ import { registerAppTools } from './tools/app'
 import { registerBriefingTools } from './tools/briefing'
 import { registerDrawingTools } from './tools/drawing'
 import { registerFeedTools } from './tools/feed'
+import { registerFindingTools } from './tools/findings'
 import { registerHistoryTools } from './tools/history'
 import { registerIntegrationTools } from './tools/integrations'
 import { registerMilestoneTools } from './tools/milestones'
@@ -55,6 +56,7 @@ export function createMcpServer(
   registerTimerTools(server, ctx)
   registerNotesTools(server, ctx)
   registerHistoryTools(server)
+  registerFindingTools(server)
   registerWorkSessionTools(server)
   registerDrawingTools(server, ctx)
   registerNotebookTools(server, ctx)

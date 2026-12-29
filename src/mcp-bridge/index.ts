@@ -2,6 +2,7 @@ import fs from 'fs'
 import { connect } from 'net'
 import { join } from 'path'
 import { HOST, launchApp, post, type HttpReply } from './connection'
+import { runFinding } from './finding'
 import { runHook } from './hook'
 import {
   CLASSIC_ROUTE,
@@ -189,4 +190,5 @@ function serve(): void {
 }
 
 if (process.argv[2] === 'hook') void runHook(readConfig)
+else if (process.argv[2] === 'finding') void runFinding(process.argv.slice(3), readConfig)
 else serve()

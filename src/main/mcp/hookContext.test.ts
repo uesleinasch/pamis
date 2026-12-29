@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { hookText, type HookInput, type HookSources, type HookTask } from './hookContext'
+import {
+  HOOK_INPUT,
+  agentName,
+  hookText,
+  type HookInput,
+  type HookSources,
+  type HookTask
+} from './hookContext'
 
 const task = (id: number, patch: Partial<HookTask> = {}): HookTask => ({
   id,
@@ -14,7 +21,8 @@ function sources(opened: HookTask[], here: HookTask[], project: unknown = null):
     openedBySession: () => opened,
     ofDirectory: () => ({ tasks: here, project }),
     capsule: (id, sessionId) => `CÁPSULA ${id} ${sessionId}`,
-    subagentCapsule: (id) => `MÍNIMA ${id}`
+    subagentCapsule: (id) => `MÍNIMA ${id}`,
+    findings: () => ''
   }
 }
 
@@ -87,6 +95,43 @@ describe('hookText', () => {
     for (const input of [start('startup'), start('compact'), SUBAGENT]) {
       expect(hookText(input, sources([], []))).toBe('')
     }
+  })
+
+  it('os achados entram depois da cápsula, que cede o espaço deles', () => {
+    const limits: number[] = []
+    const asked: unknown[][] = []
+    const text = hookText(
+      { ...SUBAGENT, agent_id: 'a1b2c3d4e5f6', agent_type: 'Explore' },
+      {
+        ...sources([task(7, { parent_task_id: 3 })], []),
+        subagentCapsule: (_, limit) => `${limits.push(limit)}`,
+        findings: (...args) => (asked.push(args), 'x'.repeat(1200))
+      }
+    )
+    expect(text).toBe(`1\n\n${'x'.repeat(1200)}`)
+    expect(limits).toEqual([2500 - 1202])
+    expect(asked).toEqual([[7, 1200, 'Explore-c3d4e5f6', true]])
+  })
+
+  it('várias subtarefas da mesma pai: a lista e os achados da pai; de pais diferentes, só a lista', () => {
+    const asked: unknown[][] = []
+    const from = (opened: HookTask[]): string =>
+      hookText(SUBAGENT, {
+        ...sources(opened, []),
+        findings: (...args) => (asked.push(args), 'ACHADOS')
+      })
+    const siblings = [task(4, { parent_task_id: 3 }), task(5, { parent_task_id: 3 })]
+    expect(from(siblings)).toMatch(/- #5 Task 5 \(executando\)\n\nACHADOS$/)
+    expect(asked).toEqual([[3, 1200, undefined, false]])
+    expect(from([...siblings, task(6)])).not.toContain('ACHADOS')
+  })
+
+  it('nome do subagente: só caracteres seguros; sem id, nenhum', () => {
+    expect(agentName('meu "agente" $(x)', '`a1`')).toBe('meuagentex-a1')
+    expect(agentName(undefined, 'a1')).toBe('agente-a1')
+    expect(agentName('t'.repeat(200), 'a1b2c3d4e5')).toHaveLength(60)
+    expect(agentName('Explore')).toBeUndefined()
+    expect(HOOK_INPUT.parse({ ...SUBAGENT, agent_id: 5 })).toMatchObject(SUBAGENT)
   })
 
   it('a lista do subagente cabe no teto dele com nomes enormes', () => {

@@ -115,7 +115,7 @@ claude mcp add pamis --scope user --transport http http://127.0.0.1:<porta>/mcp/
 
 ## O que o assistente pode fazer
 
-São 48 ferramentas. Além de `server_info` (confirma que o app está respondendo), as principais se
+São 49 ferramentas. Além de `server_info` (confirma que o app está respondendo), as principais se
 agrupam em: tarefas (`search_tasks`, `get_task`, `create_task`, `update_task`,
 `bulk_update_tasks`, `delete_tasks`), organização (`organize_overview`, `list_structure`,
 `manage_structure`), tempo (`timer`, `time_report`), notas e desenho (`read_notes`, `write_notes`,
@@ -129,7 +129,8 @@ O Claude Code pode receber da Pamis, sozinho, o contexto da tarefa em andamento:
 
 - ao abrir uma conversa numa pasta de projeto, a lista do que está em **executando** ali;
 - ao retomar ou compactar a conversa, o resumo da tarefa: o que falta, decisões e arquivos;
-- ao chamar um subagente, um resumo curto com objetivo, decisões e arquivos.
+- ao chamar um subagente, um resumo curto com objetivo, decisões, arquivos e os achados dos outros
+  agentes da mesma tarefa pai.
 
 Isso só lê: nenhum status, timer ou histórico muda. Se a Pamis estiver fechada ou o servidor MCP
 desligado, nada aparece e o Claude Code segue normal; a Pamis não é aberta por isso.

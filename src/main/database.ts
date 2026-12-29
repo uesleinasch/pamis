@@ -102,6 +102,15 @@ import {
   type SearchResult
 } from './searchQueries'
 import {
+  addFinding,
+  addFindingCheck,
+  ensureFindingSchema,
+  listFindings,
+  type NewFinding,
+  type NewFindingCheck
+} from './findingQueries'
+import type { Finding } from './findingRules'
+import {
   addTaskHistoryEntry,
   ensureNotesChangedAt,
   ensureTaskHistorySchema,
@@ -473,6 +482,7 @@ export function initDatabase(): string[] {
   ensureNotebookSchema(tagDb())
   ensureStatusChangedAt(tagDb())
   ensureTaskHistorySchema(tagDb())
+  ensureFindingSchema(tagDb())
   ensureTaskNotesText(tagDb())
   ensureNotesChangedAt(tagDb())
   ensureReviewSchema(tagDb())
@@ -696,6 +706,18 @@ export function addTaskHistory(input: AddTaskHistoryInput, origin: TaskHistoryOr
 
 export function getTaskHistory(query: TaskHistoryQuery): TaskHistoryItem[] {
   return listTaskHistory(tagDb(), query)
+}
+
+export function getTaskFindings(rootId: number): Finding[] {
+  return listFindings(tagDb(), rootId)
+}
+
+export function saveFinding(input: NewFinding): { id: number; created: boolean } {
+  return addFinding(tagDb(), input)
+}
+
+export function saveFindingCheck(input: NewFindingCheck): void {
+  addFindingCheck(tagDb(), input)
 }
 
 export function searchEverything(query: string, options?: SearchOptions): SearchResult[] {

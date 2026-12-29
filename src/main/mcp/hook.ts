@@ -1,6 +1,12 @@
+import { app } from 'electron'
 import type http from 'http'
+import { join } from 'path'
 import { getSessionTasks, getTask } from '../database'
+import { findingBlock } from '../findingRules'
+import { shellQuote } from '../gnomeKeybinding'
+import { launcherPath } from '../launcherPath'
 import { HOOK_BODY_LIMIT, HOOK_INPUT, hookText } from './hookContext'
+import { openFindings } from './tools/findings'
 import { subagentCapsule, taskCapsule, tasksOfDirectory } from './tools/workSession'
 
 async function readBody(req: http.IncomingMessage): Promise<string | null> {
@@ -13,6 +19,13 @@ async function readBody(req: http.IncomingMessage): Promise<string | null> {
   if (size > HOOK_BODY_LIMIT) return null
   return Buffer.concat(chunks).toString('utf-8')
 }
+
+const bridgeCommand = (): string =>
+  [
+    'ELECTRON_RUN_AS_NODE=1',
+    shellQuote(launcherPath()),
+    shellQuote(join(app.getPath('userData'), 'mcp-bridge.js'))
+  ].join(' ')
 
 function parseJson(body: string): unknown {
   try {
@@ -40,7 +53,13 @@ export async function handleHookRequest(
     openedBySession: getSessionTasks,
     ofDirectory: tasksOfDirectory,
     capsule: (id, sessionId) => taskCapsule(getTask(id)!, sessionId).capsule,
-    subagentCapsule: (id) => subagentCapsule(getTask(id)!)
+    subagentCapsule: (id, limit) => subagentCapsule(getTask(id)!, limit),
+    findings: (taskId, max, agent, known) => {
+      const task = getTask(taskId)
+      if (!task) return ''
+      const findings = known ? openFindings(task) : openFindings(task, null)
+      return findingBlock(findings, { taskId, agent, command: bridgeCommand(), max })
+    }
   })
   res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ text }))
 }

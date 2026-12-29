@@ -123,6 +123,10 @@ export function subtaskMoves(
   ]
 }
 
+export function findingSummary(id: number, text: string, files: { path: string }[]): string {
+  return `Achado #${id}: ${text} (${files.map((file) => file.path).join(', ')})`
+}
+
 export function subtaskDeletedSummary(subtask: { id: number; name: string }): string {
   return `Subtarefa apagada: #${subtask.id} ${shortName(subtask.name)}`
 }
