@@ -84,7 +84,9 @@ paths:
   never copied into it. MCP tools that write to a task append an `operation` entry by themselves
   (`recordOperation` in `mcp/effects.ts`, texts in `mcp/operationSummary.ts`); the table is not
   pruned. An entry may carry `session_id`, the client session that wrote it; `work_session start`
-  returns the last one (`getLastSession`) so the agent can resume that conversation. The MCP tool
+  returns the last one (`getLastSession`) so the agent can resume that conversation. `files` and `decisions` are
+  JSON columns (bad JSON reads as absent; `getLastCheckpoint` takes `having` for the last one that has
+  the field); paths and versions come from `workFiles.ts` (relative to the work folder, git blob hash). The MCP tool
   `task_history` reads and appends; the task screen shows it in
   the Histórico tab (`TaskHistoryPanel`, IPC `task:history`/`task:addHistory`).
 - Dashboard period stats (`stats:period`, `StatsPeriod` → `PeriodStats`) come from

@@ -24,6 +24,15 @@ export function okImage(base64: string, mimeType: string, data?: unknown): CallT
   return { content }
 }
 
+export function refusalOf(action: () => unknown): string | null {
+  try {
+    action()
+    return null
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+}
+
 export function fail(
   code: ErrorCode,
   message: string,

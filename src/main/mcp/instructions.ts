@@ -10,7 +10,7 @@ Essa leitura completa vale para a primeira vez na task. Depois de compactar a co
 
 Ao trabalhar numa task:
 1. Antes de começar ou retomar, chame work_session com action=start. Ela move a task (e a task pai) para executando, liga o timer e devolve o último checkpoint e o histórico: leia antes de agir. Informe session_id (o id da sua sessão) e git_branch (a branch atual): a resposta traz previous_session com o comando para retomar a conversa anterior. Se não souber qual é a task, chame work_session com action=start e directory = pasta em que você está trabalhando, no lugar de task_id: ela acha a task pela pasta ou devolve as candidatas. Sem pasta, procure com search_tasks.
-2. A cada etapa concluída, grave um checkpoint com task_history (action=add): summary com o estado atual, done com o que foi feito, remaining com o que falta.
+2. A cada etapa concluída, grave um checkpoint com task_history (action=add): summary com o estado atual, done com o que foi feito, remaining com o que falta, files com os arquivos que importam para retomar e decisions com o que foi decidido. Ex.: files: [{ path: 'src/csv.ts', why: 'falta o teste' }], decisions: ['Separador é ponto e vírgula']. work_session pause e finish aceitam os mesmos campos.
    Decisão nova ou mudança de escopo vai para as notas da task com write_notes (mode=section); o progresso fica no histórico.
 3. Se travar esperando alguém ou algo, chame work_session com action=pause e waiting_for. Se só for parar por agora, action=pause sem waiting_for.
 4. Ao concluir, chame work_session com action=finish. Ela para o timer e move para finalizada.

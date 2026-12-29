@@ -3472,14 +3472,23 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     { id: 9, kind: 'checkpoint', origin: 'mcp', at: 'hoje 18:42', status: 'executando', task: null,
       summary: 'Tool task_history publicada; falta a aba na tela.',
       done: 'Tabela task_history, queries com teste e a tool do MCP.',
-      remaining: 'Aba Histórico no detalhe da task e o aviso ao encerrar a sessão.' },
+      remaining: 'Aba Histórico no detalhe da task e o aviso ao encerrar a sessão.',
+      decisions: ['A tabela não é podada: o histórico é a memória da task.', 'Mudança de status não é copiada para ela. A lista junta as duas na leitura.'],
+      files: [
+        { path: 'src/main/taskHistoryQueries.ts', why: 'junta as entradas escritas e as mudanças de status' },
+        { path: 'src/main/mcp/tools/history.ts', why: 'a tool, com ler e gravar' },
+        { path: 'src/renderer/src/components/tasks/TaskHistoryPanel.tsx', why: 'onde a aba vai entrar' },
+        { path: 'src/main/mcp/operationSummary.ts' },
+        { path: 'docs/mcp-server.md', why: 'falta citar a tool nova' }
+      ] },
     { id: 8, kind: 'operation', origin: 'mcp', at: 'hoje 18:40', status: 'executando', task: 'MCP-1: histórico da task', summary: 'PR #117 aprovado nos checks e levado para production.' },
     { id: 7, kind: 'status', at: 'hoje 18:40', from: 'executando', to: 'finalizada', task: 'MCP-1: histórico da task' },
     { id: 6, kind: 'note', origin: 'app', at: 'hoje 18:20', status: 'executando', task: null,
       html: '<p>Lembrar: a release <b>só sai quando o épico inteiro fechar</b>.</p><ul><li>Conferir <code>docs/releases</code></li><li>Avisar no <span class="ct-mention">@Release v3.20</span></li></ul><blockquote>Combinado na revisão de sexta.</blockquote>' },
     { id: 5, kind: 'checkpoint', origin: 'mcp', at: 'hoje 18:12', status: 'executando', task: null,
       summary: 'Épico dividido em 8 subtarefas; começando pela memória da task.',
-      done: 'Mapa do que o MCP cobre e do que falta.', remaining: 'Todas as subtarefas.' },
+      done: 'Mapa do que o MCP cobre e do que falta.', remaining: 'Todas as subtarefas.',
+      decisions: ['Uma subtarefa por PR.'] },
     { id: 4, kind: 'status', at: 'hoje 18:05', from: 'proximas', to: 'executando', task: null },
     { id: 3, kind: 'status', at: 'hoje 11:25', from: 'inbox', to: 'proximas', task: null },
     { id: 2, kind: 'status', at: 'hoje 11:25', from: null, to: 'inbox', task: null }
@@ -3551,6 +3560,31 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     <//>`;
   }
 
+  const FILES_SHOWN = 3;
+  const countText = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  function CheckpointDetails({ e, folded }) {
+    const [all, setAll] = useState(false);
+    const [open, setOpen] = useState(!folded);
+    const decisions = e.decisions || [];
+    const files = e.files || [];
+    const extras = [decisions.length ? countText(decisions.length, 'decisão', 'decisões') : '', files.length ? countText(files.length, 'arquivo', 'arquivos') : ''].filter(Boolean).join(' e ');
+    const shown = all ? files : files.slice(0, FILES_SHOWN);
+    const list = { margin: 0, paddingInlineStart: 18, overflowWrap: 'anywhere' };
+    return html`
+      ${e.done ? html`<${Text} type="secondary"><b>Feito:</b> ${e.done}<//>` : null}
+      ${e.remaining ? html`<${Text} type="secondary"><b>Falta:</b> ${e.remaining}<//>` : null}
+      ${folded && extras ? html`<${Button} type="link" size="small" style=${{ paddingInline: 0, alignSelf: 'flex-start' }} aria-expanded=${open} onClick=${() => setOpen(!open)}>${open ? 'Ocultar ' : 'Ver '}${extras}<//>` : null}
+      ${open && decisions.length ? html`<${Text} type="secondary" style=${{ display: 'block' }}>
+        <b>Decisões:</b>
+        <ul style=${list}>${decisions.map(d => html`<li key=${d}>${d}</li>`)}</ul>
+      <//>` : null}
+      ${open && files.length ? html`<${Text} type="secondary" style=${{ display: 'block' }}>
+        <b>Arquivos:</b>
+        <ul style=${list}>${shown.map(f => html`<li key=${f.path}><span className="ct-mono" style=${{ fontSize: 12, color: 'var(--ct-text)' }}>${f.path}</span>${f.why ? ': ' + f.why : ''}</li>`)}</ul>
+        ${files.length > FILES_SHOWN ? html`<${Button} type="link" size="small" style=${{ paddingInline: 0 }} aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? 'Mostrar menos' : 'Mostrar mais ' + (files.length - FILES_SHOWN)}<//>` : null}
+      <//>` : null}`;
+  }
+
   function TaskHistory({ mode, hasSubtasks }) {
     const { message } = AntApp.useApp();
     const [filter, setFilter] = useState('tudo');
@@ -3593,8 +3627,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         children: html`<${Flex} vertical gap=${4}>
           <${Flex} gap=${6} align="center" wrap><${Text} strong>${kind.label}<//>${origin(e)}<//>
           ${e.html ? html`<div className="ct-rich" dangerouslySetInnerHTML=${{ __html: e.html }} />` : html`<${Text}>${e.summary}<//>`}
-          ${e.done ? html`<${Text} type="secondary"><b>Feito:</b> ${e.done}<//>` : null}
-          ${e.remaining ? html`<${Text} type="secondary"><b>Falta:</b> ${e.remaining}<//>` : null}
+          <${CheckpointDetails} e=${e} folded=${true} />
           ${meta(e)}
         <//>`
       };
@@ -3607,8 +3640,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${last ? html`<${Card} size="small" title=${html`<${Space} size=${6}><${I.FlagOutlined} />Onde parei<//>`} extra=${html`<${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12 }}>${last.at}<//>`}>
         <${Flex} vertical gap=${6}>
           <${Text} strong>${last.summary}<//>
-          ${last.done ? html`<${Text} type="secondary"><b>Feito:</b> ${last.done}<//>` : null}
-          ${last.remaining ? html`<${Text} type="secondary"><b>Falta:</b> ${last.remaining}<//>` : null}
+          <${CheckpointDetails} e=${last} />
         <//>
       <//>` : null}
       <${Flex} gap=${8} align="center" wrap>
@@ -4280,7 +4312,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       { key: 'notion', label: 'Notion', icon: 'BookOutlined', keywords: 'sincronizar banco api key', state: 'ok', stateText: 'Conectado' },
       { key: 'google', label: 'Google', icon: 'CloudOutlined', keywords: 'agenda calendar drive conta login entrar oauth client', state: 'off', stateText: 'Não conectado' },
       { key: 'jira', label: 'Jira', icon: 'ApiOutlined', keywords: 'boards worklog importar token', state: 'ok', stateText: 'Conectado' },
-      { key: 'mcp', label: 'Servidor MCP', icon: 'CloudSyncOutlined', keywords: 'token claude porta pamis nome registro migrar modo código execute scripts permissão aprovação automático', state: 'ok', stateText: 'Rodando' },
+      { key: 'mcp', label: 'Servidor MCP', icon: 'CloudSyncOutlined', keywords: 'token claude porta pamis nome registro migrar modo código execute scripts permissão aprovação automático contexto hooks retomar', state: 'ok', stateText: 'Rodando' },
       { key: 'ditado', label: 'Ditado (Handy)', icon: 'AudioOutlined', keywords: 'voz fala microfone transcrever handy whisper', state: 'ok', stateText: 'Ligado' }
     ] },
     { group: '', items: [{ key: 'sobre', label: 'Sobre', icon: 'InfoCircleOutlined', keywords: 'versão electron pamis nome marca' }] }
@@ -4313,6 +4345,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [jiraNotion, setJiraNotion] = useState(false);
     const [mcpOn, setMcpOn] = useState(true);
     const [mcpCode, setMcpCode] = useState(false);
+    const [mcpContext, setMcpContext] = useState(false);
+    const [mcpContextError, setMcpContextError] = useState(false);
+    const toggleMcpContext = (on) => { setMcpContextError(false); setMcpContext(on); message.success(on ? 'Contexto automático ligado. Vale na próxima sessão do Claude Code.' : 'Contexto automático desligado. Vale na próxima sessão do Claude Code.'); };
     const toggleMcpCode = (on) => { setMcpCode(on); message.success(on ? 'Modo código ligado. Vale na próxima sessão do cliente.' : 'Modo código desligado. Vale na próxima sessão do cliente.'); };
     const [mcpPerm, setMcpPerm] = useState('perguntar');
     const pickMcpPerm = (p) => { if (p === mcpPerm) return; setMcpPerm(p); message.success((p === 'automatico' ? 'Automático.' : 'Pedir aprovação para mudanças.') + ' Vale na próxima sessão do cliente.'); };
@@ -4688,6 +4723,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${SettingRow} title="Comando de registro" desc="Rode uma vez no terminal: registra a ponte local da Pamis no Claude Code." vertical=${true}>
             <${Typography.Paragraph} copyable=${{ text: 'claude mcp add pamis --scope user --env ELECTRON_RUN_AS_NODE=1 -- "<executável>" "<pasta de dados>/mcp-bridge.js"', tooltips: ['Copiar', 'Copiado'] }} className="ct-codeblock">
               ${'claude mcp add pamis --scope user --env ELECTRON_RUN_AS_NODE=1 -- "<executável>" "<pasta de dados>/mcp-bridge.js"'}
+            <//>
+          <//>
+          <${SettingRow} title="Contexto automático" desc=${html`<span>O Claude Code já começa sabendo em qual tarefa você está e não perde o fio quando a conversa é resumida. Vale na próxima sessão.${mcpContextError ? html`<${Text} type="danger" role="alert" style=${{ display: 'block', fontSize: 12, marginTop: 4 }}>Não foi possível ligar: o arquivo de configurações do Claude Code está com erro. Corrija o arquivo e ligue de novo.<//>` : null}</span>`}>
+            <${Flex} gap=${8} align="center" wrap="wrap" justify="flex-end">
+              <${Button} type="link" size="small" onClick=${() => { setMcpContext(false); setMcpContextError(!mcpContextError); }}>Exemplo: ${mcpContextError ? 'normal' : 'falhou'}<//>
+              <${Switch} checked=${mcpContext} onChange=${toggleMcpContext} aria-label="Contexto automático" />
             <//>
           <//>
           <${SettingRow} title="Regenerar token" desc="Só param os clientes configurados à mão por HTTP com o token atual. A ponte registrada pelo comando continua valendo.">

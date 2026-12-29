@@ -25,7 +25,7 @@ export interface TaskReading {
 export const TASK_RULES = [
   'Na primeira vez na task, antes de agir, leia tudo: as notas da task (notes_markdown), as de cada subtarefa aberta (open_subtasks), o histórico e cada item de must_read (desenhos e as tasks e páginas citadas nas notas). Não comece só pela descrição nem só pela task pai ou só pela subtarefa.',
   'Depois de compactar a conversa, ou ao voltar à task na mesma sessão, chame task_capsule com session_id e siga read_first, no lugar de reler tudo. Ao delegar, peça ao subagente que chame task_capsule sem session_id ou ponha o texto dela no pedido.',
-  'Grave um checkpoint com task_history (action=add) a cada etapa concluída, na subtarefa em que ela aconteceu: summary, done e remaining.',
+  'Grave um checkpoint com task_history (action=add) a cada etapa concluída, na subtarefa em que ela aconteceu: summary, done, remaining, files e decisions.',
   'Decisão nova ou mudança de escopo vai para as notas da task (write_notes, mode=section); o progresso vai para o histórico.',
   'Mude o status pela work_session na hora em que ele muda: a subtarefa em andamento em executando, a concluída em finalizada, a que depende de alguém em aguardando.'
 ]

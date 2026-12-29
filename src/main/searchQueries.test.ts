@@ -25,6 +25,7 @@ beforeEach(() => {
     );
     CREATE TABLE task_history (
       id INTEGER PRIMARY KEY, task_id INTEGER, summary TEXT, done TEXT, remaining TEXT,
+      files TEXT, decisions TEXT,
       created_at TEXT DEFAULT '2026-11-01 10:00:00'
     );
     CREATE TABLE projects (
@@ -89,6 +90,21 @@ describe('searchAll', () => {
     const history = hits.find((hit) => hit.kind === 'history')!
     expect(history).toMatchObject({ id: 7, task_id: 1, title: 'Plano alfa' })
     expect(history.snippet).toContain('fechei o alfa')
+  })
+
+  it('acha decisão e arquivo do checkpoint, e JSON inválido não quebra a busca', () => {
+    insertTask(1, 'Plano')
+    raw.exec(`
+      INSERT INTO task_history (id, task_id, summary, decisions, files) VALUES
+        (7, 1, 'um', '["Usar \\"ômega\\""]', '[{"path":"src/gama.ts","why":"falta o zeta"}]'),
+        (8, 1, 'dois', '{quebrado', '["solto"]')
+    `)
+    expect(searchAll(db, 'ômega')[0]).toMatchObject({
+      id: 7,
+      snippet: expect.stringContaining('Usar "ômega"')
+    })
+    expect(searchAll(db, 'gama.ts: falta o zeta').map((hit) => hit.id)).toEqual([7])
+    expect(searchAll(db, 'dois').map((hit) => hit.id)).toEqual([8])
   })
 
   it('filtra por kinds', () => {

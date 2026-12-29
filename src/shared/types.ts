@@ -20,6 +20,13 @@ export type TaskHistoryEntryKind = 'checkpoint' | 'operation' | 'note'
 export type TaskHistoryKind = TaskHistoryEntryKind | 'status'
 export type TaskHistoryOrigin = 'app' | 'mcp'
 
+export interface HistoryFile {
+  path: string
+  why?: string
+  /** Hash de blob do git do conteúdo no momento da gravação. */
+  version?: string
+}
+
 export interface TaskHistoryItem {
   id: number
   task_id: number
@@ -34,6 +41,8 @@ export interface TaskHistoryItem {
   created_at: string
   session_id?: string | null
   body?: string | null
+  files?: HistoryFile[]
+  decisions?: string[]
 }
 
 export interface TaskHistoryView {
@@ -49,6 +58,8 @@ export interface AddTaskHistoryInput {
   remaining?: string | null
   session_id?: string | null
   body?: string | null
+  files?: HistoryFile[]
+  decisions?: string[]
 }
 
 // ===================== TAG =====================

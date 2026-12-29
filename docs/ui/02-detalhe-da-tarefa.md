@@ -129,7 +129,9 @@ Só existe na task (página de caderno não recebe a prop `history`). A aba aber
 `TaskWorkspace`, não entra em `NotesTab` nem na preferência persistida, e os editores continuam
 montados por baixo (`display: none`) para não perder edição em curso.
 
-- **Onde parei** (`Flag`): o último checkpoint da própria task, com resumo, Feito e Falta.
+- **Onde parei** (`Flag`): o último checkpoint da própria task, com resumo, Feito, Falta,
+  Decisões e Arquivos (`CheckpointDetails`: caminho em mono e `: motivo`, 3 visíveis e "Mostrar mais
+  N"/"Mostrar menos"). Só aparece o que o checkpoint tem.
 - **Filtros:** `Segmented` Tudo · Checkpoints · Movimentações; `Switch` Subtarefas (só em task com
   subtarefa, ligado por padrão) junta o histórico das filhas, com o nome da subtarefa em cada item.
 - **Anotar** (`Pencil`; some em task arquivada): abre `HistoryComposer`, um Tiptap com as extensões
@@ -144,7 +146,8 @@ montados por baixo (`display: none`) para não perder edição em curso.
   clicável); as demais (MCP, anotações antigas) seguem como texto simples.
 - **Linha do tempo** (`Timeline`), da mais nova para a mais antiga: movimentação de status (chips de
   origem e destino, ou "Criada em"), checkpoint, operação e anotação, com a origem (`Bot` Claude,
-  `User` Você). Vem de `task:history` (`listTaskHistory`, até 200 itens) e recarrega no
+  `User` Você). Decisões e Arquivos do checkpoint ficam recolhidos em "Ver 2 decisões e 5 arquivos"
+  (`aria-expanded`). Vem de `task:history` (`listTaskHistory`, até 200 itens) e recarrega no
   `tasks:refresh`, então o que o MCP grava aparece sozinho. Horas saem de `formatHistoryTime`
   (`lib/taskHistoryView.ts`), que lê o `created_at` do banco como UTC.
 

@@ -720,9 +720,10 @@ export function getLastCheckpointsFor(taskIds: number[]): Map<number, TaskHistor
 
 export function getTaskLastCheckpoint(
   taskId: number,
-  includeSubtasks = false
+  includeSubtasks = false,
+  having?: 'files' | 'decisions'
 ): TaskHistoryItem | null {
-  return getLastCheckpoint(tagDb(), taskId, includeSubtasks)
+  return getLastCheckpoint(tagDb(), taskId, includeSubtasks, having)
 }
 
 export function updateTag(id: number, data: UpdateTagInput): void {

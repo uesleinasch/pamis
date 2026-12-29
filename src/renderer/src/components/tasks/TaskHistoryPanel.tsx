@@ -29,6 +29,7 @@ import { StatusChip } from '@renderer/components/chips/StatusChip'
 import { STATUS_ICONS } from '@renderer/components/chips/statusMeta'
 import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
 import { useTaskHistory } from '@renderer/hooks/useTaskHistory'
+import { CheckpointDetails } from './CheckpointDetails'
 import { HistoryComposer } from './HistoryComposer'
 import { HistoryNoteView } from './HistoryNoteView'
 import {
@@ -55,23 +56,6 @@ const FILTERS: { value: HistoryFilter; label: string }[] = [
   { value: 'checkpoints', label: 'Checkpoints' },
   { value: 'status', label: 'Movimentações' }
 ]
-
-function DoneAndRemaining({ item }: { item: TaskHistoryItem }): React.JSX.Element {
-  return (
-    <>
-      {item.done && (
-        <Text type="secondary">
-          <b>Feito:</b> {item.done}
-        </Text>
-      )}
-      {item.remaining && (
-        <Text type="secondary">
-          <b>Falta:</b> {item.remaining}
-        </Text>
-      )}
-    </>
-  )
-}
 
 interface TaskHistoryPanelProps {
   taskId: number
@@ -184,7 +168,7 @@ export function TaskHistoryPanel({
           ) : (
             <Text style={{ whiteSpace: 'pre-wrap' }}>{item.summary}</Text>
           )}
-          <DoneAndRemaining item={item} />
+          <CheckpointDetails item={item} folded />
           {meta(item)}
         </Flex>
       )
@@ -212,7 +196,7 @@ export function TaskHistoryPanel({
             <Text strong style={{ whiteSpace: 'pre-wrap' }}>
               {lastCheckpoint.summary}
             </Text>
-            <DoneAndRemaining item={lastCheckpoint} />
+            <CheckpointDetails key={lastCheckpoint.id} item={lastCheckpoint} />
           </Flex>
         </Card>
       )}

@@ -1,5 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { Task, TaskStatus } from '@shared/types'
+import type { HistoryFile, Task, TaskStatus } from '@shared/types'
 import { normalizeWaitingFor } from '@shared/waitingFor'
 import { homedir } from 'node:os'
 import { z } from 'zod'
@@ -23,6 +23,7 @@ import {
 } from '../../database'
 import { listHeadings, sectionsTitled } from '../../notesSection'
 import { SESSION_OPENED_SUMMARY, TASK_HISTORY_TEXT_LIMIT } from '../../taskHistoryQueries'
+import { fileMark, filesToSave, workFolder } from '../../workFiles'
 import {
   buildCapsule,
   buildSubagentCapsule,
@@ -30,11 +31,12 @@ import {
   type CapsuleInput,
   type CapsuleNotes
 } from '../capsule'
+import { CHECKPOINT_DECISIONS, CHECKPOINT_FILES } from '../checkpointSchema'
 import { afterTaskWrite, changeTaskStatus, startTaskTimer } from '../effects'
 import { resumeHint } from '../gitLink'
 import { GIT_BRANCH, SESSION_ID } from '../gitLinkSchema'
 import { PARALLEL_GUIDE } from '../parallelGuide'
-import { fail, ok } from '../reply'
+import { fail, ok, refusalOf } from '../reply'
 import { compactTask } from '../taskView'
 import { nodesToMarkdown, notesToMarkdown, parseNotes } from './notes'
 import { nextInSequence } from './sequence'
@@ -85,6 +87,17 @@ function capsuleNotes(task: Task): CapsuleNotes {
   }
 }
 
+function savedFiles(taskId: number): CapsuleInput['files'] {
+  const saved = getTaskLastCheckpoint(taskId, true, 'files')
+  const owner = saved && getTask(saved.task_id)
+  if (!owner) return null
+  const root = workFolder(owner)
+  return {
+    task_id: owner.id,
+    items: (saved.files ?? []).map((file) => ({ ...file, mark: fileMark(root, file) }))
+  }
+}
+
 function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
   const parent = (task.parent_task_id && getTask(task.parent_task_id)) || null
   const openSubtasks = getSubtasks(task.id).filter((item) => item.status !== 'finalizada')
@@ -94,6 +107,8 @@ function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
     notes: capsuleNotes(task),
     parentNotes: parent && capsuleNotes(parent),
     checkpoint: getTaskLastCheckpoint(task.id, true),
+    decisions: getTaskLastCheckpoint(task.id, true, 'decisions'),
+    files: savedFiles(task.id),
     blockers: getTaskDependencies(task.id)
       .filter((item) => task.blocked_by?.includes(item.depends_on_task_id))
       .map((item) => ({ id: item.depends_on_task_id, name: item.depends_on_task_name ?? '' })),
@@ -125,15 +140,6 @@ export function subagentCapsule(task: Task): string {
   return buildSubagentCapsule(capsuleInput(task), objective || (task.description ?? ''))
 }
 
-function refusalOf(action: () => unknown): string | null {
-  try {
-    action()
-    return null
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error)
-  }
-}
-
 function moveTo(id: number, status: TaskStatus): string | null {
   return refusalOf(() => changeTaskStatus(id, status))
 }
@@ -158,7 +164,7 @@ export function registerWorkSessionTools(server: McpServer): void {
     {
       title: 'Cápsula de contexto da task',
       description:
-        'Resumo de até 6.000 caracteres para retomar uma task já lida, depois de compactar a conversa ou num subagente: status, task pai, branch, worktree, PR, último checkpoint, decisões das notas, bloqueios, subtarefas abertas, arquivos citados e o que dá para abrir depois. Não muda status, timer nem histórico. Passe session_id (o id da sua sessão): read_first lista o que ler antes de agir, a leitura completa (work_session start) se a sessão ainda não abriu a task, ou read_notes das notas que mudaram desde a abertura. Vazio com session_id: a cápsula basta. Sem session_id, não há como saber: confira no texto quando as notas mudaram.',
+        'Resumo de até 6.000 caracteres para retomar uma task já lida, depois de compactar a conversa ou num subagente: status, task pai, branch, worktree, PR, último checkpoint, decisões, bloqueios, subtarefas abertas, arquivos (com aviso do que sumiu ou mudou) e o que dá para abrir depois. Não muda status, timer nem histórico. Passe session_id (o id da sua sessão): read_first lista o que ler antes de agir, a leitura completa (work_session start) se a sessão ainda não abriu a task, ou read_notes das notas que mudaram desde a abertura. Vazio com session_id: a cápsula basta. Sem session_id, não há como saber: confira no texto quando as notas mudaram.',
       inputSchema: {
         task_id: z.number().int().positive(),
         session_id: SESSION_ID.optional()
@@ -196,6 +202,8 @@ export function registerWorkSessionTools(server: McpServer): void {
         summary: text.optional().describe('pause/finish: estado atual da task.'),
         done: text.optional().describe('pause/finish: o que foi feito.'),
         remaining: text.optional().describe('pause: o que falta.'),
+        files: CHECKPOINT_FILES.optional(),
+        decisions: CHECKPOINT_DECISIONS.optional(),
         waiting_for: z
           .string()
           .transform(normalizeWaitingFor)
@@ -213,6 +221,8 @@ export function registerWorkSessionTools(server: McpServer): void {
       summary,
       done,
       remaining,
+      files,
+      decisions,
       waiting_for
     }) => {
       let task_id = givenTaskId
@@ -340,13 +350,16 @@ export function registerWorkSessionTools(server: McpServer): void {
       }
 
       if (!summary?.trim()) return fail('validation', `action=${action} exige summary.`)
+      let saved: HistoryFile[] = []
+      const badPath = refusalOf(() => (saved = filesToSave(task, files)))
+      if (badPath) return fail('validation', badPath)
       if (git_branch !== undefined) setTaskGitLink(task_id, { git_branch })
 
       if (action === 'finish') {
         const refusal = task.status === 'finalizada' ? null : moveTo(task_id, 'finalizada')
         if (refusal) return fail('app_state', refusal)
         stopTimerIfRunning(task_id)
-        addTaskHistory({ task_id, summary, done, session_id }, 'mcp')
+        addTaskHistory({ task_id, summary, done, files: saved, decisions, session_id }, 'mcp')
         afterTaskWrite(task_id)
         const parent = task.parent_task_id ? getTask(task.parent_task_id) : undefined
         const nextSubtasks = parent
@@ -367,7 +380,10 @@ export function registerWorkSessionTools(server: McpServer): void {
       const target: TaskStatus = waiting_for ? 'aguardando' : 'proximas'
       if (task.status !== 'finalizada' && task.status !== target) moveTo(task_id, target)
       if (waiting_for) updateTask(task_id, { waiting_for })
-      addTaskHistory({ task_id, summary, done, remaining, session_id }, 'mcp')
+      addTaskHistory(
+        { task_id, summary, done, remaining, files: saved, decisions, session_id },
+        'mcp'
+      )
       afterTaskWrite(task_id)
       return ok({ task: brief(getTask(task_id)!), waiting_for: waiting_for ?? null })
     }

@@ -19,6 +19,8 @@ function input(patch: Partial<CapsuleInput> = {}): CapsuleInput {
     notes: NO_NOTES,
     parentNotes: null,
     checkpoint: null,
+    decisions: null,
+    files: null,
     blockers: [],
     openSubtasks: [],
     mustRead: [],
@@ -142,6 +144,14 @@ describe('buildCapsule', () => {
         remaining: `COMEÇO DO QUE FALTA${separator || ' '}${text}`,
         created_at: '2026-12-28 11:00:00'
       },
+      decisions: { task_id: 12, decisions: many(5, () => text.slice(0, 240)) },
+      files: {
+        task_id: 12,
+        items: many(10, (index) => ({
+          path: `${index}${'a'.repeat(299)}`,
+          why: text.slice(0, 160)
+        }))
+      },
       blockers: many(200, item),
       openSubtasks: many(200, item),
       mustRead: many(200, (index) => `get_task id=${index}`),
@@ -190,6 +200,59 @@ describe('buildCapsule', () => {
     expect(remaining.length).toBeGreaterThan(1200)
     const text = buildCapsule(input({ checkpoint: { ...TYPICAL.checkpoint!, remaining } }))
     expect(text).toContain(remaining)
+  })
+})
+
+describe('campos do checkpoint na cápsula', () => {
+  const files: NonNullable<CapsuleInput['files']> = {
+    task_id: 13,
+    items: [
+      { path: 'src/main/csv.ts', why: 'falta o teste', mark: 'changed' },
+      { path: 'src/main/velho.ts', mark: 'gone' },
+      { path: 'src/main/igual.ts' }
+    ]
+  }
+
+  it('arquivos salvos vêm antes dos citados, com marca e motivo, sem repetir', () => {
+    const text = buildCapsule({
+      ...TYPICAL,
+      files,
+      notes: { ...NO_NOTES, markdown: 'Ver `./src/main/csv.ts` e `src/main/outro.ts`.' }
+    })
+    expect(text).toContain(
+      [
+        '## Arquivos citados',
+        '- src/main/csv.ts (mudou depois): falta o teste',
+        '- src/main/velho.ts (não existe mais)',
+        '- src/main/igual.ts',
+        '- src/main/outro.ts\n'
+      ].join('\n')
+    )
+    expect(text.split('src/main/csv.ts')).toHaveLength(2)
+  })
+
+  it('decisões salvas vêm antes das notas e não se repetem', () => {
+    const text = buildCapsule({
+      ...TYPICAL,
+      notes: {
+        ...NO_NOTES,
+        decisions: [
+          { title: 'Decisões', markdown: '- Só UTF-8.\n- Sem cabeçalho.' },
+          { title: 'Decisão velha', markdown: 'Só UTF-8.' }
+        ]
+      },
+      parentNotes: null,
+      decisions: { task_id: 13, decisions: ['Só UTF-8.', 'Uma linha por task.'] }
+    })
+    expect(text).toContain(
+      '## Decisões\n[#13, checkpoint]\n- Só UTF-8.\n- Uma linha por task.\n\n[#12, Decisões]\n- Sem cabeçalho.\n'
+    )
+    expect(text).not.toContain('Decisão velha')
+  })
+
+  it('a versão do subagente também traz os campos', () => {
+    const text = buildSubagentCapsule({ ...TYPICAL, files }, '')
+    expect(text).toContain('src/main/velho.ts (não existe mais)')
   })
 })
 
