@@ -139,6 +139,7 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `task_capsule` | Resumo de até 6.000 caracteres para retomar uma task já lida; `read_first` diz o que ler antes (ver "Cápsula da task"). Só leitura. |
 | `task_findings` | Achados dos agentes de uma mesma task pai: `add`, `list` (filtro `file`), `get` e `confirm` (`proved`, `checked`, `contradicted`). Ver "Achados compartilhados". |
 | `task_graph` | O que já foi feito perto disto: `neighbors` (tasks ligadas a uma task), `path` (cadeia mais curta entre duas) e `file` (quem registrou um arquivo e os achados sobre ele). Só leitura. Ver "Grafo das tasks". |
+| `project_memory` | Fatos curtos que valem para todas as tasks de um projeto, numa página de caderno: `add`, `search` e `remove`. Ver "Memória do projeto". |
 | `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`, `files`, `decisions`; ver "Arquivos e decisões do checkpoint"), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
 | `agenda` | Tasks agendadas e blocos de tempo de um dia, semana ou mês. |
 | `plan_day` | Agenda tasks numa data (itens de `schedule` aceitam `start_time`/`end_time`, gravados como horário da task), ordena o dia (a `order` só pesa entre as tasks sem horário e sem prazo de hoje com hora), cria/remove blocos de tempo; acima do `bulkThreshold` exige `confirm_token`. |
@@ -610,6 +611,37 @@ relativo conta como o mesmo arquivo.
 `limit` é 15 por padrão (até 50) e a lista de tasks para em 4.000 caracteres; os achados, em 10 e 3.000.
 Task arquivada fica de fora, salvo a consultada ou com `include_archived`.
 
+### Memória do projeto
+
+`project_memory` guarda fatos curtos (até 240 caracteres) que valem para o projeto todo e não estão no
+repositório. Eles moram numa página de caderno por projeto, em "Memória dos projetos", que o usuário lê e
+corrige na tela de Cadernos. O caderno e a página nascem no primeiro fato; apagados, nascem de novo no próximo.
+Cada fato é um item de lista:
+
+```markdown
+- O deploy sai só por tag em production (@[Publicar versão](task:12), 2026-12-29)
+```
+
+- O projeto vem de `task_id` (ou da task pai), `project` ou `directory`. O vínculo fica na página
+  (`notebook_pages.memory_project_id`): renomear o projeto ou a página, ou movê-la, não o desfaz. O título
+  da página não acompanha o nome do projeto.
+- Todo item de lista é um fato, mesmo sem task ou data; o texto fora de lista é ignorado e preservado.
+  O `id` deriva da frase, então muda quando ela é editada.
+- `add`: fato igual não é gravado de novo. Com um parecido (palavras em comum: 60% da média dos dois, ou ao
+  menos três e 80% do menor), nada é gravado e `similar` traz até 5: repita com `replaces` (troca no lugar)
+  ou `distinct: true`. O teto é de 100 fatos por projeto.
+- `add` com `finding_id` promove um achado, só se estiver `comprovado`; sem `text`, a frase é a dele e a task
+  de origem é a do achado. `work_session finish` de uma task pai ou solta devolve em `proved_findings` até 5
+  achados comprovados que ainda não estão na memória. Nada sobe sozinho.
+- `search`: por palavras de `query`, ou todos, do mais novo ao mais antigo; 30 por padrão (até 100) e 8.000
+  caracteres. `total` conta todos.
+- `remove` (`id`) não pede `confirm_token`, como `write_page mode=section`, e devolve o que saiu.
+
+A cápsula traz só os fatos ligados à task, em até 500 caracteres: os que nasceram na família dela (task pai e
+subtarefas), os que citam um arquivo dela e os que dividem ao menos duas palavras com o nome e o objetivo.
+O contexto do subagente não os leva. A página segue as regras dos cadernos: com a sincronização automática do
+Notion ligada, ela também vai para lá.
+
 ## Instruções ao cliente
 
 O servidor envia `instructions` no `initialize` (`mcp/instructions.ts`): o que está sendo feito fica
@@ -842,7 +874,7 @@ Configurações → Servidor MCP, linha **Mudanças feitas pelo assistente** (Pe
 
 A classificação de cada tool fica em `codeMode/toolAccess.ts` (`TOOL_ACCESS`), e o índice do
 `api_search` e as declarações mostram `leitura`, `escrita` ou `leitura com action …; escrita no
-resto`. Tools mistas separadas por `action`: `task_history` (`read`), `task_findings` (`list`, `get`), `work_session` e `timer`
+resto`. Tools mistas separadas por `action`: `task_history` (`read`), `task_findings` (`list`, `get`), `project_memory` (`search`), `work_session` e `timer`
 (`status`), `project_milestones` (`list`), `task_sequence` (`get`), `weekly_review` (`status`, `list`, `past_week`),
 `integrations` (`jira_transitions`), `feed` (`list`, `counts`, `get`, `wait`), `workflow_runs`
 (`list`, `get`) e `manage_agents` (`get`); a chamada sem `action` de leitura é escrita.

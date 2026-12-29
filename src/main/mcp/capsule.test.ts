@@ -10,6 +10,7 @@ import {
   type CapsuleNotes
 } from './capsule'
 import type { RankedFinding } from '../findingRules'
+import type { Fact } from '../projectMemory'
 
 const NO_NOTES: CapsuleNotes = { markdown: '', headings: [], decisions: [] }
 
@@ -23,6 +24,7 @@ function input(patch: Partial<CapsuleInput> = {}): CapsuleInput {
     decisions: null,
     files: null,
     findings: [],
+    memory: [],
     blockers: [],
     openSubtasks: [],
     mustRead: [],
@@ -45,6 +47,13 @@ const finding = (id: number, text: string): RankedFinding => ({
   checks: [],
   status: 'não conferido',
   score: 0
+})
+
+const fact = (index: number, text: string): Fact => ({
+  id: `f${index}`,
+  text,
+  task_id: 7,
+  date: '2026-12-29'
 })
 
 const titles = (text: string): string[] =>
@@ -171,6 +180,7 @@ describe('buildCapsule', () => {
         }))
       },
       findings: many(100, (index) => finding(index, 'a'.repeat(240))),
+      memory: many(100, (index) => fact(index, text.slice(0, 240))),
       blockers: many(200, item),
       openSubtasks: many(200, item),
       mustRead: many(200, (index) => `get_task id=${index}`),
@@ -194,6 +204,7 @@ describe('buildCapsule', () => {
     for (const title of [
       'Decisões',
       'Achados',
+      'Memória do projeto',
       'Feito',
       'Bloqueios',
       'Subtarefas abertas',
@@ -220,6 +231,19 @@ describe('buildCapsule', () => {
     expect(buildSubagentCapsule(input({ findings: [finding(8, 'x')] }), '')).not.toContain(
       'Achados'
     )
+  })
+
+  it('memória do projeto: um fato por linha, com teto próprio, e nunca no subagente', () => {
+    const few = input({ memory: [fact(1, 'O deploy sai só por tag')] })
+    expect(buildCapsule(few)).toContain(
+      '## Memória do projeto\n- O deploy sai só por tag (#7, 2026-12-29)'
+    )
+    expect(buildSubagentCapsule(few, 'deploy')).not.toContain('Memória')
+    expect(buildCapsule(input())).not.toContain('Memória')
+    const text = buildCapsule(input({ memory: many(20, (index) => fact(index, 'f'.repeat(90))) }))
+    const body = text.split('## Memória do projeto\n')[1].split('\n\n')[0]
+    expect(body.length).toBeLessThanOrEqual(500)
+    expect(body).toMatch(/\n- e mais \d+: project_memory action=search task_id=12$/)
   })
 
   it('corta no fim de linha', () => {

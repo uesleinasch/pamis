@@ -93,6 +93,8 @@ paths:
   `task_finding_checks` (proved, checked, contradicted) are insert-only (`findingQueries.ts`). Status and
   score are never stored: `findingRules.ts` (pure, tested) derives them on read. `listFindings` also
   matches by origin, so changing a task's parent hides nothing.
+- `notebook_pages.memory_project_id` (one page per project, partial unique index, `ON DELETE SET NULL`) links a
+  project to its memory page; the facts live only in that page's `notes` (see `cadernos.md`).
 - Dashboard period stats (`stats:period`, `StatsPeriod` → `PeriodStats`) come from
   `statsQueries.ts` (pure, tested): sessions clipped to the period and to now, split per local day
   and hour, compared with the previous period of the same length, project filter in SQL.

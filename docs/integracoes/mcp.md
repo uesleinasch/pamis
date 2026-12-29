@@ -115,13 +115,13 @@ claude mcp add pamis --scope user --transport http http://127.0.0.1:<porta>/mcp/
 
 ## O que o assistente pode fazer
 
-São 50 ferramentas. Além de `server_info` (confirma que o app está respondendo), as principais se
+São 51 ferramentas. Além de `server_info` (confirma que o app está respondendo), as principais se
 agrupam em: tarefas (`search_tasks`, `get_task`, `create_task`, `update_task`,
 `bulk_update_tasks`, `delete_tasks`, `task_graph`), organização (`organize_overview`, `list_structure`,
 `manage_structure`), tempo (`timer`, `time_report`), notas e desenho (`read_notes`, `write_notes`,
 `read_drawing`), planejamento (`agenda`, `plan_day`, `weekly_review`) e cadernos
-(`list_notebooks`, `search_pages`, `read_page`, `create_page`, `write_page`, `delete_page`). Lista
-completa em [Ferramentas MCP](../comandos/ferramentas-mcp.md).
+(`list_notebooks`, `search_pages`, `read_page`, `create_page`, `write_page`, `delete_page`,
+`project_memory`). Lista completa em [Ferramentas MCP](../comandos/ferramentas-mcp.md).
 
 ## Contexto automático da tarefa
 

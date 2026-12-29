@@ -27,6 +27,7 @@ import { fileMark, filesToSave, workFolder } from '../../workFiles'
 import {
   buildCapsule,
   buildSubagentCapsule,
+  citedFiles,
   readFirst,
   type CapsuleInput,
   type CapsuleNotes
@@ -40,6 +41,7 @@ import { fail, ok, refusalOf } from '../reply'
 import { compactTask } from '../taskView'
 import { openFindings } from './findings'
 import { nodesToMarkdown, notesToMarkdown, parseNotes } from './notes'
+import { memoryFor, provedForMemory } from './projectMemory'
 import { nextInSequence } from './sequence'
 import { taskReadingFor } from './tasks'
 import { repoNeighbors } from '../../repoNeighbors'
@@ -50,6 +52,9 @@ const text = z.string().max(TASK_HISTORY_TEXT_LIMIT)
 const CANDIDATE_LIMIT = 20
 const PARENT_LEFT_OPEN_HINT =
   'Todas as subtarefas estão concluídas, mas a task pai continua aberta. Se o trabalho dela acabou, conclua com work_session finish; se virão novas subtarefas, crie-as ou pause a pai com work_session pause.'
+
+const PROMOTE_HINT =
+  'Achados comprovados desta task. Os que valem para o projeto todo, e só eles, grave com project_memory (action=add, task_id, finding_id).'
 
 const SAME_REPO_HINT =
   'Outra task está em andamento neste repositório. Avise o usuário antes de escrever e pergunte se quer trabalhar em paralelo: ligue com update_task (work_mode: { parallel: true }) e chame work_session start de novo, que traz a orientação do worktree. same_dir=false: a outra já está em outro worktree.'
@@ -99,18 +104,36 @@ function savedFiles(taskId: number): CapsuleInput['files'] {
   }
 }
 
+function objectiveOf(task: Task): string {
+  const objective = notesSections(task, /objetivo/i)
+    .map(({ markdown }) => markdown.trim())
+    .filter(Boolean)
+    .join('\n\n')
+  return objective || (task.description ?? '')
+}
+
 function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
   const parent = (task.parent_task_id && getTask(task.parent_task_id)) || null
   const openSubtasks = getSubtasks(task.id).filter((item) => item.status !== 'finalizada')
+  const notes = capsuleNotes(task)
+  const checkpoint = getTaskLastCheckpoint(task.id, true)
+  const files = savedFiles(task.id)
+  const findings = openFindings(task)
+  const taskFiles = [
+    ...(files?.items ?? []).map((file) => file.path),
+    ...findings.flatMap((finding) => finding.files.map((file) => file.path)),
+    ...citedFiles([checkpoint?.remaining ?? '', checkpoint?.summary ?? '', notes.markdown])
+  ]
   return {
     task,
     parent,
-    notes: capsuleNotes(task),
+    notes,
     parentNotes: parent && capsuleNotes(parent),
-    checkpoint: getTaskLastCheckpoint(task.id, true),
+    checkpoint,
     decisions: getTaskLastCheckpoint(task.id, true, 'decisions'),
-    files: savedFiles(task.id),
-    findings: openFindings(task),
+    files,
+    findings,
+    memory: memoryFor(task, taskFiles, `${task.name} ${objectiveOf(task)}`),
     blockers: getTaskDependencies(task.id)
       .filter((item) => task.blocked_by?.includes(item.depends_on_task_id))
       .map((item) => ({ id: item.depends_on_task_id, name: item.depends_on_task_name ?? '' })),
@@ -135,11 +158,7 @@ export function taskCapsule(
 }
 
 export function subagentCapsule(task: Task, limit: number): string {
-  const objective = notesSections(task, /objetivo/i)
-    .map(({ markdown }) => markdown.trim())
-    .filter(Boolean)
-    .join('\n\n')
-  return buildSubagentCapsule(capsuleInput(task), objective || (task.description ?? ''), limit)
+  return buildSubagentCapsule(capsuleInput(task), objectiveOf(task), limit)
 }
 
 function moveTo(id: number, status: TaskStatus): string | null {
@@ -368,13 +387,15 @@ export function registerWorkSessionTools(server: McpServer): void {
           ? getSubtasks(parent.id).filter((subtask) => subtask.status !== 'finalizada')
           : []
         const nextTask = !parent && task.project_id ? nextInSequence(task.project_id) : null
+        const proved = provedForMemory(getTask(task_id)!)
         const parentLeftOpen = parent && parent.status !== 'finalizada' && nextSubtasks.length === 0
         return ok({
           task: brief(getTask(task_id)!),
           parent: parent ? brief(parent) : null,
           next_subtasks: nextSubtasks.map(brief),
           ...(nextTask && { next_in_project: nextTask }),
-          ...(parentLeftOpen && { hint: PARENT_LEFT_OPEN_HINT })
+          ...(parentLeftOpen && { hint: PARENT_LEFT_OPEN_HINT }),
+          ...(proved.length > 0 && { proved_findings: { hint: PROMOTE_HINT, items: proved } })
         })
       }
 

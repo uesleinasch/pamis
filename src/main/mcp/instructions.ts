@@ -15,6 +15,7 @@ Ao trabalhar numa task:
 2. A cada etapa concluída, grave um checkpoint com task_history (action=add): summary com o estado atual, done com o que foi feito, remaining com o que falta, files com os arquivos que importam para retomar e decisions com o que foi decidido. Ex.: files: [{ path: 'src/csv.ts', why: 'falta o teste' }], decisions: ['Separador é ponto e vírgula']. work_session pause e finish aceitam os mesmos campos.
    Decisão nova ou mudança de escopo vai para as notas da task com write_notes (mode=section); o progresso fica no histórico.
    O que descobrir no código e servir a outro agente da mesma task pai vai para task_findings (action=add), na hora em que descobre, não no fim. Achado que não está comprovado se confere no código antes de confiar (action=confirm registra).
+   O que vale para o projeto todo e não está no repositório vai para project_memory (action=add).
 3. Se travar esperando alguém ou algo, chame work_session com action=pause e waiting_for. Se só for parar por agora, action=pause sem waiting_for.
 4. Ao concluir, chame work_session com action=finish. Ela para o timer e move para finalizada.
 5. Antes de encerrar a sessão, nenhuma task em que você trabalhou pode ficar em executando: use pause ou finish, sempre com summary.

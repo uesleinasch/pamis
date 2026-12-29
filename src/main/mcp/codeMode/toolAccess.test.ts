@@ -52,6 +52,8 @@ describe('isReadCall', () => {
     expect(isReadCall('task_history', { action: 'add', task_id: 1 })).toBe(false)
     expect(isReadCall('task_findings', { action: 'list', task_id: 1 })).toBe(true)
     expect(isReadCall('task_findings', { action: 'confirm', task_id: 1 })).toBe(false)
+    expect(isReadCall('project_memory', { action: 'search', project: 1 })).toBe(true)
+    expect(isReadCall('project_memory', { action: 'add', project: 1 })).toBe(false)
     expect(isReadCall('manage_teams', { action: 'get', entity: 'entry' })).toBe(false)
     expect(isReadCall('tool_nova', {})).toBe(false)
   })

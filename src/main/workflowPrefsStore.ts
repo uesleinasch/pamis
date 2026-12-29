@@ -12,7 +12,7 @@ export function ensurePrefsSchema(db: SqliteLike): void {
   ).run()
 }
 
-function readRaw(db: SqliteLike, key: string): unknown {
+export function readRaw(db: SqliteLike, key: string): unknown {
   const row = db.prepare('SELECT value FROM app_prefs WHERE key = ?').get(key) as
     | { value: string }
     | undefined
@@ -24,7 +24,7 @@ function readRaw(db: SqliteLike, key: string): unknown {
   }
 }
 
-function writeRaw(db: SqliteLike, key: string, value: unknown): void {
+export function writeRaw(db: SqliteLike, key: string, value: unknown): void {
   db.prepare(
     'INSERT INTO app_prefs (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
   ).run(key, JSON.stringify(value))

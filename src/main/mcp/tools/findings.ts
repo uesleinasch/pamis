@@ -24,7 +24,8 @@ const line = (max: number): z.ZodType<string, string> =>
     .transform((value) => value.replace(/\s+/g, ' ').trim())
     .pipe(z.string().min(1).max(max))
 
-const rootOf = (task: Task): Task => (task.parent_task_id && getTask(task.parent_task_id)) || task
+export const rootOf = (task: Task): Task =>
+  (task.parent_task_id && getTask(task.parent_task_id)) || task
 
 export function currentIn(root: string | null): (files: HistoryFile[]) => boolean {
   const seen = new Map<string, boolean>()

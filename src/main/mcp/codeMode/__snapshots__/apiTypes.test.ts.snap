@@ -44,6 +44,7 @@ create_page — Criar página de caderno (escrita)
 write_page — Escrever numa página de caderno (escrita)
 delete_page — Excluir página de caderno (escrita)
 manage_notebooks — Organizar cadernos (escrita)
+project_memory — Memória do projeto (leitura com action search; escrita no resto)
 
 ## Planejamento
 agenda — Agenda (leitura)

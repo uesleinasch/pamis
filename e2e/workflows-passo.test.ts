@@ -131,6 +131,7 @@ describe('token de passo', () => {
     'parallel_guide',
     'task_capsule',
     'task_graph',
+    'project_memory',
     'feed'
   ]
   const HIDDEN = ['manage_agents', 'manage_teams', 'write_workflow']

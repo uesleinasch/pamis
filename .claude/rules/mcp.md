@@ -30,7 +30,9 @@ read; `read_first` asks for the full reading only when the session never opened 
 the capsule marks files that are gone or changed. `task_findings` (`tools/findings.ts`) shares what agents of
 the same parent task found; its index goes into the capsule and the subagent context, both with a ceiling.
 `task_graph` (`tools/graph.ts` over the pure `taskGraphQueries.ts`) derives task links on read, with no table of its
-own; a file links tasks only inside the same project or work folder. See
+own; a file links tasks only inside the same project or work folder. `project_memory` (`tools/projectMemory.ts`
+over the pure `projectMemory.ts`) keeps project-wide facts in a notebook page; reading and writing it stay in
+one synchronous step, and the capsule gets only the facts linked to the task. See
 `docs/mcp-server.md` for the tool list and known limitations.
 
 `mcp-bridge.js hook` (`mcp-bridge/hook.ts`) é o comando dos hooks `SessionStart`, `SubagentStart` e `PostToolUse` do Claude

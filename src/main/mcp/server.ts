@@ -16,6 +16,7 @@ import { registerIntegrationTools } from './tools/integrations'
 import { registerMilestoneTools } from './tools/milestones'
 import { registerSequenceTools } from './tools/sequence'
 import { registerNotebookTools } from './tools/notebooks'
+import { registerProjectMemoryTools } from './tools/projectMemory'
 import { registerNotesTools } from './tools/notes'
 import { registerPermissionTools } from './tools/permission'
 import { registerPlanningTools } from './tools/planning'
@@ -62,6 +63,7 @@ export function createMcpServer(
   registerWorkSessionTools(server)
   registerDrawingTools(server, ctx)
   registerNotebookTools(server, ctx)
+  registerProjectMemoryTools(server)
   registerPlanningTools(server, ctx)
   registerIntegrationTools(server, ctx)
   registerAppTools(server, ctx)
