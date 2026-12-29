@@ -135,10 +135,9 @@ O Claude Code pode receber da Pamis, sozinho, o contexto da tarefa em andamento:
 Isso só lê: nenhum status, timer ou histórico muda. Se a Pamis estiver fechada ou o servidor MCP
 desligado, nada aparece e o Claude Code segue normal; a Pamis não é aberta por isso.
 
-Por enquanto a ligação é manual; o botão na tela vem depois. O trecho para colar no arquivo de
-configuração do Claude Code está em
-[Hooks do Claude Code](../mcp-server.md#hooks-do-claude-code). Use os mesmos dois caminhos do comando
-de registro acima e abra uma sessão nova.
+Para ligar, use o botão **Contexto automático** em **Configurações → Servidor MCP** e abra uma sessão
+nova do Claude Code; para desligar, o mesmo botão. Quem prefere editar o arquivo à mão acha o trecho em
+[Hooks do Claude Code](../mcp-server.md#hooks-do-claude-code).
 
 ## Confirmação de operações perigosas
 

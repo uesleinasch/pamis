@@ -3572,6 +3572,25 @@
       "validado": "2026-12-12"
     },
     {
+      "id": "C.5",
+      "fase": "C",
+      "titulo": "Configurações → Servidor MCP: Switch \"Contexto automático\" com a ajuda, as mensagens, o erro do arquivo de configurações e palavras da busca · #1497",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": ["src/renderer/src/components/settings/*.tsx", "src/renderer/src/pages/SettingsPage.tsx"],
+        "padroes": ["aria-label=\"Contexto automático\"", "mcpSetContextHooks", "O\\s+Claude\\s+Code\\s+já\\s+começa\\s+sabendo\\s+em\\s+qual\\s+tarefa\\s+você\\s+está", "Vale\\s+na\\s+próxima\\s+sessão\\s+do\\s+Claude\\s+Code", "Não\\s+foi\\s+possível\\s+ligar:\\s+o\\s+arquivo\\s+de\\s+configurações\\s+do\\s+Claude\\s+Code\\s+está\\s+com\\s+erro", "contexto\\s+hooks\\s+retomar"]
+      }
+    },
+    {
+      "id": "C.6",
+      "fase": "C",
+      "titulo": "Linha Contexto automático e o erro dela conferidos no app nos dois temas e com a seção estreita (o texto quebra linha, nada vaza do card) · #1497",
+      "validado": "2026-12-29",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
       "id": "M.1",
       "fase": "M",
       "titulo": "Pílula Modo de trabalho no projeto e na tarefa, com herança e Voltar a herdar · M3 #1508",

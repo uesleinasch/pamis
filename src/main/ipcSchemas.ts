@@ -374,6 +374,7 @@ export const IPC_ARGS: Record<string, z.ZodTuple> = {
   'mcp:setEnabled': z.tuple([flag]),
   'mcp:setCodeMode': z.tuple([flag]),
   'mcp:setCodeModePermission': z.tuple([z.enum(['perguntar', 'automatico'])]),
+  'mcp:setContextHooks': z.tuple([flag]),
   'mcp:regenerateToken': none,
   'mcp:legacyRegistration': none,
   'mcp:migrateRegistration': none,

@@ -382,6 +382,7 @@ Servidor. Mockup primeiro: o código da tela só começa depois do "aprovado" no
 | D Mockup do modo de permissão (#1233) | Protótipo com a linha "Mudanças feitas pelo assistente" (Pedir aprovação / Automático, aviso das travas) no lugar do `Alert` das permissões; guia, este plano e C.3/C.4 (C.3 falha até o código) | — |
 | D Seletor do modo de permissão (#1233) | `McpSection` com as duas opções ligadas a `mcpSetCodeModePermission` e `status.codeModePermission`, só com o Modo código ligado; remove o `Alert` do S4; palavras da busca; `docs/ui/` da tela | C.3 |
 | Validação visual do seletor        | Usuário confere as duas opções e o aviso das travas nos dois temas, com a seção estreita (400px)                                                                | C.4      |
+| Contexto automático (#1497)        | `McpSection` com o `Switch` ligado a `mcpSetContextHooks` e `status.contextHooks`, no card Registrar no Claude Code; validação visual do usuário no C.6 | C.5, C.6 |
 
 ## M — Modo de trabalho
 

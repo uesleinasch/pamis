@@ -1,9 +1,19 @@
 import fs from 'fs'
 
-export function writeJsonAtomic(file: string, value: unknown): void {
+export function writeTextAtomic(file: string, text: string, mode = 0o600): void {
   const staging = `${file}.${process.pid}.tmp`
-  fs.writeFileSync(staging, JSON.stringify(value, null, 2), { encoding: 'utf-8', mode: 0o600 })
-  fs.renameSync(staging, file)
+  try {
+    fs.writeFileSync(staging, text, { encoding: 'utf-8', mode: 0o600 })
+    fs.chmodSync(staging, mode)
+    fs.renameSync(staging, file)
+  } catch (error) {
+    fs.rmSync(staging, { force: true })
+    throw error
+  }
+}
+
+export function writeJsonAtomic(file: string, value: unknown): void {
+  writeTextAtomic(file, JSON.stringify(value, null, 2))
 }
 
 function parseObject(text: string): object | null {
