@@ -37,7 +37,7 @@ export const TOOL_ACCESS: Record<string, ToolAccess> = {
   write_page: 'write',
   delete_page: 'write',
   manage_notebooks: 'write',
-  project_memory: { readActions: ['search'] },
+  project_memory: { readActions: ['search', 'get'] },
   agenda: 'read',
   plan_day: 'write',
   weekly_review: { readActions: ['status', 'list', 'past_week'] },

@@ -1,12 +1,14 @@
 import { app } from 'electron'
 import type http from 'http'
-import { isAbsolute, join, relative, resolve } from 'path'
+import { dirname, isAbsolute, join, relative, resolve } from 'path'
 import { getSessionTasks, getTask } from '../database'
 import { findingBlock, shownIn, type RankedFinding } from '../findingRules'
 import { shellQuote } from '../gnomeKeybinding'
 import { launcherPath } from '../launcherPath'
+import type { MemoryVia } from '../memoryFactQueries'
+import { countDelivery, memoryToDeliver, projectFolder } from '../memoryService'
 import { realPath, workFolder } from '../workFiles'
-import { createAgentNotices, type NoticeAgent } from './agentNotices'
+import { agentNotices as notices, type NoticeAgent } from './agentNotices'
 import {
   HOOK_BODY_LIMIT,
   HOOK_INPUT,
@@ -18,10 +20,24 @@ import {
   type HookInput,
   type HookTask
 } from './hookContext'
-import { openFindings } from './tools/findings'
-import { subagentCapsule, taskCapsule, tasksOfDirectory } from './tools/workSession'
-
-const notices = createAgentNotices()
+import {
+  FILE_MEMORY_LIMIT,
+  deepestRoot,
+  factsOfFile,
+  mayConcern,
+  memoryBlock,
+  pinnedFirst,
+  type MemoryBlock
+} from './memoryDelivery'
+import { currentIn, openFindings } from './tools/findings'
+import { deliveryProject, factFolder, projectOf } from './tools/projectMemory'
+import {
+  subagentCapsule,
+  taskCapsule,
+  taskContext,
+  tasksOfDirectory,
+  type TaskContext
+} from './tools/workSession'
 
 async function readBody(req: http.IncomingMessage): Promise<string | null> {
   const chunks: Buffer[] = []
@@ -73,6 +89,48 @@ function fileFindings(
   )
 }
 
+/** A pasta do projeto ou o worktree de uma task dele que contém o caminho. */
+function rootIn(
+  project: number,
+  candidates: HookTask[],
+  paths: string[]
+): ReturnType<typeof deepestRoot> {
+  const tasks = [
+    ...candidates.map(({ id }) => getTask(id)!),
+    ...paths.flatMap((path) => tasksOfDirectory(dirname(path)).tasks)
+  ].filter((task) => task.worktree_dir && projectOf(task)?.id === project)
+  const folders = [projectFolder(project), ...tasks.map(factFolder)].filter((dir) => dir !== null)
+  return deepestRoot(
+    folders.flatMap((dir) => [dir, realPath(dir)]),
+    paths
+  )
+}
+
+function fileMemory(
+  agent: NoticeAgent,
+  candidates: HookTask[],
+  cwd: string,
+  paths: string[]
+): MemoryBlock | null {
+  const project = deliveryProject(
+    candidates.map(({ id }) => id),
+    cwd
+  )
+  if (!project) return null
+  const facts = memoryToDeliver(project).filter(
+    (fact) => mayConcern(fact, paths) && notices.wantsFact(agent, fact.id)
+  )
+  if (facts.length === 0) return null
+  const found = rootIn(project, candidates, paths)
+  if (!found) return null
+  return memoryBlock(factsOfFile(facts, found.path), {
+    title: 'Memória deste arquivo',
+    max: FILE_MEMORY_LIMIT,
+    session: agent.session,
+    isCurrent: currentIn(found.root)
+  })
+}
+
 function toolText(input: FileToolInput, agent: NoticeAgent, late: () => boolean): string {
   const { session_id, cwd, tool_name } = input
   const given = resolve(cwd, input.file_path)
@@ -83,10 +141,15 @@ function toolText(input: FileToolInput, agent: NoticeAgent, late: () => boolean)
   }
   const taskId = findingsTask(candidates)
   const findings = taskId ? fileFindings(agent, candidates, taskId, [given, file]) : []
+  const memory = fileMemory(agent, candidates, cwd, [given, file])
   if (late()) return ''
   const inside = relative(cwd, given)
   const shown = inside.startsWith('..') || isAbsolute(inside) ? given : inside
-  return notices.notice(agent, { file, shown, taskId, findings })
+  const notice = notices.notice(agent, { file, shown, taskId, findings })
+  const ids = memory?.shown.map(({ id }) => id) ?? []
+  notices.receivedFacts(agent, ids)
+  countDelivery(ids, { via: 'arquivo', session_id, task_id: taskId })
+  return [notice, memory?.text].filter(Boolean).join('\n\n')
 }
 
 function startText(input: HookInput, agent: NoticeAgent, late: () => boolean): string {
@@ -99,14 +162,58 @@ function startText(input: HookInput, agent: NoticeAgent, late: () => boolean): s
     if (!anonymous && !late()) notices.received(agent, shownIn(findings, text))
     return text
   }
-  return hookText(input, {
+
+  const subagent = input.hook_event_name === 'SubagentStart'
+  const given: { ids: number[]; via: MemoryVia; task_id?: number }[] = []
+  const wants = (id: number): boolean =>
+    (anonymous || notices.wantsFact(agent, id)) && !given.some(({ ids }) => ids.includes(id))
+  const contexts = new Map<number, TaskContext>()
+  const contextOf = (id: number): TaskContext => {
+    if (!contexts.has(id)) contexts.set(id, taskContext(getTask(id)!))
+    return contexts.get(id)!
+  }
+
+  const text = hookText(input, {
     openedBySession: getSessionTasks,
     ofDirectory: tasksOfDirectory,
     capsule: (id, sessionId) => {
       const task = getTask(id)!
-      return delivered(openFindings(task), taskCapsule(task, sessionId).capsule)
+      const { capsule, facts } = taskCapsule(task, sessionId, wants)
+      given.push({ ids: facts, via: 'capsula', task_id: id })
+      return delivered(openFindings(task), capsule)
     },
-    subagentCapsule: (id, limit) => subagentCapsule(getTask(id)!, limit),
+    subagentCapsule: (id, limit) => subagentCapsule(contextOf(id), limit),
+    memory: (tasks, max) => {
+      const project = deliveryProject(
+        tasks.map(({ id }) => id),
+        input.cwd
+      )
+      if (project === undefined) return ''
+      const taskId = findingsTask(tasks)
+      const linked = subagent && taskId && getTask(taskId) ? contextOf(taskId).facts : []
+      const only = tasks.length === 1 ? getTask(tasks[0].id)! : undefined
+      const folder =
+        only && projectOf(only)?.id === project
+          ? factFolder(only)
+          : subagent && tasks.length > 1
+            ? null
+            : (project !== null && rootIn(project, tasks, [`${input.cwd}/.`])?.root) || null
+      const block = memoryBlock(
+        pinnedFirst(memoryToDeliver(project), linked).filter(({ id }) => wants(id)),
+        {
+          title: 'Memória do projeto',
+          max,
+          session: input.session_id,
+          isCurrent: currentIn(folder)
+        }
+      )
+      given.push({
+        ids: block.shown.map(({ id }) => id),
+        via: subagent ? 'subagente' : 'inicio',
+        task_id: taskId
+      })
+      return block.text
+    },
     findings: (taskId, max, name, known) => {
       const task = getTask(taskId)
       if (!task) return ''
@@ -115,6 +222,13 @@ function startText(input: HookInput, agent: NoticeAgent, late: () => boolean): s
       return delivered(findings, findingBlock(findings, { taskId, agent: name, command, max }))
     }
   })
+  if (late()) return ''
+  for (const { ids, via, task_id } of given) {
+    if (!anonymous) notices.receivedFacts(agent, ids)
+    countDelivery(ids, { via, session_id: input.session_id, task_id })
+  }
+  if (!anonymous) notices.received(agent, [])
+  return text
 }
 
 export async function handleHookRequest(

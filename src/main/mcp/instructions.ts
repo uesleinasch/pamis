@@ -16,7 +16,7 @@ Ao trabalhar numa task:
    Se o usuário corrigiu seu trabalho e a correção vale para as próximas tasks, mande-a em corrections, numa frase.
    Decisão nova ou mudança de escopo vai para as notas da task com write_notes (mode=section); o progresso fica no histórico.
    O que descobrir no código e servir a outro agente da mesma task pai vai para task_findings (action=add), na hora em que descobre, não no fim. Achado que não está comprovado se confere no código antes de confiar (action=confirm registra).
-   O que vale para o projeto todo e não está no repositório vai para project_memory (action=add).
+   O que vale para o projeto todo e não está no repositório vai para project_memory (action=add). Se um fato entregue ajudou, ficou velho ou está errado, diga com action=rate.
 3. Se travar esperando alguém ou algo, chame work_session com action=pause e waiting_for. Se só for parar por agora, action=pause sem waiting_for.
 4. Ao concluir, chame work_session com action=finish. Ela para o timer e move para finalizada.
 5. Antes de encerrar a sessão, nenhuma task em que você trabalhou pode ficar em executando: use pause ou finish, sempre com summary.

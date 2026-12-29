@@ -130,9 +130,13 @@ O Claude Code pode receber da Pamis, sozinho, o contexto da tarefa em andamento:
 - ao abrir uma conversa numa pasta de projeto, a lista do que está em **executando** ali;
 - ao retomar ou compactar a conversa, o resumo da tarefa: o que falta, decisões e arquivos;
 - ao chamar um subagente, um resumo curto com objetivo, decisões, arquivos e os achados dos outros
-  agentes da mesma tarefa pai.
+  agentes da mesma tarefa pai;
+- ao abrir a conversa, os fatos fixados na Memória; ao ler ou editar um arquivo, os fatos que falam dele.
 
-Isso só lê: nenhum status, timer ou histórico muda. Se a Pamis estiver fechada ou o servidor MCP
+Cada fato chega uma vez por conversa. Só vão os que você escreveu ou aceitou e os comprovados: o que um agente
+gravou sem prova fica na tela Memória até você confirmar. Se um arquivo citado mudou, o fato vem com a marca "a conferir".
+
+Nenhum status, timer ou histórico muda: a Pamis só conta quantas vezes cada fato foi entregue. Se a Pamis estiver fechada ou o servidor MCP
 desligado, nada aparece e o Claude Code segue normal; a Pamis não é aberta por isso.
 
 Para ligar, use o botão **Contexto automático** em **Configurações → Servidor MCP** e abra uma sessão

@@ -21,6 +21,12 @@ interface EditSignal {
   told: Set<string>
 }
 
+interface Entry {
+  agent: NoticeAgent
+  findings: Set<number>
+  facts: Set<number>
+}
+
 export interface NoticeInput {
   /** Caminho real, a chave do sinal de edição. */
   file: string
@@ -35,6 +41,11 @@ export interface AgentNotices {
   /** Falso para o achado já entregue ao agente ou gravado por ele. */
   wants: (agent: NoticeAgent, finding: Finding) => boolean
   received: (agent: NoticeAgent, findings: Finding[]) => void
+  /** Falso para o fato da memória já entregue ao agente, por qualquer canal. */
+  wantsFact: (agent: NoticeAgent, id: number) => boolean
+  receivedFacts: (agent: NoticeAgent, ids: number[]) => void
+  /** Verdadeiro se algum hook deste agente já passou por aqui. */
+  knows: (agent: NoticeAgent) => boolean
   forget: (agent: NoticeAgent) => void
   /** O aviso para o contexto do agente, já marcado como entregue; vazio quando não há o que dizer. */
   notice: (agent: NoticeAgent, input: NoticeInput) => string
@@ -62,17 +73,19 @@ function editLine(signals: EditSignal[], session: string, now: number): string {
 }
 
 export function createAgentNotices(now: () => number = Date.now): AgentNotices {
-  const agents = new Map<string, { agent: NoticeAgent; findings: Set<number> }>()
+  const agents = new Map<string, Entry>()
   let signals: EditSignal[] = []
 
-  function seen(agent: NoticeAgent): Set<number> {
+  function entryOf(agent: NoticeAgent): Entry {
     const key = keyOf(agent)
-    const entry = agents.get(key) ?? { agent, findings: new Set<number>() }
+    const entry = agents.get(key) ?? { agent, findings: new Set(), facts: new Set() }
     agents.delete(key)
     agents.set(key, entry)
     if (agents.size > AGENT_LIMIT) agents.delete(agents.keys().next().value!)
-    return entry.findings
+    return entry
   }
+
+  const seen = (agent: NoticeAgent): Set<number> => entryOf(agent).findings
 
   function alive(): EditSignal[] {
     const limit = now() - EDIT_SIGNAL_MS
@@ -104,6 +117,12 @@ export function createAgentNotices(now: () => number = Date.now): AgentNotices {
     },
     wants: (agent, finding) => !seen(agent).has(finding.id) && !wrote(agent, finding),
     received,
+    wantsFact: (agent, id) => !entryOf(agent).facts.has(id),
+    receivedFacts(agent, ids) {
+      const { facts } = entryOf(agent)
+      for (const id of ids) facts.add(id)
+    },
+    knows: (agent) => agents.has(keyOf(agent)),
     forget(agent) {
       const key = keyOf(agent)
       agents.delete(key)
@@ -131,3 +150,6 @@ export function createAgentNotices(now: () => number = Date.now): AgentNotices {
     }
   }
 }
+
+/** O registro do processo: os hooks e a cápsula contam a entrega no mesmo lugar. */
+export const agentNotices = createAgentNotices()

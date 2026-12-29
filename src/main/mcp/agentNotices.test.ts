@@ -107,6 +107,21 @@ describe('achados', () => {
   })
 })
 
+it('fato da memória: uma vez por agente, sem se misturar com achado; compactar zera', () => {
+  const { notices, read } = setup()
+  expect(notices.knows(MAIN)).toBe(false)
+  for (const agent of [MAIN, ANA]) {
+    expect(notices.wantsFact(agent, 1)).toBe(true)
+    notices.receivedFacts(agent, [1])
+    expect(notices.wantsFact(agent, 1)).toBe(false)
+  }
+  expect(notices.knows(MAIN)).toBe(true)
+  expect(read(MAIN, [finding(1)])).toContain('#1')
+  notices.forget(MAIN)
+  expect(notices.wantsFact(MAIN, 1)).toBe(true)
+  expect(notices.wantsFact(ANA, 1)).toBe(false)
+})
+
 describe('sinal de edição', () => {
   it('avisa os outros uma vez, nunca quem editou, só naquele arquivo', () => {
     const { notices, wait, read } = setup()

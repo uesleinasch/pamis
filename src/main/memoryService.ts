@@ -5,6 +5,7 @@ import type {
   MemoryEdit,
   MemoryFact,
   MemoryFactView,
+  MemoryRating,
   MemorySaveOptions,
   MemorySaveResult,
   MemorySuggestionView
@@ -12,7 +13,17 @@ import type {
 import { getProject, notebookDb } from './database'
 import { broadcastRefresh } from './mcp/effects'
 import * as actions from './memoryActions'
-import { factsForProject, listMemoryFacts, removeMemoryFact } from './memoryFactQueries'
+import {
+  deliverableFacts,
+  factsForProject,
+  getMemoryFact,
+  listMemoryFacts,
+  rateMemoryFact,
+  recordMemoryUse,
+  removeMemoryFact,
+  type DeliverableFact,
+  type MemoryVia
+} from './memoryFactQueries'
 import { afterPageContentChange } from './notebookService'
 import { workFolder } from './workFiles'
 import { tellFeed } from './feedService'
@@ -93,6 +104,32 @@ export const refuseMemorySuggestion = (id: number): void =>
 
 export const memoryOfProject = (projectId: number): MemoryFact[] =>
   factsForProject(notebookDb(), projectId)
+
+export const memoryToDeliver = (projectId: number | null): DeliverableFact[] =>
+  deliverableFacts(notebookDb(), projectId)
+
+export const getMemory = (id: number): MemoryFact | undefined => getMemoryFact(notebookDb(), id)
+
+/** Depois da resposta, sem avisar a janela: a contagem não pode atrasar nem derrubar a entrega. */
+export function countDelivery(
+  factIds: number[],
+  from: { via: MemoryVia; session_id?: string; task_id?: number }
+): void {
+  if (factIds.length === 0) return
+  setTimeout(() => {
+    try {
+      recordMemoryUse(notebookDb(), factIds, 'entrega', from)
+    } catch (error) {
+      console.error('[memória] entrega não contada:', error)
+    }
+  })
+}
+
+export const rateMemory = (
+  id: number,
+  rating: MemoryRating,
+  from: { session_id: string; task_id?: number }
+): void => written(rateMemoryFact(notebookDb(), id, rating, from))
 
 /** Escrita de agente num projeto: nunca troca o que vale para todos. */
 export const saveAgentFact = (

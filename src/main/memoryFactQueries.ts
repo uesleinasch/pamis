@@ -18,8 +18,14 @@ import type { SqliteLike, SqliteParam } from './tagQueries'
 import { WORK_FILE_LIMITS, filesToSave, refreshFiles } from './workFiles'
 import { readRaw, writeRaw } from './workflowPrefsStore'
 
+/** O canal da entrega; nulo na nota e nas linhas de antes da coluna. */
+export const MEMORY_VIAS = ['arquivo', 'inicio', 'subagente', 'capsula'] as const
+export type MemoryVia = (typeof MEMORY_VIAS)[number]
+
 const IMPORTED_KEY = 'memory_imported_pages'
 const oneOf = (values: readonly string[]): string => values.map((value) => `'${value}'`).join(', ')
+
+const VIA_COLUMN = `via TEXT CHECK (via IN (${oneOf(MEMORY_VIAS)}))`
 
 export function ensureMemoryFactSchema(db: SqliteLike): void {
   const queue = db.prepare("PRAGMA table_info('memory_suggestions')").all() as { name: string }[]
@@ -57,7 +63,8 @@ export function ensureMemoryFactSchema(db: SqliteLike): void {
        kind TEXT NOT NULL CHECK (kind IN ('entrega', ${oneOf(MEMORY_RATINGS)})),
        session_id TEXT,
        task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
-       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+       ${VIA_COLUMN}
      )`,
     `CREATE TABLE IF NOT EXISTS memory_suggestions (
        id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -78,6 +85,10 @@ export function ensureMemoryFactSchema(db: SqliteLike): void {
     'CREATE INDEX IF NOT EXISTS idx_memory_fact_uses_fact ON memory_fact_uses(fact_id, kind)'
   ]) {
     db.prepare(sql).run()
+  }
+  const uses = db.prepare("PRAGMA table_info('memory_fact_uses')").all() as { name: string }[]
+  if (!uses.some((column) => column.name === 'via')) {
+    db.prepare(`ALTER TABLE memory_fact_uses ADD COLUMN ${VIA_COLUMN}`).run()
   }
 }
 
@@ -141,6 +152,26 @@ export const listMemoryFacts = (db: SqliteLike): MemoryFact[] => readMemory(db, 
 /** Os que valem no projeto: os dele e os de todos. Com `null`, só os de todos. */
 export const factsForProject = (db: SqliteLike, projectId: number | null): MemoryFact[] =>
   readMemory(db, "(f.scope = 'todos' OR f.project_id = ?)", [projectId])
+
+export type DeliverableFact = Pick<
+  MemoryFact,
+  'id' | 'text' | 'kind' | 'folder' | 'files' | 'task_id' | 'pinned'
+>
+
+/** Os que podem chegar ao agente sem ele pedir: com prova ou do usuário, e que valem no projeto. */
+export function deliverableFacts(db: SqliteLike, projectId: number | null): DeliverableFact[] {
+  const rows = db
+    .prepare(
+      `SELECT id, text, kind, folder, files, task_id, pinned FROM memory_facts
+       WHERE source <> 'agente' AND (scope = 'todos' OR project_id = ?)
+       ORDER BY pinned DESC, id DESC`
+    )
+    .all(projectId) as (Omit<DeliverableFact, 'files' | 'pinned'> & {
+    files: string
+    pinned: number
+  })[]
+  return rows.map((row) => ({ ...row, files: JSON.parse(row.files), pinned: row.pinned === 1 }))
+}
 
 export const getMemoryFact = (db: SqliteLike, id: number): MemoryFact | undefined =>
   readMemory(db, 'f.id = ?', [id])[0]
@@ -254,17 +285,30 @@ export function recordMemoryUse(
   db: SqliteLike,
   factIds: number[],
   kind: MemoryRating | 'entrega',
-  from: { session_id?: string; task_id?: number } = {}
+  from: { session_id?: string; task_id?: number; via?: MemoryVia } = {}
 ): void {
   const insert = db.prepare(
-    `INSERT INTO memory_fact_uses (fact_id, kind, session_id, task_id)
-     SELECT id, ?, ?, ? FROM memory_facts WHERE id = ?`
+    `INSERT INTO memory_fact_uses (fact_id, kind, session_id, task_id, via)
+     SELECT id, ?, ?, ?, ? FROM memory_facts WHERE id = ?`
   )
   db.transaction(() => {
     for (const id of new Set(factIds)) {
-      insert.run(kind, from.session_id ?? null, from.task_id ?? null, id)
+      insert.run(kind, from.session_id ?? null, from.task_id ?? null, from.via ?? null, id)
     }
   })()
+}
+
+/** Uma nota por sessão e fato: a nova troca a anterior. */
+export function rateMemoryFact(
+  db: SqliteLike,
+  id: number,
+  rating: MemoryRating,
+  from: { session_id: string; task_id?: number }
+): void {
+  db.prepare(
+    "DELETE FROM memory_fact_uses WHERE fact_id = ? AND session_id = ? AND kind <> 'entrega'"
+  ).run(id, from.session_id)
+  recordMemoryUse(db, [id], rating, from)
 }
 
 export interface MemoryPageSource {
