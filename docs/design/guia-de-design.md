@@ -353,6 +353,7 @@ ConfigProvider (tema, cssVar) → App (message, modal, notification) → RegionB
   | Organizar    | Contextos e tags                    | `Tags`                             | `/contexts` (abas Contextos e Tags; `/tags` redireciona) | —                                          |
   | Conhecimento | Cadernos                            | `NotebookTabs`                     | `/notebooks`                                             | —                                          |
   | Conhecimento | Memória                             | `Brain`                            | `/memory`                                                | sugestões para revisar                     |
+  | Conhecimento | Grafo                               | `ChartNetwork`                     | `/graph`                                                 | —                                          |
   | Conhecimento | Dashboard                           | `BarChart3`                        | `/dashboard`                                             | —                                          |
   | Automação    | Times                               | `UsersRound`                       | `/teams` (e a tela do time)                              | tarefas do time andando ou esperando       |
   | Automação    | Workflows                           | `Waypoints`                        | `/workflows` (editor e execução também)                  | execuções pausadas ou aguardando sua resposta |
@@ -957,6 +958,23 @@ projetos". Protótipo `#memoria`.
 - **Também chamado de:** sinônimos do fato, em texto no detalhe e em tags no formulário. A busca procura neles também.
 - Mudar o texto passa a origem para Você; mudar só tipo, lugar ou fixado mantém a origem.
 - Texto com senha ou token não é salvo; o erro fica no campo.
+
+### Grafo
+
+Relações entre projetos, tarefas, fatos e arquivos. Protótipo `#grafo`. Usa o canvas do editor de workflow, só leitura.
+
+- **Dois níveis:** Projetos (um nó por projeto, com o número de tarefas abertas; a ligação mostra quantas relações há
+  entre os dois) e Tarefas (tarefas, fatos e arquivos, agrupados por projeto numa moldura com o nome). Duplo clique ou
+  Ver as tarefas abre o projeto; Ver os dois juntos abre dois projetos ligados.
+- **Nós:** tarefa com o ícone e a cor do status; fato com `Brain`, na cor primária; arquivo com `File`, quadrado.
+- **Ligações:** cada tipo tem traço próprio e a seta diz o sentido. A legenda mostra só os tipos visíveis. Estar no
+  mesmo projeto é a moldura, nunca uma linha.
+- **Filtros:** projetos (vários), tipos de nó, tipos de ligação e Só tarefas abertas, que começa ligado. Projeto grande
+  mostra as tarefas mexidas por último e diz quantas ficaram de fora.
+- **Nó escolhido:** o resto esmaece. O painel lista as relações, abre a tarefa ou o fato, mostra só o que está perto (1 a
+  3 passos, sempre a partir do nó escolhido) e acha o caminho até outro nó. Painel ao lado a partir de `xl`; abaixo, Drawer.
+- **Mover:** arrastar fundo e nós, roda do mouse para zoom, setas, `+`, `-` e Shift+1. Longe, os rótulos somem.
+- **Lista:** as mesmas ligações em tabela, mais os nós sem ligação, para teclado, leitor de tela e janela estreita.
 
 ### Arquivo
 

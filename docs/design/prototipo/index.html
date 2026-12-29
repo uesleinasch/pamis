@@ -603,6 +603,45 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 .ct-mem-file { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
 .ct-mem-file .ct-ellipsis { flex: 1 1 auto; }
 .ct-mem-old { display: flex; flex-direction: column; gap: 2px; color: var(--ct-text-2); font-size: 13px; }
+.ct-gr-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.ct-gr:focus-visible { outline: 2px solid var(--ct-primary); outline-offset: 2px; }
+.ct-gr-region { position: absolute; border: 1px solid var(--ct-border); border-radius: 16px; background: color-mix(in srgb, var(--ct-surface) 72%, transparent); pointer-events: none; }
+.ct-gr-region-name { position: absolute; left: 14px; top: 10px; max-width: calc(100% - 28px); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ct-text-2); }
+.ct-gr-edge { fill: none; stroke: var(--ct-border-strong); stroke-linecap: round; }
+.ct-gr-edge.k-fato { stroke: var(--ct-primary); }
+.ct-gr-arrow { fill: var(--ct-border-strong); }
+.ct-gr g.off { opacity: .15; }
+.ct-gr g.on .ct-gr-edge { stroke: var(--ct-primary); }
+.ct-gr g.on .ct-gr-arrow { fill: var(--ct-primary); }
+.ct-gr g { transition: opacity .16s ease-out; }
+.ct-gr-node { position: absolute; width: 128px; margin-left: -64px; padding: 0; border: 0; background: none; font: inherit; color: var(--ct-text); display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; touch-action: none; transition: opacity .16s ease-out; }
+.ct-gr-node.off { opacity: .25; }
+.ct-gr-node:focus-visible { outline: none; }
+.ct-gr-dot { flex: none; display: grid; place-items: center; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--ct-border-strong); background: var(--ct-surface); color: var(--ct-text-2); font-size: 15px; }
+.ct-gr-node.k-fato .ct-gr-dot { color: var(--ct-primary); background: var(--ct-primary-soft); border-color: var(--ct-primary); }
+.ct-gr-node.k-arquivo .ct-gr-dot { border-radius: 8px; }
+.ct-gr-node.k-projeto .ct-gr-dot { border-width: 3px; color: var(--ct-text); }
+.ct-gr-node:hover .ct-gr-dot, .ct-gr-node.sel .ct-gr-dot, .ct-gr-node:focus-visible .ct-gr-dot { outline: 2px solid var(--ct-primary); outline-offset: 2px; }
+.ct-gr-label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; max-width: 100%; font-size: 12px; line-height: 1.3; text-align: center; }
+.ct-gr-node.k-projeto .ct-gr-label { font-size: 14px; font-weight: 600; }
+.ct-gr-node.k-arquivo .ct-gr-label { font-size: 11px; color: var(--ct-text-2); }
+.ct-gr.far .ct-gr-node:not(.k-projeto):not(.sel):not(:hover) .ct-gr-label { visibility: hidden; }
+.ct-gr.far .ct-gr-region-name { font-size: 24px; }
+.ct-gr-count { position: absolute; transform: translate(-50%, -50%); padding: 0 6px; border-radius: 6px; border: 1px solid var(--ct-border); background: var(--ct-surface); font-size: 12px; color: var(--ct-text-2); pointer-events: none; }
+.ct-gr-legend { position: absolute; right: 12px; bottom: 12px; z-index: 6; max-width: calc(100% - 84px); display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 10px; border: 1px solid var(--ct-border); border-radius: 8px; background: var(--ct-elevated); font-size: 12px; color: var(--ct-text-2); cursor: default; }
+.ct-gr-legend > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ct-gr-layout { display: flex; align-items: flex-start; gap: 16px; min-width: 0; }
+.ct-gr-panel { flex: 0 0 340px; min-width: 0; max-height: max(420px, calc(100vh - 226px)); overflow-y: auto; padding: 14px 16px; border: 1px solid var(--ct-border); border-radius: 12px; background: var(--ct-surface); }
+.ct-gr-rows { display: flex; flex-direction: column; min-width: 0; }
+.ct-gr-row { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 32px; padding: 4px 6px; margin-inline: -6px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 13px; color: var(--ct-text); text-align: left; cursor: pointer; }
+.ct-gr-row:hover { background: var(--ct-bg); }
+.ct-gr-row:focus-visible { outline: 2px solid var(--ct-primary); outline-offset: -2px; }
+.ct-gr-link { max-width: 100%; padding: 2px 0; border: 0; border-radius: 4px; background: none; font: inherit; color: var(--ct-text); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.ct-gr-link:hover { color: var(--ct-primary); }
+.ct-gr-link:focus-visible { outline: 2px solid var(--ct-primary); outline-offset: 1px; }
+.ct-gr-rowico { flex: none; display: inline-flex; color: var(--ct-text-2); }
+.ct-gr-path { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .ct-gr g, .ct-gr-node { transition: none; } }
 </style>
 <div id="root"><div class="ct-boot">Carregando protótipo…</div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
@@ -888,6 +927,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     { type: 'group', label: 'Conhecimento', children: [
       { key: 'cadernos', icon: 'BookOutlined', label: 'Cadernos', route: '/notebooks' },
       { key: 'memoria', lu: 'Brain', icon: 'BulbOutlined', label: 'Memória', route: '/memory', count: 3, countTitle: '3 sugestões para revisar' },
+      { key: 'grafo', lu: 'ChartNetwork', icon: 'ShareAltOutlined', label: 'Grafo', route: '/graph' },
       { key: 'dashboard', icon: 'BarChartOutlined', label: 'Dashboard', route: '/dashboard' }
     ] },
     { type: 'group', label: 'Automação', children: [
@@ -904,8 +944,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   ];
   const ROUTE_DOCS = { janelas: '12-janelas-auxiliares', calendario: '04-calendario', revisao: '07-revisao-semanal', horizontes: '06-horizontes', rotulos: '09-contextos-e-tags', cadernos: '17-cadernos', dashboard: '08-dashboard', arquivo: '10-arquivadas', ajustes: '11-configuracoes' };
   const ROUTE_OF = Object.fromEntries(NAV.flatMap(g => g.children).concat(NAV_FOOT).map(i => [i.key, i]));
-  const TITLES = { tarefas: 'Tarefas', tarefa: 'Tarefa', hoje: 'Hoje', projetos: 'Projetos', projeto: 'Projeto', ajustes: 'Configurações', horizontes: 'Horizontes', rotulos: 'Contextos e tags', identidade: 'Identidade visual', janelas: 'Janelas auxiliares', dashboard: 'Dashboard', revisao: 'Revisão semanal', calendario: 'Calendário', arquivo: 'Arquivo', cadernos: 'Cadernos', memoria: 'Memória', times: 'Times', time: 'Time', workflows: 'Workflows', catalogo: 'Agentes e Skills', workflow: 'Workflow', execucao: 'Execução', agente: 'Agente', skill: 'Skill', 'wf-icones': 'Workflows: ícones', feed: 'Feed' };
-  const BUILT = ['tarefas', 'tarefa', 'hoje', 'projetos', 'projeto', 'ajustes', 'horizontes', 'rotulos', 'dashboard', 'revisao', 'calendario', 'arquivo', 'cadernos', 'memoria', 'identidade', 'janelas', 'times', 'time', 'workflows', 'catalogo', 'workflow', 'execucao', 'agente', 'skill', 'wf-icones', 'feed'];
+  const TITLES = { tarefas: 'Tarefas', tarefa: 'Tarefa', hoje: 'Hoje', projetos: 'Projetos', projeto: 'Projeto', ajustes: 'Configurações', horizontes: 'Horizontes', rotulos: 'Contextos e tags', identidade: 'Identidade visual', janelas: 'Janelas auxiliares', dashboard: 'Dashboard', revisao: 'Revisão semanal', calendario: 'Calendário', arquivo: 'Arquivo', cadernos: 'Cadernos', memoria: 'Memória', grafo: 'Grafo', times: 'Times', time: 'Time', workflows: 'Workflows', catalogo: 'Agentes e Skills', workflow: 'Workflow', execucao: 'Execução', agente: 'Agente', skill: 'Skill', 'wf-icones': 'Workflows: ícones', feed: 'Feed' };
+  const BUILT = ['tarefas', 'tarefa', 'hoje', 'projetos', 'projeto', 'ajustes', 'horizontes', 'rotulos', 'dashboard', 'revisao', 'calendario', 'arquivo', 'cadernos', 'memoria', 'grafo', 'identidade', 'janelas', 'times', 'time', 'workflows', 'catalogo', 'workflow', 'execucao', 'agente', 'skill', 'wf-icones', 'feed'];
 
   function toMenu(items, collapsed) {
     return items.map(it => it.type === 'group'
@@ -1042,6 +1082,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       : route === 'rotulos' ? html`<${LabelsPage} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} />`
       : route === 'cadernos' ? html`<${NotebooksPage} mode=${mode} isMobile=${isMobile} screens=${screens} />`
       : route === 'memoria' ? html`<${MemoryPage} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} onPending=${setMemPending} />`
+      : route === 'grafo' ? html`<${GraphPage} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} />`
       : route === 'arquivo' ? html`<${ArchivePage} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} />`
       : route === 'calendario' ? html`<${CalendarPage} key=${screens.lg ? 'w' : screens.md ? 'm' : 's'} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} compact=${compact} />`
       : route === 'revisao' ? html`<${WeeklyReviewPage} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} openProject=${openProject} />`
@@ -1328,7 +1369,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const cmds = [
       { k: 'tarefas', t: 'Ir para Tarefas', i: 'CheckSquareOutlined' }, { k: 'hoje', t: 'Ir para Hoje', i: 'ScheduleOutlined' },
       { k: 'projetos', t: 'Ir para Projetos', i: 'FolderOutlined' }, { k: 'times', t: 'Ir para Times', lu: 'UsersRound' }, { k: 'time', t: 'Time Jacto · organograma', lu: 'Network', intent: { team: 1, tab: 'org' } }, { k: 'time', t: 'Time Jacto · tarefas', lu: 'ListTodo', intent: { team: 1, tab: 'tarefas' } }, { k: 'time', t: 'Time Jacto · fila', lu: 'ListOrdered', intent: { team: 1, tab: 'fila' } }, { k: 'tarefas', t: 'Tarefas do time Jacto', lu: 'UsersRound', intent: { status: 'all', team: 1 } },
-      { k: 'memoria', t: 'Ir para Memória', lu: 'Brain' }, { k: 'workflows', t: 'Ir para Workflows', lu: 'Waypoints' }, { k: 'execucao', t: 'Execução #59 · Revisar PR (rodando)', lu: 'CirclePlay' }, { k: 'execucao', t: 'Execução #62 · Implementar com o time (rodando)', lu: 'CirclePlay', intent: { run: 62 } }, { k: 'identidade', t: 'Abrir identidade visual', i: 'BgColorsOutlined' }, { k: 'janelas', t: 'Abrir janelas auxiliares', i: 'BlockOutlined' },
+      { k: 'memoria', t: 'Ir para Memória', lu: 'Brain' }, { k: 'grafo', t: 'Ir para Grafo', lu: 'ChartNetwork' }, { k: 'workflows', t: 'Ir para Workflows', lu: 'Waypoints' }, { k: 'execucao', t: 'Execução #59 · Revisar PR (rodando)', lu: 'CirclePlay' }, { k: 'execucao', t: 'Execução #62 · Implementar com o time (rodando)', lu: 'CirclePlay', intent: { run: 62 } }, { k: 'identidade', t: 'Abrir identidade visual', i: 'BgColorsOutlined' }, { k: 'janelas', t: 'Abrir janelas auxiliares', i: 'BlockOutlined' },
       { k: 'tarefa', t: '#711 Criação de projeto para refatoração visual', i: 'FileTextOutlined' },
       { k: 'tarefa', t: '#731 Corrigir rolagem do terminal ao redimensionar', i: 'FileTextOutlined' }
     ].filter(c => c.t.toLowerCase().includes(q.toLowerCase()));
@@ -11159,6 +11200,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <${Flex} gap=${8} wrap="wrap">
         <${Button} icon=${lu('Pencil')} onClick=${onEdit}>Editar<//>
         <${Button} icon=${lu(f.pinned ? 'PinOff' : 'Pin')} onClick=${onPin}>${f.pinned ? 'Desafixar' : 'Fixar'}<//>
+        ${f.id <= 49 ? html`<${Button} icon=${lu('ChartNetwork')} onClick=${() => goWith(go, 'grafo', { id: 'f' + f.id, project: f.project })}>Ver no grafo<//>` : null}
         <${Button} danger icon=${lu('Trash2')} style=${{ marginInlineStart: 'auto' }} onClick=${onDelete}>Apagar<//>
       <//>
     <//>`;
@@ -11198,7 +11240,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [type, setType] = useState('all');
     const [only, setOnly] = useState('all');
     const [view, setView] = useState('tabela');
-    const [openId, setOpenId] = useState(null);
+    const [openId, setOpenId] = useState(() => { const i = takeIntent('memoria'); return i && i.id || null; });
     const [draft, setDraft] = useState(null);
     const [tried, setTried] = useState(false);
     const [clash, setClash] = useState(null);
@@ -11328,6 +11370,275 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
               onChecked=${() => { patch(cur.id, { files: settle(cur), source: cur.source === 'semprova' ? 'voce' : cur.source }); message.success(cur.files.some(x => x.state === 'sumiu') ? 'Fato confirmado, sem o arquivo que não existe' : 'Fato confirmado'); }}
               onProve=${() => { patch(cur.id, { source: 'voce' }); message.success('Fato confirmado'); }} />` : null}
       <//>
+    </div>`;
+  }
+
+  const GRAPH_KIND = {
+    tarefa: { label: 'Tarefas', one: 'Tarefa', icon: 'ListTodo' },
+    fato: { label: 'Fatos', one: 'Fato', icon: 'Brain' },
+    arquivo: { label: 'Arquivos', one: 'Arquivo', icon: 'File' },
+    projeto: { label: 'Projetos', one: 'Projeto', icon: 'FolderKanban' }
+  };
+  const GRAPH_LINK = {
+    pai: { label: 'Tarefa pai', out: 'Subtarefa de', in: 'Subtarefas' },
+    dep: { label: 'Dependência', out: 'Espera por', in: 'Libera', arrow: true, width: 2.25 },
+    cita: { label: 'Citação', out: 'Cita', in: 'Citada por', arrow: true, dash: '7 5' },
+    pr: { label: 'Mesma branch ou PR', out: 'Mesma branch ou PR', in: 'Mesma branch ou PR', dash: '12 4 2 4' },
+    arquivo: { label: 'Arquivo', out: 'Mexeu no arquivo', in: 'Quem mexeu', dash: '4 3' },
+    fato: { label: 'Fato', out: 'Ligado a', in: 'Fatos ligados', dash: '.5 5', width: 2.5 }
+  };
+  const gt = (id, project, name, status) => ({ id: 't' + id, num: id, kind: 'tarefa', project, name, status });
+  const GRAPH_NODES = TASKS.filter(t => [711, 731, 698, 707, 699, 714, 740, 702, 705, 712, 708, 710, 713].includes(t.id)).map(t => gt(t.id, t.project, t.name, t.status)).concat([
+    gt(801, 13, 'Pesquisa de UI/UX', 'finalizada'), gt(802, 13, 'Guia de design', 'finalizada'), gt(803, 13, 'Protótipo navegável', 'executando'),
+    gt(804, 13, 'Revisar contraste dos dois temas', 'proximas'), gt(805, 13, 'Publicar o protótipo', 'proximas'),
+    gt(741, 4, 'Enviar pedidos em lotes de 100', 'executando'), gt(742, 4, 'Teste de carga com 500 itens', 'proximas'),
+    gt(716, 7, 'Publicar a versão em inglês no site', 'proximas'), gt(717, 7, 'Revisar o glossário', 'inbox'), gt(620, 3, 'Publicar o portfólio', 'finalizada')
+  ], MEM_FACTS.map(f => ({ id: 'f' + f.id, num: f.id, kind: 'fato', project: f.project, name: f.text })),
+  [['src/main/notebookIpc.ts', 13], ['src/main/taskStatusService.ts', 13], ['docs/design/prototipo/index.html', 13], ['src/lotes/enviar.ts', 4]].map(([path, project]) => ({ id: 'a:' + path, kind: 'arquivo', project, name: path })));
+  const GRAPH_EDGES = [
+    ['t801', 't711', 'pai'], ['t802', 't711', 'pai'], ['t803', 't711', 'pai'], ['t804', 't711', 'pai'], ['t805', 't711', 'pai'], ['t805', 't803', 'dep'], ['t711', 't699', 'dep'],
+    ['t707', 't711', 'cita'], ['t714', 't707', 'cita'], ['t731', 't803', 'pr'], ['t698', 't740', 'cita'], ['t716', 't699', 'cita'], ['t804', 't716', 'cita'],
+    ['t803', 'a:docs/design/prototipo/index.html', 'arquivo'], ['t804', 'a:docs/design/prototipo/index.html', 'arquivo'], ['t698', 'a:src/main/notebookIpc.ts', 'arquivo'], ['t731', 'a:src/main/taskStatusService.ts', 'arquivo'],
+    ['f38', 'a:src/main/notebookIpc.ts', 'fato'], ['f38', 't707', 'fato'], ['f44', 'a:src/main/taskStatusService.ts', 'fato'], ['f44', 't711', 'fato'], ['f47', 'a:docs/design/prototipo/index.html', 'fato'], ['f47', 't711', 'fato'], ['f49', 't731', 'fato'],
+    ['t741', 't740', 'pai'], ['t742', 't740', 'pai'], ['t742', 't741', 'dep'], ['t740', 't702', 'dep'], ['t712', 't702', 'cita'], ['t741', 'a:src/lotes/enviar.ts', 'arquivo'], ['f33', 'a:src/lotes/enviar.ts', 'fato'], ['f33', 't740', 'fato'],
+    ['t716', 't708', 'dep'], ['t717', 't708', 'cita']
+  ].map(([from, to, kind]) => ({ id: from + '>' + to + kind, from, to, kind }));
+  const gName = n => n.kind === 'arquivo' ? n.name.split('/').pop() : n.name;
+  const gFull = n => (n.kind === 'tarefa' ? '#' + n.num + ' ' : '') + n.name;
+  const gAdj = edges => { const m = {}; edges.forEach(e => { (m[e.from] = m[e.from] || []).push([e.to, e]); (m[e.to] = m[e.to] || []).push([e.from, e]); }); return m; };
+  function gReach(adj, id, depth) {
+    const seen = new Set([id]); let edge = [id];
+    for (let i = 0; i < depth; i++) { edge = edge.flatMap(a => (adj[a] || []).map(x => x[0])).filter(b => !seen.has(b) && seen.add(b)); }
+    return seen;
+  }
+  function gPath(adj, a, b) {
+    const prev = { [a]: null }; const queue = [a];
+    while (queue.length) { const c = queue.shift(); if (c === b) break; (adj[c] || []).forEach(([d, e]) => { if (!(d in prev)) { prev[d] = [c, e]; queue.push(d); } }); }
+    if (!(b in prev)) return null;
+    const steps = []; for (let c = b; c; c = prev[c] && prev[c][0]) steps.unshift({ id: c, edge: prev[c] && prev[c][1] });
+    return steps;
+  }
+  function gForce(ids, edges, gap) {
+    const p = {}; ids.forEach((id, i) => { const r = gap * .55 * Math.sqrt(i), a = i * 2.4; p[id] = { x: Math.cos(a) * r, y: Math.sin(a) * r }; });
+    const inside = edges.filter(e => p[e.from] && p[e.to]);
+    for (let step = 0; step < 260; step++) {
+      const heat = 1 - step / 260; const f = {}; ids.forEach(id => { f[id] = { x: -p[id].x * .02, y: -p[id].y * .03 }; });
+      ids.forEach((a, i) => { for (let j = i + 1; j < ids.length; j++) { const b = ids[j]; const dx = (p[a].x - p[b].x) || .1, dy = (p[a].y - p[b].y) * 1.25 || .1; const d = Math.hypot(dx, dy); const k = gap * gap / (d * d) * 2.2; f[a].x += dx / d * k * 4; f[a].y += dy / d * k * 4; f[b].x -= dx / d * k * 4; f[b].y -= dy / d * k * 4; } });
+      inside.forEach(e => { const dx = p[e.to].x - p[e.from].x, dy = p[e.to].y - p[e.from].y; const d = Math.hypot(dx, dy) || 1; const k = (d - gap) * .045; f[e.from].x += dx / d * k; f[e.from].y += dy / d * k; f[e.to].x -= dx / d * k; f[e.to].y -= dy / d * k; });
+      ids.forEach(id => { const m = Math.hypot(f[id].x, f[id].y) || 1; const s = Math.min(m, 26 * heat + 1) / m; p[id].x += f[id].x * s; p[id].y += f[id].y * s; });
+    }
+    for (let pass = 0; pass < 60; pass++) ids.forEach((a, i) => { for (let j = i + 1; j < ids.length; j++) { const b = ids[j]; const dx = p[a].x - p[b].x, dy = p[a].y - p[b].y; if (Math.abs(dx) < 136 && Math.abs(dy) < 84) { if (136 - Math.abs(dx) < 84 - Math.abs(dy)) { const m = (136 - Math.abs(dx)) / 2 * (dx < 0 ? -1 : 1); p[a].x += m; p[b].x -= m; } else { const m = (84 - Math.abs(dy)) / 2 * (dy < 0 ? -1 : 1); p[a].y += m; p[b].y -= m; } } } });
+    return p;
+  }
+  const gBox = ps => ({ x: Math.min(...ps.map(q => q.x)) - 82, y: Math.min(...ps.map(q => q.y)) - 62, r: Math.max(...ps.map(q => q.x)) + 82, b: Math.max(...ps.map(q => q.y)) + 72 });
+  function gLayout(nodes, edges, level) {
+    if (level === 'projetos') return gForce(nodes.map(n => n.id), edges, 230);
+    const keys = [...new Set(nodes.map(n => n.project || 0))];
+    const groups = keys.map(k => { const p = gForce(nodes.filter(n => (n.project || 0) === k).map(n => n.id), edges, 120); const b = gBox(Object.values(p)); return { p, b, w: Math.max(200, b.r - b.x), h: b.b - b.y }; }).sort((a, b) => b.w * b.h - a.w * a.h);
+    const limit = Math.max(groups[0] ? groups[0].w : 0, Math.sqrt(groups.reduce((s, g) => s + g.w * g.h, 0)) * 1.5);
+    const out = {}; let x = 0, y = 0, row = 0;
+    groups.forEach(g => { if (x && x + g.w > limit) { x = 0; y += row + 56; row = 0; } Object.entries(g.p).forEach(([id, q]) => { out[id] = { x: q.x - g.b.x + x, y: q.y - g.b.y + y }; }); x += g.w + 56; row = Math.max(row, g.h); });
+    return out;
+  }
+
+  function GraphIcon({ n, mode }) {
+    if (n.kind === 'tarefa') return createElement(I[STATUS[n.status].icon]);
+    return html`<${Lu} n=${GRAPH_KIND[n.kind].icon} />`;
+  }
+  function GraphLine({ kind }) {
+    const d = GRAPH_LINK[kind];
+    return html`<svg width="34" height="10" viewBox="0 0 34 10" aria-hidden="true" style=${{ flex: 'none' }}><path d=${d.arrow ? 'M1 5H27' : 'M1 5H33'} className=${'ct-gr-edge k-' + kind} strokeWidth=${d.width || 1.5} strokeDasharray=${d.dash} />${d.arrow ? html`<path d="M33 5L26 1.5V8.5Z" className="ct-gr-arrow" />` : null}</svg>`;
+  }
+
+  function GraphCanvas({ nodes, edges, level, mode, sel, onSelect, onOpen, path, centerRef, height, isMobile, wide }) {
+    const ref = React.useRef(null);
+    const [view, setView] = useState({ x: 0, y: 0, k: 1 });
+    const viewRef = React.useRef(view); viewRef.current = view;
+    const key = level + nodes.map(n => n.id).join() + '|' + edges.map(e => e.id).join();
+    const base = useMemo(() => gLayout(nodes, edges, level), [key]);
+    const [moved, setMoved] = useState({ key, at: {} });
+    const pos = moved.key === key ? { ...base, ...moved.at } : base;
+    const posRef = React.useRef(pos); posRef.current = pos;
+    const dragged = React.useRef(false);
+    const clampK = k => Math.min(1.8, Math.max(.25, k));
+    const fit = () => {
+      const el = ref.current; const ps = Object.values(posRef.current); if (!el || !ps.length) return;
+      const legend = el.querySelector('.ct-gr-legend'); const b = gBox(ps); const W = el.clientWidth || 900, H = (el.clientHeight || 560) - (legend ? legend.offsetHeight + 16 : 0);
+      const k = clampK(Math.min(1.1, (W - 32) / (b.r - b.x), (H - 32) / (b.b - b.y)));
+      setView({ k, x: (W - (b.r - b.x) * k) / 2 - b.x * k, y: (H - (b.b - b.y) * k) / 2 - b.y * k });
+    };
+    const zoomAt = (f, px, py) => setView(v => { const k = clampK(v.k * f); return { k, x: px - (px - v.x) * k / v.k, y: py - (py - v.y) * k / v.k }; });
+    const zoom = f => zoomAt(f, ref.current.clientWidth / 2, ref.current.clientHeight / 2);
+    centerRef.current = id => { const q = posRef.current[id], el = ref.current; if (q && el) setView(v => { const k = Math.max(v.k, .9); return { k, x: (el.clientWidth - (wide || isMobile ? 0 : Math.min(400, el.clientWidth * .5))) / 2 - q.x * k, y: el.clientHeight * (isMobile ? .2 : .5) - q.y * k }; }); };
+    useEffect(() => { const t = setTimeout(fit, 40); return () => clearTimeout(t); }, [key]);
+    useEffect(() => {
+      const el = ref.current;
+      const h = e => { e.preventDefault(); const r = el.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.1 : .9, e.clientX - r.left, e.clientY - r.top); };
+      el.addEventListener('wheel', h, { passive: false }); return () => el.removeEventListener('wheel', h);
+    }, []);
+    const track = move => { const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); if (ref.current) ref.current.classList.remove('panning'); }; window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); };
+    const onBg = e => {
+      if (e.button !== 0 || e.target.closest('[data-gid], .ct-wf-controls, .ct-gr-legend')) return;
+      const s = { x: e.clientX, y: e.clientY, v: viewRef.current }; let far = false; ref.current.classList.add('panning');
+      track(ev => { far = far || Math.hypot(ev.clientX - s.x, ev.clientY - s.y) > 4; setView({ ...s.v, x: s.v.x + ev.clientX - s.x, y: s.v.y + ev.clientY - s.y }); });
+      window.addEventListener('pointerup', () => { if (!far) onSelect(null); }, { once: true });
+    };
+    const onNode = (e, id) => {
+      if (e.button !== 0) return; dragged.current = false;
+      const s = { x: e.clientX, y: e.clientY, p: posRef.current[id] };
+      track(ev => { const dx = ev.clientX - s.x, dy = ev.clientY - s.y; if (!dragged.current && Math.hypot(dx, dy) < 4) return; dragged.current = true; const k = viewRef.current.k; setMoved(m => ({ key, at: { ...(m.key === key ? m.at : {}), [id]: { x: s.p.x + dx / k, y: s.p.y + dy / k } } })); });
+    };
+    const onKey = e => {
+      const pan = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
+      if (pan) { e.preventDefault(); setView(v => ({ ...v, x: v.x + pan[0], y: v.y + pan[1] })); }
+      if (e.key === '+' || e.key === '=') zoom(1.15); if (e.key === '-') zoom(.87); if (e.shiftKey && e.code === 'Digit1') fit(); if (e.key === 'Escape') onSelect(null);
+    };
+    const adj = useMemo(() => gAdj(edges), [key]);
+    const inPath = path ? new Set(path.map(s => s.id)) : null; const pathEdges = path ? new Set(path.map(s => s.edge && s.edge.id)) : null;
+    const near = inPath || (sel ? gReach(adj, sel, 1) : null);
+    const lit = e => pathEdges ? pathEdges.has(e.id) : sel ? e.from === sel || e.to === sel : null;
+    const radius = n => n.kind === 'projeto' ? 22 + Math.min(16, n.open * 2) : 16;
+    const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+    const regions = level === 'projetos' ? [] : [...new Set(nodes.map(n => n.project || 0))].map(k => ({ k, b: gBox(nodes.filter(n => (n.project || 0) === k).map(n => pos[n.id])) }));
+    const ctl = (icon, label, fn) => html`<${Tooltip} title=${label} placement="right"><${Button} type="text" size="small" aria-label=${label} icon=${lu(icon)} onClick=${fn} /><//>`;
+    return html`<div ref=${ref} className=${'ct-wf-canvas ct-gr' + (view.k < .55 ? ' far' : '')} style=${{ height, flex: 'none' }} tabIndex=${0} role="group" aria-label="Grafo. Setas movem, mais e menos mudam o zoom." onPointerDown=${onBg} onKeyDown=${onKey} onScroll=${e => { e.currentTarget.scrollLeft = 0; e.currentTarget.scrollTop = 0; }}>
+      <div className="ct-gr-world" style=${{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}>
+        ${regions.map(({ k, b }) => html`<div key=${'r' + k} className="ct-gr-region" style=${{ left: b.x, top: b.y, width: Math.max(200, b.r - b.x), height: b.b - b.y }}>
+          <span className="ct-gr-region-name">${k ? html`<span className="ct-dot" style=${{ background: P[k].color }}></span>` : html`<${Lu} n="Globe" />`}<span className="ct-ellipsis">${k ? P[k].name : 'Todos os projetos'}</span></span></div>`)}
+        <svg className="ct-wf-edges" aria-hidden="true">${edges.map(e => {
+          const a = pos[e.from], b = pos[e.to]; const d = GRAPH_LINK[e.kind] || {}; const L = Math.hypot(b.x - a.x, b.y - a.y) || 1; const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+          const ra = radius(byId[e.from]) + 3, rb = radius(byId[e.to]) + (d.arrow ? 10 : 3); const x2 = b.x - ux * rb, y2 = b.y - uy * rb; const on = lit(e);
+          return html`<g key=${e.id} className=${on === null ? '' : on ? 'on' : 'off'}><path className=${'ct-gr-edge k-' + e.kind} strokeWidth=${e.n ? Math.min(6, 1 + e.n) : d.width || 1.5} strokeDasharray=${d.dash} d=${`M${a.x + ux * ra} ${a.y + uy * ra}L${x2} ${y2}`} />
+            ${d.arrow ? html`<path className="ct-gr-arrow" d=${`M${x2 + ux * 7} ${y2 + uy * 7}L${x2 - uy * 4} ${y2 + ux * 4}L${x2 + uy * 4} ${y2 - ux * 4}Z`} />` : null}</g>`; })}</svg>
+        ${edges.filter(e => e.n).map(e => html`<span key=${'n' + e.id} className="ct-gr-count ct-mono" style=${{ left: (pos[e.from].x + pos[e.to].x) / 2, top: (pos[e.from].y + pos[e.to].y) / 2 }}>${e.n}</span>`)}
+        ${nodes.map(n => { const r = radius(n); const tone = n.kind === 'tarefa' ? STATUS[n.status][mode] : null;
+          return html`<button key=${n.id} type="button" data-gid=${n.id} className=${'ct-gr-node k-' + n.kind + (n.id === sel ? ' sel' : '') + (near && !near.has(n.id) ? ' off' : '')} style=${{ left: pos[n.id].x, top: pos[n.id].y }} aria-pressed=${n.id === sel}
+              aria-label=${GRAPH_KIND[n.kind].one + ' ' + gFull(n) + (n.kind === 'tarefa' ? ', ' + STATUS[n.status].label : '') + ', ' + plural((adj[n.id] || []).length, 'ligação', 'ligações')} title=${gFull(n)}
+              onPointerDown=${e => onNode(e, n.id)} onFocus=${e => { if (e.currentTarget.matches(':focus-visible')) centerRef.current(n.id); }} onClick=${() => { if (dragged.current) { dragged.current = false; return; } onSelect(n.id); }} onDoubleClick=${() => onOpen(n)}>
+            <span className="ct-gr-dot" style=${{ width: r * 2, height: r * 2, marginTop: -r, ...(tone ? { color: tone[0], background: tone[1], borderColor: tone[0] } : n.kind === 'projeto' ? { borderColor: n.color } : {}) }}>${n.kind === 'projeto' ? html`<b className="ct-mono">${n.open}</b>` : html`<${GraphIcon} n=${n} mode=${mode} />`}</span>
+            <span className=${'ct-gr-label' + (n.kind === 'arquivo' ? ' ct-mono' : '')}>${gName(n)}</span>
+          </button>`; })}
+      </div>
+      <div className="ct-wf-controls" onPointerDown=${e => e.stopPropagation()}>${ctl('ZoomIn', 'Aproximar', () => zoom(1.15))}${ctl('ZoomOut', 'Afastar', () => zoom(.87))}${ctl('Maximize', 'Ajustar à tela (Shift+1)', fit)}</div>
+      ${isMobile || level === 'projetos' ? null : html`<div className="ct-gr-legend" aria-label="Legenda">${Object.keys(GRAPH_LINK).filter(k => edges.some(e => e.kind === k)).map(k => html`<span key=${k}><${GraphLine} kind=${k} />${GRAPH_LINK[k].label}</span>`)}</div>`}
+    </div>`;
+  }
+
+  function GraphPanel({ n, onCenter, nodes, edges, level, mode, go, onSelect, focus, setFocus, target, setTarget, path, openProjectGraph }) {
+    const byId = Object.fromEntries(nodes.map(x => [x.id, x]));
+    const row = (id, extra, pick = onSelect) => { const x = byId[id]; return html`<button key=${id} type="button" className="ct-gr-row" title=${gFull(x)} onClick=${() => pick(id)}><span className="ct-gr-rowico" style=${x.kind === 'tarefa' ? { color: STATUS[x.status][mode][0] } : undefined}><${GraphIcon} n=${x} mode=${mode} /></span><span className="ct-ellipsis">${x.kind === 'tarefa' ? html`<span className="ct-mono">#${x.num}</span> ` : null}${gName(x)}</span>${extra || null}</button>`; };
+    const rel = {};
+    edges.forEach(e => { if (e.from !== n.id && e.to !== n.id) return; const out = e.from === n.id; const t = level === 'projetos' ? 'Ligado a' : GRAPH_LINK[e.kind][out ? 'out' : 'in']; (rel[t] = rel[t] || []).push([out ? e.to : e.from, e]); });
+    const groups = Object.entries(rel);
+    if (n.kind === 'projeto') return html`<${Flex} vertical gap=${16} style=${{ minWidth: 0 }}>
+      <div style=${{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere' }}><span className="ct-dot" style=${{ background: n.color, marginInlineEnd: 8 }}></span>${n.name}</div>
+      <${Text} type="secondary">${plural(n.open, 'tarefa aberta', 'tarefas abertas')}, ${plural(n.facts, 'fato', 'fatos')}<//>
+      <${Button} type="primary" icon=${lu('ChartNetwork')} onClick=${() => openProjectGraph([n.pid])}>Ver as tarefas<//>
+      <${Section} icon=${lu('Link2')} title="Projetos ligados">${groups.length ? groups[0][1].map(([id, e]) => html`<div key=${id} style=${{ minWidth: 0 }}>${row(id, html`<${Text} type="secondary" style=${{ fontSize: 12, marginInlineStart: 'auto', flex: 'none' }}>${plural(e.n, 'ligação', 'ligações')}<//>`)}<${Button} size="small" onClick=${() => openProjectGraph([n.pid, byId[id].pid])}>Ver os dois juntos<//></div>`) : html`<${Text} type="secondary">Nenhuma ligação com outros projetos.<//>`}<//>
+    <//>`;
+    return html`<${Flex} vertical gap=${16} style=${{ minWidth: 0 }}>
+      <${Flex} vertical gap=${8} style=${{ minWidth: 0 }}>
+        <${Flex} align="center" gap=${8} wrap="wrap"><${Text} type="secondary" style=${{ fontSize: 13 }}>${GRAPH_KIND[n.kind].one}${n.kind === 'arquivo' ? '' : html` <span className="ct-mono">#${n.num}</span>`}<//>${n.kind === 'tarefa' ? html`<${Chip} def=${STATUS[n.status]} mode=${mode} />` : null}<//>
+        <div className=${n.kind === 'arquivo' ? 'ct-mono' : ''} style=${{ fontSize: n.kind === 'arquivo' ? 13 : 15, fontWeight: 600, lineHeight: 1.4, overflowWrap: 'anywhere' }}>${n.name}</div>
+        <span style=${{ fontSize: 13, minWidth: 0 }}>${n.project ? html`<${ProjectLabel} id=${n.project} />` : 'Todos os projetos'}</span>
+      <//>
+      <${Flex} gap=${8} wrap="wrap">
+        ${n.kind === 'arquivo' ? null : html`<${Button} type="primary" icon=${lu('ArrowRight')} onClick=${() => n.kind === 'fato' ? goWith(go, 'memoria', { id: n.num }) : go('tarefa')}>${n.kind === 'fato' ? 'Abrir fato' : 'Abrir tarefa'}<//>`}
+        <${Button} icon=${lu(focus ? 'Maximize' : 'Focus')} onClick=${() => setFocus(focus ? null : 1)}>${focus ? 'Mostrar tudo' : 'Ver só o que está perto'}<//>
+      <//>
+      ${focus ? html`<${Field} label="Distância"><${Segmented} size="small" value=${focus} onChange=${setFocus} options=${[1, 2, 3].map(v => ({ value: v, label: plural(v, 'passo', 'passos') }))} /><//>` : null}
+      ${groups.length ? groups.map(([t, items]) => html`<${Section} key=${t} icon=${html`<${GraphLine} kind=${items[0][1].kind} />`} title=${t} extra=${items.length > 1 ? items.length : null}><div className="ct-gr-rows">${items.map(([id]) => row(id))}</div><//>`) : html`<${Text} type="secondary">Nenhuma ligação com os filtros atuais.<//>`}
+      <${Section} icon=${lu('Route')} title="Caminho até">
+        <${Select} showSearch allowClear value=${target || undefined} onChange=${v => setTarget(v || null)} optionFilterProp="label" placeholder="Escolha outro nó" aria-label="Caminho até" style=${{ width: '100%' }} options=${nodes.filter(x => x.id !== n.id).map(x => ({ value: x.id, label: gFull(x) }))} />
+        ${target ? path ? html`<ol className="ct-gr-path">${path.map((s, i) => html`<li key=${s.id}>${s.edge ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>${GRAPH_LINK[s.edge.kind][s.edge.to === s.id ? 'out' : 'in']}<//>` : null}${row(s.id, null, onCenter)}</li>`)}</ol>` : html`<${Text} type="secondary">Não há caminho entre os dois com os filtros atuais.<//>` : null}
+      <//>
+    <//>`;
+  }
+
+  function GraphPage({ mode, go, screens, isMobile }) {
+    const [intent] = useState(() => takeIntent('grafo'));
+    const [level, setLevel] = useState(intent ? 'tarefas' : 'projetos');
+    const [projects, setProjects] = useState(intent && intent.project ? [intent.project] : []);
+    const [kinds, setKinds] = useState(['tarefa', 'fato', 'arquivo']);
+    const [links, setLinks] = useState(Object.keys(GRAPH_LINK));
+    const [open, setOpen] = useState(true);
+    const [view, setView] = useState('grafo');
+    const [sel, setSel] = useState(intent && intent.id || null);
+    const [focus, setFocus] = useState(null);
+    const [target, setTarget] = useState(null);
+    const [ex, setEx] = useState('visao');
+    const center = React.useRef(() => {});
+    const select = id => { setSel(id); setTarget(null); if (!id) setFocus(null); };
+    const showProject = ids => { setLevel('tarefas'); setProjects(ids); select(null); };
+    const reset = () => { setProjects([]); setKinds(['tarefa', 'fato', 'arquivo']); setLinks(Object.keys(GRAPH_LINK)); setOpen(true); select(null); };
+    const example = v => {
+      setEx(v); reset(); setView(v === 'lista' ? 'lista' : 'grafo'); setLevel(v === 'visao' || v === 'projeto' ? 'projetos' : 'tarefas');
+      if (v === 'projeto') setSel('p13');
+      if (v === 'no') setSel('t740');
+      if (v === 'perto') { setSel('t803'); setFocus(1); }
+      if (v === 'caminho') { setSel('t742'); setTarget('f38'); }
+      if (v === 'muitas') setProjects([13]);
+      if (v === 'finalizadas') setProjects([3]);
+      if (v === 'vazio') setProjects([21]);
+    };
+    const inProject = p => !projects.length || projects.includes(p);
+    const inScope = GRAPH_NODES.filter(n => inProject(n.project));
+    const onlyDone = open && inScope.length > 0 && inScope.filter(n => kinds.includes(n.kind)).length > 0;
+    let nodes, edges;
+    if (level === 'projetos') {
+      nodes = PROJECTS.filter(p => projects.length ? projects.includes(p.id) : p.status === 'active').map(p => ({ id: 'p' + p.id, pid: p.id, kind: 'projeto', name: p.name, color: p.color, open: GRAPH_NODES.filter(n => n.kind === 'tarefa' && n.project === p.id && n.status !== 'finalizada').length, facts: GRAPH_NODES.filter(n => n.kind === 'fato' && n.project === p.id).length }));
+      const all = Object.fromEntries(GRAPH_NODES.map(n => [n.id, n])); const sum = {};
+      GRAPH_EDGES.forEach(e => { const a = all[e.from].project, b = all[e.to].project; if (a && b && a !== b) { const k = [a, b].sort((x, y) => x - y).join('-'); sum[k] = (sum[k] || 0) + 1; } });
+      edges = Object.entries(sum).map(([k, n]) => { const [a, b] = k.split('-'); return { id: k, from: 'p' + a, to: 'p' + b, kind: 'projeto', n }; });
+    } else {
+      nodes = GRAPH_NODES.filter(n => inProject(n.project) && kinds.includes(n.kind) && !(open && n.status === 'finalizada'));
+      edges = GRAPH_EDGES.filter(e => links.includes(e.kind));
+    }
+    const only = (ns, es) => { const ids = new Set(ns.map(n => n.id)); return es.filter(e => ids.has(e.from) && ids.has(e.to)); };
+    edges = only(nodes, edges);
+    if (focus && level === 'tarefas' && nodes.some(n => n.id === sel)) { const near = gReach(gAdj(edges), sel, focus); nodes = nodes.filter(n => near.has(n.id)); edges = only(nodes, edges); }
+    const cur = sel ? nodes.find(n => n.id === sel) : null;
+    const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+    const path = cur && byId[target] ? gPath(gAdj(edges), sel, target) : null;
+    const nFilters = (kinds.length < 3) + (links.length < Object.keys(GRAPH_LINK).length) + !open;
+    const wide = screens.xl;
+    const panel = cur ? html`<${GraphPanel} key=${cur.id} n=${cur} nodes=${nodes} edges=${edges} level=${level} mode=${mode} go=${go} onSelect=${id => { select(id); center.current(id); }} focus=${focus} setFocus=${setFocus} onCenter=${id => center.current(id)} target=${byId[target] ? target : null} setTarget=${setTarget} path=${path} openProjectGraph=${showProject} />` : null;
+    const filters = html`<div style=${{ width: 260, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <${Section} icon=${lu('Shapes')} title="Nós"><${Checkbox.Group} value=${kinds} onChange=${setKinds} style=${{ display: 'flex', flexDirection: 'column', gap: 8 }} options=${['tarefa', 'fato', 'arquivo'].map(k => ({ value: k, label: html`<span className="ct-mem-type"><${Lu} n=${GRAPH_KIND[k].icon} />${GRAPH_KIND[k].label}</span>` }))} /><//>
+      <${Section} icon=${lu('Link2')} title="Ligações"><${Checkbox.Group} value=${links} onChange=${setLinks} style=${{ display: 'flex', flexDirection: 'column', gap: 8 }} options=${Object.entries(GRAPH_LINK).map(([k, d]) => ({ value: k, label: html`<span className="ct-mem-type"><${GraphLine} kind=${k} />${d.label}</span>` }))} /><//>
+      <${Flex} align="center" justify="space-between" gap=${12}><label htmlFor="gr-open">Só tarefas abertas<//><${Switch} id="gr-open" checked=${open} onChange=${setOpen} /><//>
+    </div>`;
+    const listCols = isMobile
+      ? [{ title: 'Ligação', key: 'l', render: (_, e) => html`<div style=${{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, overflowWrap: 'anywhere' }}><button type="button" className="ct-gr-link" onClick=${() => select(e.from)}>${gFull(byId[e.from])}</button><${Text} type="secondary" style=${{ fontSize: 12 }}>${e.n ? plural(e.n, 'ligação com', 'ligações com') : GRAPH_LINK[e.kind].out}<//><button type="button" className="ct-gr-link" onClick=${() => select(e.to)}>${gFull(byId[e.to])}</button></div>` }]
+      : [['from', 'De'], ['kind', 'Ligação'], ['to', 'Para']].map(([k, title]) => ({ title, key: k, width: k === 'kind' ? 190 : undefined, render: (_, e) => k === 'kind' ? html`<span className="ct-mem-type">${e.n ? null : html`<${GraphLine} kind=${e.kind} />`}${e.n ? plural(e.n, 'ligação', 'ligações') : GRAPH_LINK[e.kind].out}</span>` : html`<button type="button" className="ct-gr-link ct-ellipsis" title=${gFull(byId[e[k]])} onClick=${() => select(e[k])}>${gFull(byId[e[k]])}</button>` }));
+    const linked = new Set(edges.flatMap(e => [e.from, e.to])); const loose = nodes.filter(n => !linked.has(n.id));
+    const height = isMobile ? 'max(340px, calc(100vh - 330px))' : 'max(420px, calc(100vh - 226px))';
+    const main = !nodes.length
+      ? html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} style=${{ marginTop: 48 }} description=${!inScope.length ? (projects.length === 1 ? 'Este projeto ainda não tem' : 'Estes projetos ainda não têm') + ' tarefas nem fatos.' : onlyDone ? 'Aqui só há tarefas finalizadas.' : 'Nada aparece com esses filtros.'}>${inScope.length && onlyDone ? html`<${Button} type="primary" onClick=${() => setOpen(false)}>Mostrar finalizadas<//>` : html`<${Button} onClick=${reset}>Limpar filtros<//>`}<//>`
+      : view === 'lista' ? html`<${Flex} vertical gap=${20} style=${{ minWidth: 0 }}>
+          ${edges.length ? html`<${Table} rowKey="id" size="small" tableLayout="fixed" columns=${listCols} dataSource=${edges} pagination=${false} />` : null}
+          ${loose.length ? html`<${Section} icon=${lu('Unlink')} title="Sem ligação" extra=${loose.length}>${loose.map(n => html`<button key=${n.id} type="button" className="ct-gr-link" onClick=${() => select(n.id)}>${gFull(n)}</button>`)}<//>` : null}
+        <//>`
+      : html`<${GraphCanvas} nodes=${nodes} edges=${edges} level=${level} mode=${mode} sel=${cur ? sel : null} onSelect=${id => { select(id); if (id && !wide) center.current(id); }} onOpen=${n => { if (n.kind === 'projeto') showProject([n.pid]); }} path=${path} centerRef=${center} height=${height} isMobile=${isMobile} wide=${wide} />`;
+    return html`<div className=${isMobile ? 'ct-page-narrow' : 'ct-page'}>
+      <${Flex} align="center" gap=${8} style=${{ marginBottom: 12, minWidth: 0 }}>
+        <${Text} type="secondary" style=${{ fontSize: 12, flex: 'none' }}>Exemplo:<//>
+        <div className="ct-hscroll"><${Segmented} size="small" value=${ex} onChange=${example} options=${[['visao', 'Projetos'], ['projeto', 'Projeto escolhido'], ['tarefas', 'Tarefas'], ['no', 'Nó escolhido'], ['perto', 'Só o que está perto'], ['caminho', 'Caminho'], ['muitas', 'Projeto grande'], ['lista', 'Lista'], ['finalizadas', 'Só finalizadas'], ['vazio', 'Vazio']].map(([value, label]) => ({ value, label }))} /></div>
+      <//>
+      <${Flex} gap=${8} wrap="wrap" align="center" style=${{ marginBottom: 12 }}>
+        <${Segmented} value=${level} onChange=${v => { setLevel(v); select(null); }} aria-label="Nível" options=${[{ value: 'projetos', icon: lu('FolderKanban'), label: 'Projetos' }, { value: 'tarefas', icon: lu('ListTodo'), label: 'Tarefas' }]} />
+        <${Select} mode="multiple" allowClear maxTagCount="responsive" value=${projects} onChange=${v => { setProjects(v); select(null); }} placeholder="Todos os projetos" aria-label="Projetos" optionFilterProp="label" style=${{ flex: '1 1 200px', maxWidth: screens.sm ? 320 : 'none' }} options=${PROJECTS.filter(p => p.status !== 'archived').map(p => ({ value: p.id, label: p.name }))} />
+        <${Select} showSearch value=${null} placeholder=${level === 'projetos' ? 'Achar projeto' : 'Achar tarefa, fato ou arquivo'} aria-label="Achar no grafo" optionFilterProp="label" suffixIcon=${lu('Search')} style=${{ flex: '1 1 200px', maxWidth: screens.sm ? 300 : 'none' }} options=${nodes.map(n => ({ value: n.id, label: gFull(n) }))} onChange=${id => { select(id); center.current(id); }} />
+        <div style=${{ flex: 1 }}></div>
+        ${level === 'tarefas' ? html`<${Popover} trigger="click" placement="bottomRight" content=${filters}><${Badge} count=${nFilters} size="small"><${Button} icon=${lu('SlidersHorizontal')}>Mostrar<//><//><//>` : null}
+        <${Segmented} value=${view} onChange=${setView} aria-label="Visualização" options=${[{ value: 'grafo', icon: lu('ChartNetwork'), label: screens.lg ? 'Grafo' : null, title: 'Grafo' }, { value: 'lista', icon: lu('List'), label: screens.lg ? 'Lista' : null, title: 'Lista' }]} />
+      <//>
+      ${ex === 'muitas' ? html`<${Alert} type="info" showIcon icon=${lu('ListFilter')} style=${{ marginBottom: 12 }} message="Mostrando as 150 tarefas mexidas por último, de 433." />` : null}
+      <div className="ct-gr-layout">
+        <div style=${{ flex: 1, minWidth: 0 }}>${main}</div>
+        ${wide && panel ? html`<aside className="ct-gr-panel" aria-label="Nó escolhido"><${Flex} align="center" justify="space-between" style=${{ marginBottom: 12 }}><${Text} strong>Nó escolhido<//><${Button} type="text" size="small" aria-label="Fechar" icon=${lu('X')} onClick=${() => select(null)} /><//>${panel}</aside>` : null}
+      </div>
+      ${wide ? null : html`<${Drawer} placement=${isMobile ? 'bottom' : 'right'} width=${400} height="70%" open=${!!panel} onClose=${() => select(null)} mask=${isMobile} title="Nó escolhido">${panel}<//>`}
     </div>`;
   }
 

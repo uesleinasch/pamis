@@ -399,13 +399,14 @@ Servidor. Mockup primeiro: o código da tela só começa depois do "aprovado" no
 
 ## K — Memória do projeto
 
-Épico #1523, mockup #1525. Regras em §8 do guia ("Memória").
+Épico #1523, mockup #1525. Regras em §8 do guia ("Memória" e "Grafo").
 
 | Subtarefa | Entrega | Fecha |
 | --------- | ------- | ----- |
 | M2 #1526  | Tabela própria e importação da página atual (sem tela) | — |
 | M8 #1532  | Sinônimos na busca e teste da busca (sem tela) | — |
 | M3 #1527  | Tela Memória | K.1, K.2, K.3, K.4 |
+| M11 #1535 | Tela Grafo | K.5, K.6, K.7 |
 | M6 #1530  | Sugestões para revisar ao concluir a tarefa (sem tela) | — |
 | M4 #1528  | Entrega dos fatos ao agente (sem tela) | — |
 | M10 #1534 | Fatos de tarefas vizinhas do grafo (sem tela) | — |

@@ -3760,6 +3760,47 @@
       "check": {
         "tipo": "manual"
       }
+    },
+    {
+      "id": "K.5",
+      "fase": "K",
+      "titulo": "Tela Grafo com os níveis Projetos e Tarefas, filtros e lista · M11 #1535",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Achar\\s+no\\s+grafo",
+          "Só\\s+tarefas\\s+abertas",
+          "Projetos\\s+ligados"
+        ]
+      }
+    },
+    {
+      "id": "K.6",
+      "fase": "K",
+      "titulo": "Nó escolhido: relações, só o que está perto e caminho até outro nó · M11 #1535",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Ver\\s+só\\s+o\\s+que\\s+está\\s+perto",
+          "Caminho\\s+até"
+        ]
+      }
+    },
+    {
+      "id": "K.7",
+      "fase": "K",
+      "titulo": "Tela Grafo conferida no app nos dois temas, com projeto grande e em janela estreita · M11 #1535",
+      "check": {
+        "tipo": "manual"
+      }
     }
   ]
 }
