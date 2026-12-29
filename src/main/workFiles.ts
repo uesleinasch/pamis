@@ -70,11 +70,11 @@ export function workFolder(task: FolderOwner): string | null {
   return dirs.find(isDirectory) ?? dirs[0] ?? null
 }
 
-function realDir(dir: string): string {
+export function realPath(path: string): string {
   try {
-    return realpathSync(dir)
+    return realpathSync(path)
   } catch {
-    return dir
+    return path
   }
 }
 
@@ -84,7 +84,7 @@ export function filesToSave(
 ): HistoryFile[] {
   const root = workFolder(task)
   // O agente numa pasta aberta por link simbólico manda o caminho real.
-  const real = root && realDir(root)
+  const real = root && realPath(root)
   const saved = new Map<string, HistoryFile>()
   for (const file of files) {
     if (!file.path.trim()) continue

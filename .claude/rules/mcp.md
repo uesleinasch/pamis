@@ -31,10 +31,14 @@ the capsule marks files that are gone or changed. `task_findings` (`tools/findin
 the same parent task found; its index goes into the capsule and the subagent context, both with a ceiling. See
 `docs/mcp-server.md` for the tool list and known limitations.
 
-`mcp-bridge.js hook` (`mcp-bridge/hook.ts`) é o comando dos hooks `SessionStart` e `SubagentStart` do Claude
+`mcp-bridge.js hook` (`mcp-bridge/hook.ts`) é o comando dos hooks `SessionStart`, `SubagentStart` e `PostToolUse` do Claude
 Code: faz `POST /hook` (`mcp/hook.ts`, escolha da task e textos em `mcp/hookContext.ts`, puro) e imprime
 o contexto. Só leitura; toda falha é silêncio com exit 0 em até 1,8 s, e ele nunca abre a Pamis.
 Token de passo recebe 403, e com `PAMIS_STEP` no ambiente a ponte sai na hora.
+No `PostToolUse` (Read, Edit, Write, NotebookEdit) o prazo é 500 ms desde o início do processo e só o caminho do
+arquivo é enviado, nunca o conteúdo. `mcp/agentNotices.ts` (puro, relógio injetado) guarda em memória quem
+edita cada arquivo (vence em 10 min) e que achados cada agente (`session_id` + `agent_id`) já recebeu: cada
+aviso sai uma vez, e resposta depois do prazo (`expires_at`) não conta como entregue. Compactar zera a principal.
 `mcp-bridge.js finding` (`mcp-bridge/finding.ts`) grava um achado pela rota `/mcp`; nele a falha aparece
 (stderr e exit 1, também com `PAMIS_STEP`).
 

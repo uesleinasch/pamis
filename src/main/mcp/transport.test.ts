@@ -144,7 +144,14 @@ describe('rota /hook', () => {
       JSON.stringify({ ...event, hook_event_name: 'Stop' }),
       JSON.stringify({ ...event, hook_event_name: 'SessionStart' }),
       JSON.stringify({ ...event, session_id: 'a b' }),
-      JSON.stringify({ ...event, cwd: 'relativa' })
+      JSON.stringify({ ...event, cwd: 'relativa' }),
+      JSON.stringify({ ...event, hook_event_name: 'PostToolUse', tool_name: 'Read' }),
+      JSON.stringify({
+        ...event,
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Bash',
+        file_path: '/repo/a'
+      })
     ]) {
       expect(await post(TOKEN, invalid)).toBe(400)
     }

@@ -7,6 +7,7 @@ import {
   judgeFinding,
   rankFindings,
   sameAgent,
+  type Finding,
   type RankedFinding
 } from '../../findingRules'
 import { WORK_FILE_LIMITS, fileMark, filesToSave, workFolder } from '../../workFiles'
@@ -36,10 +37,14 @@ function currentIn(root: string | null): (files: HistoryFile[]) => boolean {
 }
 
 /** Os achados que valem para o trabalho em curso; vazio com a task pai finalizada. */
-export function openFindings(task: Task, root = workFolder(task)): RankedFinding[] {
+export function openFindings(
+  task: Task,
+  root = workFolder(task),
+  only: (finding: Finding) => boolean = () => true
+): RankedFinding[] {
   const parent = rootOf(task)
   if (parent.status === 'finalizada') return []
-  return rankFindings(getTaskFindings(parent.id), currentIn(root))
+  return rankFindings(getTaskFindings(parent.id).filter(only), currentIn(root))
 }
 
 export function registerFindingTools(server: McpServer): void {

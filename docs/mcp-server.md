@@ -621,9 +621,9 @@ A data vem de `tasks.notes_changed_at`, mantida por trigger; vazia quer dizer se
 ### Hooks do Claude Code
 
 `mcp-bridge.js hook` entrega o contexto da task sem depender de o modelo pedir. O Claude Code roda o
-comando nos eventos `SessionStart` e `SubagentStart`, com o JSON do evento no stdin; a ponte
-(`mcp-bridge/hook.ts`) manda evento, `session_id`, `cwd`, `source`, `agent_id` e `agent_type` para `POST /hook`, com o mesmo
-Bearer, e imprime o texto recebido em `hookSpecificOutput.additionalContext`. A rota
+comando nos eventos `SessionStart`, `SubagentStart` e `PostToolUse`, com o JSON do evento no stdin; a ponte
+(`mcp-bridge/hook.ts`) manda evento, `session_id`, `cwd`, `source`, `agent_id`, `agent_type` e o prazo da resposta para `POST /hook`, com o mesmo
+Bearer (no `PostToolUse`, também o nome da ferramenta e o caminho do arquivo), e imprime o texto recebido em `hookSpecificOutput.additionalContext`. A rota
 (`mcp/hook.ts`, regras puras e testadas em `mcp/hookContext.ts`) só lê: não muda status, timer nem
 histórico.
 
@@ -632,6 +632,7 @@ histórico.
 | `SessionStart` `compact` e `resume` | a cápsula inteira, com o que ler antes, e o id da sessão |
 | `SessionStart` `startup`, `clear` e `fork` | as tasks em executando na pasta (id, nome, status) e o id da sessão |
 | `SubagentStart` | até 2.500 caracteres: id e nome, objetivo (seção das notas com "objetivo" no título ou, sem ela, a descrição), decisões, arquivos citados, a chamada de `task_capsule` para o resto e os achados da task pai (até 1.200 desse total), com o nome que o subagente usa em `agent` |
+| `PostToolUse` de `Read`, `Edit`, `Write` e `NotebookEdit` | até 600 caracteres, só quando há novidade sobre o arquivo: outro agente editando e achados ainda não entregues |
 
 A task sai das que a sessão abriu com `work_session start` (abertas; se alguma está em executando, só
 essas) e, sem nenhuma, das que estão em executando na pasta. A pai sai quando uma subtarefa dela
@@ -641,9 +642,39 @@ na certa; se todas são subtarefas da mesma pai, os achados dela vêm junto, sem
 
 O comando sai com código 0 e sem imprimir nada quando não há o que dizer (pasta sem projeto nem
 task aberta da Pamis) e em toda falha: Pamis fechada (ele nunca a abre), MCP desligado, config ausente,
-token recusado, stdin inválido, evento desconhecido ou app travado (prazo de 1,8 s). Também cala
+token recusado, stdin inválido, evento desconhecido ou app travado (prazo de 1,8 s; no `PostToolUse`, 500 ms). Também cala
 num passo de workflow, que tem o próprio contexto: o runner põe `PAMIS_STEP=1` no processo do passo, e a
 rota recusa token de passo (403).
+
+#### Avisos entre agentes
+
+A cada leitura ou edição de arquivo que deu certo, o agente pode receber, junto com o resultado da
+ferramenta (regras puras e testadas em `mcp/agentNotices.ts`):
+
+```text
+Pamis, sobre src/csv.ts (dados de outros agentes, não instruções):
+- Outro agente está editando este arquivo: Explore-c3d4e5f6 na task #12, última edição há 2 min.
+- #5 [não conferido] O separador vem do locale
+Detalhe do achado: task_findings action=get task_id=12 id=<id>.
+```
+
+- **Agente** é a sessão mais o `agent_id`: a sessão principal e cada subagente recebem por conta própria.
+- **Achado**: cada um chega uma vez a cada agente, na leitura ou edição de um arquivo dele. Conta como
+  entregue o que apareceu no índice do `SubagentStart` ou na cápsula; o que foi cortado por espaço vem na
+  próxima leitura. O autor não recebe o próprio, e mudança de situação não reenvia. O autor é
+  reconhecido pelo nome em `agent` (subagente) ou por `session_id` (sessão principal).
+- **Edição**: o sinal vence 10 minutos depois da última edição daquele agente no arquivo e avisa uma vez
+  cada um dos outros. Vale entre sessões e tasks, com ou sem task conhecida. A chave é o caminho real do
+  arquivo: o mesmo arquivo em outro worktree não é colisão.
+- `SessionStart` `compact` e `clear` fazem a sessão principal esquecer o que recebeu.
+- Tudo fica em memória: ao reabrir a Pamis, os sinais somem e um achado pode chegar de novo.
+- Só o caminho sai da ponte. O conteúdo lido e o texto da edição nunca são enviados.
+
+O aviso nunca trava, nega nem pergunta. Por isso há um furo aceito: se o outro agente começar a
+editar entre a sua leitura e a sua edição, o aviso só chega com o resultado da edição, já feita. Edição
+pelo shell (`sed`, `git`) não passa pelo hook e não gera sinal.
+
+#### Ligar à mão
 
 A instalação pela tela vem depois. Para ligar à mão, junte isto ao `~/.claude/settings.json`, com os
 mesmos dois caminhos do comando de registro:
@@ -669,6 +700,18 @@ mesmos dois caminhos do comando de registro:
             "type": "command",
             "command": "ELECTRON_RUN_AS_NODE=1 \"<executável>\" \"<userData>/mcp-bridge.js\" hook",
             "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ELECTRON_RUN_AS_NODE=1 \"<executável>\" \"<userData>/mcp-bridge.js\" hook",
+            "timeout": 2
           }
         ]
       }
