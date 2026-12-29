@@ -211,6 +211,7 @@ describe('integração HTTP', () => {
         'parallel_guide',
         'task_capsule',
         'task_findings',
+        'task_graph',
         'manage_agents',
         'manage_teams',
         'write_workflow'

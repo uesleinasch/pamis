@@ -1,6 +1,6 @@
 import type { HistoryFile } from '@shared/types'
 import { findingKey, type Finding, type FindingCheck, type FindingCheckKind } from './findingRules'
-import type { SqliteLike } from './tagQueries'
+import type { SqliteLike, SqliteParam } from './tagQueries'
 
 export function ensureFindingSchema(db: SqliteLike): void {
   db.prepare(
@@ -50,20 +50,34 @@ const FAMILY = 'SELECT id FROM tasks WHERE id = ? OR parent_task_id = ?'
  * feitos a partir de uma task da família, mesmo gravados numa pai antiga. Mudar de pai não esconde nada.
  */
 export function listFindings(db: SqliteLike, rootId: number): Finding[] {
+  return readFindings(db, `f.task_id IN (${FAMILY}) OR f.source_task_id IN (${FAMILY})`, [
+    rootId,
+    rootId,
+    rootId,
+    rootId
+  ])
+}
+
+/** De qualquer task: o caminho é relativo, então quem chama filtra pela pasta ou pelo projeto. */
+export function listFileFindings(db: SqliteLike, path: string): Finding[] {
+  return readFindings(
+    db,
+    `EXISTS (SELECT 1 FROM json_each(f.files) j WHERE json_extract(j.value, '$.path') = ?)`,
+    [path]
+  )
+}
+
+function readFindings(db: SqliteLike, where: string, params: SqliteParam[]): Finding[] {
   const rows = db
-    .prepare(
-      `SELECT * FROM task_findings
-       WHERE task_id IN (${FAMILY}) OR source_task_id IN (${FAMILY})
-       ORDER BY id`
-    )
-    .all(rootId, rootId, rootId, rootId) as Row<Omit<Finding, 'checks'>, 'files' | 'symbols'>[]
+    .prepare(`SELECT f.* FROM task_findings f WHERE ${where} ORDER BY f.id`)
+    .all(...params) as Row<Omit<Finding, 'checks'>, 'files' | 'symbols'>[]
   const checks = db
     .prepare(
       `SELECT c.* FROM task_finding_checks c JOIN task_findings f ON f.id = c.finding_id
-       WHERE f.task_id IN (${FAMILY}) OR f.source_task_id IN (${FAMILY})
+       WHERE ${where}
        ORDER BY c.id`
     )
-    .all(rootId, rootId, rootId, rootId) as (Row<FindingCheck, 'files'> & { finding_id: number })[]
+    .all(...params) as (Row<FindingCheck, 'files'> & { finding_id: number })[]
   const byFinding = new Map<number, FindingCheck[]>()
   for (const { finding_id, kind, agent, session_id, proof, files, created_at } of checks) {
     const check = { kind, agent, session_id, proof, files: JSON.parse(files), created_at }

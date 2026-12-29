@@ -131,7 +131,7 @@ function recurrenceRule(value: z.infer<typeof RECURRENCE>): string {
 
 type Resolution = { ok: true; id: number } | { ok: false; response: ReturnType<typeof fail> }
 
-function resolveProject(input: string | number): Resolution {
+export function resolveProject(input: string | number): Resolution {
   const resolved = resolveByName(listProjects(), input)
   if (resolved.ok) return { ok: true, id: resolved.id }
   return {

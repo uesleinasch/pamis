@@ -138,6 +138,7 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `parallel_guide` | Guia para trabalhar em paralelo no mesmo repositório: o que pode andar junto, worktree, subagentes, integração, conflito e limpeza. |
 | `task_capsule` | Resumo de até 6.000 caracteres para retomar uma task já lida; `read_first` diz o que ler antes (ver "Cápsula da task"). Só leitura. |
 | `task_findings` | Achados dos agentes de uma mesma task pai: `add`, `list` (filtro `file`), `get` e `confirm` (`proved`, `checked`, `contradicted`). Ver "Achados compartilhados". |
+| `task_graph` | O que já foi feito perto disto: `neighbors` (tasks ligadas a uma task), `path` (cadeia mais curta entre duas) e `file` (quem registrou um arquivo e os achados sobre ele). Só leitura. Ver "Grafo das tasks". |
 | `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`, `files`, `decisions`; ver "Arquivos e decisões do checkpoint"), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
 | `agenda` | Tasks agendadas e blocos de tempo de um dia, semana ou mês. |
 | `plan_day` | Agenda tasks numa data (itens de `schedule` aceitam `start_time`/`end_time`, gravados como horário da task), ordena o dia (a `order` só pesa entre as tasks sem horário e sem prazo de hoje com hora), cria/remove blocos de tempo; acima do `bulkThreshold` exige `confirm_token`. |
@@ -572,6 +573,42 @@ ELECTRON_RUN_AS_NODE=1 "<executável>" "<userData>/mcp-bridge.js" finding \
 `--file` e `--symbol` repetem; `--snippet` e `--session` são opcionais. Diferente do `hook`, a falha
 aparece: mensagem no stderr e código 1, em até 5 s, sem abrir a Pamis. Num passo de workflow
 (`PAMIS_STEP`) ele não grava: o passo tem o MCP dele.
+
+### Grafo das tasks
+
+`task_graph` responde "o que já foi feito perto disto?" com um recorte pequeno. Nada é gravado: as
+ligações saem dos dados atuais a cada chamada (`taskGraphQueries.ts`, puro e testado).
+
+- `neighbors` (`task_id`): as tasks ligadas, da ligação mais forte para a mais fraca e depois da mais
+  recente. Cada uma aparece uma vez, com todas as ligações em `links`.
+- `path` (`from`, `to`): a cadeia mais curta, até 5 ligações e 2.000 tasks visitadas; `links` de cada
+  passo é em relação ao anterior. Sem cadeia, `found: false` e o motivo.
+- `file` (`file`): as tasks que registraram o arquivo num checkpoint ou achado, e os achados sobre ele na
+  ordem de confiança de "Achados compartilhados", mesmo de task pai finalizada e sem os contestados.
+
+`links` diz o que a task listada é para a consultada, nesta ordem de força:
+
+| Ligação | Significado |
+| --- | --- |
+| `pai`, `filha` | hierarquia |
+| `requisito`, `dependente` | a consultada depende dela; ela depende da consultada |
+| `citada`, `cita` | a consultada a cita nas notas; ela cita a consultada |
+| `mesmo_pr`, `mesma_branch` | branch só no mesmo projeto ou pasta, sem contar vazia, `production`, `main`, `master` e `develop` |
+| `mesmo_arquivo` | arquivo de checkpoint ou de achado não contestado; `files` traz até 3 |
+| `mesmo_marco` | mesmo marco do projeto |
+| `irma` | mesma task pai; no `path`, irmãs passam pela pai |
+| `mesmo_projeto` | no `path`, só quando nada mais liga as duas |
+
+Quem só é `irma` ou só é do `mesmo_projeto` entra até 5 de cada; `total` e `by_link` contam todas.
+
+Caminho de arquivo é relativo, então só vale dentro do mesmo projeto ou da mesma pasta de trabalho; o
+worktree conta como a pasta da task dele. Em `file`, o escopo vem de `task_id`, `project` ou `directory`,
+nesta ordem, ou do caminho completo em `file`; sem nenhum, a chamada é recusada. `scope` diz qual valeu.
+Com `directory`, o `file` relativo parte dela. Num projeto com tasks em pastas diferentes, o mesmo caminho
+relativo conta como o mesmo arquivo.
+
+`limit` é 15 por padrão (até 50) e a lista de tasks para em 4.000 caracteres; os achados, em 10 e 3.000.
+Task arquivada fica de fora, salvo a consultada ou com `include_archived`.
 
 ## Instruções ao cliente
 

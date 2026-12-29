@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3'
 import { app } from 'electron'
+import { homedir } from 'node:os'
 import path from 'path'
 import { mergeTaskTimes, normalizeTaskTimes, type TaskTimeFields } from '@shared/taskTime'
 import { normalizeWaitingFor } from '@shared/waitingFor'
@@ -105,11 +106,13 @@ import {
   addFinding,
   addFindingCheck,
   ensureFindingSchema,
+  listFileFindings,
   listFindings,
   type NewFinding,
   type NewFindingCheck
 } from './findingQueries'
 import type { Finding } from './findingRules'
+import { loadTaskGraph, type TaskGraph } from './taskGraphQueries'
 import {
   addTaskHistoryEntry,
   ensureNotesChangedAt,
@@ -710,6 +713,14 @@ export function getTaskHistory(query: TaskHistoryQuery): TaskHistoryItem[] {
 
 export function getTaskFindings(rootId: number): Finding[] {
   return listFindings(tagDb(), rootId)
+}
+
+export function getFileFindings(path: string): Finding[] {
+  return listFileFindings(tagDb(), path)
+}
+
+export function getTaskGraph(options: { include?: number[]; archived?: boolean }): TaskGraph {
+  return loadTaskGraph(tagDb(), { ...options, home: homedir() })
 }
 
 export function saveFinding(input: NewFinding): { id: number; created: boolean } {
