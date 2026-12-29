@@ -174,7 +174,7 @@ const common = (a: Set<string>, b: Set<string>): number =>
  * Parecido: as palavras em comum são 60% da média dos dois, ou ao menos três e 80% do menor (um
  * fato que cabe dentro do outro).
  */
-export function similarFacts(facts: Fact[], text: string): Fact[] {
+export function similarFacts<T extends { text: string }>(facts: T[], text: string): T[] {
   const words = wordsOf(text)
   return facts
     .map((fact) => {
