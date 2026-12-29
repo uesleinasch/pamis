@@ -78,6 +78,7 @@ import {
   mergeContexts as mergeContextsQuery,
   type ContextUsageRow
 } from './contextQueries'
+import { ensureMemoryFactSchema } from './memoryFactQueries'
 import { ensureNotebookSchema } from './notebookQueries'
 import { ensureDriveSchema } from './driveFileQueries'
 import { ensureWorkflowSchema } from './workflowQueries'
@@ -493,6 +494,7 @@ export function initDatabase(): string[] {
   ensureReviewSchema(tagDb())
   ensurePrefsSchema(tagDb())
   ensureProjectMemorySchema(tagDb(), problems)
+  ensureMemoryFactSchema(tagDb())
   ensureMilestoneSchema(tagDb())
   ensureWorkModeSchema(tagDb(), problems)
   ensureDriveSchema(tagDb())
