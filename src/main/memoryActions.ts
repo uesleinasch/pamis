@@ -68,8 +68,8 @@ function filesAfter(
 }
 
 /**
- * Grava um fato novo ou, com `replaces`, põe o texto no lugar de outro. Com `ownOnly`, fato que vale para
- * todos os projetos não é trocado.
+ * Grava um fato novo ou, com `replaces`, põe o texto no lugar de outro. O que valia para todos os projetos
+ * segue valendo para todos; com `ownOnly`, ele não é trocado.
  */
 export function saveFact(
   db: SqliteLike,
@@ -87,21 +87,26 @@ export function saveFact(
   if (ownOnly && old.scope === 'todos') return { kind: 'global' }
   const same = facts.find((fact) => factId(fact.text) === factId(draft.text))
   if (same?.id === old.id) return { kind: 'same', fact: same }
-  if (same) {
+  const forAll = old.scope === 'todos'
+  if (same && (!forAll || same.scope === 'todos')) {
     removeMemoryFact(db, old.id)
     return { kind: 'merge', id: same.id }
   }
-  updateMemoryFact(
-    db,
-    old.id,
-    {
-      ...draft,
-      files: filesAfter(folderOf, old, draft),
-      task_id: draft.task_id ?? undefined,
-      pinned: old.pinned || draft.pinned
-    },
-    why
-  )
+  const next = forAll ? { ...draft, project_id: null, folder: '', files: [] } : draft
+  db.transaction(() => {
+    if (same) removeMemoryFact(db, same.id)
+    updateMemoryFact(
+      db,
+      old.id,
+      {
+        ...next,
+        files: filesAfter(folderOf, old, next),
+        task_id: draft.task_id ?? undefined,
+        pinned: old.pinned || same?.pinned || draft.pinned
+      },
+      why
+    )
+  })()
   return { kind: 'replace', id: old.id }
 }
 

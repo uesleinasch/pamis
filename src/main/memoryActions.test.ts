@@ -144,6 +144,21 @@ describe('guardar e trocar', () => {
     expect(save({ text: 'x1' }, { replaces: global }).kind).toBe('replace')
   })
 
+  it('trocar um fato que vale para todos continua valendo para todos', () => {
+    const global = add({ project_id: null })
+    const next = { text: 'Release sai por tag', folder: 'src', files: [{ path: 'src/a.ts' }] }
+    expect(save(next, { replaces: global })).toEqual({ kind: 'replace', id: global })
+    expect(get(global)).toMatchObject({ scope: 'todos', project_id: null, folder: '', files: [] })
+    expect(factsForProject(db, 2).map((fact) => fact.text)).toEqual(['Release sai por tag'])
+
+    const own = add({ text: 'Datas em UTC' })
+    pinFact(db, own, true)
+    expect(save({ text: 'Datas em UTC' }, { replaces: global }).kind).toBe('replace')
+    expect(listMemoryFacts(db)).toMatchObject([
+      { id: global, text: 'Datas em UTC', scope: 'todos', pinned: true }
+    ])
+  })
+
   it('no teto só entra trocando', () => {
     const ids = Array.from({ length: FACT_LIMITS.facts }, (_, i) => add({ text: `f${i} v${i}` }))
     expect(save().kind).toBe('full')
