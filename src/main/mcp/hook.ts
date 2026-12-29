@@ -7,7 +7,7 @@ import { shellQuote } from '../gnomeKeybinding'
 import { launcherPath } from '../launcherPath'
 import type { MemoryVia } from '../memoryFactQueries'
 import { countDelivery, memoryToDeliver, projectFolder } from '../memoryService'
-import { realPath, workFolder } from '../workFiles'
+import { nestedWorktree, realPath, workFolder } from '../workFiles'
 import { agentNotices as notices, type NoticeAgent } from './agentNotices'
 import {
   HOOK_BODY_LIMIT,
@@ -75,35 +75,43 @@ function fileFindings(
   if (!task) return []
   const known = candidates.length === 1
   const owners = known ? [task] : [task, ...candidates.map(({ id }) => getTask(id)!)]
+  const folders = owners
+    .map((owner) => workFolder(owner))
+    .filter((folder) => folder !== null)
+    .flatMap((folder) => [folder, realPath(folder)])
+  const trees = folders.flatMap((folder) => paths.map((path) => nestedWorktree(folder, path)))
+  const tree = trees.find((folder) => folder !== null)
   const saved = new Set(
-    owners
-      .map((owner) => workFolder(owner))
-      .filter((folder) => folder !== null)
-      .flatMap((folder) => [folder, realPath(folder)])
-      .flatMap((folder) => paths.map((path) => relative(folder, path)))
+    [...folders, ...(tree ? [tree] : [])].flatMap((folder) =>
+      paths.map((path) => relative(folder, path))
+    )
   )
   return openFindings(
     task,
-    known ? undefined : null,
+    tree ?? (known ? undefined : null),
     (finding) => finding.files.some((file) => saved.has(file.path)) && notices.wants(agent, finding)
   )
 }
 
-/** A pasta do projeto ou o worktree de uma task dele que contém o caminho. */
+/** A pasta do projeto ou o worktree dele que contém o caminho; `nested`, um worktree que nenhuma task registrou. */
 function rootIn(
   project: number,
   candidates: HookTask[],
   paths: string[]
-): ReturnType<typeof deepestRoot> {
+): { root: string; path: string; nested: boolean } | null {
   const tasks = [
     ...candidates.map(({ id }) => getTask(id)!),
     ...paths.flatMap((path) => tasksOfDirectory(dirname(path)).tasks)
   ].filter((task) => task.worktree_dir && projectOf(task)?.id === project)
   const folders = [projectFolder(project), ...tasks.map(factFolder)].filter((dir) => dir !== null)
-  return deepestRoot(
+  const found = deepestRoot(
     folders.flatMap((dir) => [dir, realPath(dir)]),
     paths
   )
+  if (!found) return null
+  const tree = nestedWorktree(found.root, `${found.root}/${found.path}`)
+  const inTree = tree && deepestRoot([tree], paths)
+  return inTree ? { ...inTree, nested: true } : { ...found, nested: false }
 }
 
 function fileMemory(
@@ -173,12 +181,26 @@ function startText(input: HookInput, agent: NoticeAgent, late: () => boolean): s
     return contexts.get(id)!
   }
 
+  // O worktree em que o agente está vale mais que o da task; sem ele, várias tasks irmãs não dizem a pasta.
+  const folderOf = (project: number | null | undefined, tasks: HookTask[]): string | null => {
+    const here = project ? rootIn(project, tasks, [`${input.cwd}/.`]) : null
+    if (here?.nested) return here.root
+    const only = tasks.length === 1 ? getTask(tasks[0].id)! : undefined
+    if (only && projectOf(only)?.id === project) return factFolder(only)
+    return subagent && tasks.length > 1 ? null : (here?.root ?? null)
+  }
+
   const text = hookText(input, {
     openedBySession: getSessionTasks,
     ofDirectory: tasksOfDirectory,
     capsule: (id, sessionId) => {
       const task = getTask(id)!
-      const { capsule, facts } = taskCapsule(task, sessionId, wants)
+      const { capsule, facts } = taskCapsule(
+        task,
+        sessionId,
+        wants,
+        folderOf(projectOf(task)?.id, [task])
+      )
       given.push({ ids: facts, via: 'capsula', task_id: id })
       return delivered(openFindings(task), capsule)
     },
@@ -191,20 +213,13 @@ function startText(input: HookInput, agent: NoticeAgent, late: () => boolean): s
       if (project === undefined) return ''
       const taskId = findingsTask(tasks)
       const linked = subagent && taskId && getTask(taskId) ? contextOf(taskId).facts : []
-      const only = tasks.length === 1 ? getTask(tasks[0].id)! : undefined
-      const folder =
-        only && projectOf(only)?.id === project
-          ? factFolder(only)
-          : subagent && tasks.length > 1
-            ? null
-            : (project !== null && rootIn(project, tasks, [`${input.cwd}/.`])?.root) || null
       const block = memoryBlock(
         pinnedFirst(memoryToDeliver(project), linked).filter(({ id }) => wants(id)),
         {
           title: 'Memória do projeto',
           max,
           session: input.session_id,
-          isCurrent: currentIn(folder)
+          isCurrent: currentIn(folderOf(project, tasks))
         }
       )
       given.push({

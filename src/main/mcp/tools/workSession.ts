@@ -165,7 +165,8 @@ export function taskContext(task: Task, sessionId?: string): TaskContext {
 export function taskCapsule(
   task: Task,
   sessionId: string | undefined,
-  wants: (factId: number) => boolean
+  wants: (factId: number) => boolean,
+  folder = factFolder(task)
 ): { capsule: string; read_first: string[]; facts: number[] } {
   const { input, facts } = taskContext(task, sessionId)
   const block = memoryBlock(
@@ -174,7 +175,7 @@ export function taskCapsule(
       title: 'Fatos',
       max: CAPSULE_MEMORY_LIMIT,
       session: sessionId,
-      isCurrent: currentIn(factFolder(task))
+      isCurrent: currentIn(folder)
     }
   )
   const capsule = buildCapsule({ ...input, memory: block.text })

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -214,6 +215,92 @@ describe('Entrega dos fatos da memória', () => {
       { id: ids[LOOSE], kind: 'regra', state: 'sem prova', text: LOOSE },
       { id: ids[PROVED], kind: 'armadilha', state: 'sem aviso', text: PROVED }
     ])
+  })
+
+  describe('worktree dentro da pasta do projeto, fora de qualquer task', () => {
+    const FACT = 'O total soma o frete'
+    const FINDING = 'O frete vem em centavos'
+    const repo = folder('um\n')
+    const nested = join(repo, '.claude/worktrees/x')
+    const other = join(repo, 'vendor/outro')
+    const git = (cwd: string, ...args: string[]): void => {
+      const user = ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false']
+      execFileSync('git', [...user, ...args], { cwd, stdio: 'ignore' })
+    }
+    const marked = (text: string): boolean => {
+      expect(text).toContain(FACT)
+      return text.includes(`[regra, a conferir] ${FACT}`)
+    }
+
+    beforeAll(async () => {
+      git(repo, 'init')
+      git(repo, 'add', '.')
+      git(repo, 'commit', '-m', 'um')
+      git(repo, 'worktree', 'add', nested)
+      mkdirSync(join(other, 'src'), { recursive: true })
+      writeFileSync(join(other, 'src/csv.ts'), 'um\n')
+      git(other, 'init')
+      await mcp('manage_structure', {
+        entity: 'project',
+        action: 'create',
+        name: 'Repo',
+        fields: { working_dir: repo }
+      })
+      const { id } = await memory({
+        action: 'add',
+        project: 'Repo',
+        text: FACT,
+        files: ['src/csv.ts']
+      })
+      await memory({ action: 'add', project: 'Repo', text: FOLDER, folder: 'src' })
+      const { created } = await mcp('create_task', { name: 'Somar o frete', project: 'Repo' })
+      await app.stop()
+      app.sql("UPDATE memory_facts SET source = 'comprovado' WHERE project_id = 2")
+      app.sql(`UPDATE memory_facts SET pinned = 1 WHERE id = ${id}`)
+      await app.start()
+      await mcp('work_session', {
+        action: 'start',
+        task_id: created,
+        session_id: 'nada',
+        timer: false
+      })
+      await mcp('task_findings', {
+        action: 'add',
+        task_id: created,
+        agent: 'caio',
+        text: FINDING,
+        files: ['src/csv.ts']
+      })
+    })
+
+    it('a leitura entrega os fatos do arquivo e da pasta, e o achado', () => {
+      const text = read(join(nested, 'src/csv.ts'), { session_id: 'aninhado', cwd: repo })
+      expect(marked(text)).toBe(false)
+      expect(text).toContain(FOLDER)
+      expect(text).toContain(`[não conferido] ${FINDING}`)
+    })
+
+    it('outro repositório na pasta do projeto não recebe, mesmo com o caminho igual', () => {
+      expect(read(join(other, 'src/csv.ts'), { session_id: 'outro', cwd: repo })).toBe('')
+    })
+
+    it('"a conferir" compara com o worktree em que o agente está', () => {
+      writeFileSync(join(nested, 'src/csv.ts'), 'mudou\n')
+      const events = [
+        { hook_event_name: 'SubagentStart', agent_id: 'ana00002', agent_type: 'Explore' },
+        { hook_event_name: 'SessionStart', source: 'startup' },
+        { hook_event_name: 'SessionStart', source: 'compact' }
+      ]
+      for (const [index, event] of events.entries()) {
+        const at = (cwd: string, name: string): boolean =>
+          marked(hook({ ...event, session_id: `${name}-${index}`, cwd }))
+        expect(at(nested, 'dentro'), JSON.stringify(event)).toBe(true)
+        expect(at(repo, 'fora'), JSON.stringify(event)).toBe(false)
+      }
+      const text = read(join(nested, 'src/csv.ts'), { session_id: 'leitura', cwd: nested })
+      expect(marked(text)).toBe(true)
+      expect(text).toContain(`[conferir de novo] ${FINDING}`)
+    })
   })
 
   it('projeto apagado: os fatos dele não chegam a ninguém', async () => {

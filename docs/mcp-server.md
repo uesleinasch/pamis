@@ -714,7 +714,8 @@ Serviu? project_memory action=rate id=<id> rating=util|velha|errada session_id=<
 - Só vai sozinho o fato do usuário ou comprovado que vale no projeto. O gravado por um agente, sem prova, aparece só na
   busca, no `get` e no `task_graph`. Fato de projeto apagado não vai a ninguém.
 - "A conferir": um arquivo citado mudou ou sumiu na pasta em que o agente trabalha (o worktree da task ou a pasta
-  do projeto). Sem saber a pasta, não há marca.
+  do projeto). Sem saber a pasta, não há marca. Um worktree dentro da pasta do projeto conta mesmo sem estar
+  registrado na task, se for do mesmo repositório; submódulo e outro repositório, não.
 - O projeto é o da task ou, sem task aberta, o da pasta. Com dois projetos na mesma pasta, só os que valem para todos.
 - Cada fato chega uma vez a cada agente na sessão, por qualquer canal. Compactar ou limpar zera a sessão principal. O que
   saiu só como id não conta e pode vir depois. Resposta fora do prazo também não conta.
