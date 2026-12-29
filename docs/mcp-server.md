@@ -743,10 +743,26 @@ O aviso nunca trava, nega nem pergunta. Por isso há um furo aceito: se o outro 
 editar entre a sua leitura e a sua edição, o aviso só chega com o resultado da edição, já feita. Edição
 pelo shell (`sed`, `git`) não passa pelo hook e não gera sinal.
 
+#### Ligar pela tela
+
+O `Switch` **Contexto automático**, em Configurações → Servidor MCP, põe e tira os três hooks do
+`~/.claude/settings.json` (IPC `mcp:setContextHooks`, regras e gravação em `contextHooks.ts`). Vale na
+próxima sessão do Claude Code.
+
+- Só mexe nos hooks desta instalação, reconhecidos pelo caminho da ponte (`<userData>/mcp-bridge.js` …
+  `hook`): os do usuário e os de outra pasta de dados (dev e app instalado) ficam como estão.
+- O arquivo é relido antes de gravar e trocado de forma atômica, com a mesma permissão, ordem das chaves
+  e indentação; link simbólico continua link. JSON é reescrito por inteiro: uma lista escrita numa linha
+  só passa a ocupar várias.
+- JSON inválido ou `hooks` em formato inesperado: nada é gravado e a tela mostra o erro.
+- Aparece ligado só com os três eventos presentes. Se o executável mudou de lugar (AppImage nova), o app
+  conserta o comando na abertura, só quando já estava ligado.
+- `CLAUDE_CONFIG_DIR` não é considerado: o arquivo é sempre o de `~/.claude`.
+
 #### Ligar à mão
 
-A instalação pela tela vem depois. Para ligar à mão, junte isto ao `~/.claude/settings.json`, com os
-mesmos dois caminhos do comando de registro:
+Como alternativa, junte isto ao `~/.claude/settings.json`, com os mesmos dois caminhos do comando de
+registro:
 
 ```json
 {

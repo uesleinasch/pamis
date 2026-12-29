@@ -868,6 +868,8 @@ export interface McpStatus {
   command: string
   codeMode: boolean
   codeModePermission: CodeModePermission
+  /** Lido do settings.json do Claude Code: os hooks desta instalação estão lá. */
+  contextHooks: boolean
 }
 
 export type CodeModePermission = 'perguntar' | 'automatico'

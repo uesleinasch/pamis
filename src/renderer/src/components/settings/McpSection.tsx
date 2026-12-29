@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Alert, App, Button, Flex, Switch, Tag, Typography, theme } from 'antd'
 import { KeyRound, Lock, ShieldCheck, Zap } from 'lucide-react'
 import type { CodeModePermission, McpStatus } from '@shared/types'
@@ -19,6 +19,9 @@ export function McpSection({
   const [regenerating, setRegenerating] = useState(false)
   const [switching, setSwitching] = useState(false)
   const [switchingCode, setSwitchingCode] = useState(false)
+  const [switchingContext, setSwitchingContext] = useState(false)
+  const [contextFailed, setContextFailed] = useState(false)
+  const contextErrorId = useId()
   const registration = useMcpRegistrationStore()
   const [successClosed, setSuccessClosed] = useState(false)
   const checkRegistration = registration.check
@@ -54,6 +57,30 @@ export function McpSection({
       message.error(errorMessage(error))
     } finally {
       setSwitchingCode(false)
+    }
+  }
+
+  async function toggleContext(checked: boolean): Promise<void> {
+    setSwitchingContext(true)
+    setContextFailed(false)
+    try {
+      const next = await window.api.mcpSetContextHooks(checked)
+      if (next) {
+        onStatusChange(next)
+        message.success(
+          `Contexto automático ${checked ? 'ligado' : 'desligado'}. Vale na próxima sessão do Claude Code.`
+        )
+      } else if (checked) {
+        setContextFailed(true)
+      } else {
+        message.error(
+          'Não foi possível desligar: o arquivo de configurações do Claude Code está com erro.'
+        )
+      }
+    } catch {
+      message.error('Não foi possível mudar o arquivo de configurações do Claude Code.')
+    } finally {
+      setSwitchingContext(false)
     }
   }
 
@@ -254,6 +281,34 @@ export function McpSection({
           >
             {status.command}
           </Typography.Paragraph>
+        </SettingRow>
+        <SettingRow
+          title="Contexto automático"
+          description={
+            <span>
+              O Claude Code já começa sabendo em qual tarefa você está e não perde o fio quando a
+              conversa é resumida. Vale na próxima sessão.
+              {contextFailed && (
+                <Typography.Text
+                  id={contextErrorId}
+                  type="danger"
+                  role="alert"
+                  style={{ display: 'block', fontSize: 12, marginTop: 4 }}
+                >
+                  Não foi possível ligar: o arquivo de configurações do Claude Code está com erro.
+                  Corrija o arquivo e ligue de novo.
+                </Typography.Text>
+              )}
+            </span>
+          }
+        >
+          <Switch
+            checked={status.contextHooks}
+            aria-label="Contexto automático"
+            aria-describedby={contextFailed ? contextErrorId : undefined}
+            loading={switchingContext}
+            onChange={(checked) => void toggleContext(checked)}
+          />
         </SettingRow>
         <SettingRow
           title="Regenerar token"

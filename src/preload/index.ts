@@ -857,6 +857,8 @@ const api = {
     ipcRenderer.invoke('mcp:setCodeMode', codeMode),
   mcpSetCodeModePermission: (permission: CodeModePermission): Promise<McpStatus> =>
     ipcRenderer.invoke('mcp:setCodeModePermission', permission),
+  mcpSetContextHooks: (on: boolean): Promise<McpStatus | null> =>
+    ipcRenderer.invoke('mcp:setContextHooks', on),
   mcpRegenerateToken: (): Promise<McpStatus> => ipcRenderer.invoke('mcp:regenerateToken'),
   mcpLegacyRegistration: (): Promise<string[]> => ipcRenderer.invoke('mcp:legacyRegistration'),
   mcpMigrateRegistration: (): Promise<McpMigrationResult> =>

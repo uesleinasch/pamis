@@ -313,6 +313,14 @@ O app traz o próprio cliente OAuth, embutido no build da release a partir dos s
   copyable`). O comando registra a **ponte
   stdio** (`mcp-bridge`), que lê o token de `mcp-config.json` a cada mensagem: ele não contém o
   token e continua valendo depois de regenerar.
+- Linha **Contexto automático** (entre o comando e **Regenerar token**), com `Switch`
+  (`mcpSetContextHooks`): põe e tira os hooks da Pamis no `~/.claude/settings.json` e mostra `message`
+  "Contexto automático ligado/desligado. Vale na próxima sessão do Claude Code.". O estado
+  (`McpStatus.contextHooks`) é lido desse arquivo ao abrir Configurações e depois de cada mudança; os
+  hooks de outra pasta de dados (dev e app instalado) não contam nem são mexidos. Arquivo inválido não é
+  tocado: ao ligar, o aviso de erro aparece na própria linha (`role="alert"`, ligado ao `Switch` por
+  `aria-describedby`) e some na tentativa seguinte; ao desligar, vira `message` de erro. A linha
+  funciona com o servidor desligado.
 - **Regenerar** (perigo) pede confirmação dizendo o que acontece (o token atual deixa de valer e
   param os clientes configurados à mão por HTTP com ele) e o que não acontece (a ponte registrada
   continua, as tarefas não mudam).

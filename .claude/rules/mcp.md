@@ -2,6 +2,7 @@
 paths:
   - "src/main/mcp/**/*"
   - "src/main/mcpRegistration.ts"
+  - "src/main/contextHooks.ts"
   - "src/mcp-bridge/**/*"
   - "src/renderer/src/components/settings/McpSection.tsx"
 ---
@@ -45,6 +46,11 @@ edita cada arquivo (vence em 10 min) e que achados cada agente (`session_id` + `
 aviso sai uma vez, e resposta depois do prazo (`expires_at`) não conta como entregue. Compactar zera a principal.
 `mcp-bridge.js finding` (`mcp-bridge/finding.ts`) grava um achado pela rota `/mcp`; nele a falha aparece
 (stderr e exit 1, também com `PAMIS_STEP`).
+O Switch **Contexto automático** (`McpSection.tsx`, IPC `mcp:setContextHooks`, `McpStatus.contextHooks`)
+põe e tira esses hooks do `~/.claude/settings.json` por `contextHooks.ts` (testado, sem electron). A
+instalação é reconhecida pelo caminho da ponte, então dev e app instalado não mexem um no outro; o estado
+vem sempre do arquivo, e arquivo inválido nunca é gravado. Na abertura, `repairContextHooks` só troca o
+comando de quem já estava ligado. Mudou evento, matcher ou timeout: `EVENTS` e o trecho de `docs/mcp-server.md` andam juntos.
 
 O servidor se chama `pamis`. O cliente é registrado pela ponte stdio (`src/mcp-bridge/`, copiada para
 `userData/mcp-bridge.js`), que lê porta e token do `mcp-config.json` da própria pasta (o

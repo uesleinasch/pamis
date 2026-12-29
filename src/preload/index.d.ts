@@ -555,6 +555,8 @@ interface API {
   mcpSetEnabled: (enabled: boolean) => Promise<McpStatus>
   mcpSetCodeMode: (codeMode: boolean) => Promise<McpStatus>
   mcpSetCodeModePermission: (permission: CodeModePermission) => Promise<McpStatus>
+  /** `null`: o settings.json do Claude Code está inválido e nada foi gravado. */
+  mcpSetContextHooks: (on: boolean) => Promise<McpStatus | null>
   mcpRegenerateToken: () => Promise<McpStatus>
   mcpLegacyRegistration: () => Promise<string[]>
   mcpMigrateRegistration: () => Promise<McpMigrationResult>

@@ -862,6 +862,16 @@ Mesmo esqueleto das outras telas, com navegação própria porque são muitas se
   vira um `Alert` `success` fechável "Claude Code migrado para pamis" lembrando os outros clientes;
   com falha, um `Alert` `error` com o erro, o comando `claude mcp remove crafytask --scope user` e
   "Tentar de novo" (em `loading` enquanto tenta). Sem registro antigo, nenhum alerta.
+  No card Registrar no Claude Code, entre o comando e "Regenerar token", a linha **Contexto
+  automático** (`Switch`, desligado por padrão) com a ajuda "O Claude Code já começa sabendo em qual
+  tarefa você está e não perde o fio quando a conversa é resumida. Vale na próxima sessão." Mudar
+  mostra `message` "Contexto automático ligado/desligado. Vale na próxima sessão do Claude Code.". Se o
+  arquivo de configurações do Claude Code estiver inválido, o `Switch` continua desligado e a linha
+  ganha, em texto de erro de 12px com `role="alert"`: "Não foi possível ligar: o arquivo de
+  configurações do Claude Code está com erro. Corrija o arquivo e ligue de novo." Se a falha for ao
+  desligar, o `Switch` continua ligado e a `message` de erro diz "Não foi possível desligar: o arquivo de
+  configurações do Claude Code está com erro."; sem permissão para gravar, "Não foi possível mudar o
+  arquivo de configurações do Claude Code." A tela não fala em hooks nem no caminho do arquivo. A linha não depende do `Switch` do servidor.
 - **Sobre:** card **Aplicativo** com a logo (28px), "Personal Action & Mind Inbox System" e o link
   "O que mudou com o nome novo" (reabre o aviso de migração, §1.1), acima do card Versões.
 - **Seções novas:** **Aparência** (tema Sistema/Claro/Escuro com miniaturas montadas dos tokens, sem

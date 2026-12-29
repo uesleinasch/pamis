@@ -1,33 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ofMember } from './fixtures'
-import { freePort } from './freePort'
-import { e2eApp, until, type Json } from './harness'
-import { connectInspector, type MainInspector } from './inspector'
-
-type Api = <T = Json>(call: string) => Promise<T>
-
-/** App isolado com o inspetor do main ligado: dá para chamar `window.api` e trocar os diálogos. */
-function inspectedApp(): ReturnType<typeof e2eApp> & { api: Api; main: () => MainInspector } {
-  let port = 0
-  let main: MainInspector
-  // Registrado antes do e2eApp: a porta precisa existir quando o app sobe.
-  beforeAll(async () => {
-    port = await freePort()
-  })
-  const app = e2eApp({ env: () => ({ NODE_OPTIONS: `--inspect=127.0.0.1:${port}` }) })
-  const api: Api = (call) =>
-    main.evaluate(
-      `require('electron').BrowserWindow.getAllWindows()[0].webContents.executeJavaScript(${JSON.stringify(`window.api.${call}`)})`
-    )
-  beforeAll(async () => {
-    main = await connectInspector(port)
-    await until('a janela principal com o preload', () => api('listTeams()'))
-  })
-  afterAll(() => main?.close())
-  return { ...app, api, main: () => main }
-}
+import { type Json } from './harness'
+import { inspectedApp } from './inspector'
 
 const source = inspectedApp()
 const target = inspectedApp()

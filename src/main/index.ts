@@ -332,6 +332,15 @@ import { mcpStartSettled } from './mcp/startGate'
 import { generateToken } from './mcp/config'
 import { afterTaskWrite, registerWriteEffects } from './mcp/effects'
 import { syncModelAgents } from './modelAgents'
+import {
+  InvalidClaudeSettings,
+  areContextHooksOn,
+  claudeSettingsFile,
+  repairContextHooks,
+  setContextHooks,
+  type HookInstall
+} from './contextHooks'
+import { bridgeCommand } from './mcp/hook'
 import { subtaskMoves, subtasksCreatedSummary } from './mcp/operationSummary'
 import { createDrawingRenderBridge, waitFor, WINDOW_READY_WAIT_MS } from './drawingRenderBridge'
 import { TASK_HISTORY_MAX_LIMIT } from './taskHistoryQueries'
@@ -1013,6 +1022,11 @@ function ensureBridgeScript(): string {
   return target
 }
 
+const contextHooks = (): [string, HookInstall] => [
+  claudeSettingsFile(homedir()),
+  { bridge: join(app.getPath('userData'), BRIDGE_FILE), command: `${bridgeCommand()} hook` }
+]
+
 function buildMcpStatus(): McpStatus {
   const config = readMcpConfig()
   const bridge = join(app.getPath('userData'), BRIDGE_FILE)
@@ -1023,7 +1037,8 @@ function buildMcpStatus(): McpStatus {
     token: config.token,
     command: registrationCommand(launcherPath(), bridge),
     codeMode: config.codeMode,
-    codeModePermission: config.codeModePermission
+    codeModePermission: config.codeModePermission,
+    contextHooks: areContextHooksOn(...contextHooks())
   }
 }
 
@@ -1859,6 +1874,15 @@ function setupIpcHandlers(): void {
     setCodeModePermission(writeMcpConfig({ codeModePermission: permission }).codeModePermission)
     return buildMcpStatus()
   })
+  handle('mcp:setContextHooks', (_, on: boolean) => {
+    try {
+      setContextHooks(...contextHooks(), on)
+    } catch (error) {
+      if (error instanceof InvalidClaudeSettings) return null
+      throw error
+    }
+    return buildMcpStatus()
+  })
   handle('mcp:regenerateToken', async () => {
     const config = writeMcpConfig({ token: generateToken() })
     if (config.enabled) {
@@ -2067,6 +2091,7 @@ app.whenReady().then(async () => {
         sync()
       }
     ],
+    ['contexto automático', () => repairContextHooks(...contextHooks())],
     ['canais da janela', setupIpcHandlers],
     ['Feed', registerFeedIpc],
     ['Git', registerGitIpc],

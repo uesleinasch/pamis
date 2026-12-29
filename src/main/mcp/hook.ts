@@ -34,7 +34,7 @@ async function readBody(req: http.IncomingMessage): Promise<string | null> {
   return Buffer.concat(chunks).toString('utf-8')
 }
 
-const bridgeCommand = (): string =>
+export const bridgeCommand = (): string =>
   [
     'ELECTRON_RUN_AS_NODE=1',
     shellQuote(launcherPath()),
