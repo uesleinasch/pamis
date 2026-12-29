@@ -1,5 +1,6 @@
 import type { HistoryFile, TaskStatus } from '@shared/types'
 import { effectiveWorkingDir } from '@shared/workingDir'
+import { loadCitations, type Citation, type GraphNode, type GraphPage } from './citationQueries'
 import type { Finding } from './findingRules'
 import { normalizeDir } from './mcp/workDirMatch'
 import type { SqliteLike } from './tagQueries'
@@ -72,6 +73,8 @@ export interface TaskGraph {
   projects: GraphProject[]
   files: FileRef[]
   edges: Map<number, Edge[]>
+  pages: Map<number, GraphPage>
+  citations: Citation[]
   home: string
 }
 
@@ -79,6 +82,11 @@ export interface LinkedTask {
   task: GraphTask
   links: TaskLink[]
   files: string[]
+}
+
+export interface LinkedPage {
+  page: GraphPage
+  links: TaskLink[]
 }
 
 export interface GraphPath {
@@ -92,26 +100,6 @@ export interface FileTask {
   links: FileSource[]
   why?: string
   at: string
-}
-
-function mentionedTasks(notes: string): number[] {
-  const found: number[] = []
-  const walk = (node: {
-    type?: string
-    attrs?: Record<string, unknown>
-    content?: unknown
-  }): void => {
-    if (node?.type === 'mention' && node.attrs?.entityType === 'task') {
-      found.push(Number(node.attrs.id))
-    }
-    if (Array.isArray(node?.content)) node.content.forEach(walk)
-  }
-  try {
-    walk(JSON.parse(notes))
-  } catch {
-    return []
-  }
-  return found
 }
 
 function listFileRefs(db: SqliteLike, has: (taskId: number) => boolean): FileRef[] {
@@ -253,13 +241,12 @@ export function loadTaskGraph(
   for (const { task_id, depends_on_task_id } of dependencies) {
     connect(task_id, 'requisito', depends_on_task_id, 'dependente')
   }
-  const notes = db.prepare(`SELECT id, notes FROM tasks WHERE notes LIKE '%"mention"%'`).all() as {
-    id: number
-    notes: string
-  }[]
-  for (const row of notes) {
-    if (!has(row.id)) continue
-    for (const cited of new Set(mentionedTasks(row.notes))) connect(row.id, 'citada', cited, 'cita')
+  const cited = loadCitations(db)
+  const citations = cited.citations.filter(({ from, to }) =>
+    [from, to].every(({ kind, id }) => kind !== 'task' || has(id))
+  )
+  for (const { from, to } of citations) {
+    if (from.kind === 'task' && to.kind === 'task') connect(from.id, 'citada', to.id, 'cita')
   }
   for (const [group, { link, file, members }] of groups) {
     if (members.size < 2) continue
@@ -269,7 +256,7 @@ export function loadTaskGraph(
   for (const list of edges.values()) list.sort((a, b) => rank(a.link) - rank(b.link))
 
   const projects = db.prepare('SELECT id, name, working_dir FROM projects').all() as GraphProject[]
-  return { tasks, projects, files, edges, home }
+  return { tasks, projects, files, edges, pages: cited.pages, citations, home }
 }
 
 const rank = (link: TaskLink): number => TASK_LINKS.indexOf(link)
@@ -292,6 +279,38 @@ export function linkedTasks(graph: TaskGraph, id: number): LinkedTask[] {
       b.task.updated_at.localeCompare(a.task.updated_at) ||
       b.task.id - a.task.id
   )
+}
+
+/** Tasks e páginas que o nó cita (`citada`) ou que o citam (`cita`); as citadas e as recentes primeiro. */
+export function citationsOf(
+  graph: TaskGraph,
+  node: GraphNode
+): { tasks: LinkedTask[]; pages: LinkedPage[] } {
+  const tasks = new Map<number, LinkedTask>()
+  const pages = new Map<number, LinkedPage>()
+  const add = (link: TaskLink, { kind, id }: GraphNode): void => {
+    if (kind === 'project') return
+    if (kind === 'task') {
+      const item = tasks.get(id) ?? { task: graph.tasks.get(id)!, links: [], files: [] }
+      tasks.set(id, { ...item, links: [...item.links, link] })
+      return
+    }
+    const item = pages.get(id) ?? { page: graph.pages.get(id)!, links: [] }
+    pages.set(id, { ...item, links: [...item.links, link] })
+  }
+  const isNode = ({ kind, id }: GraphNode): boolean => kind === node.kind && id === node.id
+  for (const { from, to } of graph.citations) if (isNode(from)) add('citada', to)
+  for (const { from, to } of graph.citations) if (isNode(to)) add('cita', from)
+  return {
+    tasks: [...tasks.values()].sort(
+      (a, b) =>
+        rank(a.links[0]) - rank(b.links[0]) || b.task.updated_at.localeCompare(a.task.updated_at)
+    ),
+    pages: [...pages.values()].sort(
+      (a, b) =>
+        rank(a.links[0]) - rank(b.links[0]) || b.page.updated_at.localeCompare(a.page.updated_at)
+    )
+  }
 }
 
 /** Irmã ou mesmo projeto, sem outra ligação, não passam do teto cada uma. */
