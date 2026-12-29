@@ -620,6 +620,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 .ct-gr-dot { flex: none; display: grid; place-items: center; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--ct-border-strong); background: var(--ct-surface); color: var(--ct-text-2); font-size: 15px; }
 .ct-gr-node.k-fato .ct-gr-dot { color: var(--ct-primary); background: var(--ct-primary-soft); border-color: var(--ct-primary); }
 .ct-gr-node.k-arquivo .ct-gr-dot { border-radius: 8px; }
+.ct-gr-node.k-pagina .ct-gr-dot { border-radius: 4px 12px 12px 4px; color: var(--ct-text); }
 .ct-gr-node.k-projeto .ct-gr-dot { border-width: 3px; color: var(--ct-text); }
 .ct-gr-node:hover .ct-gr-dot, .ct-gr-node.sel .ct-gr-dot, .ct-gr-node:focus-visible .ct-gr-dot { outline: 2px solid var(--ct-primary); outline-offset: 2px; }
 .ct-gr-label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; max-width: 100%; font-size: 12px; line-height: 1.3; text-align: center; }
@@ -11376,9 +11377,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const GRAPH_KIND = {
     tarefa: { label: 'Tarefas', one: 'Tarefa', icon: 'ListTodo' },
     fato: { label: 'Fatos', one: 'Fato', icon: 'Brain' },
+    pagina: { label: 'Páginas', one: 'Página', icon: 'NotebookText' },
     arquivo: { label: 'Arquivos', one: 'Arquivo', icon: 'File' },
     projeto: { label: 'Projetos', one: 'Projeto', icon: 'FolderKanban' }
   };
+  const GRAPH_NODE_KINDS = ['tarefa', 'fato', 'pagina', 'arquivo'];
   const GRAPH_LINK = {
     pai: { label: 'Tarefa pai', out: 'Subtarefa de', in: 'Subtarefas' },
     dep: { label: 'Dependência', out: 'Espera por', in: 'Libera', arrow: true, width: 2.25 },
@@ -11394,6 +11397,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     gt(741, 4, 'Enviar pedidos em lotes de 100', 'executando'), gt(742, 4, 'Teste de carga com 500 itens', 'proximas'),
     gt(716, 7, 'Publicar a versão em inglês no site', 'proximas'), gt(717, 7, 'Revisar o glossário', 'inbox'), gt(620, 3, 'Publicar o portfólio', 'finalizada')
   ], MEM_FACTS.map(f => ({ id: 'f' + f.id, num: f.id, kind: 'fato', project: f.project, name: f.text })),
+  [[1, 13, 'Pesquisa de UI/UX da refatoração', 'Pamis · Design'], [2, 13, 'Como publicar uma versão', 'Pamis · Guias'], [3, 4, 'Reunião com o ERP sobre lotes', 'Squad · Reuniões'], [4, null, 'Retrospectiva do trimestre', 'Diário · 2026']].map(([id, project, name, place]) => ({ id: 'c' + id, kind: 'pagina', project, name, place })),
   [['src/main/notebookIpc.ts', 13], ['src/main/taskStatusService.ts', 13], ['docs/design/prototipo/index.html', 13], ['src/lotes/enviar.ts', 4]].map(([path, project]) => ({ id: 'a:' + path, kind: 'arquivo', project, name: path })));
   const GRAPH_EDGES = [
     ['t801', 't711', 'pai'], ['t802', 't711', 'pai'], ['t803', 't711', 'pai'], ['t804', 't711', 'pai'], ['t805', 't711', 'pai'], ['t805', 't803', 'dep'], ['t711', 't699', 'dep'],
@@ -11401,6 +11405,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     ['t803', 'a:docs/design/prototipo/index.html', 'arquivo'], ['t804', 'a:docs/design/prototipo/index.html', 'arquivo'], ['t698', 'a:src/main/notebookIpc.ts', 'arquivo'], ['t731', 'a:src/main/taskStatusService.ts', 'arquivo'],
     ['f38', 'a:src/main/notebookIpc.ts', 'fato'], ['f38', 't707', 'fato'], ['f44', 'a:src/main/taskStatusService.ts', 'fato'], ['f44', 't711', 'fato'], ['f47', 'a:docs/design/prototipo/index.html', 'fato'], ['f47', 't711', 'fato'], ['f49', 't731', 'fato'],
     ['t741', 't740', 'pai'], ['t742', 't740', 'pai'], ['t742', 't741', 'dep'], ['t740', 't702', 'dep'], ['t712', 't702', 'cita'], ['t741', 'a:src/lotes/enviar.ts', 'arquivo'], ['f33', 'a:src/lotes/enviar.ts', 'fato'], ['f33', 't740', 'fato'],
+    ['c1', 't801', 'cita'], ['c1', 't711', 'cita'], ['t802', 'c1', 'cita'], ['t803', 'c1', 'cita'], ['c2', 't699', 'cita'], ['t716', 'c2', 'cita'], ['c3', 't740', 'cita'], ['c4', 't711', 'cita'], ['c4', 'c3', 'cita'],
     ['t716', 't708', 'dep'], ['t717', 't708', 'cita']
   ].map(([from, to, kind]) => ({ id: from + '>' + to + kind, from, to, kind }));
   const gName = n => n.kind === 'arquivo' ? n.name.split('/').pop() : n.name;
@@ -11504,7 +11509,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     return html`<div ref=${ref} className=${'ct-wf-canvas ct-gr' + (view.k < .55 ? ' far' : '')} style=${{ height, flex: 'none' }} tabIndex=${0} role="group" aria-label="Grafo. Setas movem, mais e menos mudam o zoom." onPointerDown=${onBg} onKeyDown=${onKey} onScroll=${e => { e.currentTarget.scrollLeft = 0; e.currentTarget.scrollTop = 0; }}>
       <div className="ct-gr-world" style=${{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}>
         ${regions.map(({ k, b }) => html`<div key=${'r' + k} className="ct-gr-region" style=${{ left: b.x, top: b.y, width: Math.max(200, b.r - b.x), height: b.b - b.y }}>
-          <span className="ct-gr-region-name">${k ? html`<span className="ct-dot" style=${{ background: P[k].color }}></span>` : html`<${Lu} n="Globe" />`}<span className="ct-ellipsis">${k ? P[k].name : 'Todos os projetos'}</span></span></div>`)}
+          <span className="ct-gr-region-name">${k ? html`<span className="ct-dot" style=${{ background: P[k].color }}></span>` : html`<${Lu} n="Globe" />`}<span className="ct-ellipsis">${k ? P[k].name : 'Fora de um projeto'}</span></span></div>`)}
         <svg className="ct-wf-edges" aria-hidden="true">${edges.map(e => {
           const a = pos[e.from], b = pos[e.to]; const d = GRAPH_LINK[e.kind] || {}; const L = Math.hypot(b.x - a.x, b.y - a.y) || 1; const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
           const ra = radius(byId[e.from]) + 3, rb = radius(byId[e.to]) + (d.arrow ? 10 : 3); const x2 = b.x - ux * rb, y2 = b.y - uy * rb; const on = lit(e);
@@ -11538,12 +11543,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     <//>`;
     return html`<${Flex} vertical gap=${16} style=${{ minWidth: 0 }}>
       <${Flex} vertical gap=${8} style=${{ minWidth: 0 }}>
-        <${Flex} align="center" gap=${8} wrap="wrap"><${Text} type="secondary" style=${{ fontSize: 13 }}>${GRAPH_KIND[n.kind].one}${n.kind === 'arquivo' ? '' : html` <span className="ct-mono">#${n.num}</span>`}<//>${n.kind === 'tarefa' ? html`<${Chip} def=${STATUS[n.status]} mode=${mode} />` : null}<//>
+        <${Flex} align="center" gap=${8} wrap="wrap"><${Text} type="secondary" style=${{ fontSize: 13 }}>${GRAPH_KIND[n.kind].one}${n.num ? html` <span className="ct-mono">#${n.num}</span>` : ''}<//>${n.kind === 'tarefa' ? html`<${Chip} def=${STATUS[n.status]} mode=${mode} />` : null}<//>
         <div className=${n.kind === 'arquivo' ? 'ct-mono' : ''} style=${{ fontSize: n.kind === 'arquivo' ? 13 : 15, fontWeight: 600, lineHeight: 1.4, overflowWrap: 'anywhere' }}>${n.name}</div>
-        <span style=${{ fontSize: 13, minWidth: 0 }}>${n.project ? html`<${ProjectLabel} id=${n.project} />` : 'Todos os projetos'}</span>
+        <span style=${{ fontSize: 13, minWidth: 0 }}>${n.place ? n.place : n.project ? html`<${ProjectLabel} id=${n.project} />` : 'Todos os projetos'}</span>
       <//>
       <${Flex} gap=${8} wrap="wrap">
-        ${n.kind === 'arquivo' ? null : html`<${Button} type="primary" icon=${lu('ArrowRight')} onClick=${() => n.kind === 'fato' ? goWith(go, 'memoria', { id: n.num }) : go('tarefa')}>${n.kind === 'fato' ? 'Abrir fato' : 'Abrir tarefa'}<//>`}
+        ${n.kind === 'arquivo' ? null : html`<${Button} type="primary" icon=${lu('ArrowRight')} onClick=${() => n.kind === 'fato' ? goWith(go, 'memoria', { id: n.num }) : go(n.kind === 'pagina' ? 'cadernos' : 'tarefa')}>${n.kind === 'fato' ? 'Abrir fato' : n.kind === 'pagina' ? 'Abrir página' : 'Abrir tarefa'}<//>`}
         <${Button} icon=${lu(focus ? 'Maximize' : 'Focus')} onClick=${() => setFocus(focus ? null : 1)}>${focus ? 'Mostrar tudo' : 'Ver só o que está perto'}<//>
       <//>
       ${focus ? html`<${Field} label="Distância"><${Segmented} size="small" value=${focus} onChange=${setFocus} options=${[1, 2, 3].map(v => ({ value: v, label: plural(v, 'passo', 'passos') }))} /><//>` : null}
@@ -11559,7 +11564,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [intent] = useState(() => takeIntent('grafo'));
     const [level, setLevel] = useState(intent ? 'tarefas' : 'projetos');
     const [projects, setProjects] = useState(intent && intent.project ? [intent.project] : []);
-    const [kinds, setKinds] = useState(['tarefa', 'fato', 'arquivo']);
+    const [kinds, setKinds] = useState(GRAPH_NODE_KINDS);
     const [links, setLinks] = useState(Object.keys(GRAPH_LINK));
     const [open, setOpen] = useState(true);
     const [view, setView] = useState('grafo');
@@ -11570,11 +11575,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const center = React.useRef(() => {});
     const select = id => { setSel(id); setTarget(null); if (!id) setFocus(null); };
     const showProject = ids => { setLevel('tarefas'); setProjects(ids); select(null); };
-    const reset = () => { setProjects([]); setKinds(['tarefa', 'fato', 'arquivo']); setLinks(Object.keys(GRAPH_LINK)); setOpen(true); select(null); };
+    const reset = () => { setProjects([]); setKinds(GRAPH_NODE_KINDS); setLinks(Object.keys(GRAPH_LINK)); setOpen(true); select(null); };
     const example = v => {
       setEx(v); reset(); setView(v === 'lista' ? 'lista' : 'grafo'); setLevel(v === 'visao' || v === 'projeto' ? 'projetos' : 'tarefas');
       if (v === 'projeto') setSel('p13');
       if (v === 'no') setSel('t740');
+      if (v === 'pagina') setSel('c1');
       if (v === 'perto') { setSel('t803'); setFocus(1); }
       if (v === 'caminho') { setSel('t742'); setTarget('f38'); }
       if (v === 'muitas') setProjects([13]);
@@ -11600,11 +11606,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const cur = sel ? nodes.find(n => n.id === sel) : null;
     const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
     const path = cur && byId[target] ? gPath(gAdj(edges), sel, target) : null;
-    const nFilters = (kinds.length < 3) + (links.length < Object.keys(GRAPH_LINK).length) + !open;
+    const nFilters = (kinds.length < GRAPH_NODE_KINDS.length) + (links.length < Object.keys(GRAPH_LINK).length) + !open;
     const wide = screens.xl;
     const panel = cur ? html`<${GraphPanel} key=${cur.id} n=${cur} nodes=${nodes} edges=${edges} level=${level} mode=${mode} go=${go} onSelect=${id => { select(id); center.current(id); }} focus=${focus} setFocus=${setFocus} onCenter=${id => center.current(id)} target=${byId[target] ? target : null} setTarget=${setTarget} path=${path} openProjectGraph=${showProject} />` : null;
     const filters = html`<div style=${{ width: 260, display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <${Section} icon=${lu('Shapes')} title="Nós"><${Checkbox.Group} value=${kinds} onChange=${setKinds} style=${{ display: 'flex', flexDirection: 'column', gap: 8 }} options=${['tarefa', 'fato', 'arquivo'].map(k => ({ value: k, label: html`<span className="ct-mem-type"><${Lu} n=${GRAPH_KIND[k].icon} />${GRAPH_KIND[k].label}</span>` }))} /><//>
+      <${Section} icon=${lu('Shapes')} title="Nós"><${Checkbox.Group} value=${kinds} onChange=${setKinds} style=${{ display: 'flex', flexDirection: 'column', gap: 8 }} options=${GRAPH_NODE_KINDS.map(k => ({ value: k, label: html`<span className="ct-mem-type"><${Lu} n=${GRAPH_KIND[k].icon} />${GRAPH_KIND[k].label}</span>` }))} /><//>
       <${Section} icon=${lu('Link2')} title="Ligações"><${Checkbox.Group} value=${links} onChange=${setLinks} style=${{ display: 'flex', flexDirection: 'column', gap: 8 }} options=${Object.entries(GRAPH_LINK).map(([k, d]) => ({ value: k, label: html`<span className="ct-mem-type"><${GraphLine} kind=${k} />${d.label}</span>` }))} /><//>
       <${Flex} align="center" justify="space-between" gap=${12}><label htmlFor="gr-open">Só tarefas abertas<//><${Switch} id="gr-open" checked=${open} onChange=${setOpen} /><//>
     </div>`;
@@ -11623,12 +11629,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     return html`<div className=${isMobile ? 'ct-page-narrow' : 'ct-page'}>
       <${Flex} align="center" gap=${8} style=${{ marginBottom: 12, minWidth: 0 }}>
         <${Text} type="secondary" style=${{ fontSize: 12, flex: 'none' }}>Exemplo:<//>
-        <div className="ct-hscroll"><${Segmented} size="small" value=${ex} onChange=${example} options=${[['visao', 'Projetos'], ['projeto', 'Projeto escolhido'], ['tarefas', 'Tarefas'], ['no', 'Nó escolhido'], ['perto', 'Só o que está perto'], ['caminho', 'Caminho'], ['muitas', 'Projeto grande'], ['lista', 'Lista'], ['finalizadas', 'Só finalizadas'], ['vazio', 'Vazio']].map(([value, label]) => ({ value, label }))} /></div>
+        <div className="ct-hscroll"><${Segmented} size="small" value=${ex} onChange=${example} options=${[['visao', 'Projetos'], ['projeto', 'Projeto escolhido'], ['tarefas', 'Tarefas'], ['no', 'Nó escolhido'], ['pagina', 'Página escolhida'], ['perto', 'Só o que está perto'], ['caminho', 'Caminho'], ['muitas', 'Projeto grande'], ['lista', 'Lista'], ['finalizadas', 'Só finalizadas'], ['vazio', 'Vazio']].map(([value, label]) => ({ value, label }))} /></div>
       <//>
       <${Flex} gap=${8} wrap="wrap" align="center" style=${{ marginBottom: 12 }}>
         <${Segmented} value=${level} onChange=${v => { setLevel(v); select(null); }} aria-label="Nível" options=${[{ value: 'projetos', icon: lu('FolderKanban'), label: 'Projetos' }, { value: 'tarefas', icon: lu('ListTodo'), label: 'Tarefas' }]} />
         <${Select} mode="multiple" allowClear maxTagCount="responsive" value=${projects} onChange=${v => { setProjects(v); select(null); }} placeholder="Todos os projetos" aria-label="Projetos" optionFilterProp="label" style=${{ flex: '1 1 200px', maxWidth: screens.sm ? 320 : 'none' }} options=${PROJECTS.filter(p => p.status !== 'archived').map(p => ({ value: p.id, label: p.name }))} />
-        <${Select} showSearch value=${null} placeholder=${level === 'projetos' ? 'Achar projeto' : 'Achar tarefa, fato ou arquivo'} aria-label="Achar no grafo" optionFilterProp="label" suffixIcon=${lu('Search')} style=${{ flex: '1 1 200px', maxWidth: screens.sm ? 300 : 'none' }} options=${nodes.map(n => ({ value: n.id, label: gFull(n) }))} onChange=${id => { select(id); center.current(id); }} />
+        <${Select} showSearch value=${null} placeholder=${level === 'projetos' ? 'Achar projeto' : 'Achar tarefa, fato, página ou arquivo'} aria-label="Achar no grafo" optionFilterProp="label" suffixIcon=${lu('Search')} style=${{ flex: '1 1 200px', maxWidth: screens.sm ? 300 : 'none' }} options=${nodes.map(n => ({ value: n.id, label: gFull(n) }))} onChange=${id => { select(id); center.current(id); }} />
         <div style=${{ flex: 1 }}></div>
         ${level === 'tarefas' ? html`<${Popover} trigger="click" placement="bottomRight" content=${filters}><${Badge} count=${nFilters} size="small"><${Button} icon=${lu('SlidersHorizontal')}>Mostrar<//><//><//>` : null}
         <${Segmented} value=${view} onChange=${setView} aria-label="Visualização" options=${[{ value: 'grafo', icon: lu('ChartNetwork'), label: screens.lg ? 'Grafo' : null, title: 'Grafo' }, { value: 'lista', icon: lu('List'), label: screens.lg ? 'Lista' : null, title: 'Lista' }]} />
