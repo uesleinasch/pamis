@@ -1,7 +1,7 @@
 import type { FileEntry, FilesListResult } from '@shared/filesTypes'
 
-export type FileKind = 'dir' | 'md' | 'mmd' | 'text' | 'bin'
-export type FileView = 'fmt' | 'raw' | 'diag' | 'code'
+export type FileKind = 'dir' | 'md' | 'mmd' | 'draw' | 'text' | 'bin'
+export type FileView = 'fmt' | 'raw' | 'diag' | 'code' | 'draw'
 
 const BINARY_EXT =
   /\.(png|jpe?g|gif|webp|bmp|ico|icns|pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|jar|woff2?|ttf|otf|eot|mp3|mp4|m4a|mov|avi|mkv|wav|ogg|flac|exe|dll|so|dylib|node|bin|o|a|class|pyc|db|sqlite3?|deb|rpm|appimage|iso|dmg)$/i
@@ -10,13 +10,36 @@ export function fileKind(entry: Pick<FileEntry, 'path' | 'kind'>): FileKind {
   if (entry.kind === 'dir') return 'dir'
   if (entry.kind !== 'file' || BINARY_EXT.test(entry.path)) return 'bin'
   if (/\.mmd$/i.test(entry.path)) return 'mmd'
+  if (/\.excalidraw$/i.test(entry.path)) return 'draw'
   if (/\.(md|markdown)$/i.test(entry.path)) return 'md'
   return 'text'
 }
 
 export function defaultView(kind: FileKind, text: string): FileView {
   if (kind === 'mmd') return text.trim() ? 'diag' : 'code'
+  if (kind === 'draw') return 'draw'
   return kind === 'md' ? 'fmt' : 'raw'
+}
+
+export interface DrawingFile {
+  elements: unknown[]
+  appState: { viewBackgroundColor?: string }
+  files?: Record<string, unknown>
+}
+
+export function parseDrawingFile(text: string): DrawingFile | null {
+  try {
+    const { elements, appState, files } = JSON.parse(text)
+    if (!Array.isArray(elements)) return null
+    const background = appState?.viewBackgroundColor
+    return {
+      elements: elements.filter((element) => element && !element.isDeleted),
+      appState: typeof background === 'string' ? { viewBackgroundColor: background } : {},
+      files: files ?? undefined
+    }
+  } catch {
+    return null
+  }
 }
 
 export interface FileNode {

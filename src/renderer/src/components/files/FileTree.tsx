@@ -11,13 +11,14 @@ import {
   Pencil,
   RefreshCw,
   Trash2,
+  PenTool,
   Workflow
 } from 'lucide-react'
 import type { FileEntry, FilesListResult } from '@shared/filesTypes'
 import { fileKind, toTreeData, type FileNode } from './filesView'
 
 const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const
-const KIND_ICON = { md: FileText, mmd: Workflow, text: FileCode, bin: File } as const
+const KIND_ICON = { md: FileText, mmd: Workflow, draw: PenTool, text: FileCode, bin: File } as const
 
 export interface FileEdit {
   mode: 'file' | 'dir' | 'rename'

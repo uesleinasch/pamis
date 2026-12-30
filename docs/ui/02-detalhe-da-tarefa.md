@@ -211,7 +211,12 @@ textos nos `.tsx`.
   **Diagrama** e **Código**: `useMermaid` importa o `mermaid` sob demanda, com `securityLevel:
   'strict'`, `suppressErrorRendering`, tema `neutral`/`dark` e `parse` antes de `render`; com erro,
   `Alert` com a linha (ou a primeira linha da mensagem) e o último SVG válido. Só o `.mmd` grava
-  (Salvar, Ctrl+S, `Tag` "Não salvo"); o rascunho vive no painel, por caminho. Outro texto: Raw em
+  (Salvar, Ctrl+S, `Tag` "Não salvo"); o rascunho vive no painel, por caminho. Excalidraw
+  (`.excalidraw`) com **Desenho** e **Raw**, os dois só leitura: `FileDrawingView` carrega o Excalidraw
+  sob demanda, em modo de visualização e no tema do app, enquadra o desenho ao abrir e troca o menu e
+  as barras dele por Afastar, porcentagem (volta ao começo) e Aproximar; link do desenho só abre
+  `http(s)`. Sem elementos mostra "Desenho vazio."; o que não é desenho, "Não dá para mostrar este
+  desenho.". Outro texto: Raw em
   mono. Binário, maior que 1 MB ou link: `Empty` com o motivo e **Mostrar na pasta**.
 - **Mudança fora da Pamis:** o save manda o `mtime` lido; arquivo mudado ou apagado no disco recusa
   o save e mostra o `ExternalChangeAlert` (Manter as minhas faz o Salvar seguinte gravar, ou

@@ -9,6 +9,7 @@ import {
   mermaidErrorLine,
   movePath,
   movePaths,
+  parseDrawingFile,
   toTreeData,
   treeWidth
 } from './filesView'
@@ -18,10 +19,33 @@ describe('fileKind e defaultView', () => {
     expect(fileKind({ path: 'docs', kind: 'dir' })).toBe('dir')
     expect(fileKind({ path: 'README.md', kind: 'file' })).toBe('md')
     expect(fileKind({ path: 'fluxo.MMD', kind: 'file' })).toBe('mmd')
+    expect(fileKind({ path: 'docs/Fluxo.excalidraw', kind: 'file' })).toBe('draw')
     expect(fileKind({ path: 'src/a.ts', kind: 'file' })).toBe('text')
     expect(fileKind({ path: 'logo.png', kind: 'file' })).toBe('bin')
     expect(fileKind({ path: 'fluxo.mmd', kind: 'link' })).toBe('bin')
     expect(fileKind({ path: 'fifo', kind: 'other' })).toBe('bin')
+  })
+
+  it('lê o desenho do Excalidraw e recusa o que não é desenho', () => {
+    const box = { id: 'a', type: 'rectangle' }
+    const text = JSON.stringify({
+      type: 'excalidraw',
+      elements: [box, { ...box, id: 'b', isDeleted: true }, null],
+      appState: { viewBackgroundColor: '#fff', openDialog: { name: 'help' } },
+      files: { f1: { id: 'f1' } }
+    })
+    expect(parseDrawingFile(text)).toEqual({
+      elements: [box],
+      appState: { viewBackgroundColor: '#fff' },
+      files: { f1: { id: 'f1' } }
+    })
+    expect(parseDrawingFile('{"elements":[]}')?.elements).toEqual([])
+    for (const bad of ['', 'null', '[]', '{"elements":', '{"elements":{}}'])
+      expect(parseDrawingFile(bad)).toBeNull()
+  })
+
+  it('.excalidraw abre em Desenho', () => {
+    expect(defaultView('draw', '')).toBe('draw')
   })
 
   it('.mmd vazio abre em Código', () => {

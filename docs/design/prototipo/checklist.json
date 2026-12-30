@@ -3527,6 +3527,16 @@
       }
     },
     {
+      "id": "G.21",
+      "fase": "G",
+      "titulo": "Aba Arquivos: desenho do Excalidraw (.excalidraw) só leitura em Desenho e Raw, com Afastar, porcentagem que volta ao começo e Aproximar, desenho vazio e desenho inválido · task #1280",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/files/**/*.tsx",
+        "padroes": ["PenTool", "label: 'Desenho'", "viewModeEnabled", "Afastar", "Voltar ao começo", "Aproximar", "Desenho vazio\\.", "Não dá para mostrar este desenho", "não é um desenho válido do Excalidraw"]
+      }
+    },
+    {
       "id": "G.12",
       "fase": "G",
       "titulo": "Abas Git e Arquivos e Configurações → Arquivos conferidas no app nos dois temas, com caminho longo e painel estreito (barra do Git com Fetch, Pull e Push a 280px, também com HEAD solto e sem remoto), os avisos de pull e fetch, o arquivo em conflito na lista e no diff abaixo de 720px e o rodapé do diff cortado · mockup #1050",
