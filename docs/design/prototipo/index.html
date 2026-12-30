@@ -784,6 +784,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${children}
     </section>`;
   }
+  function SectionCard({ icon, title, extra, gap = 12, children }) {
+    return html`<${Card} size="small" extra=${extra} title=${html`<${Space} size=${6}>${typeof icon === 'string' ? createElement(I[icon]) : icon}${title}<//>`}>
+      <${Flex} vertical gap=${gap}>${children}<//>
+    <//>`;
+  }
   function Field({ label, children }) {
     return html`<div style=${{ display: 'grid', gridTemplateColumns: '92px minmax(0, 1fr)', gap: 8, alignItems: 'center' }}>
       <${Text} type="secondary" style=${{ fontSize: 13 }}>${label}<//>
@@ -2517,7 +2522,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     <//>`;
 
     const detalhesTab = html`<${Flex} vertical gap=${20}>
-      ${t.jira ? html`<${Section} icon="ApiOutlined" title="Jira">
+      ${t.jira ? html`<${SectionCard} icon="ApiOutlined" title="Jira">
         <${Field} label="Issue"><${Flex} gap=${6} align="center" wrap="wrap"><${Tag} bordered=${false} style=${{ margin: 0 }}>${t.jira.type}<//><a className="ct-mono" href=${t.url} target="_blank" rel="noopener">${t.jira.key}</a><//><//>
         <${Field} label="Status Jira"><${Select} value=${jiraStatus} onChange=${v => { setJiraStatus(v); message.success('Transição enviada ao Jira'); }} style=${{ width: '100%' }} options=${['A fazer', 'Em andamento', 'Em revisão', 'Concluído'].map(v => ({ value: v, label: v }))} /><//>
         <${Field} label="Pai"><a href=${'https://exemplo.atlassian.net/browse/' + t.jira.parentKey} target="_blank" rel="noopener"><span className="ct-mono">${t.jira.parentKey}</span> ${t.jira.parentSummary} <${I.ExportOutlined} /></a><//>
@@ -2526,7 +2531,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <${TaskTeamSection} mode=${mode} go=${go} teamId=${teamId} setTeamId=${setTeamId} st=${teamSt} setSt=${setTeamSt} />
       <${WorkflowTaskSection} mode=${mode} go=${go} taskId=${t.id} wfId=${wfId} setWfId=${setWfId} onRun=${setRunWf} />
       <${TaskToolsCard} taskId=${t.id} projectId=${project} parent=${parent} />
-      <${Section} icon="CalendarOutlined" title="Google Calendar">
+      <${SectionCard} icon="CalendarOutlined" title="Google Calendar">
         <${Flex} gap=${8} align="center">
           <${Switch} size="small" checked=${gcal} onChange=${v => { setGcal(v); message.success(v ? 'Enviada para a agenda Pamis' : 'Eventos apagados do Google'); }} aria-label="Sincronizar com o Google Calendar" />
           <${Text} style=${{ flex: 1 }}>${gcal ? 'Na agenda Pamis' : 'Fora do Google Calendar'}<//>
@@ -2534,7 +2539,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <//>
         <${Text} type="secondary" style=${{ fontSize: 12 }}>Programado e prazo viram eventos; blocos de tempo também.<//>
       <//>
-      <${Section} icon="CodeOutlined" title="Ambiente">
+      <${SectionCard} icon="CodeOutlined" title="Ambiente">
         <${Field} label="Diretório">
           <${Flex} gap=${6} align="center" wrap="wrap">
             ${shownDir ? html`<${Tooltip} title=${shownDir}><${Text} className="ct-mono" style=${{ fontSize: 12 }}>…/${shownDir.split('/').slice(-2).join('/')}<//><//>` : html`<${Text} type="secondary">Nenhum<//>`}
@@ -9703,8 +9708,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const wf = wfId ? wfOf(wfId) : null;
     const last = wf ? WF_RUNS.find(r => r.wf === wf.id && r.task === taskId) : null;
     const act = wf ? activeRun(wf.id) : null;
-    return html`<${Card} size="small" title=${html`<${Space} size=${6}><${Lu} n="Waypoints" />Workflow<//>`}>
-      <${Flex} vertical gap=${16}>
+    return html`<${SectionCard} icon=${lu('Waypoints')} title="Workflow" gap=${16}>
         <${Flex} vertical gap=${8}>
           <${Select} allowClear placeholder="Sem workflow" value=${wfId || undefined} onChange=${v => setWfId(v || null)} style=${{ width: '100%' }} aria-label="Workflow da tarefa"
             options=${WF_LIST.filter(w => w.task).map(w => ({ value: w.id, label: w.name }))} />
@@ -9725,7 +9729,6 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <//>
           <${Button} icon=${lu('ExternalLink')} onClick=${() => goWith(go, 'workflow', { wf: wf.id })}>Abrir<//>
         <//>` : null}
-      <//>
     <//>`;
   }
 
@@ -9863,8 +9866,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
   function ToolsCard({ list, toggle, hint, empty, sample, samples, onSample, noMcp, onInstall, rowProps, onAdd, taken, notice, canGlobal, action }) {
     const [open, setOpen] = useState(false);
-    return html`<${Card} size="small" title=${html`<${Space} size=${6}><${Lu} n="Puzzle" />Ferramentas recomendadas<//>`}>
-      <${Flex} vertical gap=${10}>
+    return html`<${SectionCard} icon=${lu('Puzzle')} title="Ferramentas recomendadas">
         <${PaneSample} select value=${sample} onChange=${onSample} options=${samples} />
         ${noMcp ? html`<${Alert} type="warning" showIcon message="O MCP da Pamis não está instalado"
           description=${html`<${Flex} vertical gap=${8} align="start"><span>Sem ele, o Claude Code não acessa suas tarefas.</span><${Button} size="small" type="primary" onClick=${onInstall}>Instalar<//><//>`} />` : null}
@@ -9875,7 +9877,6 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${Button} icon=${lu('Plus')} onClick=${() => setOpen(true)}>Adicionar ferramentas<//>
           ${action}
         <//>
-      <//>
       <${ToolPicker} open=${open} onClose=${() => setOpen(false)} canGlobal=${canGlobal} taken=${{ ...taken, ...PAMIS_TAKEN }} notice=${notice} onAdd=${onAdd} />
     <//>`;
   }
@@ -10100,7 +10101,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         });
       } else confirmFirst(next);
     };
-    return html`<div id="ct-task-team"><${Section} icon=${lu('UsersRound')} title="Time">
+    return html`<div id="ct-task-team"><${SectionCard} icon=${lu('UsersRound')} title="Time">
       <${Field} label="Time"><${Select} allowClear showSearch optionFilterProp="title" placeholder="Sem time" value=${teamId || undefined} onChange=${change} style=${{ width: '100%' }} aria-label="Time da tarefa"
         options=${WF_TEAMS.map(t => ({ value: t.id, title: t.name, label: html`<${TeamLabel} id=${t.id} />` }))} /><//>
       ${!team ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>Entregue a tarefa a um time: os workflows de entrada dele rodam em fila, com esta tarefa como entrada.<//>`
