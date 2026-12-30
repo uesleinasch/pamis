@@ -195,6 +195,7 @@ projeto, padrão.
 | --- | --- | --- |
 | `subagents` | `true`, `false` | `false` |
 | `max_subagents` | 1 a 10 | 3 |
+| `portal` | `true`, `false` | `false` |
 | `parallel` | `true`, `false` | `false` |
 | `method` | `auto`, `tdd`, `sdd` | `auto` |
 | `model` | versão exata: `Opus 5.6` ou `claude-opus-5-6` (apelido como `opus` é recusado) | o da sessão |
@@ -202,6 +203,11 @@ projeto, padrão.
 Com alguma opção ligada, `work_session start` e `get_task` devolvem `work_mode`: `settings` (valor e
 origem), `subtask_models` (subtarefas abertas com modelo próprio), `parallel_subtasks` e `instructions`. São orientações
 para o cliente; a Pamis não força o modelo nem o limite de subagentes numa sessão do terminal.
+
+Com `portal` ligado, `instructions` manda a leitura pesada ao agente `pamis-leitor` e o código repetitivo
+ao `pamis-escritor`, os dois em Haiku 5.5. A Pamis grava os dois em `~/.claude/agents` enquanto alguma
+task ou projeto usa a opção, e eles valem nas sessões abertas depois disso. Combina com qualquer
+`method`. Custa menos e demora mais ([ADR 0008](adr/0008-portal.md)).
 
 Com `parallel` ligado, `instructions` orienta o worktree da task: pasta (`.claude/worktrees/<id>-<nome>`),
 branch, dependências, integração uma por vez e limpeza. O agente cria o worktree e grava a pasta com
