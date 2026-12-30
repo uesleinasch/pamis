@@ -304,7 +304,7 @@ function RunScreen({
 
   const autoScope =
     run.origin === 'membro' ? 'a execução de topo e as sub-execuções dela' : 'esta execução'
-  const autoHint = `Aprova os pedidos de permissão e responde Sim às confirmações de ${autoScope}. Comando destrutivo e pergunta de texto continuam esperando você.`
+  const autoHint = `Aprova os pedidos de permissão e responde Sim às confirmações de ${autoScope}. Comando destrutivo ou edição de arquivo fora da pasta do projeto, git push forçado e pergunta de texto continuam esperando você.`
   const toggleAuto = async (on: boolean): Promise<void> => {
     setAutoBusy(true)
     try {

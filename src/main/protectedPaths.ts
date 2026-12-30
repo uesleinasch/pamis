@@ -99,17 +99,15 @@ export function protectedDirReason(dir: string, sys: PathSystem): string | null 
   return null
 }
 
-const nodeSystem = (): PathSystem => ({
-  path,
-  home: homedir(),
-  realpath: (p) => {
-    try {
-      return realpathSync.native(p)
-    } catch {
-      return null
-    }
+export function realpathOrNull(p: string): string | null {
+  try {
+    return realpathSync.native(p)
+  } catch {
+    return null
   }
-})
+}
+
+const nodeSystem = (): PathSystem => ({ path, home: homedir(), realpath: realpathOrNull })
 
 export const protectedDirError = (dir: string): string | null =>
   protectedDirReason(dir, nodeSystem())

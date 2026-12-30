@@ -276,17 +276,15 @@ describe('pergunta ligada a execução encerrada', () => {
 })
 
 describe('autoModeAnswer', () => {
-  it('permite permissão com regra e responde sim à confirmação', () => {
-    expect(autoModeAnswer({ kind: 'permissao', permission_rule: 'Bash(npm test)' })).toBe(
-      'permitir'
-    )
-    expect(autoModeAnswer({ kind: 'confirmar', permission_rule: null })).toBe('sim')
+  it('permite o que fica no projeto e responde sim à confirmação', () => {
+    expect(autoModeAnswer('permissao', true)).toBe('permitir')
+    expect(autoModeAnswer('confirmar', false)).toBe('sim')
   })
 
-  it('deixa o comando destrutivo e a pergunta de texto para o usuário', () => {
-    expect(autoModeAnswer({ kind: 'permissao', permission_rule: null })).toBeNull()
-    expect(autoModeAnswer({ kind: 'texto', permission_rule: null })).toBeNull()
-    expect(autoModeAnswer({ kind: 'informativo', permission_rule: null })).toBeNull()
+  it('deixa o que sai do projeto e a pergunta de texto para o usuário', () => {
+    expect(autoModeAnswer('permissao', false)).toBeNull()
+    expect(autoModeAnswer('texto', true)).toBeNull()
+    expect(autoModeAnswer('informativo', true)).toBeNull()
   })
 })
 
