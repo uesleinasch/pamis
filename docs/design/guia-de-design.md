@@ -691,10 +691,11 @@ notas:
   restantes e cor, âmbar e vermelho só em projeto ativo), Cor (paleta), Diretório de trabalho (escolher, alterar, remover),
   Modo de trabalho (abaixo).
 - **Modo de trabalho** (`Bot`; mockup #1489): a mesma pílula no projeto, na tarefa e na subtarefa.
-  Vazia diz "Modo de trabalho"; com valor, resume ("TDD · 3 subagentes · paralelo · Opus 5.6"). O
+  Vazia diz "Modo de trabalho"; com valor, resume ("TDD · Portal · 3 subagentes · paralelo · Opus 5.6"). O
   `Popover` de 320px tem Usar subagentes (`Switch`), Máximo ao mesmo tempo (`InputNumber` 1 a 10, só
-  com o anterior ligado), Trabalho paralelo (`Switch`), Método (Automático, TDD, SDD) e Modelo
-  (`AutoComplete`). A subtarefa herda da tarefa pai, que herda do projeto: valor herdado mostra a
+  com o anterior ligado), Portal (`Switch`, desligado por padrão; mockup #1561), Trabalho paralelo
+  (`Switch`), Método (Automático, TDD, SDD) e Modelo (`AutoComplete`). Portal não é um método: combina
+  com TDD e SDD. A nota no pé do painel diz a troca: custa menos e demora mais. A subtarefa herda da tarefa pai, que herda do projeto: valor herdado mostra a
   origem embaixo do rótulo ("do projeto", "da tarefa pai", "padrão"); valor próprio mostra "Voltar a
   herdar" (`Undo2`). No Modo de trabalho o modelo é sempre a versão exata ("Opus 5.6"
   ou `claude-opus-5-6`), nunca o apelido, que muda sozinho: grava ao escolher ou ao sair do campo,
