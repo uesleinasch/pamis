@@ -281,6 +281,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 .ct-git-conflict { flex: none; display: inline-flex; color: var(--ct-warning); }
 .ct-git-note { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ct-text-2); overflow-wrap: anywhere; }
 .ct-git-counts.off { color: var(--ct-text-3); }
+.ct-fx-draw { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: var(--ct-surface); }
+.ct-fx-draw svg { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.ct-fx-draw svg:active { cursor: grabbing; }
+.ct-fx-draw :is(rect, ellipse, path) { fill: none; stroke: var(--ct-text); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.ct-fx-draw text { fill: var(--ct-text); font-size: 14px; text-anchor: middle; dominant-baseline: middle; user-select: none; }
+.ct-fx-zoom { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 2px; padding: 2px; background: var(--ct-elevated); border: 1px solid var(--ct-border); border-radius: 8px; }
 .ct-fx-raw { flex: 1; min-width: 0; min-height: 0; overflow: auto; margin: 0; padding: 12px 16px; font-family: var(--ct-mono); font-size: 12px; line-height: 20px; white-space: pre; color: var(--ct-text); }
 .ct-fx-diagram { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 24px; }
 .ct-fx-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -3115,11 +3121,23 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const MERMAID_NO_TYPE = MERMAID_OK.replace('flowchart', 'flowchat');
   const MERMAID_DRAFT = MERMAID_OK + '\n  D --> F[Abrir o PR]';
   const MMD_PATH = 'docs/design/fluxo-do-commit.mmd';
+  const DRAW_PATH = 'docs/design/arquitetura.excalidraw';
+  const drawScene = elements => JSON.stringify({ type: 'excalidraw', version: 2, elements }, null, 2);
+  const DRAW_OK = drawScene([
+    { type: 'rectangle', x: 24, y: 104, width: 136, height: 72, label: 'Tela' },
+    { type: 'rectangle', x: 232, y: 104, width: 136, height: 72, label: 'Processo main' },
+    { type: 'ellipse', x: 440, y: 24, width: 136, height: 72, label: 'SQLite' },
+    { type: 'ellipse', x: 440, y: 184, width: 136, height: 72, label: 'Notion' },
+    { type: 'arrow', x: 164, y: 140, width: 64, height: 0 },
+    { type: 'arrow', x: 372, y: 128, width: 66, height: -56 },
+    { type: 'arrow', x: 372, y: 152, width: 66, height: 56 }
+  ]);
   const FILES = {
     local: [
       { path: 'assets', dir: true }, { path: 'assets/logo-pamis.png' },
       { path: 'docs', dir: true }, { path: 'docs/design', dir: true }, { path: 'docs/design/pesquisa', dir: true },
       { path: 'docs/design/pesquisa/05-comparativo-de-bibliotecas-de-componentes-para-electron-com-react.md', text: '# Comparativo de bibliotecas de componentes para Electron com React\n\nAnt Design, MUI, Mantine e Chakra lado a lado: tabela, árvore, formulários e tema escuro.\n\n## Critério de corte\n\n- Funciona offline, sem fonte remota\n- Aceita tokens próprios nos dois temas\n- Tem árvore, tabela virtual e formulários prontos' },
+      { path: DRAW_PATH, text: DRAW_OK },
       { path: MMD_PATH, text: MERMAID_OK },
       { path: 'docs/design/guia-de-design.md', text: '# Guia de design\n\nComo a Pamis deve parecer e por quê.\n\n## Direção: bancada\n\nUma bancada de trabalho calma: o conteúdo na frente, os controles por perto.' },
       { path: 'scripts', dir: true },
@@ -3149,6 +3167,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     'sem-escrita': [{ path: 'vendor', dir: true, readOnly: true }, { path: 'vendor/LEIA-ME.txt', text: 'Pasta gerada pelo instalador. Não edite à mão.' }],
     link: [{ path: 'compartilhado', link: '/mnt/equipe/projetos/compartilhado' }],
     'mmd-vazio': [{ path: 'rascunho.mmd', text: '' }],
+    desenho: [{ path: 'quadro.excalidraw', text: DRAW_OK }],
+    'desenho-vazio': [{ path: 'quadro.excalidraw', text: drawScene([]) }],
+    'desenho-invalido': [{ path: 'quadro.excalidraw', text: '{ "type": "excalidraw", "elements": [' }],
     frontmatter: [{ path: 'NOTAS.md', text: '---\ntitle: Reunião de planejamento\ndate: 2026-12-10\n---\n\n# Reunião de planejamento\n\n![Quadro da reunião](quadro.png)\n\n- Escolher a pasta padrão das tarefas\n- Revisar o fluxo do commit' }]
   };
   const FILE_SAMPLES = [
@@ -3162,18 +3183,19 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     ] },
     { label: 'Arquivo aberto', options: [
       { value: 'erro', label: 'Diagrama com erro' }, { value: 'erro-sem-linha', label: 'Erro sem linha' }, { value: 'mmd-vazio', label: 'Diagrama vazio' },
+      { value: 'desenho', label: 'Desenho do Excalidraw' }, { value: 'desenho-vazio', label: 'Desenho vazio' }, { value: 'desenho-invalido', label: 'Desenho inválido' },
       { value: 'mudou-no-disco', label: 'Mudou no disco' }, { value: 'apagado', label: 'Apagado por fora' }, { value: 'apagado-rascunho', label: 'Apagado com rascunho' },
       { value: 'grande', label: 'Maior que 1 MB' }, { value: 'binario', label: 'Binário' }, { value: 'frontmatter', label: 'Markdown com frontmatter' }
     ] },
     { label: 'Vazios', options: [{ value: 'sem-pasta', label: 'Sem pasta' }, { value: 'pasta-sumiu', label: 'Pasta sumiu' }, { value: 'erro-leitura', label: 'Erro de leitura' }] }
   ];
   const FILE_DRAFT = { erro: MERMAID_BROKEN, 'erro-sem-linha': MERMAID_NO_TYPE, 'mudou-no-disco': MERMAID_DRAFT, 'apagado-rascunho': MERMAID_DRAFT };
-  const FILE_OPEN = { apagado: 'README.md', grande: 'package-lock.json', link: 'compartilhado', 'mmd-vazio': 'rascunho.mmd', frontmatter: 'NOTAS.md' };
+  const FILE_OPEN = { apagado: 'README.md', grande: 'package-lock.json', link: 'compartilhado', 'mmd-vazio': 'rascunho.mmd', desenho: 'quadro.excalidraw', 'desenho-vazio': 'quadro.excalidraw', 'desenho-invalido': 'quadro.excalidraw', frontmatter: 'NOTAS.md' };
   Object.keys(FILE_DRAFT).forEach(s => { FILE_OPEN[s] = MMD_PATH; });
   const FILE_SAMPLE_DIRS = { carregando: ['docs'], 'pasta-grande': ['node_modules'], 'sem-leitura': ['backups'], 'sem-escrita': ['vendor'] };
   const WRITE_DENIED = 'Sem permissão para mudar esta pasta.';
-  const fileKind = it => it.link || it.big || /\.(png|jpe?g|gif|pdf|zip)$/i.test(it.path) ? 'bin' : /\.mmd$/i.test(it.path) ? 'mmd' : /\.md$/i.test(it.path) ? 'md' : 'text';
-  const FILE_ICON = { bin: 'File', mmd: 'Workflow', md: 'FileText', text: 'FileCode' };
+  const fileKind = it => it.link || it.big || /\.(png|jpe?g|gif|pdf|zip)$/i.test(it.path) ? 'bin' : /\.mmd$/i.test(it.path) ? 'mmd' : /\.excalidraw$/i.test(it.path) ? 'draw' : /\.md$/i.test(it.path) ? 'md' : 'text';
+  const FILE_ICON = { bin: 'File', mmd: 'Workflow', draw: 'PenTool', md: 'FileText', text: 'FileCode' };
   const fileWhy = it => it.link ? html`Link simbólico para <span className="ct-mono">${it.link}</span>` : it.big ? 'Arquivo maior que 1 MB.' : 'Arquivo binário.';
   const ancestorsOf = p => { const out = []; for (let d = splitPath(p)[0]; d; d = splitPath(d)[0]) out.push(d); return out; };
   const omitKey = (o, k) => { const y = { ...o }; delete y[k]; return y; };
@@ -3215,6 +3237,34 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ${i ? html`<span className="ct-fx-arrow"><${Lu} n="ArrowRight" /></span>` : null}
         <div className="ct-fx-col">${c.map(k => html`<div key=${k} className=${'ct-fx-box' + (graph.nodes[k].choice ? ' choice' : '')}>${graph.nodes[k].label}</div>`)}</div>
       <//>`)}
+    </div>`;
+  }
+
+  const parseScene = src => { try { const { elements } = JSON.parse(src); return Array.isArray(elements) ? elements : null; } catch (e) { return null; } };
+  function DrawingView({ elements, name }) {
+    const [view, setView] = useState({ k: 1, x: 0, y: 0 });
+    const zoom = f => setView(v => ({ ...v, k: Math.min(4, Math.max(0.25, v.k * f)) }));
+    const onDown = e => {
+      const el = e.currentTarget; const s = el.getScreenCTM().a; const from = { px: e.clientX, py: e.clientY, x: view.x, y: view.y };
+      el.setPointerCapture(e.pointerId);
+      el.onpointermove = m => setView(v => ({ ...v, x: from.x + (m.clientX - from.px) / s, y: from.y + (m.clientY - from.py) / s }));
+      el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; };
+    };
+    const ctl = (icon, label, fn) => html`<${Tooltip} title=${label}><${Button} type="text" size="small" aria-label=${label} icon=${lu(icon)} onClick=${fn} /><//>`;
+    const shape = (el, i) => {
+      if (el.type === 'arrow') {
+        const a = Math.atan2(el.height, el.width); const x = el.x + el.width; const y = el.y + el.height;
+        const tip = d => (x - 10 * Math.cos(a + d)) + ' ' + (y - 10 * Math.sin(a + d));
+        return html`<path key=${i} d=${`M${el.x} ${el.y}L${x} ${y}M${tip(0.45)}L${x} ${y}L${tip(-0.45)}`} />`;
+      }
+      const cx = el.x + el.width / 2; const cy = el.y + el.height / 2;
+      return html`<g key=${i}>${el.type === 'ellipse' ? html`<ellipse cx=${cx} cy=${cy} rx=${el.width / 2} ry=${el.height / 2} />` : html`<rect x=${el.x} y=${el.y} width=${el.width} height=${el.height} rx="12" />`}<text x=${cx} y=${cy}>${el.label}</text></g>`;
+    };
+    return html`<div className="ct-fx-draw" role="region" aria-label=${'Desenho de ' + name + ', só leitura'}>
+      <svg viewBox="0 0 600 280" onPointerDown=${onDown} onWheel=${e => zoom(e.deltaY < 0 ? 1.1 : 0.9)}>
+        <g transform=${`translate(${300 + view.x} ${140 + view.y}) scale(${view.k}) translate(-300 -140)`}>${elements.map(shape)}</g>
+      </svg>
+      <div className="ct-fx-zoom">${ctl('Minus', 'Afastar', () => zoom(0.8))}<${Tooltip} title="Voltar ao começo"><${Button} type="text" size="small" onClick=${() => setView({ k: 1, x: 0, y: 0 })}>${Math.round(view.k * 100)}%<//><//>${ctl('Plus', 'Aproximar', () => zoom(1.25))}</div>
     </div>`;
   }
 
@@ -3419,7 +3469,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <//>`;
     else {
       const kind = fileKind(file);
-      const view = views[file.path] || (kind === 'mmd' ? (file.text.trim() ? 'diag' : 'code') : 'fmt');
+      const view = views[file.path] || (kind === 'mmd' ? (file.text.trim() ? 'diag' : 'code') : kind === 'draw' ? 'draw' : 'fmt');
       const setView = v => setViews(x => ({ ...x, [file.path]: v }));
       const draft = drafts[file.path] != null ? drafts[file.path] : file.text;
       const dirty = kind === 'mmd' && draft !== file.text;
@@ -3443,6 +3493,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <span style=${{ flex: '1 1 160px', minWidth: 0, display: 'flex' }}><${PathLabel} path=${file.path} strong /></span>
         ${kind === 'md' ? html`<${Segmented} size="small" value=${view} onChange=${setView} options=${[{ value: 'fmt', label: 'Formatado' }, { value: 'raw', label: 'Raw' }]} />` : null}
         ${kind === 'mmd' ? html`<${Segmented} size="small" value=${view} onChange=${setView} options=${[{ value: 'diag', label: 'Diagrama' }, { value: 'code', label: 'Código' }]} />` : null}
+        ${kind === 'draw' ? html`<${Segmented} size="small" value=${view} onChange=${setView} options=${[{ value: 'draw', label: 'Desenho' }, { value: 'raw', label: 'Raw' }]} />` : null}
         ${dirty ? html`<${Tag} bordered=${false} style=${{ margin: 0, flex: 'none' }}>Não salvo<//>` : null}
         ${kind === 'mmd' ? html`<${Tooltip} title=${dirty ? 'Salvar (Ctrl+S)' : 'Nada para salvar'}><${Button} size="small" icon=${lu('Save')} disabled=${!dirty} onClick=${save} style=${{ flex: 'none' }}>Salvar<//><//>` : null}
       </div>`;
@@ -3459,6 +3510,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${Button} icon=${lu('FolderOpen')} onClick=${() => message.info('Abre a pasta do arquivo no gerenciador de arquivos')}>Mostrar na pasta<//>
         <//></div>`;
       else if (kind === 'md' && view === 'fmt') body = html`<div style=${{ flex: 1, minHeight: 0, overflow: 'auto', padding: '20px 24px' }}><div className="ct-note" style=${{ overflowWrap: 'anywhere' }}>${renderMd(file.text)}</div></div>`;
+      else if (kind === 'draw' && view === 'draw') {
+        const elements = parseScene(file.text);
+        body = elements && elements.length ? html`<${DrawingView} key=${file.path} elements=${elements} name=${nameOf(file.path)} />`
+          : html`<div className="ct-pane-empty"><${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description=${elements ? 'Desenho vazio.' : html`<${Flex} vertical gap=${4} align="center">
+              <span>Não dá para mostrar este desenho.</span>
+              <span style=${{ fontSize: 12, color: 'var(--ct-text-2)' }}>O arquivo não é um desenho válido do Excalidraw. Veja o conteúdo em Raw.</span>
+            <//>`} /></div>`;
+      }
       else if (kind === 'mmd' && view === 'diag') body = html`${extAlert}${errAlert}${shown.empty
           ? html`<div className="ct-pane-empty"><${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description="Diagrama vazio. Escreva em Código." /></div>`
           : html`<div style=${{ flex: 1, minHeight: 0, overflow: 'auto' }}><${MermaidView} graph=${shown} /></div>`}`;
