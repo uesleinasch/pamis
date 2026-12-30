@@ -3709,7 +3709,8 @@
       "titulo": "Opção Portal conferida no app no projeto e na tarefa, nos dois temas e em janela estreita · #1565",
       "check": {
         "tipo": "manual"
-      }
+      },
+      "validado": "2026-12-30"
     },
     {
       "id": "M.10",
