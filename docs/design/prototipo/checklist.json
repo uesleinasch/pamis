@@ -3905,6 +3905,21 @@
           "herdadas \\$\\{from\\}"
         ]
       }
+    },
+    {
+      "id": "T.7",
+      "fase": "T",
+      "titulo": "Aviso de MCP da Pamis não instalado, com Instalar, falha e Claude Code ausente · T6 #1557",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": ["src/renderer/src/components/tools/*.tsx"],
+        "padroes": [
+          "<PamisMcpNotice",
+          "O MCP da Pamis não está instalado",
+          "button: 'Instalar'",
+          "O Claude Code não foi encontrado nesta máquina"
+        ]
+      }
     }
   ]
 }

@@ -10,6 +10,7 @@ import {
   Unplug,
   type LucideIcon
 } from 'lucide-react'
+import { LEGACY_MCP_NAMES, MCP_NAME } from '@shared/mcpNames'
 import type { ToolKind, ToolPriority, ToolSource } from '@shared/recommendedTools'
 import type { ClaudeTool } from '@shared/types'
 import { normalizeSearch } from '@renderer/components/shell/paletteCommands'
@@ -38,6 +39,15 @@ export const TOOL_SOURCE_LABEL: Record<ToolSource, string> = {
 }
 
 export const TOOL_ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
+
+export type PamisMcpGap = 'missing' | 'legacy' | null
+
+/** `tools` null é descoberta que ainda não respondeu ou falhou: não se afirma nada. */
+export function pamisMcpGap(tools: ClaudeTool[] | null): PamisMcpGap {
+  const has = (name: string): boolean => !!tools?.some(({ id }) => id === `mcp:${name}`)
+  if (!tools || has(MCP_NAME)) return null
+  return LEGACY_MCP_NAMES.some(has) ? 'legacy' : 'missing'
+}
 
 export function toolOrigin({ source, plugin, project }: ClaudeTool): string {
   if (source === 'plugin') return `Plugin ${plugin}`

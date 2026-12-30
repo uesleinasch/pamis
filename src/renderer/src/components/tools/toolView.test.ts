@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { ClaudeTool } from '@shared/types'
-import { searchTools } from './toolView'
+import { pamisMcpGap, searchTools } from './toolView'
 
 const tool = (id: string, extra: Partial<ClaudeTool>): ClaudeTool => ({
   id,
@@ -25,4 +25,14 @@ it('busca sem acento por nome, descrição e origem, e filtra por tipo', () => {
   expect(ids('todos', 'plugin mp')).toEqual(['skill:tdd'])
   expect(ids('todos', 'oficina')).toEqual(['agent:revisor'])
   expect(ids('agent', 'tdd')).toEqual([])
+})
+
+it('só diz que falta o MCP da Pamis quando a descoberta respondeu sem ele', () => {
+  const mcp = (name: string): ClaudeTool => tool(`mcp:${name}`, { kind: 'mcp' })
+  expect(pamisMcpGap(null)).toBeNull()
+  expect(pamisMcpGap([])).toBe('missing')
+  expect(pamisMcpGap([mcp('outro:pamis'), tool('skill:pamis', {})])).toBe('missing')
+  expect(pamisMcpGap([mcp('pamis')])).toBeNull()
+  expect(pamisMcpGap([mcp('crafytask')])).toBe('legacy')
+  expect(pamisMcpGap([mcp('ticktask'), mcp('pamis')])).toBeNull()
 })

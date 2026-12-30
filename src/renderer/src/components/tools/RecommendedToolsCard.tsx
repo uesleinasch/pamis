@@ -16,6 +16,7 @@ import type { Project, Task } from '@shared/types'
 import { SectionCard } from '@renderer/components/shell/SectionCard'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { useClaudeTools } from '@renderer/hooks/useClaudeTools'
+import { PamisMcpNotice } from './PamisMcpNotice'
 import { ToolPicker } from './ToolPicker'
 import { ToolPriorityLabel } from './ToolPriorityLabel'
 import {
@@ -28,7 +29,7 @@ import {
   removeTaskTool,
   type ToolList
 } from './toolList'
-import { TOOL_ICON, TOOL_KIND_VIEW, TOOL_SOURCE_LABEL } from './toolView'
+import { TOOL_ICON, TOOL_KIND_VIEW, TOOL_SOURCE_LABEL, pamisMcpGap } from './toolView'
 
 interface RowActions {
   on: boolean
@@ -175,8 +176,10 @@ function ToolsCard({
 }: ToolsCardProps): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const load = useClaudeTools(projectId)
+  const gap = pamisMcpGap(load.tools)
   return (
     <SectionCard icon={Puzzle} title="Ferramentas recomendadas">
+      {gap && <PamisMcpNotice gap={gap} onInstalled={load.reload} />}
       {hint && (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {hint}
@@ -191,7 +194,11 @@ function ToolsCard({
             key={tool.id}
             tool={tool}
             toggle={toggle}
-            missing={load.tools !== null && !load.tools.some(({ id }) => id === tool.id)}
+            missing={
+              load.tools !== null &&
+              !load.tools.some(({ id }) => id === tool.id) &&
+              !(tool.source === 'pamis' && gap !== 'missing')
+            }
             {...actions(tool)}
           />
         ))}

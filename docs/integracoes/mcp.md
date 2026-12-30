@@ -25,6 +25,10 @@ O servidor escuta só em `127.0.0.1` (não é acessível pela rede) e exige um t
     **Regenerar token** invalida o atual. A ponte registrada pelo comando lê o token a cada chamada
     e continua funcionando; só param os clientes configurados à mão por HTTP com o token antigo.
 
+!!! tip "Mais rápido"
+    Quando o Claude Code ainda não tem o `pamis`, o cartão **Ferramentas recomendadas**, na tarefa e no
+    projeto, mostra um aviso com o botão **Instalar**. Ele liga o servidor e faz o registro por você.
+
 ### Por que esse comando
 
 - **`--scope user`** registra o servidor para todos os projetos. No escopo padrão (`local`) ele

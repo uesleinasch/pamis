@@ -352,7 +352,12 @@ controle à direita).
   Remover a última própria volta a herdar; remover a única herdada só a desliga. "Não está instalada"
   aparece só depois que a descoberta (`claude:discoverTools`) respondeu. **Adicionar ferramentas**
   abre o `ToolPicker`: busca sem acento, filtro por tipo, seleção múltipla e prioridade, com aviso
-  quando as escolhidas substituem as herdadas.
+  quando as escolhidas substituem as herdadas. Sem o servidor `pamis` no Claude Code, o topo do cartão
+  mostra "O MCP da Pamis não está instalado" (`PamisMcpNotice`) com **Instalar**, que liga o
+  servidor se ele estiver desligado (`mcp:setEnabled`) e o registra (`mcp:migrateRegistration`); a falha mostra o motivo, o comando para copiar e "Tentar de
+  novo". Com o registro antigo, o aviso diz "O Claude Code ainda usa o nome antigo da Pamis" e o botão é
+  "Migrar para pamis". Sem o Claude Code na máquina, o botão é "Ver em Workflows". O aviso só aparece
+  depois que a descoberta respondeu.
 - **Google Calendar** — só com a conta Google conectada e a agenda permitida: `Switch` que grava `gcal_sync` e sincroniza na
   hora (desligar apaga os eventos da task), o texto "Na agenda Pamis" / "Fora do Google
   Calendar" e, ligado, o botão de ressincronizar (`RefreshCw`).
