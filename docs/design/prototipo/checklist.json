@@ -3866,6 +3866,45 @@
           "<SectionCard icon=\\{Waypoints\\} title=\"Workflow\""
         ]
       }
+    },
+    {
+      "id": "T.5",
+      "fase": "T",
+      "titulo": "Mesmo cartão e mesma linha de ferramenta na tarefa e no projeto · T5 #1556",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/tools/RecommendedToolsCard.tsx",
+          "src/renderer/src/pages/SingleTaskPage.tsx",
+          "src/renderer/src/pages/ProjectDetailPage.tsx"
+        ],
+        "padroes": [
+          "<SectionCard icon=\\{Puzzle\\} title=\"Ferramentas recomendadas\"",
+          "<TaskToolsCard",
+          "<ProjectToolsCard",
+          "toggle=\"Usar\"",
+          "toggle=\"Global\"",
+          "<Lock",
+          "Não está instalada"
+        ]
+      }
+    },
+    {
+      "id": "T.6",
+      "fase": "T",
+      "titulo": "Seletor de ferramentas com busca, tipo, prioridade e aviso de substituição · T5 #1556",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/tools/*.tsx"
+        ],
+        "padroes": [
+          "Buscar por nome, descrição ou origem",
+          "Nenhuma ferramenta encontrada",
+          "Global, em todas as tarefas",
+          "herdadas \\$\\{from\\}"
+        ]
+      }
     }
   ]
 }

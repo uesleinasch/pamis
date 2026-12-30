@@ -207,6 +207,10 @@ mostra a ordem nova e volta atrás se a gravação falhar.
   **Excluir** com `Popconfirm` (as tarefas ficam sem marco). Dados em `project_milestones`
   (`milestoneQueries.ts`, puro e testado); a tarefa guarda `tasks.milestone_id`.
 - **Resultado desejado:** `TextArea` sem borda, grava ao sair.
+- **Ferramentas recomendadas** (`ProjectToolsCard`, em `components/tools/`; entre `md` e `lg`, numa
+  linha inteira abaixo de Marcos): o mesmo cartão da tarefa, com a chave **Global** no lugar de Usar.
+  Global vale em toda tarefa; as outras, nas tarefas sem lista própria. O seletor tem também "Global,
+  em todas as tarefas". Remover oferece "Desfazer". Grava `projects.recommended_tools`.
 - **Progresso:** "N de M tarefas" com a porcentagem e a barra; `Statistic` em mono 20: Abertas,
   Bloqueadas (no laranja de Prioridade quando há), Tempo total e Prazo ("12 dias", "venceu").
 
