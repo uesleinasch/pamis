@@ -226,6 +226,29 @@ test('arrastar mantém o rascunho do diagrama, a seleção e as pastas abertas',
   ).toBeVisible()
 })
 
+test('estreitar e alargar a janela mantém o rascunho do diagrama', async () => {
+  await panel().getByText('docs', { exact: true }).click()
+  await panel().getByRole('tree').getByText('fluxo.mmd', { exact: true }).click()
+  await panel().getByText('Código', { exact: true }).click()
+  const code = panel().getByRole('textbox', { name: /Código de fluxo\.mmd/ })
+  await code.fill('graph TD\n  A --> D\n')
+  const details = pamis.page.getByRole('tab', { name: 'Detalhes' })
+
+  await pamis.setSize(1400, 900)
+  for (const width of [600, 1400]) {
+    await pamis.setSize(width, 900)
+    await expect.poll(() => pamis.page.evaluate(() => window.innerWidth)).toBe(width)
+    // Só o arranjo estreito tem a barra Notas/Tempo/Detalhes/Relações.
+    if (width === 600) await expect(details).toHaveCount(1)
+    await expect(pamis.page.getByRole('tab', { name: /^Arquivos/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    await expect(code).toHaveValue('graph TD\n  A --> D\n')
+    await expect(panel().getByText('Não salvo')).toBeVisible()
+  }
+})
+
 for (const [value, width] of [
   ['"abc"', 280],
   ['null', 280],
