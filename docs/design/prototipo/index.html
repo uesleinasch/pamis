@@ -9736,7 +9736,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     baixa: { label: 'Baixa', icon: 'ArrowDown', order: 2 }
   };
   const TOOLS = [
-    { id: 'skill:design-pamis', source: 'Projeto Pamis', description: 'Direção de design da Pamis. Use antes de mexer em qualquer tela.' },
+    { id: 'skill:design-crafytask', source: 'Projeto Pamis', description: 'Direção de design da Pamis. Use antes de mexer em qualquer tela.' },
     { id: 'skill:impeccable', source: 'Usuário', description: 'Desenho, crítica e polimento de interface.' },
     { id: 'skill:graphify', source: 'Usuário', description: 'Perguntas sobre o código a partir do grafo do projeto.' },
     { id: 'skill:mattpocock-skills:tdd', source: 'Plugin mattpocock-skills', description: 'Desenvolvimento guiado por testes, do teste vermelho ao verde.' },
@@ -9754,9 +9754,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const toolOf = id => TOOLS.find(x => x.id === id);
   const toolKind = id => TOOL_KINDS[id.split(':')[0]];
   const toolName = id => id.slice(id.indexOf(':') + 1);
+  const PAMIS_TOOLS = [{ id: 'mcp:pamis', prio: 'alta', fixed: true, from: 'Da Pamis, sempre incluída' }];
+  const PAMIS_TAKEN = Object.fromEntries(PAMIS_TOOLS.map(x => [x.id, x.from]));
   const PROJECT_TOOLS = { 13: [
-    { id: 'mcp:pamis', prio: 'alta', global: true },
-    { id: 'skill:design-pamis', prio: 'alta' },
+    { id: 'skill:graphify', prio: 'alta', global: true },
+    { id: 'skill:design-crafytask', prio: 'alta' },
     { id: 'agent:design-reviewer', prio: 'media' },
     { id: 'plugin:ponytail', prio: 'baixa' }
   ] };
@@ -9775,7 +9777,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const globals = project.filter(x => x.global);
     const from = own.length ? 'Esta tarefa' : parent.length ? 'Tarefa pai' : 'Projeto';
     const rest = (own.length ? own : parent.length ? parent : project.filter(x => !x.global)).filter(x => !globals.some(g => g.id === x.id));
-    return { from, rest, list: sortTools([...globals.map(x => ({ ...x, from: 'Global do projeto' })), ...rest.map(x => ({ ...x, from }))]) };
+    return { from, rest, list: [...PAMIS_TOOLS, ...sortTools([...globals.map(x => ({ ...x, from: 'Global do projeto' })), ...rest.map(x => ({ ...x, from }))])] };
   };
 
   const ToolPrio = ({ prio }) => html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><${Lu} n=${TOOL_PRIOS[prio].icon} />${TOOL_PRIOS[prio].label}</span>`;
@@ -9788,7 +9790,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <span className="ct-ellipsis" title=${name} style=${{ display: 'block' }}>${name}</span>
         <div style=${{ display: 'flex', flexWrap: 'wrap', columnGap: 10, fontSize: 12, color: 'var(--ct-text-2)' }}>
           <span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><${Lu} n=${kind.icon} />${kind.label}</span>
-          ${tool.from ? html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>${tool.global ? html`<${Lu} n="Lock" />` : null}${tool.from}</span>` : null}
+          ${tool.from ? html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>${tool.fixed || tool.global ? html`<${Lu} n="Lock" />` : null}${tool.from}</span>` : null}
           ${toolOf(tool.id) ? null : html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--ct-warning)' }}><${Lu} n="TriangleAlert" />Não está instalada</span>`}
         </div>
         ${onGlobal ? html`<label style=${{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, marginTop: 4, cursor: 'pointer' }}><${Switch} size="small" checked=${!!tool.global} onChange=${onGlobal} aria-label=${'Global: ' + name} />Global</label>` : null}
@@ -9868,18 +9870,18 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       setOwn([]);
       message.success({ content: html`<span>${back ? 'A tarefa voltou a herdar ' + source : 'Ferramentas da tarefa removidas'} · <a onClick=${() => setOwn(before)}>Desfazer</a></span>` });
     };
-    const taken = Object.fromEntries([...own.map(x => [x.id, 'Já está na lista']), ...project.filter(x => x.global).map(x => [x.id, 'Global do projeto'])]);
+    const taken = Object.fromEntries([...own.map(x => [x.id, 'Já está na lista']), ...project.filter(x => x.global).map(x => [x.id, 'Global do projeto']), ...Object.entries(PAMIS_TAKEN)]);
     const notice = !own.length && rest.length
       ? (rest.length === 1 ? 'A que você adicionar substitui a ferramenta herdada ' : 'As que você adicionar substituem as ' + rest.length + ' herdadas ') + source + '.' : null;
     return html`<${Section} icon=${lu('Puzzle')} title="Ferramentas recomendadas" extra=${list.length || null}>
       <${PaneSample} select value=${sample} onChange=${pick} options=${Object.entries(TOOL_SAMPLES).filter(([, v]) => parent || !v.sub).map(([value, v]) => ({ value, label: v.label }))} />
-      ${list.length ? html`<${ToolList}>${list.map(x => {
+      <${ToolList}>${list.map(x => {
           const mine = x.from === 'Esta tarefa';
           return html`<${ToolRow} key=${x.id} tool=${x}
             onPrio=${mine ? prio => setOwn(own.map(o => o.id === x.id ? { ...o, prio } : o)) : null}
             onRemove=${mine ? () => own.length === 1 ? inheritAgain() : setOwn(own.filter(o => o.id !== x.id)) : null} />`;
-        })}<//>`
-        : html`<${Text} type="secondary">Nenhuma ferramenta recomendada. Escolha skills, agentes e outras para esta tarefa.<//>`}
+        })}<//>
+      ${list.length > PAMIS_TOOLS.length ? null : html`<${Text} type="secondary">Nenhuma outra ferramenta recomendada. Escolha skills, agentes e outras para esta tarefa.<//>`}
       <${Flex} gap=${8} wrap="wrap">
         <${Button} icon=${lu('Plus')} onClick=${() => setOpen(true)}>Adicionar ferramentas<//>
         ${own.length && back ? html`<${Button} type="text" icon=${lu('Undo2')} onClick=${inheritAgain}>Voltar a herdar ${source}<//>` : null}
@@ -9895,12 +9897,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const patch = (id, p) => setList(list.map(x => x.id === id ? { ...x, ...p } : x));
     return html`<${Card} size="small" title=${html`<${Space} size=${6}><${Lu} n="Puzzle" />Ferramentas recomendadas<//>`}>
       <${Flex} vertical gap=${10}>
-        ${list.length ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>As globais valem em todas as tarefas. As outras, nas tarefas sem lista própria.<//>
-          <${ToolList}>${sortTools(list).map(x => html`<${ToolRow} key=${x.id} tool=${x} onPrio=${prio => patch(x.id, { prio })} onGlobal=${global => patch(x.id, { global })} onRemove=${() => setList(list.filter(o => o.id !== x.id))} />`)}<//>`
-          : html`<${Text} type="secondary">Nenhuma ferramenta recomendada. Escolha as que as tarefas deste projeto devem usar.<//>`}
+        ${list.length ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>As globais valem em todas as tarefas. As outras, nas tarefas sem lista própria.<//>` : null}
+        <${ToolList}>${PAMIS_TOOLS.map(x => html`<${ToolRow} key=${x.id} tool=${x} />`)}${sortTools(list).map(x => html`<${ToolRow} key=${x.id} tool=${x} onPrio=${prio => patch(x.id, { prio })} onGlobal=${global => patch(x.id, { global })} onRemove=${() => setList(list.filter(o => o.id !== x.id))} />`)}<//>
+        ${list.length ? null : html`<${Text} type="secondary">Nenhuma outra ferramenta recomendada. Escolha as que as tarefas deste projeto devem usar.<//>`}
         <${Button} icon=${lu('Plus')} onClick=${() => setOpen(true)} style=${{ alignSelf: 'start' }}>Adicionar ferramentas<//>
       <//>
-      <${ToolPicker} open=${open} onClose=${() => setOpen(false)} canGlobal taken=${Object.fromEntries(list.map(x => [x.id, 'Já está na lista']))} onAdd=${add => setList([...list, ...add])} />
+      <${ToolPicker} open=${open} onClose=${() => setOpen(false)} canGlobal taken=${{ ...Object.fromEntries(list.map(x => [x.id, 'Já está na lista'])), ...PAMIS_TAKEN }} onAdd=${add => setList([...list, ...add])} />
     <//>`;
   }
 
