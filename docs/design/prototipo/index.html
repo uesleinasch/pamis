@@ -9864,7 +9864,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ${hint ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>${hint}<//>` : null}
         <${ToolList}>${list.map(x => html`<${ToolRow} key=${x.id} tool=${x.fixed && noMcp ? { ...x, missing: true } : x} toggle=${toggle} ...${x.fixed ? { on: true, locked: true } : rowProps(x)} />`)}<//>
         ${list.length > PAMIS_TOOLS.length ? null : html`<${Text} type="secondary">${empty}<//>`}
-        <${Flex} gap=${8} wrap="wrap">
+        <${Flex} gap=${8} align="center">
           <${Button} icon=${lu('Plus')} onClick=${() => setOpen(true)}>Adicionar ferramentas<//>
           ${action}
         <//>
@@ -9910,7 +9910,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       noMcp=${cfg.noMcp} onInstall=${() => { setSample(parent ? 'pai' : 'projeto'); message.success('MCP da Pamis instalado'); }}
       hint=${own ? 'Esta tarefa tem lista própria.' : rest.length ? 'Herda a lista ' + source + '.' : null}
       empty="Nenhuma outra ferramenta recomendada. Escolha skills, agentes e outras para esta tarefa."
-      action=${own && back ? html`<${Button} type="text" icon=${lu('Undo2')} onClick=${inheritAgain}>Voltar a herdar ${source}<//>` : null} />`;
+      action=${own && back ? html`<${Tooltip} title=${'Voltar a herdar ' + source}><${Button} icon=${lu('Undo2')} onClick=${inheritAgain}>Herdar<//><//>` : null} />`;
   }
 
   function ProjectToolsCard({ projectId }) {
