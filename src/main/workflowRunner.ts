@@ -52,6 +52,7 @@ import {
 } from './claudeArgs'
 import commandGuardHookPath from './commandGuardHook?modulePath'
 import { dangerousCommand } from './dangerousCommand'
+import { staysInProject } from './projectScope'
 import { resolveWorkMode } from '@shared/workMode'
 import { stepToolsPrompt } from './mcp/recommendedToolsGuide'
 import { createClaudeStreamParser, type ClaudeStreamEvent } from '@shared/claudeStream'
@@ -1358,10 +1359,20 @@ async function advance(
   if (state.status === 'aguardando' && state.waiting?.kind === 'pergunta') autoAnswerOpen(runId)
 }
 
-const answeredByAutoMode = (
-  runId: number,
-  question: Pick<FeedItem, 'kind' | 'permission_rule'>
-): boolean => autoModeAnswer(question) !== null && wq.runAutoMode(workflowDb(), runId)
+type AutoModeQuestion = Pick<
+  FeedItem,
+  'kind' | 'permission_tool' | 'permission_input' | 'permission_rule'
+>
+
+const autoReply = (runId: number, question: AutoModeQuestion): string | null =>
+  autoModeAnswer(
+    question.kind,
+    question.kind === 'permissao' &&
+      staysInProject(question, wq.getRun(workflowDb(), runId)?.working_dir)
+  )
+
+const answeredByAutoMode = (runId: number, question: AutoModeQuestion): boolean =>
+  wq.runAutoMode(workflowDb(), runId) && autoReply(runId, question) !== null
 
 /** Com o auto mode da árvore ligado, responde as perguntas abertas dela pelo mesmo caminho do Feed. */
 function autoAnswerOpen(runId: number): void {
@@ -1373,7 +1384,7 @@ function autoAnswerOpen(runId: number): void {
     limit: FEED_MAX_LIMIT
   })
   for (const item of open) {
-    const answer = autoModeAnswer(item)
+    const answer = item.run_id === null ? null : autoReply(item.run_id, item)
     if (!answer) continue
     try {
       answerFeed(item.id, answer)
@@ -1423,7 +1434,14 @@ function recordWaiting(ctx: RunContext, state: EngineState): EngineState {
       team_id: ctx.team?.id ?? null,
       route: runRoute(ctx.run.id)
     },
-    { silent: answeredByAutoMode(ctx.run.id, { kind, permission_rule: null }) }
+    {
+      silent: answeredByAutoMode(ctx.run.id, {
+        kind,
+        permission_tool: null,
+        permission_input: null,
+        permission_rule: null
+      })
+    }
   )
   return { ...state, waiting: { ...w, step_id: step.id } }
 }
@@ -1661,6 +1679,8 @@ export async function askFromStep(
   const label = stepLabel(ctx, caller)
   const silent = answeredByAutoMode(ctx.run.id, {
     kind: question.kind,
+    permission_tool: question.permission_tool ?? null,
+    permission_input: question.permission_input ?? null,
     permission_rule: question.permission_rule ?? null
   })
   const item = publishFeed(

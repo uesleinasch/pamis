@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { api, ofMember } from './fixtures'
+import { api, ofMember, tempDir } from './fixtures'
 import { at, e2eApp, edge, stepOf, until, type Json } from './harness'
 
 const app = e2eApp()
@@ -82,6 +82,52 @@ describe('auto mode da execução', () => {
     await answer(destructive.id, 'negar')
     const done = await waitRun(runId, 'ok')
     expect(decisionOf(stepOf(done, 'c').output).behavior).toBe('deny')
+  })
+
+  it('permite o comando destrutivo dentro da pasta da execução e pede o de fora', async () => {
+    const w = await wf.write(
+      'Auto mode na pasta',
+      {
+        nodes: [
+          { id: 'inicio', type: 'inicio', position: at(0) },
+          { id: 't', type: 'pergunta', position: at(280), prompt: 'Qual?', ask: 'texto' },
+          {
+            id: 'dentro',
+            type: 'instrucao',
+            position: at(560),
+            prompt: 'PERMISSAO_CMD rm -rf dist'
+          },
+          {
+            id: 'fora',
+            type: 'instrucao',
+            position: at(840),
+            prompt: 'PERMISSAO_CMD rm -rf ../outra'
+          },
+          { id: 'fim', type: 'fim', position: at(1120) }
+        ],
+        edges: [
+          edge('inicio', 't'),
+          edge('t', 'dentro'),
+          edge('dentro', 'fora'),
+          edge('fora', 'fim')
+        ]
+      },
+      { permission_mode: 'total', working_dir: tempDir() }
+    )
+    const runId = await wf.run(w)
+    const text = await question(runId)
+    await autoMode(runId, true)
+    await answer(text.id, 'qualquer')
+
+    const outside = await until('o pedido de fora da pasta', async () =>
+      (await itemsOf(runId)).find(
+        (i) => i.ask_state === 'aguardando' && String(i.permission_input).includes('../outra')
+      )
+    )
+    expect(decisionOf(stepOf(await getRun(runId), 'dentro').output).behavior).toBe('allow')
+    await answer(outside.id, 'negar')
+    const done = await waitRun(runId, 'ok')
+    expect(decisionOf(stepOf(done, 'fora').output).behavior).toBe('deny')
   })
 
   it('responde Sim ao ask_user Confirmar e deixa a pergunta de texto para o usuário', async () => {

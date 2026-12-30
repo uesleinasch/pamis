@@ -108,8 +108,12 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
 - **Auto mode da execução.** `workflow_runs.auto_mode` da execução raiz (`runAutoMode`/
   `setRunAutoMode` em `workflowQueries.ts`, sobre a árvore) vale para as sub-execuções. Ligado,
   `autoAnswerOpen` (runner) responde pelo `answerFeed` as perguntas abertas da árvore que
-  `autoModeAnswer` (`shared/feed.ts`) aceita: permissão com regra → `permitir`, Confirmar → `sim`;
-  permissão sem regra (o comando destrutivo) e Texto esperam o usuário. Roda ao ligar
+  `autoModeAnswer` (`shared/feed.ts`) aceita: permissão que fica na pasta da execução → `permitir`,
+  Confirmar → `sim`; Texto e permissão que sai da pasta esperam o usuário. Quem decide é
+  `staysInProject` (`projectScope.ts`, testado): comando destrutivo só passa quando o texto prova
+  que todo alvo fica dentro do `working_dir` (links resolvidos); variável, `$()`, `xargs`, `sudo`,
+  `git push` destrutivo e pasta protegida pedem. `Write`/`Edit` de fora também; Bash comum não é
+  analisado. Roda ao ligar
   (`workflowRun:setAutoMode`, Switch no cabeçalho da execução), depois de `askFromStep` registrar a
   espera (`openAsks`) e no fim do `advance` que parou num nó Pergunta; essas perguntas são
   publicadas com `publishFeed(…, { silent: true })`, sem notificação do sistema. Pelo MCP:
