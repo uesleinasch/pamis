@@ -3833,19 +3833,22 @@
       "id": "T.1",
       "fase": "T",
       "titulo": "Aba Detalhes em cartões, conferida no app nos dois temas e em janela estreita · T4 #1555",
-      "check": { "tipo": "manual" }
+      "check": { "tipo": "manual" },
+      "validado": "2026-12-30"
     },
     {
       "id": "T.2",
       "fase": "T",
       "titulo": "Ferramentas recomendadas iguais no projeto e na tarefa, conferidas no app nos dois temas · T5 #1556",
-      "check": { "tipo": "manual" }
+      "check": { "tipo": "manual" },
+      "validado": "2026-12-30"
     },
     {
       "id": "T.3",
       "fase": "T",
       "titulo": "Aviso de MCP da Pamis não instalado conferido no app · T6 #1557",
-      "check": { "tipo": "manual" }
+      "check": { "tipo": "manual" },
+      "validado": "2026-12-30"
     },
     {
       "id": "T.4",
