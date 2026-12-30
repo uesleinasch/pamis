@@ -261,9 +261,14 @@ function useToolList(
           content: (
             <span>
               {text} ·{' '}
-              <Typography.Link onClick={() => void save(() => parseList(before))}>
+              <Button
+                type="link"
+                size="small"
+                style={{ paddingInline: 0 }}
+                onClick={() => void save(() => parseList(before))}
+              >
                 Desfazer
-              </Typography.Link>
+              </Button>
             </span>
           )
         })
