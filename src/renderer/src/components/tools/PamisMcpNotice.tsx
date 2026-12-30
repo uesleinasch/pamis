@@ -3,6 +3,8 @@ import { Alert, App, Button, Flex, Typography, theme } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { useClaudeStatus } from '@renderer/hooks/useWorkflows'
+import { useMcpRegistrationStore } from '@renderer/stores/mcpRegistrationStore'
+import { LEGACY_MCP_NAMES } from '@shared/mcpNames'
 import type { PamisMcpGap } from './toolView'
 
 const TEXT = {
@@ -14,26 +16,51 @@ const TEXT = {
   },
   legacy: {
     title: 'O Claude Code ainda usa o nome antigo da Pamis',
-    body: 'Migre para ele usar pamis.',
+    body: 'Migre para manter o acesso às suas tarefas.',
     button: 'Migrar para pamis',
     done: 'Claude Code migrado para pamis'
   }
 }
 
-async function install(): Promise<{ reason: string; command: string | null } | null> {
-  const result = await window.api
-    .mcpMigrateRegistration()
-    .catch((error: unknown) => ({ ok: false as const, error: errorMessage(error) }))
-  if (result.ok) return null
-  const status = await window.api.mcpGetStatus().catch(() => null)
-  return { reason: result.error, command: status?.command ?? null }
+type Gap = NonNullable<PamisMcpGap>
+interface Failure {
+  reason: string
+  command: string | null
+}
+
+async function register(gap: Gap): Promise<string | null> {
+  if (gap === 'legacy') {
+    const migrated = await useMcpRegistrationStore.getState().migrate()
+    return migrated ? null : useMcpRegistrationStore.getState().error
+  }
+  const result = await window.api.mcpMigrateRegistration()
+  return result.ok ? null : result.error
+}
+
+/** O servidor nasce desligado: registrar sem ligar deixaria o Claude Code sem acesso. */
+async function install(gap: Gap): Promise<Failure | null> {
+  try {
+    let status = await window.api.mcpGetStatus()
+    if (!status.running) status = await window.api.mcpSetEnabled(true)
+    if (!status.running) {
+      const reason = `O servidor da Pamis não abriu na porta ${status.port}. Feche o programa que a usa e tente de novo.`
+      return { reason, command: null }
+    }
+    const reason = await register(gap)
+    if (reason === null) return null
+    const removals = gap === 'legacy' ? LEGACY_MCP_NAMES : []
+    const commands = removals.map((name) => `claude mcp remove ${name} --scope user`)
+    return { reason, command: [...commands, status.command].join('; ') }
+  } catch (error) {
+    return { reason: errorMessage(error), command: null }
+  }
 }
 
 export function PamisMcpNotice({
   gap,
   onInstalled
 }: {
-  gap: NonNullable<PamisMcpGap>
+  gap: Gap
   onInstalled: () => void
 }): React.JSX.Element | null {
   const { token } = theme.useToken()
@@ -41,13 +68,13 @@ export function PamisMcpNotice({
   const navigate = useNavigate()
   const claude = useClaudeStatus()
   const [state, setState] = useState<'idle' | 'installing' | 'done'>('idle')
-  const [failure, setFailure] = useState<Awaited<ReturnType<typeof install>>>(null)
+  const [failure, setFailure] = useState<Failure | null>(null)
   const text = TEXT[gap]
   if (state === 'done') return null
 
   const run = async (): Promise<void> => {
     setState('installing')
-    const failed = await install()
+    const failed = await install(gap)
     setFailure(failed)
     setState(failed ? 'idle' : 'done')
     if (failed) return
@@ -60,7 +87,7 @@ export function PamisMcpNotice({
     <Alert
       type="warning"
       showIcon
-      title={text.title}
+      title={absent ? TEXT.missing.title : text.title}
       description={
         <Flex vertical gap={8} align="start" style={{ minWidth: 0 }}>
           <span>{absent ? 'O Claude Code não foi encontrado nesta máquina.' : text.body}</span>
@@ -88,16 +115,15 @@ export function PamisMcpNotice({
               Ver em Workflows
             </Button>
           ) : (
-            !claude.checking && (
-              <Button
-                size="small"
-                type="primary"
-                loading={state === 'installing'}
-                onClick={() => void run()}
-              >
-                {failure ? 'Tentar de novo' : text.button}
-              </Button>
-            )
+            <Button
+              size="small"
+              type="primary"
+              disabled={claude.checking}
+              loading={state === 'installing'}
+              onClick={() => void run()}
+            >
+              {failure ? 'Tentar de novo' : text.button}
+            </Button>
           )}
         </Flex>
       }

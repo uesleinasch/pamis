@@ -23,7 +23,13 @@ if (action === 'add') {
   }
   servers[name] = { command: 'pamis' }
 }
-if (action === 'remove') delete servers[name]
+if (action === 'remove') {
+  if (existsSync(join(home, 'mcp-falha-remover'))) {
+    console.error('registro preso')
+    process.exit(1)
+  }
+  delete servers[name]
+}
 writeFileSync(file, JSON.stringify(config))
 `
 
@@ -86,6 +92,24 @@ test.describe('com o Claude Code na máquina', () => {
     expect(servers(home)).toEqual(['pamis'])
   })
 
+  test('instalar liga o servidor da Pamis quando ele está desligado', async () => {
+    const { page } = pamis
+    const id = await createTask(pamis, 'Calibrar os pneus')
+    rmSync(join(home, '.claude.json'), { force: true })
+    const running = (enabled?: boolean): Promise<boolean> =>
+      page.evaluate(async (on) => {
+        const { api } = window as unknown as { api: Record<string, (v?: boolean) => Promise<Json>> }
+        return (await (on === undefined ? api.mcpGetStatus() : api.mcpSetEnabled(on))).running
+      }, enabled)
+    expect(await running(false)).toBe(false)
+    await pamis.goto(`/task/${id}`, 'Tarefa')
+    await page.getByText('Detalhes', { exact: true }).first().click()
+    await notice(TITLE).getByRole('button', { name: 'Instalar' }).click()
+    await expect(notice(TITLE)).toHaveCount(0)
+    expect(await running()).toBe(true)
+    expect(servers(home)).toEqual(['pamis'])
+  })
+
   test('o projeto não avisa com o pamis registrado e, com o nome antigo, oferece migrar', async () => {
     const { page } = pamis
     const register = (name: string): void =>
@@ -108,7 +132,14 @@ test.describe('com o Claude Code na máquina', () => {
     await expect(notice(LEGACY_TITLE)).toBeVisible()
     await expect(notice(TITLE)).toHaveCount(0)
     await expect(pamisRow().getByText('Não está instalada')).toHaveCount(0)
+    writeFileSync(join(home, 'mcp-falha-remover'), '')
     await notice(LEGACY_TITLE).getByRole('button', { name: 'Migrar para pamis' }).click()
+    await expect(notice(LEGACY_TITLE).getByText(/registro preso/)).toBeVisible()
+    await expect(
+      notice(LEGACY_TITLE).getByText(/^claude mcp remove crafytask --scope user; /)
+    ).toBeVisible()
+    rmSync(join(home, 'mcp-falha-remover'))
+    await notice(LEGACY_TITLE).getByRole('button', { name: 'Tentar de novo' }).click()
     await expect(notice(LEGACY_TITLE)).toHaveCount(0)
     expect(servers(home)).toEqual(['pamis'])
   })
