@@ -192,6 +192,19 @@ describe('runScript', () => {
     expect(growing.code).toBe('limit')
   }, 60_000)
 
+  it('o limite de memória vale para a soma dos blocos, não só para um bloco grande', async () => {
+    const r = await runScript(
+      `const a = []
+       try { for (;;) a.push(new ArrayBuffer(8 * 1024 * 1024)) } catch (e) { console.log(e.message) }
+       return a.length * 8 * 1024 * 1024`,
+      noApi
+    )
+    if (!r.ok) throw new Error(r.error.message)
+    expect(r.logs).toEqual(['out of memory'])
+    expect(r.result).toBeGreaterThan(LIMITS.memoryBytes / 2)
+    expect(r.result).toBeLessThanOrEqual(LIMITS.memoryBytes + 16 * 1024 * 1024)
+  })
+
   it('recursão infinita é stack overflow', async () => {
     const e = errorOf(await runScript('const f = () => f(); f()', noApi))
     expect(e.code).toBe('script_error')

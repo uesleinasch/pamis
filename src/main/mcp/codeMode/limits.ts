@@ -5,7 +5,7 @@ export const LIMITS = {
   sliceCpuMs: 1_000,
   totalCpuMs: 5_000,
   // O motor corta a CPU sozinho, mas só confere a cada ~10 000 passos; o main encerra o worker
-  // depois desta folga, que também cobre o caminho lento do estouro de memória (~1 s).
+  // depois desta folga.
   cpuGraceMs: 1_000,
   memoryBytes: 64 * 1024 * 1024,
   // Os frames do wasm rodam na pilha nativa do V8 (~1 MB): acima de ~256 KB aqui, ela estoura antes.

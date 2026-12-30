@@ -44,7 +44,8 @@ Electron binary with `ELECTRON_RUN_AS_NODE`, so the wasm is proven on Electron's
 The sandbox runs each script in a fresh `worker_threads` worker (`codeMode/worker.ts`); the main
 side (`sandbox.ts`) keeps calls, logs and the clock, and `terminate`s the worker at the deadline or
 when a CPU slice the worker reports runs past the limit plus `cpuGraceMs`: QuickJS cuts CPU itself
-but only checks every ~10 000 steps, so a heavy native op per iteration would otherwise block. Electron's workers
+but only checks every ~10 000 steps, so a heavy native op per iteration would otherwise block. The total memory is capped by the
+`maximum` of the wasm memory: `setMemoryLimit` alone only refuses a single block above the limit. Electron's workers
 cannot read `app.asar`, so the worker is a self-contained bundle (the QuickJS packages are
 devDependencies, `quickjs-emscripten-core` aliased to its CJS build in `electron.vite.config.ts`)
 imported with `?modulePath`, read by the main and started with `eval: true`. `vitest.config.ts`
