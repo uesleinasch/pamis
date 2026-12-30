@@ -52,6 +52,7 @@ import { nodesToMarkdown, notesToMarkdown, parseNotes } from './notes'
 import { cut } from './graph'
 import { factFolder, memoryFor, projectOf } from './projectMemory'
 import { nextInSequence } from './sequence'
+import { recommendedToolsLine } from '../recommendedToolsGuide'
 import { taskReadingFor } from './tasks'
 import { repoNeighbors } from '../../repoNeighbors'
 import { chooseDirectoryStart, matchByDirectory } from '../workDirMatch'
@@ -142,6 +143,7 @@ export function taskContext(task: Task, sessionId?: string): TaskContext {
   const objective = objectiveOf(task)
   const input: CapsuleInput = {
     task,
+    tools: recommendedToolsLine(task),
     parent,
     notes,
     parentNotes: parent && capsuleNotes(parent),

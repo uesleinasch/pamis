@@ -25,7 +25,7 @@ Começar, pausar e concluir trabalho é sempre por work_session, não por update
 
 Task com subtarefas: abra a sessão na subtarefa em andamento, uma por vez. Conclua cada subtarefa no momento em que ela fecha, não em lote no fim. A task pai fica em executando enquanto houver subtarefa andando e não fecha sozinha: quando a última subtarefa termina, conclua a pai com work_session finish se o trabalho dela acabou, ou pause a pai se ainda virão novas subtarefas. Finalizar a pai finaliza junto as subtarefas abertas.
 
-Modo de trabalho: quando work_session start ou get_task trouxer work_mode, siga as instructions dele. São escolhas do usuário para a task (subagentes, trabalho paralelo, método e versão do modelo). Para mudar, use update_task (work_mode) ou, no projeto inteiro, manage_structure (fields.work_mode), só quando o usuário pedir.
+Modo de trabalho: quando work_session start ou get_task trouxer work_mode, siga as instructions dele. São escolhas do usuário para a task (subagentes, trabalho paralelo, método e versão do modelo). Para mudar, use update_task (work_mode) ou, no projeto inteiro, manage_structure (fields.work_mode), só quando o usuário pedir. recommended_tools, na mesma resposta, são as ferramentas que o usuário recomenda para a task; mude do mesmo jeito, pelo campo de mesmo nome.
 
 Ordem de execução: as subtarefas vêm na ordem em que devem ser feitas (step), e o projeto pode ter uma sequência de tasks. Siga essa ordem. Para ver ou mudar, use task_sequence (get, set, place, remove). Ao criar subtarefas em lote, mande na ordem certa.
 

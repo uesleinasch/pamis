@@ -7,6 +7,7 @@ export const CAPSULE_LIMIT = 6000
 export const SUBAGENT_CAPSULE_LIMIT = 2500
 
 const FIELD_LIMIT = 200
+const TOOLS_LIMIT = 400
 const FILE_LIMIT = 20
 const FINDINGS_LIMIT = 700
 export const CAPSULE_MEMORY_LIMIT = 500
@@ -32,6 +33,7 @@ export interface CapsuleInput {
     worktree_dir?: string | null
     pr_url?: string | null
   }
+  tools: string
   parent: CapsuleTask | null
   notes: CapsuleNotes
   parentNotes: CapsuleNotes | null
@@ -132,7 +134,7 @@ function withoutSaved(markdown: string, saved: string[]): string {
   return lines.filter((line) => !saved.includes(bare(line))).join('\n')
 }
 
-function header({ task, parent }: CapsuleInput): string {
+function header({ task, parent, tools }: CapsuleInput): string {
   const changed = [task, ...(parent ? [parent] : [])]
     .filter((item) => item.notes_changed_at)
     .map((item) => `#${item.id} em ${item.notes_changed_at} UTC`)
@@ -143,6 +145,7 @@ function header({ task, parent }: CapsuleInput): string {
     task.git_branch && `Branch: ${field(task.git_branch)}`,
     task.worktree_dir && `Worktree: ${field(task.worktree_dir)}`,
     task.pr_url && `PR: ${field(task.pr_url)}`,
+    `Ferramentas recomendadas: ${field(tools, TOOLS_LIMIT)}`,
     changed.length > 0 && `Notas mudaram: ${changed.join('; ')}`
   ]
     .filter(Boolean)
