@@ -413,6 +413,21 @@ Servidor. Mockup primeiro: o código da tela só começa depois do "aprovado" no
 | M10 #1534 | Fatos de tarefas vizinhas do grafo (sem tela) | — |
 | M7 #1531  | Resumo em camadas e validade (sem tela) | — |
 
+## T — Ferramentas recomendadas
+
+Épico #1539, mockup #1541 (aprovado em 2026-12-30). Regras em §7 ("Inspetor · Detalhes") e §8 do guia
+("Ferramentas recomendadas"). O CI roda `design:audit --strict`: cada item automático entra no
+`checklist.json` no mesmo PR do código que ele confere.
+
+| Subtarefa | Entrega | Depende de | Fecha |
+| --------- | ------- | ---------- | ----- |
+| T1 #1552  | Dados e herança (sem tela) | — | — |
+| T2 #1553  | Descoberta de plugins, servidores MCP, comandos e mods (sem tela) | — | — |
+| T3 #1554  | Lista no MCP e nos workflows (sem tela) | T1 | — |
+| T4 #1555  | Aba Detalhes em cartões | — | T.1 |
+| T5 #1556  | Cartão e seletor no projeto e na tarefa | T1, T2, T4 | T.2 |
+| T6 #1557  | Aviso de MCP da Pamis não instalado | T5 | T.3 |
+
 ## Riscos
 
 | Risco                                            | Como tratar                                                                                                          |
