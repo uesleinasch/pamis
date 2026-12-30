@@ -961,7 +961,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
   let LEAVE_GUARD = null;
   function useRoute() {
-    const get = () => { const h0 = (location.hash || '').replace('#', ''); if (h0 === 'ferramentas-permitidas') NAV_INTENT = { route: 'workflow', wf: 1, opts: 'permissoes' }; if (h0 === 'git' || h0 === 'arquivos') NAV_INTENT = { route: 'tarefa', tab: h0 }; const pkg = /^(exportar|importar)-pacote(?:-(\w+))?$/.exec(h0); if (pkg) NAV_INTENT = { route: 'times', pkg: { mode: pkg[1], sample: pkg[2] } }; if (h0 === 'sequencia') NAV_INTENT = { route: 'projeto', view: 'sequencia' }; if (h0 === 'servidor-mcp') { try { localStorage.setItem('ct:settings', 'mcp'); } catch (e) {} } const h = pkg ? 'times' : h0 === 'notificacoes' ? 'feed' : h0 === 'servidor-mcp' ? 'ajustes' : h0 === 'ferramentas-permitidas' ? 'workflow' : h0 === 'sequencia' ? 'projeto' : h0 === 'git' || h0 === 'arquivos' ? 'tarefa' : h0; return BUILT.concat(['calendario', 'revisao', 'horizontes', 'rotulos', 'cadernos', 'dashboard', 'arquivo', 'ajustes']).includes(h) ? h : 'tarefas'; };
+    const get = () => { const h0 = (location.hash || '').replace('#', ''); if (h0 === 'ferramentas-permitidas') NAV_INTENT = { route: 'workflow', wf: 1, opts: 'permissoes' }; if (h0 === 'git' || h0 === 'arquivos') NAV_INTENT = { route: 'tarefa', tab: h0 }; const pkg = /^(exportar|importar)-pacote(?:-(\w+))?$/.exec(h0); if (pkg) NAV_INTENT = { route: 'times', pkg: { mode: pkg[1], sample: pkg[2] } }; if (h0 === 'sequencia') NAV_INTENT = { route: 'projeto', view: 'sequencia' }; if (h0 === 'servidor-mcp') { try { localStorage.setItem('ct:settings', 'mcp'); } catch (e) {} } const h = pkg ? 'times' : h0 === 'notificacoes' ? 'feed' : h0 === 'servidor-mcp' ? 'ajustes' : h0 === 'ferramentas-permitidas' ? 'workflow' : h0 === 'sequencia' ? 'projeto' : h0 === 'git' || h0 === 'arquivos' || h0 === 'ferramentas-recomendadas' ? 'tarefa' : h0; return BUILT.concat(['calendario', 'revisao', 'horizontes', 'rotulos', 'cadernos', 'dashboard', 'arquivo', 'ajustes']).includes(h) ? h : 'tarefas'; };
     const [route, setRoute] = useState(get);
     useEffect(() => { const h = () => setRoute(get()); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
     const go = r => { const to = () => { try { location.hash = r; } catch (e) {} setRoute(r); }; if (LEAVE_GUARD && LEAVE_GUARD(to)) return; to(); };
@@ -2229,8 +2229,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [archived, setArchived] = useState(!!t.archivedAt);
     const [inspectorOpen, setInspectorOpen] = useState(true);
     const [inspectorDrawer, setInspectorDrawer] = useState(false);
-    const [inspTab, setInspTab] = useState('tempo');
-    const [narrowTab, setNarrowTab] = useState('n');
+    const [inspTab, setInspTab] = useState(location.hash === '#ferramentas-recomendadas' ? 'detalhes' : 'tempo');
+    const [narrowTab, setNarrowTab] = useState(location.hash === '#ferramentas-recomendadas' ? 'd' : 'n');
     const [filesOn] = useState(readFilesTab);
     const noteTab = tab === 'arquivos' && !filesOn ? 'notas' : tab;
     const setNoteTab = setTab;
@@ -2525,6 +2525,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <//>` : null}
       <${TaskTeamSection} mode=${mode} go=${go} teamId=${teamId} setTeamId=${setTeamId} st=${teamSt} setSt=${setTeamSt} />
       <${WorkflowTaskSection} mode=${mode} go=${go} taskId=${t.id} wfId=${wfId} setWfId=${setWfId} onRun=${setRunWf} />
+      <${TaskToolsSection} taskId=${t.id} projectId=${project} parent=${parent} />
       <${Section} icon="CalendarOutlined" title="Google Calendar">
         <${Flex} gap=${8} align="center">
           <${Switch} size="small" checked=${gcal} onChange=${v => { setGcal(v); message.success(v ? 'Enviada para a agenda Pamis' : 'Eventos apagados do Google'); }} aria-label="Sincronizar com o Google Calendar" />
@@ -4176,13 +4177,15 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <//>
     <//>`;
 
+    const toolsCard = html`<${ProjectToolsCard} key=${'tools' + p.id} projectId=${p.id} />`;
+
     const tasksArea = html`<${TasksPage} key=${'p' + p.id} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} projectId=${p.id} embedded=${true}
       initialView=${intent && intent.view} seq=${seq} setSeq=${setSeq} nextId=${nextId} onSteps=${(id, subs) => { SUBTASKS[id] = subs; bumpSteps(x => x + 1); }} />`;
 
     if (isMobile) return html`<div className="ct-page-narrow">${head}
       <${Tabs} activeKey=${narrowTab} onChange=${setNarrowTab} items=${[
         { key: 'tarefas', label: 'Tarefas ' + st.open, children: tasksArea },
-        { key: 'resumo', label: 'Resumo', children: html`<${Flex} vertical gap=${12}>${nextCard}${milestonesCard}${outcomeCard}${progressCard}<//>` }
+        { key: 'resumo', label: 'Resumo', children: html`<${Flex} vertical gap=${12}>${nextCard}${milestonesCard}${outcomeCard}${toolsCard}${progressCard}<//>` }
       ]} />
     </div>`;
 
@@ -4190,11 +4193,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${screens.xl
         ? html`<${Row} gutter=${16} wrap=${false} style=${{ marginTop: 16 }}>
             <${Col} flex="1 1 0" style=${{ minWidth: 0 }}>${tasksArea}<//>
-            <${Col} flex=${screens.xxl ? '0 0 400px' : '0 0 340px'}><${Flex} vertical gap=${12}>${nextCard}${milestonesCard}${outcomeCard}${progressCard}<//><//>
+            <${Col} flex=${screens.xxl ? '0 0 400px' : '0 0 340px'}><${Flex} vertical gap=${12}>${nextCard}${milestonesCard}${outcomeCard}${toolsCard}${progressCard}<//><//>
           <//>`
         : html`<${Row} gutter=${[12, 12]} style=${{ margin: '16px 0' }}>
               <${Col} xs=${24} md=${8}>${nextCard}<//><${Col} xs=${24} md=${8}>${outcomeCard}<//><${Col} xs=${24} md=${8}>${progressCard}<//>
               <${Col} xs=${24}>${milestonesCard}<//>
+              <${Col} xs=${24}>${toolsCard}<//>
             <//>
             ${tasksArea}`}
     </div>`;
@@ -9715,6 +9719,188 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${Text} type="secondary" style=${{ fontSize: 12 }}>${last.start}<//>
         <//><//>` : wf ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>Ainda não rodou nesta tarefa.<//>` : null}
       ${last && last.status === 'pausada' ? html`<${Alert} type="warning" showIcon icon=${lu('CirclePause')} message="O laço chegou ao limite e espera você." action=${html`<${Button} size="small" onClick=${() => goWith(go, 'execucao', { run: last.id })}>Ver<//>`} />` : null}
+    <//>`;
+  }
+
+  const TOOL_KINDS = {
+    skill: { label: 'Skill', many: 'Skills', icon: 'Puzzle' },
+    agent: { label: 'Agente', many: 'Agentes', icon: 'Bot' },
+    plugin: { label: 'Plugin', many: 'Plugins', icon: 'Unplug' },
+    mcp: { label: 'Servidor MCP', many: 'Servidores MCP', icon: 'Network' },
+    command: { label: 'Comando', many: 'Comandos', icon: 'SquareTerminal' },
+    mod: { label: 'Mod', many: 'Mods', icon: 'Shapes' }
+  };
+  const TOOL_PRIOS = {
+    alta: { label: 'Alta', icon: 'ArrowUp', order: 0 },
+    media: { label: 'Média', icon: 'ArrowRight', order: 1 },
+    baixa: { label: 'Baixa', icon: 'ArrowDown', order: 2 }
+  };
+  const TOOLS = [
+    { id: 'skill:design-pamis', source: 'Projeto Pamis', description: 'Direção de design da Pamis. Use antes de mexer em qualquer tela.' },
+    { id: 'skill:impeccable', source: 'Usuário', description: 'Desenho, crítica e polimento de interface.' },
+    { id: 'skill:graphify', source: 'Usuário', description: 'Perguntas sobre o código a partir do grafo do projeto.' },
+    { id: 'skill:mattpocock-skills:tdd', source: 'Plugin mattpocock-skills', description: 'Desenvolvimento guiado por testes, do teste vermelho ao verde.' },
+    { id: 'skill:mattpocock-skills:diagnosing-bugs', source: 'Plugin mattpocock-skills', description: 'Investigação de bug difícil e de queda de desempenho.' },
+    { id: 'agent:design-reviewer', source: 'Projeto Pamis', description: 'Compara o diff com o protótipo e o guia de design.' },
+    { id: 'agent:feature-dev:code-reviewer', source: 'Plugin feature-dev', description: 'Revisa bugs, segurança e convenções com filtro de confiança.' },
+    { id: 'plugin:ponytail', source: 'Usuário', description: 'A menor mudança que resolve a tarefa inteira.' },
+    { id: 'plugin:mattpocock-skills', source: 'Usuário', description: 'Skills de testes, diagnóstico, revisão e escrita.' },
+    { id: 'mcp:pamis', source: 'Usuário', description: '' },
+    { id: 'mcp:atlassian-command', source: 'Plugin atlassian-command', description: '' },
+    { id: 'command:feature-dev:feature-dev', source: 'Plugin feature-dev', description: 'Desenvolvimento guiado de um recurso, da leitura do código à revisão.' },
+    { id: 'command:local-session:setup', source: 'Plugin local-session', description: 'Configura o canal desta máquina.' },
+    { id: 'mod:painel-de-tarefas', source: 'Usuário', description: 'Painel ao lado da conversa com as tarefas do dia.' }
+  ];
+  const toolOf = id => TOOLS.find(x => x.id === id);
+  const toolKind = id => TOOL_KINDS[id.split(':')[0]];
+  const toolName = id => id.slice(id.indexOf(':') + 1);
+  const PROJECT_TOOLS = { 13: [
+    { id: 'mcp:pamis', prio: 'alta', global: true },
+    { id: 'skill:design-pamis', prio: 'alta' },
+    { id: 'agent:design-reviewer', prio: 'media' },
+    { id: 'plugin:ponytail', prio: 'baixa' }
+  ] };
+  const TASK_TOOLS = { 711: [], 803: [] };
+  const PARENT_TOOLS = [{ id: 'skill:impeccable', prio: 'alta' }, { id: 'skill:mattpocock-skills:diagnosing-bugs', prio: 'media' }];
+  const OWN_TOOLS = [{ id: 'skill:mattpocock-skills:tdd', prio: 'alta' }, { id: 'agent:feature-dev:code-reviewer', prio: 'media' }];
+  const TOOL_SAMPLES = {
+    projeto: { label: 'Herda do projeto', own: [] },
+    pai: { label: 'Herda da tarefa pai', own: [], parent: PARENT_TOOLS, sub: true },
+    propria: { label: 'Lista própria', own: OWN_TOOLS },
+    ausente: { label: 'Não instalada', own: [...OWN_TOOLS, { id: 'skill:frontend-design', prio: 'baixa' }] },
+    vazia: { label: 'Vazia', own: [], project: [] }
+  };
+  const sortTools = list => [...list].sort((a, b) => TOOL_PRIOS[a.prio].order - TOOL_PRIOS[b.prio].order);
+  const resolveTools = ({ project, parent, own }) => {
+    const globals = project.filter(x => x.global);
+    const from = own.length ? 'Esta tarefa' : parent.length ? 'Tarefa pai' : 'Projeto';
+    const rest = (own.length ? own : parent.length ? parent : project.filter(x => !x.global)).filter(x => !globals.some(g => g.id === x.id));
+    return { from, rest, list: sortTools([...globals.map(x => ({ ...x, from: 'Global do projeto' })), ...rest.map(x => ({ ...x, from }))]) };
+  };
+
+  const ToolPrio = ({ prio }) => html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><${Lu} n=${TOOL_PRIOS[prio].icon} />${TOOL_PRIOS[prio].label}</span>`;
+
+  function ToolRow({ tool, onPrio, onRemove, onGlobal }) {
+    const kind = toolKind(tool.id);
+    const name = toolName(tool.id);
+    return html`<li style=${{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: 8, alignItems: 'center', minHeight: 48, padding: '4px 0' }}>
+      <div style=${{ minWidth: 0 }}>
+        <span className="ct-ellipsis" title=${name} style=${{ display: 'block' }}>${name}</span>
+        <div style=${{ display: 'flex', flexWrap: 'wrap', columnGap: 10, fontSize: 12, color: 'var(--ct-text-2)' }}>
+          <span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><${Lu} n=${kind.icon} />${kind.label}</span>
+          ${tool.from ? html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>${tool.global ? html`<${Lu} n="Lock" />` : null}${tool.from}</span>` : null}
+          ${toolOf(tool.id) ? null : html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--ct-warning)' }}><${Lu} n="TriangleAlert" />Não está instalada</span>`}
+        </div>
+        ${onGlobal ? html`<label style=${{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, marginTop: 4, cursor: 'pointer' }}><${Switch} size="small" checked=${!!tool.global} onChange=${onGlobal} aria-label=${'Global: ' + name} />Global</label>` : null}
+      </div>
+      <${Flex} align="center" gap=${2}>
+        ${onPrio
+          ? html`<${Select} size="small" variant="borderless" value=${tool.prio} onChange=${onPrio} aria-label=${'Prioridade de ' + name} popupMatchSelectWidth=${false} style=${{ width: 108 }} options=${Object.keys(TOOL_PRIOS).map(k => ({ value: k, label: html`<${ToolPrio} prio=${k} />` }))} />`
+          : html`<span style=${{ fontSize: 13, color: 'var(--ct-text-2)' }}><${ToolPrio} prio=${tool.prio} /></span>`}
+        ${onRemove ? html`<${Tooltip} title="Remover"><${Button} size="small" type="text" aria-label=${'Remover ' + name} icon=${lu('X')} onClick=${onRemove} /><//>` : null}
+      <//>
+    </li>`;
+  }
+  const ToolList = ({ children }) => html`<ul style=${{ listStyle: 'none', margin: 0, padding: 0 }}>${children}</ul>`;
+
+  function ToolPicker({ open, onClose, onAdd, taken, notice, canGlobal }) {
+    const [q, setQ] = useState('');
+    const [kind, setKind] = useState('todos');
+    const [picked, setPicked] = useState([]);
+    const [prio, setPrio] = useState('media');
+    const [global, setGlobal] = useState(false);
+    const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const found = TOOLS.filter(x => (kind === 'todos' || x.id.startsWith(kind + ':')) && norm(toolName(x.id) + ' ' + x.description + ' ' + x.source).includes(norm(q.trim())));
+    const toggle = id => setPicked(picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id]);
+    const reset = () => { setQ(''); setKind('todos'); setPicked([]); setPrio('media'); setGlobal(false); };
+    return html`<${Modal} open=${open} onCancel=${onClose} afterClose=${reset} title="Adicionar ferramentas" width=${640} destroyOnClose
+      okText=${picked.length ? 'Adicionar ' + picked.length : 'Adicionar'} okButtonProps=${{ disabled: !picked.length }} cancelText="Cancelar"
+      onOk=${() => { onAdd(picked.map(id => ({ id, prio, ...(canGlobal && global ? { global: true } : {}) }))); onClose(); }}>
+      <${Flex} vertical gap=${12}>
+        <${Input} allowClear autoFocus prefix=${lu('Search')} value=${q} onChange=${e => setQ(e.target.value)} placeholder="Buscar por nome, descrição ou origem" aria-label="Buscar ferramentas" />
+        <${Flex} gap=${6} wrap="wrap" role="group" aria-label="Tipo de ferramenta">
+          ${[['todos', { many: 'Todos' }], ...Object.entries(TOOL_KINDS)].map(([k, v]) => html`<${Button} key=${k} size="small" type=${kind === k ? 'primary' : 'default'} ghost=${kind === k} aria-pressed=${kind === k} icon=${v.icon ? lu(v.icon) : null} onClick=${() => setKind(k)}>${v.many}<//>`)}
+        <//>
+        <div style=${{ height: 'min(340px, 40vh)', overflowY: 'auto', border: '1px solid var(--ct-border)', borderRadius: 8 }}>
+          ${found.length ? found.map(x => {
+            const why = taken[x.id];
+            const k = toolKind(x.id);
+            return html`<label key=${x.id} style=${{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: 10, padding: '8px 12px', cursor: why ? 'default' : 'pointer' }}>
+              <${Checkbox} checked=${!!why || picked.includes(x.id)} disabled=${!!why} onChange=${() => toggle(x.id)} aria-label=${toolName(x.id)} />
+              <span style=${{ minWidth: 0 }}>
+                <span className="ct-ellipsis" title=${toolName(x.id)} style=${{ display: 'block', fontWeight: 500 }}>${toolName(x.id)}</span>
+                ${x.description ? html`<span className="ct-ellipsis" title=${x.description} style=${{ display: 'block', color: 'var(--ct-text-2)', fontSize: 13 }}>${x.description}</span>` : null}
+                <span style=${{ display: 'flex', flexWrap: 'wrap', columnGap: 10, fontSize: 12, color: 'var(--ct-text-2)' }}>
+                  <span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><${Lu} n=${k.icon} />${k.label}</span>
+                  <span style=${{ overflowWrap: 'anywhere' }}>${x.source}</span>
+                  ${why ? html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><${Lu} n="Check" />${why}</span>` : null}
+                </span>
+              </span>
+            </label>`;
+          }) : html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhuma ferramenta encontrada">
+            <${Button} onClick=${() => { setQ(''); setKind('todos'); }}>Limpar busca e filtro<//>
+          <//>`}
+        </div>
+        <${Flex} gap=${16} align="center" wrap="wrap">
+          <${Flex} gap=${8} align="center"><span>Prioridade</span><${Segmented} value=${prio} onChange=${setPrio} aria-label="Prioridade das escolhidas" options=${Object.keys(TOOL_PRIOS).map(k => ({ value: k, label: html`<${ToolPrio} prio=${k} />` }))} /><//>
+          ${canGlobal ? html`<${Checkbox} checked=${global} onChange=${e => setGlobal(e.target.checked)}>Global, em todas as tarefas<//>` : null}
+        <//>
+        ${notice ? html`<${Alert} type="info" showIcon message=${notice} />` : null}
+      <//>
+    <//>`;
+  }
+
+  function TaskToolsSection({ taskId, projectId, parent }) {
+    const { message } = AntApp.useApp();
+    const [sample, setSample] = useState(parent ? 'pai' : 'projeto');
+    const [own, setOwnState] = useState(TASK_TOOLS[taskId] || []);
+    const [open, setOpen] = useState(false);
+    const cfg = TOOL_SAMPLES[sample];
+    const setOwn = list => { TASK_TOOLS[taskId] = list; setOwnState(list); };
+    const pick = s => { setSample(s); setOwn(TOOL_SAMPLES[s].own); };
+    const project = cfg.project || PROJECT_TOOLS[projectId] || [];
+    const parentTools = parent ? cfg.parent || [] : [];
+    const { list, rest } = resolveTools({ project, parent: parentTools, own });
+    const source = parentTools.length ? 'da tarefa pai' : 'do projeto';
+    const back = resolveTools({ project, parent: parentTools, own: [] }).rest.length;
+    const inheritAgain = () => {
+      const before = own;
+      setOwn([]);
+      message.success({ content: html`<span>${back ? 'A tarefa voltou a herdar ' + source : 'Ferramentas da tarefa removidas'} · <a onClick=${() => setOwn(before)}>Desfazer</a></span>` });
+    };
+    const taken = Object.fromEntries([...own.map(x => [x.id, 'Já está na lista']), ...project.filter(x => x.global).map(x => [x.id, 'Global do projeto'])]);
+    const notice = !own.length && rest.length
+      ? (rest.length === 1 ? 'A que você adicionar substitui a ferramenta herdada ' : 'As que você adicionar substituem as ' + rest.length + ' herdadas ') + source + '.' : null;
+    return html`<${Section} icon=${lu('Puzzle')} title="Ferramentas recomendadas" extra=${list.length || null}>
+      <${PaneSample} select value=${sample} onChange=${pick} options=${Object.entries(TOOL_SAMPLES).filter(([, v]) => parent || !v.sub).map(([value, v]) => ({ value, label: v.label }))} />
+      ${list.length ? html`<${ToolList}>${list.map(x => {
+          const mine = x.from === 'Esta tarefa';
+          return html`<${ToolRow} key=${x.id} tool=${x}
+            onPrio=${mine ? prio => setOwn(own.map(o => o.id === x.id ? { ...o, prio } : o)) : null}
+            onRemove=${mine ? () => own.length === 1 ? inheritAgain() : setOwn(own.filter(o => o.id !== x.id)) : null} />`;
+        })}<//>`
+        : html`<${Text} type="secondary">Nenhuma ferramenta recomendada. Escolha skills, agentes e outras para esta tarefa.<//>`}
+      <${Flex} gap=${8} wrap="wrap">
+        <${Button} icon=${lu('Plus')} onClick=${() => setOpen(true)}>Adicionar ferramentas<//>
+        ${own.length && back ? html`<${Button} type="text" icon=${lu('Undo2')} onClick=${inheritAgain}>Voltar a herdar ${source}<//>` : null}
+      <//>
+      <${ToolPicker} open=${open} onClose=${() => setOpen(false)} taken=${taken} notice=${notice} onAdd=${add => setOwn([...own, ...add])} />
+    <//>`;
+  }
+
+  function ProjectToolsCard({ projectId }) {
+    const [list, setListState] = useState(PROJECT_TOOLS[projectId] || []);
+    const [open, setOpen] = useState(false);
+    const setList = next => { PROJECT_TOOLS[projectId] = next; setListState(next); };
+    const patch = (id, p) => setList(list.map(x => x.id === id ? { ...x, ...p } : x));
+    return html`<${Card} size="small" title=${html`<${Space} size=${6}><${Lu} n="Puzzle" />Ferramentas recomendadas<//>`}>
+      <${Flex} vertical gap=${10}>
+        ${list.length ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>As globais valem em todas as tarefas. As outras, nas tarefas sem lista própria.<//>
+          <${ToolList}>${sortTools(list).map(x => html`<${ToolRow} key=${x.id} tool=${x} onPrio=${prio => patch(x.id, { prio })} onGlobal=${global => patch(x.id, { global })} onRemove=${() => setList(list.filter(o => o.id !== x.id))} />`)}<//>`
+          : html`<${Text} type="secondary">Nenhuma ferramenta recomendada. Escolha as que as tarefas deste projeto devem usar.<//>`}
+        <${Button} icon=${lu('Plus')} onClick=${() => setOpen(true)} style=${{ alignSelf: 'start' }}>Adicionar ferramentas<//>
+      <//>
+      <${ToolPicker} open=${open} onClose=${() => setOpen(false)} canGlobal taken=${Object.fromEntries(list.map(x => [x.id, 'Já está na lista']))} onAdd=${add => setList([...list, ...add])} />
     <//>`;
   }
 
