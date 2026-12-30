@@ -158,7 +158,8 @@ import type {
   CreateTeamInput,
   UpdateTeamInput,
   ClaudeStatus,
-  ClaudeDiscovery
+  ClaudeDiscovery,
+  ClaudeTool
 } from '../shared/types'
 import type { ResumeAction } from '../main/workflowEngine'
 import type { ThemePreference } from '../shared/themePreference'
@@ -256,6 +257,8 @@ interface API {
   getClaudeStatus: () => Promise<ClaudeStatus>
   pickClaudeBinary: () => Promise<ClaudeStatus | null>
   discoverClaude: () => Promise<ClaudeDiscovery>
+  /** Ferramentas do usuário, do projeto (pelo id) e dos plugins ligados. */
+  discoverClaudeTools: (projectId: number | null) => Promise<ClaudeTool[]>
   readClaudeItem: (path: string) => Promise<string>
   showClaudeItem: (path: string) => Promise<void>
   previewPackage: (target: PackageTarget) => Promise<PackageResult<ExportPreview>>

@@ -258,6 +258,18 @@ export function listClaudeProjectDirs(db: SqliteLike): { name: string; dir: stri
     .all() as { name: string; dir: string }[]
 }
 
+export function getClaudeProjectDir(
+  db: SqliteLike,
+  projectId: number
+): { name: string; dir: string } | undefined {
+  return db
+    .prepare(
+      `SELECT name, trim(working_dir) AS dir FROM projects
+       WHERE id = ? AND trim(coalesce(working_dir, '')) <> ''`
+    )
+    .get(projectId) as { name: string; dir: string } | undefined
+}
+
 export function listAgents(db: SqliteLike): Agent[] {
   return (db.prepare(`${AGENT_SELECT} ORDER BY a.name, a.id`).all() as AgentRow[]).map(toAgent)
 }

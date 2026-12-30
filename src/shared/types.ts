@@ -1393,6 +1393,19 @@ export interface ClaudeDiscovery {
   skills: ClaudeItem[]
 }
 
+export type ClaudeToolKind = 'skill' | 'agent' | 'plugin' | 'mcp' | 'command' | 'mod'
+
+/** Ferramenta do Claude Code que se pode recomendar; `id` é `tipo:nome`. */
+export interface ClaudeTool {
+  id: string
+  kind: ClaudeToolKind
+  name: string
+  description: string
+  source: ClaudeItemSource
+  plugin: string | null
+  project: string | null
+}
+
 export interface ClaudeStatus {
   binary: string | null
   version: string | null
