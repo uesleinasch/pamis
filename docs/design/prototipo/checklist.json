@@ -3709,6 +3709,22 @@
       "titulo": "Opção Portal conferida no app no projeto e na tarefa, nos dois temas e em janela estreita · #1565",
       "check": {
         "tipo": "manual"
+      },
+      "validado": "2026-12-30"
+    },
+    {
+      "id": "M.10",
+      "fase": "M",
+      "titulo": "Opção Portal no Modo de trabalho, com herança e nota de custo e tempo · #1565",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx"
+        ],
+        "padroes": [
+          "label=\"Portal\"",
+          "custa\\s+menos\\s+e\\s+demora\\s+mais"
+        ]
       }
     },
     {

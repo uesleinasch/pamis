@@ -148,6 +148,13 @@ function WorkModeEditor({ owner, inherits, onSave }: WorkModePillProps): React.J
           />
         </WorkModeRow>
       )}
+      <WorkModeRow label="Portal" {...row('portal')}>
+        <Switch
+          checked={mode.portal.value}
+          onChange={(portal) => void save({ portal })}
+          aria-label="Portal"
+        />
+      </WorkModeRow>
       <WorkModeRow label="Trabalho paralelo" {...row('parallel')}>
         <Switch
           checked={mode.parallel.value}
@@ -168,7 +175,8 @@ function WorkModeEditor({ owner, inherits, onSave }: WorkModePillProps): React.J
         <ModelField value={mode.model.value} onCommit={(model) => void save({ model })} />
       </WorkModeRow>
       <Typography.Text type="secondary" style={{ fontSize: 12, marginTop: 4 }}>
-        No trabalho paralelo, cada tarefa usa a própria cópia do repositório.
+        No Portal, o Haiku lê os arquivos grandes e escreve o código repetitivo: custa menos e
+        demora mais. No trabalho paralelo, cada tarefa usa a própria cópia do repositório.
       </Typography.Text>
     </Flex>
   )

@@ -71,6 +71,38 @@ test('o modo do projeto chega à tarefa, que troca, volta a herdar e define o mo
   expect(mode('tasks', sub)).toEqual({ model: 'claude-sonnet-5-6' })
 })
 
+test('o Portal ligado no projeto chega à tarefa junto do método, e a tarefa pode desligar', async () => {
+  const { page } = pamis
+  const project = (
+    await pamis.mcp('manage_structure', {
+      entity: 'project',
+      action: 'create',
+      name: 'Garagem',
+      fields: { work_mode: { method: 'tdd' } }
+    })
+  ).created.id as number
+  const id = await createTask(pamis, 'Trocar o pneu', { project: 'Garagem' })
+  const pill = page.getByRole('button', { name: /^Modo de trabalho/ })
+  const dialog = page.getByRole('dialog', { name: 'Modo de trabalho' })
+  const portal = dialog.getByRole('switch', { name: 'Portal' })
+
+  await pamis.goto(`/project/${project}`, 'Projeto')
+  await pill.click()
+  await expect(portal).not.toBeChecked()
+  await portal.click()
+  await expect.poll(() => mode('projects', project)).toEqual({ portal: true, method: 'tdd' })
+
+  await pamis.goto(`/task/${id}`, 'Tarefa')
+  await expect(pill).toHaveText(/TDD · Portal$/)
+  await pill.click()
+  await expect(portal).toBeChecked()
+  await portal.click()
+  await expect.poll(() => mode('tasks', id)).toEqual({ portal: false })
+  await dialog.getByRole('button', { name: 'Voltar a herdar: Portal' }).click()
+  await expect.poll(() => mode('tasks', id)).toBeNull()
+  await expect(portal).toBeChecked()
+})
+
 test('a subtarefa criada pela tela herda do projeto da tarefa pai; apagar o modelo herdado o mantém', async () => {
   const { page } = pamis
   await pamis.mcp('manage_structure', {

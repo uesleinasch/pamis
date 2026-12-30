@@ -332,7 +332,7 @@ O que a tela faz e por onde o MCP faz o mesmo.
 | Branch, pull request e sessão do Claude ligados à task | `update_task` (`git_branch`, `pr_url`), `work_session` e `task_history` (`session_id`, `git_branch`); ainda sem campo na tela |
 | Terminal da task (pasta e comando) | `update_task` (`working_dir`, `start_command`; comando git/rm destrutivo é recusado e fica para a tela); abrir o terminal é só na tela |
 | Entregar a task a um time e escolher o workflow dela | `create_task` e `update_task` (`team`, `workflow`; `team: null` tira do time) |
-| Modo de trabalho (subagentes, paralelo, método, modelo) | `create_task` e `update_task` (`work_mode`), `manage_structure` (`fields.work_mode`) |
+| Modo de trabalho (subagentes, Portal, paralelo, método, modelo) | `create_task` e `update_task` (`work_mode`), `manage_structure` (`fields.work_mode`) |
 | Ferramentas recomendadas | `create_task` e `update_task` (`recommended_tools`), `manage_structure` (`fields.recommended_tools`) |
 | Notas | `read_notes`, `write_notes` |
 | Desenho | `read_drawing`, `write_drawing`, `drawing_guide` |
