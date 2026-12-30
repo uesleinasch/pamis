@@ -9727,7 +9727,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${Tooltip} title=${act ? 'Já há uma execução de ' + wf.name + ' em andamento (#' + act.id + '): a nova entra na fila' : 'Roda com esta tarefa como entrada, na pasta de trabalho dela'}>
             <${Button} icon=${lu('Play')} onClick=${() => onRun(wf)}>Rodar workflow<//>
           <//>
-          <${Button} icon=${lu('ExternalLink')} onClick=${() => goWith(go, 'workflow', { wf: wf.id })}>Abrir<//>
+          <${Button} icon=${lu('Waypoints')} onClick=${() => goWith(go, 'workflow', { wf: wf.id })}>Abrir<//>
         <//>` : null}
     <//>`;
   }
@@ -9911,7 +9911,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       on: !x.off,
       onToggle: on => patch(x.id, { off: !on }),
       onPrio: prio => patch(x.id, { prio }),
-      onRemove: () => rest.length === 1 && own ? inheritAgain() : change(rest.filter(o => o.id !== x.id))
+      onRemove: () => {
+        if (rest.length === 1) return own ? inheritAgain() : patch(x.id, { off: true });
+        change(rest.filter(o => o.id !== x.id));
+        if (own) message.success({ content: html`<span>${toolName(x.id)} removida · <a onClick=${() => setOwn(own)}>Desfazer</a></span>` });
+      }
     };
     return html`<${ToolsCard} toggle="Usar" list=${list} rowProps=${rowProps} taken=${taken} notice=${notice} onAdd=${add => setOwn([...(own || []), ...add])}
       sample=${sample} onSample=${pick} samples=${Object.entries(TOOL_SAMPLES).filter(([, v]) => parent || !v.sub).map(([value, v]) => ({ value, label: v.label }))}
@@ -9927,7 +9931,10 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [list, setListState] = useState(PROJECT_TOOLS[projectId] || []);
     const setList = next => { PROJECT_TOOLS[projectId] = next; setListState(next); };
     const patch = (id, p) => setList(list.map(x => x.id === id ? { ...x, ...p } : x));
-    const rowProps = x => ({ on: !!x.global, onToggle: global => patch(x.id, { global }), onPrio: prio => patch(x.id, { prio }), onRemove: () => setList(list.filter(o => o.id !== x.id)) });
+    const rowProps = x => ({ on: !!x.global, onToggle: global => patch(x.id, { global }), onPrio: prio => patch(x.id, { prio }), onRemove: () => {
+      setList(list.filter(o => o.id !== x.id));
+      message.success({ content: html`<span>${toolName(x.id)} removida do projeto · <a onClick=${() => setList(list)}>Desfazer</a></span>` });
+    } });
     return html`<${ToolsCard} canGlobal toggle="Global" list=${[...PAMIS_TOOLS, ...sortTools(list).map(x => ({ ...x, from: x.global ? 'Global do projeto' : 'Projeto' }))]} rowProps=${rowProps} onAdd=${add => setList([...list, ...add])}
       taken=${Object.fromEntries(list.map(x => [x.id, 'Já está na lista']))}
       sample=${sample} onSample=${setSample} samples=${[{ value: 'normal', label: 'MCP instalado' }, { value: 'semmcp', label: 'MCP não instalado' }]}
