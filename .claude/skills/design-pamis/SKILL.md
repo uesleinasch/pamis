@@ -1,5 +1,5 @@
 ---
-name: design-crafytask
+name: design-pamis
 description: Direção de design da Pamis. Use antes de mexer em qualquer tela, componente visual, cor, fonte, espaçamento, gráfico, tema escuro ou layout responsivo do renderer; ao executar uma subtarefa da refatoração visual para Ant Design (F0–F9); ao mudar a identidade visual; e quando pedirem para conferir se o protótipo foi implementado ("auditar design", "o que falta do protótipo", "design:audit").
 ---
 
@@ -42,7 +42,7 @@ Desempate: guia e protótipo discordando, vale o protótipo e o guia é corrigid
 8. Confira os dois temas e as duas densidades pelos tokens. Nada pode ter cor que só funciona num tema.
 9. Tempo, ids e contadores usam Geist Mono tabular; números de painel (dashboard) usam Geist proporcional.
 10. Gráfico novo ou paleta nova: carregue a skill `dataviz` e rode o `validate_palette.js` dela nos dois temas, com as superfícies do guia. Barra ordenada no lugar de pizza, rosca ou funil.
-11. Rode `npm run typecheck && npm run lint && npm run test` e `npm run design:audit -- --fase=<fase>`.
+11. Rode `npm run typecheck && npm run lint && npm run test` e `npm run design:audit -- --fase=<fase>`. Rode também `npm run design:review`: confere as regras de texto nas linhas novas da branch e recusa função que sumiu do protótipo; exceção leva `design-review-ignore: <motivo>` na linha ou na de cima (para função do protótipo, `design-review-ignore: <Função> <motivo>`).
 12. Antes de abrir o PR, rode o agente `design-reviewer` (`.claude/agents/design-reviewer.md`) sobre o diff da branch e trate o que ele apontar. Recurso do protótipo que não existe no código nem tem subtarefa vira subtarefa nova de um épico **aberto** na Pamis (o da vez, ou um épico novo para as sobras), nunca de task finalizada como o #745; adiar para fora da entrega atual é decisão do usuário.
 13. Peça ao usuário para validar o visual no app rodando (`npm run dev`). Não automatize o navegador. Teste verde não é validação visual.
 

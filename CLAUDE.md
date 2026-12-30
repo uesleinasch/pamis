@@ -60,7 +60,7 @@ O app se chama **Pamis**, no feminino: "a Pamis". Antes foi CrafyTask e, antes d
   page** — it records behaviour that isn't obvious from the JSX (persisted preferences, why the float
   appears).
 - **Design review is mandatory.** Every change to a screen, visual component, theme, tokens or
-  design docs loads the project skill `design-crafytask` before starting and runs the project
+  design docs loads the project skill `design-pamis` before starting and runs the project
   agent `design-reviewer` (`.claude/agents/`) on the branch diff before opening the PR; fix what it
   reports or write down why not in the PR. A prototype feature that doesn't exist in the code and
   has no subtask becomes a new subtask of an **open** Pamis epic (the one the current work belongs
@@ -73,8 +73,9 @@ O app se chama **Pamis**, no feminino: "a Pamis". Antes foi CrafyTask e, antes d
 - **`docs/design/`** — the **target** interface of the visual refactor to Ant Design (pt-BR):
   `guia-de-design.md` (rules), `plano-de-refatoracao.md` (phases F0–F9, one subtask per PR, where the
   code lives), `prototipo/index.html` (the prototype the user approved) and `prototipo/checklist.json`,
-  audited by `npm run design:audit`. Before touching any screen, load the project skill
-  `design-crafytask` (`.claude/skills/`); it lists the sources of truth and the checks.
+  audited by `npm run design:audit`; `npm run design:review` checks the design rules on the lines the
+  branch adds (both run in `pr-checks.yml`). Before touching any screen, load the project skill
+  `design-pamis` (`.claude/skills/`); it lists the sources of truth and the checks.
 - **`docs/mcp-server.md`** — embedded MCP server: tool list and known limitations.
 - **`ui-ux/`** — original (pre-antd) design system and mockups, superseded by `docs/design/`.
 

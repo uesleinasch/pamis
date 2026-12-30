@@ -1549,7 +1549,7 @@ UI com Playwright". Resumo do que estes cenários supõem:
 
 ### UI-WF-90 — Tema escuro e densidade não quebram estado nem texto
 
-- **Regra:** guia §9 e §14 ("status só com cor" proibido); skill `design-crafytask`, item 8.
+- **Regra:** guia §9 e §14 ("status só com cor" proibido); skill `design-pamis`, item 8.
 - **Dados:** uma execução em cada estado; S-TIME com fila parada; pergunta no Feed.
 - **Passos:** pelo menu de aparência do header, escolher Escuro e depois a densidade compacta;
   passar por `/workflows`, a aba Execuções, uma execução, `/teams`, um time, `/catalog` e `/feed`.
