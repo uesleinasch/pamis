@@ -159,7 +159,8 @@ import type {
   CreateTeamInput,
   UpdateTeamInput,
   ClaudeStatus,
-  ClaudeDiscovery
+  ClaudeDiscovery,
+  ClaudeTool
 } from '../shared/types'
 import type { ResumeAction } from '../main/workflowEngine'
 import type { ThemePreference } from '../shared/themePreference'
@@ -298,6 +299,8 @@ const api = {
   getClaudeStatus: (): Promise<ClaudeStatus> => ipcRenderer.invoke('claude:status'),
   pickClaudeBinary: (): Promise<ClaudeStatus | null> => ipcRenderer.invoke('claude:pickBinary'),
   discoverClaude: (): Promise<ClaudeDiscovery> => ipcRenderer.invoke('claude:discover'),
+  discoverClaudeTools: (projectId: number | null): Promise<ClaudeTool[]> =>
+    ipcRenderer.invoke('claude:discoverTools', projectId),
   readClaudeItem: (path: string): Promise<string> => ipcRenderer.invoke('claude:readItem', path),
   showClaudeItem: (path: string): Promise<void> => ipcRenderer.invoke('claude:showItem', path),
   previewPackage: (target: PackageTarget): Promise<PackageResult<ExportPreview>> =>

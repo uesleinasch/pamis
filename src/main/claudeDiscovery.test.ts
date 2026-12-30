@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   discoverClaude,
+  discoverClaudeTools,
   isDiscoveredFile,
   parseFrontmatter,
   type DiscoveryFs
 } from './claudeDiscovery'
 
-function memoryFs(files: Record<string, string>): DiscoveryFs {
+function memoryFs(files: Record<string, string>, links: Record<string, string> = {}): DiscoveryFs {
   return {
     readDir: (path) => {
       const prefix = `${path}/`
@@ -15,7 +16,11 @@ function memoryFs(files: Record<string, string>): DiscoveryFs {
         .map((f) => f.slice(prefix.length).split('/')[0])
       return [...new Set(names)]
     },
-    readFile: (path) => files[path] ?? null
+    readFile: (path) => files[path] ?? null,
+    realPath: (path) => {
+      const link = Object.keys(links).find((l) => path === l || path.startsWith(`${l}/`))
+      return link ? links[link] + path.slice(link.length) : path
+    }
   }
 }
 
@@ -150,5 +155,173 @@ describe('discoverClaude', () => {
       fs: memoryFs({ '/h/.claude/plugins/installed_plugins.json': '{' })
     })
     expect(result).toEqual({ agents: [], skills: [] })
+  })
+})
+
+describe('ferramentas para recomendar', () => {
+  const home = '/h'
+  const skill = (name: string): string => `---\nname: ${name}\ndescription: Sobre ${name}\n---\n`
+  const withPlugin = (
+    manifest: Record<string, unknown>,
+    files: Record<string, string> = {}
+  ): Record<string, string> => ({
+    '/h/.claude/plugins/installed_plugins.json': JSON.stringify({
+      plugins: { 'kit@loja': [{ scope: 'user', installPath: '/plug/kit' }] }
+    }),
+    '/h/.claude/settings.json': JSON.stringify({ enabledPlugins: { 'kit@loja': true } }),
+    '/plug/kit/.claude-plugin/plugin.json': JSON.stringify({ name: 'kit', ...manifest }),
+    ...Object.fromEntries(Object.entries(files).map(([path, text]) => [`/plug/kit/${path}`, text]))
+  })
+  const tools = (
+    files: Record<string, string>,
+    links?: Record<string, string>
+  ): ReturnType<typeof discoverClaudeTools> =>
+    discoverClaudeTools({
+      home,
+      projects: [{ name: 'Loja', dir: '/p' }],
+      fs: memoryFs(files, links)
+    })
+  const ids = (files: Record<string, string>, links?: Record<string, string>): string[] =>
+    tools(files, links).map((t) => t.id)
+
+  it.each([
+    ['texto', './extra/'],
+    ['lista', ['./extra/um', './extra/dois']]
+  ])('soma as skills declaradas em %s às da pasta padrão', (_, skills) => {
+    const files = withPlugin(
+      { skills },
+      {
+        'skills/base/SKILL.md': skill('base'),
+        'extra/um/SKILL.md': skill('um'),
+        'extra/dois/SKILL.md': skill('dois')
+      }
+    )
+    expect(ids(files)).toEqual(['plugin:kit', 'skill:kit:base', 'skill:kit:dois', 'skill:kit:um'])
+    expect(
+      discoverClaude({ home, projects: [], fs: memoryFs(files) }).skills.map((s) => s.name)
+    ).toEqual(['kit:base', 'kit:dois', 'kit:um'])
+  })
+
+  it('o prefixo é o nome do manifesto, não o da instalação', () => {
+    expect(ids(withPlugin({ name: 'outro' }, { 'skills/a/SKILL.md': skill('a') }))).toEqual([
+      'plugin:outro',
+      'skill:outro:a'
+    ])
+  })
+
+  it('lê a skill única na raiz do plugin', () => {
+    expect(ids(withPlugin({}, { 'SKILL.md': '# sem nome' }))).toContain('skill:kit:kit')
+  })
+
+  it('agentes e comandos declarados substituem a pasta padrão', () => {
+    const files = {
+      'agents/fora.md': skill('fora'),
+      'commands/fora.md': 'x',
+      'outros/dentro.md': skill('dentro')
+    }
+    expect(
+      ids(withPlugin({ agents: './outros/dentro.md', commands: ['./outros/'] }, files))
+    ).toEqual(['plugin:kit', 'agent:kit:dentro', 'command:kit:dentro'])
+  })
+
+  it('lê comandos do usuário, do projeto, em subpasta e em mapa', () => {
+    const found = tools({
+      ...withPlugin({
+        commands: { status: { source: './c/s.md' }, sobre: { content: 'x', description: 'Conta' } }
+      }),
+      '/plug/kit/c/s.md': skill('ignorado'),
+      '/h/.claude/commands/deploy.md': '---\ndescription: Publica\n---\n',
+      '/p/.claude/commands/front/tela.md': 'sem descrição'
+    })
+    expect(found.map((t) => [t.id, t.source, t.plugin, t.project, t.description])).toEqual([
+      ['command:deploy', 'usuario', null, null, 'Publica'],
+      ['command:front:tela', 'projeto', null, 'Loja', ''],
+      ['plugin:kit', 'usuario', null, null, ''],
+      ['command:kit:sobre', 'plugin', 'kit', null, 'Conta'],
+      ['command:kit:status', 'plugin', 'kit', null, 'Sobre ignorado']
+    ])
+  })
+
+  it.each([
+    ['objeto', { a: {} }, {}],
+    ['arquivo', './conf/mcp.json', { 'conf/mcp.json': '{"mcpServers":{"a":{}}}' }],
+    ['pasta padrão', undefined, { '.mcp.json': '{"mcpServers":{"a":{}}}' }]
+  ])('acha o servidor MCP do plugin em %s', (_, mcpServers, files) => {
+    expect(ids(withPlugin({ mcpServers }, files))).toEqual(['plugin:kit', 'mcp:kit:a'])
+  })
+
+  it('só o nome do servidor MCP sai da configuração', () => {
+    const secret = 'segredo-123'
+    const server = {
+      command: `/bin/${secret}`,
+      args: ['--token', secret],
+      env: { TOKEN: secret },
+      headers: { Authorization: secret },
+      url: `https://x/?k=${secret}`
+    }
+    const found = tools({
+      ...withPlugin({ mcpServers: { plug: server } }),
+      '/h/.claude.json': JSON.stringify({
+        mcpServers: { pamis: server },
+        projects: {
+          '/p': { mcpServers: { local: server } },
+          '/x': { mcpServers: { alheio: server } }
+        }
+      }),
+      '/p/.mcp.json': JSON.stringify({ mcpServers: { time: server } })
+    })
+    expect(found.filter((t) => t.kind === 'mcp').map((t) => [t.name, t.source])).toEqual([
+      ['kit:plug', 'plugin'],
+      ['local', 'projeto'],
+      ['pamis', 'usuario'],
+      ['time', 'projeto']
+    ])
+    expect(JSON.stringify(found)).not.toContain(secret)
+  })
+
+  it.each([
+    ['texto', './h/m.json'],
+    ['lista', ['./h/comum.json', './h/m.json']]
+  ])('plugin com modules nos hooks em %s aparece só como mod', (_, hooks) => {
+    const files = { 'h/m.json': '{"modules":["./r.tsx"]}', 'h/comum.json': '{"hooks":{}}' }
+    expect(ids(withPlugin({ hooks }, files))).toEqual(['mod:kit'])
+    expect(ids(withPlugin({ hooks: './h/comum.json' }, files))).toEqual(['plugin:kit'])
+  })
+
+  it('ignora caminho que sai da pasta do plugin', () => {
+    const outside = {
+      '/fora/s/SKILL.md': skill('vazou'),
+      '/fora/vazou.md': skill('vazou'),
+      '/fora/mcp.json': '{"mcpServers":{"vazou":{}}}',
+      '/plug/kit/link/s/SKILL.md': skill('vazou')
+    }
+    for (const path of ['./../../fora', '/fora', '../../fora', './link'])
+      expect(
+        ids(
+          {
+            ...withPlugin({
+              skills: path,
+              commands: path,
+              agents: `${path}/vazou.md`,
+              mcpServers: `${path}/mcp.json`
+            }),
+            ...outside
+          },
+          { '/plug/kit/link': '/fora' }
+        ),
+        path
+      ).toEqual(['plugin:kit'])
+  })
+
+  it('JSON ruim num lugar não derruba o resto', () => {
+    expect(
+      ids({
+        ...withPlugin({}, { 'commands/ok.md': 'x', '.mcp.json': '{', 'hooks/hooks.json': '[' }),
+        '/plug/kit/.claude-plugin/plugin.json': '{',
+        '/h/.claude.json': 'null',
+        '/p/.mcp.json': '{"mcpServers":[]}',
+        '/p/.claude/skills/boa/SKILL.md': skill('boa')
+      })
+    ).toEqual(['skill:boa', 'plugin:kit', 'command:kit:ok'])
   })
 })

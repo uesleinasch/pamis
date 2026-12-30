@@ -37,7 +37,8 @@ const memoryFs: DiscoveryFs = {
         .map((f) => f.slice(path.length + 1).split('/')[0])
     )
   ],
-  readFile: (path) => claudeFiles[path] ?? null
+  readFile: (path) => claudeFiles[path] ?? null,
+  realPath: (path) => path
 }
 
 const build = (kind: PackageKind, id: number): ReturnType<typeof buildPackage> =>

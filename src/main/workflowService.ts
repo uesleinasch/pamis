@@ -11,6 +11,7 @@ import type {
   AgentUsage,
   AgentSkill,
   ClaudeDiscovery,
+  ClaudeTool,
   ClaudeStatus,
   Team,
   TeamMember,
@@ -34,7 +35,11 @@ import type {
 } from '@shared/types'
 import { newMemberPosition, teamLeader } from '@shared/teamTree'
 import { effectiveRunSettings } from '@shared/workflowGraph'
-import { discoverInstalledClaude, isDiscoveredFile } from './claudeDiscovery'
+import {
+  discoverInstalledClaude,
+  discoverInstalledTools,
+  isDiscoveredFile
+} from './claudeDiscovery'
 import { addTaskHistory, afterCommit, getTask, workflowDb } from './database'
 import { isMcpRunning, mcpAddress } from './mcp/transport'
 import {
@@ -763,6 +768,12 @@ export async function chooseClaudeBinary(path: string): Promise<ClaudeStatus> {
 
 export const discoverClaudeItems = (): ClaudeDiscovery =>
   discoverInstalledClaude(wq.listClaudeProjectDirs(workflowDb()))
+
+export function discoverTools(projectId: unknown): ClaudeTool[] {
+  const project =
+    projectId == null ? undefined : wq.getClaudeProjectDir(workflowDb(), parseInput(ID, projectId))
+  return discoverInstalledTools(project ? [project] : [])
+}
 
 export function claudeItemFile(path: unknown): string {
   if (!isDiscoveredFile(discoverClaudeItems(), path))

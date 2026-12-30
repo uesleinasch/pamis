@@ -210,6 +210,12 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `--disallowedTools "Agent(<nome>)"` para cada instalado fora da lista (`discoverInstalledClaude`);
   membro sem apoio fica como antes. Subagente em background gera vários `result` no `stream-json`:
   o runner fica com o último, que traz o texto final e o custo total.
+- **Descoberta** (`claudeDiscovery.ts`, puro com `DiscoveryFs`). `discoverClaude` traz agentes e skills
+  para estas telas; `discoverClaudeTools` (IPC `claude:discoverTools`, pelo id do projeto) traz a lista
+  única para recomendar: skill, agente, plugin, mod, servidor MCP e comando, com id `tipo:nome`. O
+  prefixo de plugin é o `name` do manifesto. Skills declaradas somam à pasta padrão; agentes e comandos
+  declarados a substituem. Plugin só é lido por `confined` (nada fora da pasta dele, nem por link). De
+  servidor MCP sai só o nome: a configuração pode ter token.
 - **Modo iterativo do membro.** `team_members.iterative` (padrão 0, coluna guardada em
   `ensureTeamSchema`), `TeamMember.iterative`, Switch no painel do membro e a linha "Modo
   iterativo: pergunta a você" no cartão. O token do passo leva `StepIdentity.iterative`: só com

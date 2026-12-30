@@ -211,7 +211,7 @@ function richDb(): { db: TestDb; team: number } {
 }
 
 function exported(db: TestDb, kind: PackageKind, id: number): PackageContent {
-  const fs = { readDir: () => [], readFile: () => null }
+  const fs = { readDir: () => [], readFile: () => null, realPath: () => null }
   const result = buildPackage(db, { found: { agents: [], skills: [] }, fs }, { kind, id })
   if (!result.ok) throw new Error(result.message)
   return result.data.content

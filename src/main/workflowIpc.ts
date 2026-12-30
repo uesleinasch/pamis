@@ -98,6 +98,7 @@ export function registerWorkflowIpc(): void {
     return path ? ws.chooseClaudeBinary(path) : null
   })
   ipcMain.handle('claude:discover', () => ws.discoverClaudeItems())
+  ipcMain.handle('claude:discoverTools', (_, projectId: unknown) => ws.discoverTools(projectId))
   ipcMain.handle('claude:readItem', (_, path: unknown) => ws.readClaudeItem(path))
   ipcMain.handle('claude:showItem', (_, path: unknown) =>
     shell.showItemInFolder(ws.claudeItemFile(path))
