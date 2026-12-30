@@ -61,7 +61,7 @@ paths:
   (`NEXT_IN_SEQUENCE`, shared with the health indicator; rule in `shared/sequence.ts`), then the latest
   `proximas`. IPC `project:setSequence`/`subtask:reorder`; MCP tool `task_sequence`.
 - Work mode (`shared/workMode.ts`, pure and tested; ADR 0007): `work_mode` on `tasks` and `projects` is a
-  partial JSON (`subagents`, `max_subagents`, `parallel`, `method`, `model`), local, never synced.
+  partial JSON (`subagents`, `max_subagents`, `portal`, `parallel`, `method`, `model`), local, never synced.
   `resolveWorkMode` resolves each option on its own: task, parent task, project, default, with the
   source of each value (`getTask` brings `parent_work_mode` and `project_work_mode`). Written by
   `task:update`/`project:update` as the whole partial object (`null` inherits everything) through
@@ -71,7 +71,9 @@ paths:
   `work_session start` and `get_task` answer `work_mode` (`mcp/workModeGuide.ts`: settings with source
   and instructions) only when something is set. `modelAgents.ts` keeps one agent per model in use in
   `~/.claude/agents/pamis-<model>.md` (on boot and on every `work_mode` write), touching only files
-  with its marker; unpackaged runs do it only with `TICKTASK_USER_DATA` set.
+  with its marker; unpackaged runs do it only with `TICKTASK_USER_DATA` set. With `portal` on in any task or
+  project it also keeps `pamis-leitor.md` and `pamis-escritor.md` (Haiku; ADR 0008): any `pamis-*.md` with the
+  marker that is not in its `wanted` map is deleted, so a new agent must enter it.
   With `parallel`, the instructions guide the worktree (the agent creates it and records
   `tasks.worktree_dir`, local, through `update_task`; `matchByDirectory` finds the task from inside it)
   and `parallel_subtasks` splits the open subtasks, or siblings, into `free` and `waiting`.

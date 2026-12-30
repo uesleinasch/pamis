@@ -43,6 +43,7 @@ const workMode = z
   .strictObject({
     subagents: flag,
     max_subagents: z.number().int().min(1).max(MAX_SUBAGENTS),
+    portal: flag,
     parallel: flag,
     method: z.enum(WORK_METHODS),
     model: z.string().trim().min(1).max(100)

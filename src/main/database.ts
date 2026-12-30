@@ -158,7 +158,7 @@ import {
 import { ensureRecommendedToolsSchema } from './recommendedToolsSchema'
 import { ensureWorkModeSchema } from './workModeSchema'
 import { serializeRecommendedTools } from '@shared/recommendedTools'
-import { parseWorkMode, serializeWorkMode } from '@shared/workMode'
+import { parseWorkMode, serializeWorkMode, type WorkModePatch } from '@shared/workMode'
 import {
   SUBTASK_ORDER,
   ensureSequenceSchema,
@@ -1024,7 +1024,7 @@ export function updateProject(id: number, data: UpdateProjectInput): void {
   if (data.work_mode !== undefined) afterCommit(() => workModeListener?.())
 }
 
-export function listModelsInUse(): string[] {
+export function listWorkModesInUse(): WorkModePatch[] {
   const rows = db
     .prepare(
       `SELECT work_mode FROM projects WHERE work_mode IS NOT NULL AND status != 'archived'
@@ -1032,7 +1032,7 @@ export function listModelsInUse(): string[] {
        SELECT work_mode FROM tasks WHERE work_mode IS NOT NULL AND is_archived = 0`
     )
     .all() as { work_mode: string }[]
-  return [...new Set(rows.flatMap((row) => parseWorkMode(row.work_mode).model ?? []))]
+  return rows.map((row) => parseWorkMode(row.work_mode))
 }
 
 let workModeListener: (() => void) | null = null
