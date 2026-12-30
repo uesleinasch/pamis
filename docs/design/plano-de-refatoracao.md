@@ -424,7 +424,7 @@ Servidor. Mockup primeiro: o código da tela só começa depois do "aprovado" no
 | T1 #1552  | Dados e herança (sem tela) | — | — |
 | T2 #1553  | Descoberta de plugins, servidores MCP, comandos e mods (sem tela) | — | — |
 | T3 #1554  | Lista no MCP e nos workflows (sem tela) | T1 | — |
-| T4 #1555  | Aba Detalhes em cartões | — | T.1 |
+| T4 #1555  | Aba Detalhes em cartões | — | T.1, T.4 |
 | T5 #1556  | Cartão e seletor no projeto e na tarefa | T1, T2, T4 | T.2 |
 | T6 #1557  | Aviso de MCP da Pamis não instalado | T5 | T.3 |
 

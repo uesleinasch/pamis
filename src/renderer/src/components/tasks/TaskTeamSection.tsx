@@ -14,7 +14,8 @@ import type { Task, TeamEntryWorkflow } from '@shared/types'
 import { BLOCKED_FOR_TEAM } from '@shared/teamTree'
 import { StatusChip } from '@renderer/components/chips/StatusChip'
 import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
-import { Field, Section } from '@renderer/components/shell/SectionHeader'
+import { SectionCard } from '@renderer/components/shell/SectionCard'
+import { Field } from '@renderer/components/shell/SectionHeader'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { useTeams } from '@renderer/hooks/useTeams'
 import { TeamLabel } from '@renderer/components/teams/TeamLabel'
@@ -373,7 +374,7 @@ export function TaskTeamSection({
 
   return (
     <div id={TASK_TEAM_ANCHOR}>
-      <Section icon={UsersRound} title="Time">
+      <SectionCard icon={UsersRound} title="Time">
         <Field label="Time">
           <Select<number>
             allowClear
@@ -401,7 +402,7 @@ export function TaskTeamSection({
           />
         )}
         {body()}
-      </Section>
+      </SectionCard>
     </div>
   )
 }

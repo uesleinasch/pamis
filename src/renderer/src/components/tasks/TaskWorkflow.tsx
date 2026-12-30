@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Alert, App, Button, Dropdown, Flex, Select, Space, Tooltip, Typography, theme } from 'antd'
 import { ChevronDown, CirclePause, MessageCircleQuestion, Play, Waypoints } from 'lucide-react'
 import type { Task, Workflow, WorkflowRunInput, WorkflowRunStatus } from '@shared/types'
-import { Field, Section } from '@renderer/components/shell/SectionHeader'
+import { SectionCard } from '@renderer/components/shell/SectionCard'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { RunStateChip } from '@renderer/components/workflow/RunStateChip'
 import { RunWorkflowModal } from '@renderer/components/workflow/RunWorkflowModal'
@@ -183,8 +183,8 @@ export function TaskWorkflowSection({
   }
 
   return (
-    <Section icon={Waypoints} title="Workflow">
-      <Field label="Workflow">
+    <SectionCard icon={Waypoints} title="Workflow" gap={16}>
+      <Flex vertical gap={8}>
         <Select<number>
           allowClear
           showSearch={{ optionFilterProp: 'title' }}
@@ -195,53 +195,33 @@ export function TaskWorkflowSection({
           style={{ width: '100%' }}
           options={workflows.map((w) => ({ value: w.id, title: w.name, label: w.name }))}
         />
-      </Field>
-      {current ? (
-        <Flex gap={8} align="center" wrap="wrap">
-          <Tooltip
-            title={
-              active
-                ? `Já há uma execução de ${current.name} em andamento (#${active.id}): a nova entra na fila`
-                : 'Roda com esta tarefa como entrada, na pasta de trabalho dela'
-            }
-          >
-            <Button icon={<Play {...ICON} />} onClick={() => onRun(current)}>
-              Rodar workflow
-            </Button>
-          </Tooltip>
-          <Button
-            type="text"
-            icon={<Waypoints {...ICON} />}
-            onClick={() => void navigate(`/workflows/${current.id}`)}
-          >
-            Abrir
-          </Button>
-        </Flex>
-      ) : (
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          Escolha um workflow para rodar com esta tarefa como entrada, na pasta de trabalho dela.
-        </Typography.Text>
-      )}
-      {last ? (
-        <Field label="Última">
-          <Flex gap={6} align="center" wrap="wrap">
-            <Typography.Link onClick={openRun} aria-label={`Abrir execução #${last.id}`}>
-              <RunStateChip status={last.status} />
-            </Typography.Link>
-            <Typography.Link onClick={openRun} className="ct-wf-mono">
-              #{last.id}
-            </Typography.Link>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {runTimeLabel(last, new Date())}
-            </Typography.Text>
-          </Flex>
-        </Field>
-      ) : (
-        current && (
+        {!current && (
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Ainda não rodou nesta tarefa.
+            Escolha um workflow para rodar com esta tarefa como entrada, na pasta de trabalho dela.
           </Typography.Text>
-        )
+        )}
+      </Flex>
+      {current && (
+        <Flex vertical gap={6}>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            Última execução
+          </Typography.Text>
+          {last ? (
+            <Flex gap={10} align="center" wrap="wrap">
+              <Typography.Link onClick={openRun} aria-label={`Abrir execução #${last.id}`}>
+                <RunStateChip status={last.status} />
+              </Typography.Link>
+              <Typography.Link onClick={openRun} className="ct-wf-mono">
+                #{last.id}
+              </Typography.Link>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {runTimeLabel(last, new Date())}
+              </Typography.Text>
+            </Flex>
+          ) : (
+            <Typography.Text>Ainda não rodou nesta tarefa.</Typography.Text>
+          )}
+        </Flex>
       )}
       {(last?.status === 'pausada' || last?.status === 'aguardando') && (
         <Alert
@@ -266,6 +246,27 @@ export function TaskWorkflowSection({
           }
         />
       )}
-    </Section>
+      {current && (
+        <Flex gap={8} align="center" wrap="wrap">
+          <Tooltip
+            title={
+              active
+                ? `Já há uma execução de ${current.name} em andamento (#${active.id}): a nova entra na fila`
+                : 'Roda com esta tarefa como entrada, na pasta de trabalho dela'
+            }
+          >
+            <Button icon={<Play {...ICON} />} onClick={() => onRun(current)}>
+              Rodar workflow
+            </Button>
+          </Tooltip>
+          <Button
+            icon={<Waypoints {...ICON} />}
+            onClick={() => void navigate(`/workflows/${current.id}`)}
+          >
+            Abrir
+          </Button>
+        </Flex>
+      )}
+    </SectionCard>
   )
 }

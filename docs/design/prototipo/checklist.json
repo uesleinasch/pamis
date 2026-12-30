@@ -3846,6 +3846,26 @@
       "fase": "T",
       "titulo": "Aviso de MCP da Pamis não instalado conferido no app · T6 #1557",
       "check": { "tipo": "manual" }
+    },
+    {
+      "id": "T.4",
+      "fase": "T",
+      "titulo": "Aba Detalhes usa SectionCard em Jira, Google Calendar, Ambiente, Time e Workflow · T4 #1555",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/tasks/TaskDetailsPanel.tsx",
+          "src/renderer/src/components/tasks/TaskTeamSection.tsx",
+          "src/renderer/src/components/tasks/TaskWorkflow.tsx"
+        ],
+        "padroes": [
+          "<SectionCard icon=\\{Plug\\} title=\"Jira\"",
+          "<SectionCard icon=\\{Calendar\\} title=\"Google Calendar\"",
+          "<SectionCard icon=\\{SquareTerminal\\} title=\"Ambiente\"",
+          "<SectionCard icon=\\{UsersRound\\} title=\"Time\"",
+          "<SectionCard icon=\\{Waypoints\\} title=\"Workflow\""
+        ]
+      }
     }
   ]
 }

@@ -281,9 +281,9 @@ trocando de estilo, com o editor na mesma posição da árvore. O foco substitui
 ## Inspetor — `TaskInspector`
 
 Abas **Tempo** (`Timer`), **Detalhes** (`FileText`) e **Relações** (`Network`; vira um cadeado
-laranja quando a tarefa está bloqueada e mostra `feitas/total` das subtarefas em mono). Cada seção
-abre com um `SectionHeader` (`components/shell/`): rótulo 11px/600 em maiúsculas, linha até o fim e
-um número em mono à direita.
+laranja quando a tarefa está bloqueada e mostra `feitas/total` das subtarefas em mono). Em Tempo e
+Relações, cada seção abre com um `SectionHeader` (`components/shell/`): rótulo 11px/600 em maiúsculas,
+linha até o fim e um número em mono à direita. Em Detalhes, cada seção é um cartão (`SectionCard`).
 
 ### Tempo — `TaskTimePanel`
 
@@ -307,7 +307,9 @@ um número em mono à direita.
 
 ### Detalhes — `TaskDetailsPanel`
 
-Cada seção usa `Field` (rótulo de 92px à esquerda, controle à direita).
+Cada seção é um `SectionCard` (`components/shell/`: `Card` pequeno com ícone e título, 12px entre os
+itens; 16px no Workflow), com 20px entre os cartões. Dentro, `Field` (rótulo de 92px à esquerda,
+controle à direita).
 
 - **Jira** (só task do Jira):
   - **Issue:** o tipo (`tasks.jira_issue_type`) numa `Tag` e a chave em mono, que abre a issue no
@@ -337,10 +339,11 @@ Cada seção usa `Field` (rótulo de 92px à esquerda, controle à direita).
   "Ninguém: a execução espera você"), aviso de execução pausada com Ver, as execuções do
   recebimento (posição, modo, estado, custo e `#id`, cada uma abre a execução), **Enviar de novo ao
   time**, **Cancelar fila** (com a fila andando; `Popconfirm`, só cancela o que espera) e Abrir time.
-- **Workflow** (`TaskWorkflowSection`) — `Select` "Workflow da tarefa" (grava `workflow_id`),
-  **Rodar workflow** (dica diz quando já há execução em andamento e a nova entra na fila) e Abrir
-  (editor). Última execução desta tarefa com esse workflow: chip de estado, `#id` e hora, que
-  abrem a execução; pausada, um aviso com Ver.
+- **Workflow** (`TaskWorkflowSection`) — três grupos. Escolha: `Select` "Workflow da tarefa" (grava
+  `workflow_id`). Última execução desta tarefa com esse workflow: chip de estado e `#id`, que abrem a
+  execução, e hora, ou "Ainda não rodou nesta tarefa"; pausada ou aguardando resposta, um aviso com
+  Ver. Botões: **Rodar workflow** (dica diz quando já há execução em andamento e a nova entra na
+  fila) e Abrir (editor).
 - **Google Calendar** — só com a conta Google conectada e a agenda permitida: `Switch` que grava `gcal_sync` e sincroniza na
   hora (desligar apaga os eventos da task), o texto "Na agenda Pamis" / "Fora do Google
   Calendar" e, ligado, o botão de ressincronizar (`RefreshCw`).
