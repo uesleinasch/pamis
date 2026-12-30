@@ -344,6 +344,15 @@ controle à direita).
   execução, e hora, ou "Ainda não rodou nesta tarefa"; pausada ou aguardando resposta, um aviso com
   Ver. Botões: **Rodar workflow** (dica diz quando já há execução em andamento e a nova entra na
   fila) e Abrir (editor).
+- **Ferramentas recomendadas** (`TaskToolsCard`, em `components/tools/`; o mesmo cartão e a mesma
+  linha do projeto) — a lista efetiva de `resolveRecommendedTools`: nome, tipo, origem ("Da Pamis,
+  sempre incluída", "Global do projeto", "Projeto", "Tarefa pai", "Esta tarefa"), a chave **Usar**,
+  prioridade e Remover. As da Pamis e as globais ficam travadas (`Lock`). Mexer numa herdada grava a
+  lista própria em `tasks.recommended_tools`, com as demais e "Desfazer"; **Herdar** apaga a própria.
+  Remover a última própria volta a herdar; remover a única herdada só a desliga. "Não está instalada"
+  aparece só depois que a descoberta (`claude:discoverTools`) respondeu. **Adicionar ferramentas**
+  abre o `ToolPicker`: busca sem acento, filtro por tipo, seleção múltipla e prioridade, com aviso
+  quando as escolhidas substituem as herdadas.
 - **Google Calendar** — só com a conta Google conectada e a agenda permitida: `Switch` que grava `gcal_sync` e sincroniza na
   hora (desligar apaga os eventos da task), o texto "Na agenda Pamis" / "Fora do Google
   Calendar" e, ligado, o botão de ressincronizar (`RefreshCw`).

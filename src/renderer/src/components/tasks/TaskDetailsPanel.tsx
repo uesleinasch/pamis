@@ -33,6 +33,7 @@ interface TaskDetailsPanelProps {
   onOpenJiraFields: () => void
   teamSection?: React.ReactNode
   workflowSection?: React.ReactNode
+  toolsSection?: React.ReactNode
 }
 
 function JiraSection({
@@ -317,6 +318,7 @@ export function TaskDetailsPanel(props: TaskDetailsPanelProps): React.JSX.Elemen
       {props.task.jira_key && <JiraSection {...props} />}
       {props.teamSection}
       {props.workflowSection}
+      {props.toolsSection}
       <GoogleSection {...props} />
       <EnvironmentSection {...props} />
     </Flex>
