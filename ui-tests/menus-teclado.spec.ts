@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { setupPamis } from './app'
+import { motionDone, setupPamis } from './app'
 import { seedAgent, seedSkill, seedTask, seedWorkflow, ecoGraph } from './seeds'
 
 const pamis = setupPamis()
@@ -18,8 +18,8 @@ async function openDialogByKeyboard(trigger: string, item: RegExp): Promise<void
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
-  // O defeito fecha o diálogo depois de abrir; a espera cobre a animação de saída.
-  await page.waitForTimeout(600)
+  // O defeito fecha o diálogo logo depois de abrir: com a saída animada ele ainda parece visível.
+  await motionDone(page)
   await expect(dialog).toBeVisible()
 }
 
