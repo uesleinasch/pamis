@@ -53,6 +53,7 @@ import {
 import commandGuardHookPath from './commandGuardHook?modulePath'
 import { dangerousCommand } from './dangerousCommand'
 import { resolveWorkMode } from '@shared/workMode'
+import { stepToolsPrompt } from './mcp/recommendedToolsGuide'
 import { createClaudeStreamParser, type ClaudeStreamEvent } from '@shared/claudeStream'
 import { discoverInstalledClaude } from './claudeDiscovery'
 import { addTaskHistory, getTask, setTaskGitLink, workflowDb } from './database'
@@ -395,7 +396,8 @@ function taskModeOf(taskId: number | null): wq.RunTaskMode | null {
   return {
     model: mode.model.value,
     max_subagents: limited ? mode.max_subagents.value : null,
-    parallel: mode.parallel.value
+    parallel: mode.parallel.value,
+    tools: stepToolsPrompt(task)
   }
 }
 
@@ -627,6 +629,7 @@ async function startStep(
     },
     team,
     taskModel: ctx.taskMode?.model,
+    taskTools: ctx.taskMode?.tools,
     permissionPrompt: mcpUp,
     commandGuard: commandGuardCommand(process.execPath, commandGuardHookPath),
     session: l.session,

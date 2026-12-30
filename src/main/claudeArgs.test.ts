@@ -174,6 +174,21 @@ describe('buildClaudeArgs', () => {
     expect(buildClaudeArgs(base)).not.toContain('--append-system-prompt')
   })
 
+  it('ferramentas da tarefa entram no prompt de sistema, sem mudar permissão nem MCP', () => {
+    const plain = buildClaudeArgs(base)
+    const args = buildClaudeArgs({ ...base, taskTools: 'Use skill:tdd.' })
+    expect(flag(args, '--append-system-prompt')).toBe('Use skill:tdd.')
+    const at = args.indexOf('--append-system-prompt')
+    expect([...args.slice(0, at), ...args.slice(at + 2)]).toEqual(plain)
+
+    const member = ctx({ member: engineer, boss: leader, reports: [] })
+    const both = flag(
+      buildClaudeArgs({ ...base, member, taskTools: 'Use skill:tdd.' }),
+      '--append-system-prompt'
+    )
+    expect(both).toMatch(/^Você é Engenheiro[^]*\n\nUse skill:tdd\.$/)
+  })
+
   it('tira a tool de delegação de quem não pode delegar', () => {
     const blocked = (input: ClaudeStepInput): boolean =>
       flag(buildClaudeArgs(input), '--disallowedTools') === DELEGATE_TOOL

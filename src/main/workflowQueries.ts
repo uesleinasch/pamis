@@ -830,6 +830,8 @@ export interface RunTaskMode {
   model: string | null
   max_subagents: number | null
   parallel: boolean
+  /** Texto das ferramentas recomendadas; falta na execução começada numa versão anterior. */
+  tools?: string
 }
 
 export function saveRunSettings(db: SqliteLike, id: number, settings: RunSettings): void {
