@@ -14,7 +14,8 @@ import type { Task } from '@shared/types'
 import { effectiveWorkingDir } from '@shared/workingDir'
 import { resolveWorkMode } from '@shared/workMode'
 import { JiraStatusSelect } from '@renderer/components/jira/JiraStatusSelect'
-import { Field, Section } from '@renderer/components/shell/SectionHeader'
+import { SectionCard } from '@renderer/components/shell/SectionCard'
+import { Field } from '@renderer/components/shell/SectionHeader'
 import { sameOwner, useTerminalStore } from '@renderer/stores/terminalStore'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { useTaskDirConfirm } from './useTaskDirConfirm'
@@ -50,7 +51,7 @@ function JiraSection({
   }
 
   return (
-    <Section icon={Plug} title="Jira">
+    <SectionCard icon={Plug} title="Jira">
       <Field label="Issue">
         <Flex gap={6} align="center" wrap="wrap">
           {task.jira_issue_type && (
@@ -101,7 +102,7 @@ function JiraSection({
       >
         Campos do Jira
       </Button>
-    </Section>
+    </SectionCard>
   )
 }
 
@@ -134,7 +135,7 @@ function GoogleSection({ task, refreshTask }: TaskDetailsPanelProps): React.JSX.
   }
 
   return (
-    <Section icon={Calendar} title="Google Calendar">
+    <SectionCard icon={Calendar} title="Google Calendar">
       <Flex gap={8} align="center">
         <Switch
           size="small"
@@ -167,7 +168,7 @@ function GoogleSection({ task, refreshTask }: TaskDetailsPanelProps): React.JSX.
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
         Programado e prazo viram eventos; blocos de tempo também.
       </Typography.Text>
-    </Section>
+    </SectionCard>
   )
 }
 
@@ -227,7 +228,7 @@ function EnvironmentSection({ task, refreshTask }: TaskDetailsPanelProps): React
   }
 
   return (
-    <Section icon={SquareTerminal} title="Ambiente">
+    <SectionCard icon={SquareTerminal} title="Ambiente">
       <Field label="Diretório">
         <Flex gap={6} align="center" wrap="wrap">
           {dir ? (
@@ -306,7 +307,7 @@ function EnvironmentSection({ task, refreshTask }: TaskDetailsPanelProps): React
       >
         Abrir terminal
       </Button>
-    </Section>
+    </SectionCard>
   )
 }
 
