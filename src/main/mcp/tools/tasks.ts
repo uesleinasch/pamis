@@ -390,7 +390,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Criar task',
       description:
-        'Cria uma task. Projeto e contextos aceitam nome ou id e falham com candidatos se não forem encontrados; tags são criadas se não existirem. Use parent_task_id para criar subtarefa, ou subtasks para criar a task e as subtarefas dela numa chamada só (tudo ou nada).',
+        'Cria uma task. Projeto e contextos aceitam nome ou id e falham com candidatos se não forem encontrados; tags são criadas se não existirem. Use parent_task_id para criar subtarefa (herda projeto e contextos da task pai quando não informados), ou subtasks para criar a task e as subtarefas dela numa chamada só (tudo ou nada).',
       inputSchema: {
         name: z.string().min(1),
         description: z.string().optional(),
@@ -427,7 +427,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
           .max(MAX_SUBTASKS)
           .optional()
           .describe(
-            `Subtarefas criadas junto (até ${MAX_SUBTASKS}). Herdam projeto e tags da task quando não informados. Não combina com parent_task_id.`
+            `Subtarefas criadas junto (até ${MAX_SUBTASKS}). Herdam projeto, contextos e tags da task quando não informados. Não combina com parent_task_id.`
           ),
         external_url: EXTERNAL_URL.optional(),
         time_limit_minutes: TIME_LIMIT.optional(),
@@ -450,6 +450,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
       }
     },
     async (args) => {
+      let inheritedProject: number | undefined
       if (args.parent_task_id !== undefined) {
         const parent = getTask(args.parent_task_id)
         if (!parent) return fail('not_found', `Task pai ${args.parent_task_id} não existe.`)
@@ -457,6 +458,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         if (args.status === 'finalizada' && parent.is_blocked) {
           return fail('app_state', BLOCKED_PARENT_MESSAGE)
         }
+        inheritedProject = parent.project_id ?? undefined
       }
       if (args.parent_task_id !== undefined && args.subtasks?.length) {
         return fail(
@@ -478,6 +480,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         scheduled_time: args.scheduled_time,
         scheduled_end_time: args.scheduled_end_time,
         parent_task_id: args.parent_task_id,
+        project_id: inheritedProject,
         external_url: args.external_url,
         waiting_for: args.waiting_for,
         time_limit_seconds: args.time_limit_minutes ? args.time_limit_minutes * 60 : undefined,
@@ -646,7 +649,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
           .union([z.number().int().positive(), z.null()])
           .optional()
           .describe(
-            'Nova task pai: move a subtarefa, que entra no fim da ordem da nova pai; null a torna uma task comum. Recusa pai que é subtarefa, task que tem subtarefas e dependência entre as duas. Projeto e tags não mudam.'
+            'Nova task pai: move a subtarefa, que entra no fim da ordem da nova pai; null a torna uma task comum. Recusa pai que é subtarefa, task que tem subtarefas e dependência entre as duas. Projeto e contextos vazios são herdados da nova pai; os já preenchidos e as tags não mudam.'
           ),
         milestone: z
           .union([z.string(), z.number(), z.null()])

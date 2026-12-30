@@ -60,6 +60,10 @@ paths:
   action is the chosen `next_task_id`, then the first actionable of the sequence
   (`NEXT_IN_SEQUENCE`, shared with the health indicator; rule in `shared/sequence.ts`), then the latest
   `proximas`. IPC `project:setSequence`/`subtask:reorder`; MCP tool `task_sequence`.
+- Subtasks inherit project and contexts by copy (`parentInheritance.ts`, pure and tested): on creation and when
+  linked to a parent, only what is empty and was not sent. When the parent changes project or contexts, the
+  subtasks that still had the same value follow. A task with a run in `fila` keeps its project: the run's
+  confirmed folder may come from it. Any new writer of `tasks.project_id` goes through `updateTask` or `moveTasksToProject`.
 - Work mode (`shared/workMode.ts`, pure and tested; ADR 0007): `work_mode` on `tasks` and `projects` is a
   partial JSON (`subagents`, `max_subagents`, `portal`, `parallel`, `method`, `model`), local, never synced.
   `resolveWorkMode` resolves each option on its own: task, parent task, project, default, with the

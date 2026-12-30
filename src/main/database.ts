@@ -136,6 +136,12 @@ import {
 } from './taskHistoryQueries'
 import { periodStatsQuery } from './statsQueries'
 import {
+  backfillInheritedFields,
+  inheritFromParent,
+  setContextsWithSubtasks,
+  moveSubtasksBeforeParent
+} from './parentInheritance'
+import {
   deleteTaskTrees,
   descendantTaskIds,
   newSubtaskRefusal,
@@ -511,6 +517,7 @@ export function initDatabase(): string[] {
   ensureTimerSchema(tagDb())
   ensureNoteAssetTrash(tagDb())
 
+  backfillInheritedFields(tagDb())
   const versionProblem = stampSchemaVersion(tagDb())
   if (versionProblem) problems.push(versionProblem)
   return problems
@@ -907,18 +914,7 @@ export function deleteContext(id: number): void {
 }
 
 export function setTaskContexts(taskId: number, contextIds: number[]): void {
-  const transaction = db.transaction(() => {
-    const deleteStmt = db.prepare('DELETE FROM task_contexts WHERE task_id = ?')
-    deleteStmt.run(taskId)
-
-    if (contextIds.length > 0) {
-      const insertStmt = db.prepare('INSERT INTO task_contexts (task_id, context_id) VALUES (?, ?)')
-      for (const contextId of contextIds) {
-        insertStmt.run(taskId, contextId)
-      }
-    }
-  })
-  transaction()
+  db.transaction(() => setContextsWithSubtasks(tagDb(), taskId, contextIds))()
 }
 
 export function getTaskContexts(taskId: number): ContextRow[] {
@@ -1121,6 +1117,13 @@ export function createTask(data: CreateTaskInput): Task {
     // Processar contextos
     if (data.contextIds && data.contextIds.length > 0) {
       setTaskContexts(taskId, data.contextIds)
+    }
+
+    if (data.parent_task_id) {
+      inheritFromParent(tagDb(), taskId, {
+        project: data.project_id === undefined,
+        contexts: data.contextIds === undefined
+      })
     }
 
     return taskId
@@ -1407,6 +1410,7 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
       values.push(data.category)
     }
     if (data.project_id !== undefined) {
+      moveSubtasksBeforeParent(tagDb(), id, data.project_id)
       updates.push('project_id = ?')
       values.push(data.project_id)
     }
@@ -1513,6 +1517,13 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
     // Processar contextos
     if (data.contextIds !== undefined) {
       setTaskContexts(id, data.contextIds)
+    }
+
+    if (data.parent_task_id && previousParent !== data.parent_task_id) {
+      inheritFromParent(tagDb(), id, {
+        project: data.project_id === undefined,
+        contexts: data.contextIds === undefined
+      })
     }
   })
 
@@ -1860,6 +1871,7 @@ export function moveTasksToProject(ids: number[], projectId: number | null): voi
       'UPDATE tasks SET project_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
     )
     for (const id of taskIds) {
+      moveSubtasksBeforeParent(tagDb(), id, nextProjectId)
       stmt.run(nextProjectId, id)
     }
   })
