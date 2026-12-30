@@ -294,6 +294,10 @@ test('desenho do Excalidraw abre enquadrado, com zoom e só para leitura', async
   }
 
   await drawing.locator('canvas.interactive').click()
+  await page.keyboard.press('Shift+?')
+  await page.keyboard.press('Control+Shift+E')
+  await drawing.locator('canvas.interactive').click({ button: 'right' })
+  await expect(page.locator('.excalidraw .Modal, .excalidraw .context-menu')).toHaveCount(0)
   await page.keyboard.press('Control+a')
   await page.keyboard.press('Delete')
   await panel().getByText('Raw', { exact: true }).click()

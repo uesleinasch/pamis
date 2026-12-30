@@ -13,7 +13,13 @@ ensureExcalidrawAssetPath()
 
 const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const
 const MIN_ZOOM = 0.1
-const MAX_ZOOM = 4
+const MAX_ZOOM = 30
+
+// Atalhos do Excalidraw que valem mesmo na visualização: ajuda, exportar imagem e salvar uma cópia.
+function opensDialog(event: React.KeyboardEvent): boolean {
+  if (event.key === '?') return true
+  return (event.ctrlKey || event.metaKey) && event.shiftKey && /^[es]$/i.test(event.key)
+}
 
 function fit(api: ExcalidrawImperativeAPI): void {
   api.scrollToContent(undefined, { fitToContent: true })
@@ -46,7 +52,18 @@ export function FileDrawingView({
   }
 
   return (
-    <div className="ct-files-drawing" role="region" aria-label={`Desenho de ${name}, só leitura`}>
+    <div
+      className="ct-files-drawing"
+      role="region"
+      aria-label={`Desenho de ${name}, só leitura`}
+      onContextMenuCapture={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+      }}
+      onKeyDownCapture={(event) => {
+        if (opensDialog(event)) event.stopPropagation()
+      }}
+    >
       <Excalidraw
         excalidrawAPI={(next) => {
           api.current = next
@@ -64,6 +81,7 @@ export function FileDrawingView({
             void window.api.appOpenExternal(element.link)
         }}
         validateEmbeddable={false}
+        UIOptions={{ canvasActions: { loadScene: false } }}
         viewModeEnabled
         langCode="pt-BR"
         theme={mode}
@@ -79,7 +97,12 @@ export function FileDrawingView({
           />
         </Tooltip>
         <Tooltip title="Voltar ao começo">
-          <Button type="text" size="small" onClick={() => api.current && fit(api.current)}>
+          <Button
+            type="text"
+            size="small"
+            aria-label={`Voltar ao começo, ${Math.round(zoom * 100)}%`}
+            onClick={() => api.current && fit(api.current)}
+          >
             {Math.round(zoom * 100)}%
           </Button>
         </Tooltip>
