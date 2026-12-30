@@ -7,6 +7,7 @@ instaladores (`.deb` e AppImage) e a lista de commits da versão.
 
 | Versão | Data | Resumo |
 | --- | --- | --- |
+| [v4.9.0](v4.9.0.md) | 30/12/2026 | ferramentas recomendadas ao agente no projeto e na tarefa; Portal no modo de trabalho; desenho do Excalidraw na aba Arquivos; subtarefa herda projeto e contextos; vínculos do Notion preservados |
 | [v4.8.0](v4.8.0.md) | 29/12/2026 | tela Memória, com sugestões para revisar ao concluir a tarefa; fatos entregues ao agente na hora certa; tela Grafo com tarefas, fatos, páginas e arquivos |
 | [v4.7.0](v4.7.0.md) | 29/12/2026 | modo de trabalho do projeto e da tarefa; trabalho paralelo com worktree; Contexto automático no Claude Code; achados entre agentes, memória do projeto e grafo das tarefas pelo MCP; histórico com decisões e arquivos |
 | [v4.6.0](v4.6.0.md) | 24/12/2026 | notas no Google Drive (tarefa, página e caderno); exportar e importar times, workflows, agentes e skills; terminal com tamanho da fonte, atalhos no cabeçalho e ícones de Nerd Fonts; número do projeto |
