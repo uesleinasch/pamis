@@ -155,7 +155,9 @@ import {
   setTaskMilestone,
   updateMilestone
 } from './milestoneQueries'
+import { ensureRecommendedToolsSchema } from './recommendedToolsSchema'
 import { ensureWorkModeSchema } from './workModeSchema'
+import { serializeRecommendedTools } from '@shared/recommendedTools'
 import { parseWorkMode, serializeWorkMode } from '@shared/workMode'
 import {
   SUBTASK_ORDER,
@@ -500,6 +502,7 @@ export function initDatabase(): string[] {
   ensureMemoryFactSchema(tagDb())
   ensureMilestoneSchema(tagDb())
   ensureWorkModeSchema(tagDb(), problems)
+  ensureRecommendedToolsSchema(tagDb(), problems)
   ensureDriveSchema(tagDb())
   ensureSequenceSchema(tagDb())
   ensureWorkflowSchema(tagDb())
@@ -1007,6 +1010,10 @@ export function updateProject(id: number, data: UpdateProjectInput): void {
     updates.push('work_mode = ?')
     values.push(serializeWorkMode(data.work_mode))
   }
+  if (data.recommended_tools !== undefined) {
+    updates.push('recommended_tools = ?')
+    values.push(serializeRecommendedTools(data.recommended_tools, 'project'))
+  }
 
   if (updates.length > 0) {
     updates.push('updated_at = CURRENT_TIMESTAMP')
@@ -1359,6 +1366,11 @@ export function getTask(id: number): Task | undefined {
         (SELECT parent.project_id FROM tasks parent WHERE parent.id = t.parent_task_id))
       ) as project_work_mode,
       (SELECT parent.work_mode FROM tasks parent WHERE parent.id = t.parent_task_id) as parent_work_mode,
+      (SELECT owner.recommended_tools FROM projects owner WHERE owner.id = COALESCE(t.project_id,
+        (SELECT parent.project_id FROM tasks parent WHERE parent.id = t.parent_task_id))
+      ) as project_recommended_tools,
+      (SELECT parent.recommended_tools FROM tasks parent WHERE parent.id = t.parent_task_id
+      ) as parent_recommended_tools,
       (SELECT m.name FROM project_milestones m WHERE m.id = t.milestone_id) as milestone_name
     FROM tasks t
     LEFT JOIN projects p ON t.project_id = p.id
@@ -1444,6 +1456,10 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
     if (data.work_mode !== undefined) {
       updates.push('work_mode = ?')
       values.push(serializeWorkMode(data.work_mode))
+    }
+    if (data.recommended_tools !== undefined) {
+      updates.push('recommended_tools = ?')
+      values.push(serializeRecommendedTools(data.recommended_tools, 'task'))
     }
     const touchesTime = (
       ['scheduled_date', 'scheduled_time', 'scheduled_end_time', 'due_date', 'due_time'] as const
@@ -2281,11 +2297,12 @@ export function createNextRecurrence(sourceTaskId: number): Task | null {
     })
     // Copia o valor já aceito na origem: assertWorkingDir recusaria pasta gravada antes da trava.
     db.prepare(
-      'UPDATE tasks SET working_dir = ?, start_command = ?, work_mode = ? WHERE id = ?'
+      'UPDATE tasks SET working_dir = ?, start_command = ?, work_mode = ?, recommended_tools = ? WHERE id = ?'
     ).run(
       source.working_dir ?? null,
       source.start_command ?? null,
       source.work_mode ?? null,
+      source.recommended_tools ?? null,
       next.id
     )
     return getTask(next.id)!

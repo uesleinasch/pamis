@@ -121,4 +121,18 @@ describe('[APP-23] validação na fronteira IPC', () => {
     ok('goal:update', 2, { horizon: 4, area_id: null, done: true })
     ok('float:updateTimer', [{ taskId: 1, taskName: 'A', category: 'normal', seconds: 12 }])
   })
+
+  it.each(['task:update', 'project:update'])(
+    'confere as ferramentas recomendadas em %s',
+    (channel) => {
+      const send = (recommended_tools: unknown): unknown => ({ recommended_tools })
+      ok(channel, 1, send(null))
+      ok(channel, 1, send([{ id: 'skill:plugin:tdd', priority: 'alta', global: true, off: false }]))
+      refused(channel, 1, send([{ id: 'tema:escuro', priority: 'alta' }]))
+      refused(channel, 1, send([{ id: 'skill:', priority: 'alta' }]))
+      refused(channel, 1, send([{ id: 'skill:tdd', priority: 'urgente' }]))
+      refused(channel, 1, send([{ id: 'skill:tdd', priority: 'alta', token: 'x' }]))
+      refused(channel, 1, send({}))
+    }
+  )
 })
