@@ -101,8 +101,9 @@ export function loadNotionConfig(): NotionConfig | null {
     notionClient = null
     if (apiKey === null) {
       warnUnreadableKey(stored.apiKey)
-    } else if (!keyEncrypted && apiKey && cipher()) {
-      writeStored(currentConfig)
+    } else {
+      unreadableKey = null
+      if (!keyEncrypted && apiKey && cipher()) writeStored(currentConfig)
     }
     return currentConfig
   } catch (error) {
@@ -147,10 +148,27 @@ export function saveNotionConfig(config: NotionConfig): void {
 }
 
 export function getNotionConfig(): NotionConfig | null {
-  if (!currentConfig) {
+  if (!currentConfig || (!currentConfig.apiKey && unreadableKey)) {
     loadNotionConfig()
   }
   return currentConfig
+}
+
+function patchNotionConfig(patch: Partial<NotionConfig>): void {
+  const current = getNotionConfig()
+  if (current) saveNotionConfig({ ...current, ...patch })
+}
+
+/** A tela pode ter uma cópia velha da config: os ids que o main descobre não vêm dela. */
+export function saveNotionSettings(settings: NotionConfig): void {
+  const current = getNotionConfig()
+  saveNotionConfig({
+    ...settings,
+    pageId: settings.pageId ?? current?.pageId,
+    databaseId: current?.databaseId,
+    notebooksRootPageId: current?.notebooksRootPageId,
+    lastSync: current?.lastSync
+  })
 }
 
 export function clearNotionConfig(): void {
@@ -262,8 +280,9 @@ export async function isPageAccessible(client: Client, pageId: string): Promise<
   try {
     await client.pages.retrieve({ page_id: pageId })
     return true
-  } catch {
-    return false
+  } catch (error) {
+    if (isNotionResourceGone(error)) return false
+    throw error
   }
 }
 
@@ -290,11 +309,7 @@ export async function createGTDDatabase(): Promise<string> {
     const existingDb = await findExistingDatabase(client)
     if (existingDb) {
       console.log('Database GTD APP encontrado via search:', existingDb)
-      const newConfig: NotionConfig = {
-        ...config,
-        databaseId: existingDb
-      }
-      saveNotionConfig(newConfig)
+      patchNotionConfig({ databaseId: existingDb })
       return existingDb
     }
 
@@ -308,11 +323,7 @@ export async function createGTDDatabase(): Promise<string> {
         console.log('Página salva não está mais acessível, buscando nova...')
         pageId = undefined
         // Limpar pageId inválido da config
-        const configWithoutPage: NotionConfig = {
-          ...config,
-          pageId: undefined
-        }
-        saveNotionConfig(configWithoutPage)
+        patchNotionConfig({ pageId: undefined })
       }
     }
 
@@ -321,11 +332,7 @@ export async function createGTDDatabase(): Promise<string> {
       pageId = await findAccessibleParentPage(client)
 
       // Salvar o pageId encontrado
-      const configWithPage: NotionConfig = {
-        ...config,
-        pageId
-      }
-      saveNotionConfig(configWithPage)
+      patchNotionConfig({ pageId })
     }
 
     // 4. Criar o banco de dados "GTD APP" dentro da página
@@ -428,12 +435,7 @@ export async function createGTDDatabase(): Promise<string> {
     })
 
     // 5. Salvar database ID na configuração
-    const finalConfig: NotionConfig = {
-      ...config,
-      pageId,
-      databaseId: response.id
-    }
-    saveNotionConfig(finalConfig)
+    patchNotionConfig({ pageId, databaseId: response.id })
 
     console.log('Banco de dados GTD APP criado com sucesso:', response.id)
     return response.id
@@ -849,6 +851,3 @@ export async function testNotionConnection(): Promise<{ success: boolean; messag
     return { success: false, message: `Falha na conexão: ${errorMessage}` }
   }
 }
-
-// Inicializar ao carregar o módulo
-loadNotionConfig()
