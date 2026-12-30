@@ -387,7 +387,7 @@ o nome (link que abre a pai, com reticências e o mesmo tooltip do cabeçalho) e
 Abaixo, o `Select` "Trocar a tarefa pai…" busca como o de Depende de (mesmo `TaskPicker`) e lista só
 tarefas abertas que não são subtarefa, sem a pai atual. Escolher grava na hora (`task:update` com
 `parent_task_id`), mostra "Tarefa pai trocada" e atualiza a trilha do cabeçalho; a subtarefa entra
-no fim da ordem da nova pai. O main recusa (`parentChangeRefusal`) subtarefa que tem subtarefas e
+no fim da ordem da nova pai e herda dela o projeto e os contextos que estiverem vazios. O main recusa (`parentChangeRefusal`) subtarefa que tem subtarefas e
 dependência direta com a nova pai, e o motivo aparece num `message.error`.
 
 **Subtarefas** — só quando a tarefa não é ela mesma uma subtarefa (`!task.parent_task_id`): não há
