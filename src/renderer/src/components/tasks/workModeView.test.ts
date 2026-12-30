@@ -10,6 +10,12 @@ it('resume só o que foge do padrão', () => {
   expect(summary({ max_subagents: 5 })).toBe('')
   expect(summary({ subagents: true, max_subagents: 1 })).toBe('1 subagente')
   expect(
-    summary({ method: 'tdd', subagents: true, parallel: true, model: 'claude-opus-5-6' })
-  ).toBe('TDD · 3 subagentes · paralelo · Opus 5.6')
+    summary({
+      method: 'tdd',
+      portal: true,
+      subagents: true,
+      parallel: true,
+      model: 'claude-opus-5-6'
+    })
+  ).toBe('TDD · Portal · 3 subagentes · paralelo · Opus 5.6')
 })
