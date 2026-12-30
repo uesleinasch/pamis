@@ -17,6 +17,7 @@ const NO_NOTES: CapsuleNotes = { markdown: '', headings: [], decisions: [] }
 function input(patch: Partial<CapsuleInput> = {}): CapsuleInput {
   return {
     task: { id: 12, name: 'Exportar CSV', status: 'executando' },
+    tools: 'mcp:pamis (alta)',
     parent: null,
     notes: NO_NOTES,
     parentNotes: null,
@@ -126,7 +127,7 @@ describe('buildCapsule', () => {
 
   it('task vazia mostra o cabeçalho e diz que não há checkpoint', () => {
     expect(buildCapsule(input())).toBe(
-      '# Cápsula da task #12: Exportar CSV\nStatus: executando\n\n## Falta\nNenhum checkpoint gravado.'
+      '# Cápsula da task #12: Exportar CSV\nStatus: executando\nFerramentas recomendadas: mcp:pamis (alta)\n\n## Falta\nNenhum checkpoint gravado.'
     )
   })
 
@@ -155,6 +156,7 @@ describe('buildCapsule', () => {
         pr_url: text,
         notes_changed_at: '2026-12-28 10:00:00'
       },
+      tools: text,
       parent: { ...item(1), notes_changed_at: '2026-12-28 10:00:00' },
       notes,
       parentNotes: notes,
@@ -420,4 +422,11 @@ describe('buildSubagentCapsule', () => {
     expect(text.length).toBeLessThanOrEqual(SUBAGENT_CAPSULE_LIMIT)
     expect(titles(text)).toEqual(['Objetivo', 'Decisões', 'Arquivos citados'])
   })
+})
+
+it('traz as ferramentas recomendadas numa linha, cortada quando a lista é longa', () => {
+  expect(buildCapsule(input())).toContain('\nFerramentas recomendadas: mcp:pamis (alta)')
+  const long = buildCapsule(input({ tools: 'skill:nome-comprido (alta), '.repeat(100) }))
+  const line = long.split('\n').find((text) => text.startsWith('Ferramentas recomendadas: '))
+  expect(line?.length).toBeLessThanOrEqual('Ferramentas recomendadas: '.length + 400)
 })

@@ -168,6 +168,24 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `manage_teams` | `entity=team` (`get`, `create`, `update`, `delete`), `entity=member` (`create` com `team_id`, `update`, `delete`, `make_leader`) e `entity=entry` (`set`: troca a lista de workflows de entrada, em ordem, com `mode` e `enabled`). Membro novo sem chefe responde ao primeiro líder e ganha posição abaixo dele no organograma; `reports_to_member_id: null` desliga do chefe (vira líder do ramo); `make_leader` põe o membro no topo. `claude_agent` usa um agente do Claude Code no membro. `support_agents: [{ agent, when_to_use }]` (no `create` e no `update` do membro) troca a lista inteira de agentes de apoio: `agent` é o id ou o nome de um agente do catálogo, ou o nome de um agente do Claude Code (cria ou reaproveita a referência); lista vazia limpa. Agente repetido, o agente principal como apoio, agente de outro time ou mais de 8 apoios voltam como `validation`, sem gravar. Chefe de outro time, ciclo, agente ou workflow inexistente voltam como erro. `delete` sempre exige `confirm_token`. |
 | `write_workflow` | Cria (sem `workflow_id`) ou altera um workflow: dados, grafo (`graph` troca o grafo inteiro), agenda (`schedule`, `schedule_enabled`) e `by_task`. Antes de gravar valida o grafo resultante contra o time resultante (`validateWorkflowGraph`): com erro, nada é gravado e a resposta traz `code: validation` e `issues`. O grafo é recusado com id de nó ou de ligação repetido, mais de 500 nós ou mais de 2000 ligações; agente de outro time (ou de time, num workflow global) é `sem_agente`. `working_dir` de workflow e de time só aceita caminho absoluto. Avisos (inclusive `agente_de_projeto`) voltam em `warnings`. A agenda segue as regras da tela: ligar ou mudar recomeça a contagem. |
 
+## Ferramentas recomendadas
+
+`recommended_tools` diz quais ferramentas do Claude Code o usuário recomenda. Gravar: `create_task` e
+`update_task` (`recommended_tools`) e, no projeto, `manage_structure` (`fields.recommended_tools`), com
+uma lista de `{ id, priority, off }` na task ou `{ id, priority, global }` no projeto.
+
+- `id` é `tipo:nome`, com tipo `skill`, `agent`, `plugin`, `mcp`, `command` ou `mod`.
+- `priority` é `alta`, `media` (padrão) ou `baixa` e só ordena.
+- A lista enviada troca a anterior; `null` ou lista vazia volta a herdar da task pai e depois do projeto.
+- `global` vale em toda task do projeto e vence conflito. `off` deixa na lista, mas não entrega ao agente.
+- `mcp:pamis` vale sempre: enviado com outra prioridade ou `off`, é ignorado sem erro.
+
+Ler: `work_session start` devolve `recommended_tools`, `get_task` devolve em `reading.recommended_tools`:
+`tools` (`kind`, `name`, `priority`, `source`: `pamis`, `global`, `project`, `parent` ou `own`), em ordem, e
+`instruction`, que só vem quando há mais que o MCP `pamis`. `task_capsule` traz os nomes numa linha. O passo
+de workflow com task recebe a mesma lista no prompt de sistema, fixada no começo da execução; ela não muda
+permissão nem os servidores MCP do passo.
+
 ## Modo de trabalho
 
 `work_mode` diz como o agente deve trabalhar numa task. Cada opção herda sozinha: task, task pai,
@@ -309,6 +327,7 @@ O que a tela faz e por onde o MCP faz o mesmo.
 | Terminal da task (pasta e comando) | `update_task` (`working_dir`, `start_command`; comando git/rm destrutivo é recusado e fica para a tela); abrir o terminal é só na tela |
 | Entregar a task a um time e escolher o workflow dela | `create_task` e `update_task` (`team`, `workflow`; `team: null` tira do time) |
 | Modo de trabalho (subagentes, paralelo, método, modelo) | `create_task` e `update_task` (`work_mode`), `manage_structure` (`fields.work_mode`) |
+| Ferramentas recomendadas | `create_task` e `update_task` (`recommended_tools`), `manage_structure` (`fields.recommended_tools`) |
 | Notas | `read_notes`, `write_notes` |
 | Desenho | `read_drawing`, `write_drawing`, `drawing_guide` |
 | Histórico e memória da task | `task_history`, `work_session` |
@@ -774,7 +793,7 @@ task na mesma sessão ou num subagente, `task_capsule({ task_id, session_id? })`
 `{ task_id, capsule, read_first }` sem mudar status, timer nem histórico.
 
 - `capsule`: Markdown de até 6.000 caracteres (`mcp/capsule.ts`, puro, testado). Por ordem de
-  prioridade: cabeçalho (status, task pai, branch, worktree, PR e quando as notas mudaram), o que ler
+  prioridade: cabeçalho (status, task pai, branch, worktree, PR, ferramentas recomendadas e quando as notas mudaram), o que ler
   antes, falta, estado, decisões (as correções do usuário e as decisões do último checkpoint que as tiver e as seções das notas da task e da pai com "decis"
   no título), achados da task pai (até 700 caracteres), feito,
   bloqueios, subtarefas abertas, arquivos (os do último checkpoint que os tiver, com "(não existe

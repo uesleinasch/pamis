@@ -9,6 +9,12 @@ import type {
 } from '@shared/types'
 import { mergeWorkMode } from '@shared/workMode'
 import { WORK_MODE_ARG, workModeView, type WorkModeView } from '../workModeGuide'
+import {
+  TASK_TOOLS_ARG,
+  TASK_TOOLS_TEXT,
+  recommendedToolsView,
+  type RecommendedToolsView
+} from '../recommendedToolsGuide'
 import { z } from 'zod'
 import {
   addTaskDependency,
@@ -254,13 +260,16 @@ function readingTask(task: Task): ReadingTask {
 
 const isOpen = (task: Task): boolean => task.status !== 'finalizada'
 
-export function taskReadingFor(task: Task): TaskReading & { work_mode?: WorkModeView } {
+export function taskReadingFor(
+  task: Task
+): TaskReading & { work_mode?: WorkModeView; recommended_tools: RecommendedToolsView } {
   const subtasks = getSubtasks(task.id).map((subtask) => getTask(subtask.id) ?? subtask)
   const siblings = task.parent_task_id ? getSubtasks(task.parent_task_id) : []
   const mode = workModeView(task, subtasks.filter(isOpen), siblings.filter(isOpen))
   return {
     ...taskReading(readingTask(task), subtasks.map(readingTask)),
-    ...(mode && { work_mode: mode })
+    ...(mode && { work_mode: mode }),
+    recommended_tools: recommendedToolsView(task)
   }
 }
 
@@ -411,7 +420,8 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
               due_date: DATE.optional(),
               project: z.union([z.string(), z.number()]).optional(),
               tags: z.array(z.string()).optional(),
-              work_mode: WORK_MODE_ARG.optional()
+              work_mode: WORK_MODE_ARG.optional(),
+              recommended_tools: TASK_TOOLS_ARG.optional()
             })
           )
           .max(MAX_SUBTASKS)
@@ -434,6 +444,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         work_mode: WORK_MODE_ARG.optional().describe(
           'Modo de trabalho desta task. O que não vier é herdado da task pai ou do projeto.'
         ),
+        recommended_tools: TASK_TOOLS_ARG.optional().describe(TASK_TOOLS_TEXT),
         detail: DETAIL.optional(),
         confirm_token: z.string().optional()
       }
@@ -564,9 +575,14 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         if (args.work_mode) {
           updateTask(task.id, { work_mode: mergeWorkMode(null, args.work_mode) })
         }
+        if (args.recommended_tools) {
+          updateTask(task.id, { recommended_tools: args.recommended_tools })
+        }
         subtasks.forEach((subtask, index) => {
           const mode = args.subtasks?.[index].work_mode
           if (mode) updateTask(subtask.id, { work_mode: mergeWorkMode(null, mode) })
+          const tools = args.subtasks?.[index].recommended_tools
+          if (tools) updateTask(subtask.id, { recommended_tools: tools })
         })
         if (args.status !== undefined && args.status !== task.status) {
           changeTaskStatus(task.id, args.status)
@@ -682,6 +698,12 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
           .describe(
             'Modo de trabalho: muda só as opções enviadas; null numa opção, ou no lugar de tudo, volta a herdar da task pai ou do projeto.'
           ),
+        recommended_tools: z
+          .union([TASK_TOOLS_ARG, z.null()])
+          .optional()
+          .describe(
+            `${TASK_TOOLS_TEXT} Troca a lista inteira; null ou lista vazia volta a herdar.`
+          ),
         detail: DETAIL.optional(),
         confirm_token: z.string().optional()
       }
@@ -754,6 +776,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
       if (args.work_mode !== undefined) {
         patch.work_mode = mergeWorkMode(current.work_mode, args.work_mode)
       }
+      if (args.recommended_tools !== undefined) patch.recommended_tools = args.recommended_tools
 
       if (args.workflow !== undefined) {
         if (args.workflow === null) {

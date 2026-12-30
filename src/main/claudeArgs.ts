@@ -54,6 +54,7 @@ export interface ClaudeStepInput {
     | null
   team?: Pick<Team, 'default_model' | 'permission_mode'> | null
   taskModel?: string | null
+  taskTools?: string | null
   pluginDir?: string | null
   // Só com o MCP no ar: sem a tool, o Claude Code sai com erro.
   permissionPrompt?: boolean
@@ -169,7 +170,10 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   if (input.pluginDir) args.push('--plugin-dir', input.pluginDir)
 
   const delegate = canDelegate(input)
-  if (input.member) args.push('--append-system-prompt', memberIdentity(input.member, delegate))
+  const system = [input.member && memberIdentity(input.member, delegate), input.taskTools]
+    .filter(Boolean)
+    .join('\n\n')
+  if (system) args.push('--append-system-prompt', system)
 
   if (effectiveRunSettings(input.workflow, input.team).fullAccess) {
     args.push('--dangerously-skip-permissions')
