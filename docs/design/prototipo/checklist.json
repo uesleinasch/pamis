@@ -17,7 +17,8 @@
     "G": "Git e arquivos da tarefa",
     "C": "Modo código do MCP",
     "M": "Modo de trabalho",
-    "K": "Memória do projeto"
+    "K": "Memória do projeto",
+    "T": "Ferramentas recomendadas"
   },
   "itens": [
     {
@@ -3827,6 +3828,24 @@
         "tipo": "manual"
       },
       "validado": "2026-12-29"
+    },
+    {
+      "id": "T.1",
+      "fase": "T",
+      "titulo": "Aba Detalhes em cartões, conferida no app nos dois temas e em janela estreita · T4 #1555",
+      "check": { "tipo": "manual" }
+    },
+    {
+      "id": "T.2",
+      "fase": "T",
+      "titulo": "Ferramentas recomendadas iguais no projeto e na tarefa, conferidas no app nos dois temas · T5 #1556",
+      "check": { "tipo": "manual" }
+    },
+    {
+      "id": "T.3",
+      "fase": "T",
+      "titulo": "Aviso de MCP da Pamis não instalado conferido no app · T6 #1557",
+      "check": { "tipo": "manual" }
     }
   ]
 }
