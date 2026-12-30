@@ -73,7 +73,10 @@ const HIDDEN = [
   'team_badge',
   'work_mode',
   'parent_work_mode',
-  'project_work_mode'
+  'project_work_mode',
+  'recommended_tools',
+  'parent_recommended_tools',
+  'project_recommended_tools'
 ]
 
 const isEmpty = (value: unknown): boolean =>

@@ -79,6 +79,12 @@ paths:
   `repoNeighbors.ts` (over the pure `sameRepo.ts`, by `git-common-dir`) finds other `executando` tasks in
   the same repository: `work_session start` (`same_repo_tasks`) and the task screen (`git:neighbors`)
   warn, never block; tasks in parallel mode are left out.
+- Recommended tools (`shared/recommendedTools.ts`, pure and tested): `recommended_tools` on `tasks` and
+  `projects` is a JSON list of `{ id: 'tipo:nome', priority }`, plus `global` (project) or `off` (task);
+  local, never synced, not in the listings. `NULL` or an empty list inherits: parent task, then the
+  project's non-global tools. An own list replaces them whole; the project's globals always apply and win
+  over the same id. `PAMIS_TOOLS` lives only in the code: `serializeRecommendedTools` drops it on write and
+  `resolveRecommendedTools` puts it first on read. What goes to the agent comes from `toolsForAgent`.
 - `task_history` holds the written entries of a task's history (`checkpoint`, `operation`, `note`;
   origin `app` or `mcp`), with the task status at that moment. `listTaskHistory`
   (`taskHistoryQueries.ts`, pure, tested) merges them with `task_status_events`, so status moves are

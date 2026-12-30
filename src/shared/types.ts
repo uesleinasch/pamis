@@ -1,4 +1,5 @@
 import type { TerminalTabIcon } from './terminalTab'
+import type { RecommendedTool } from './recommendedTools'
 import type { WorkModePatch } from './workMode'
 
 // ===================== STATUS & CATEGORY =====================
@@ -124,6 +125,7 @@ export interface Project {
   next_task_id?: number | null
   working_dir?: string | null
   work_mode?: string | null
+  recommended_tools?: string | null
 }
 
 export type MilestoneKind = 'inicio' | 'desenvolvimento' | 'fim'
@@ -180,6 +182,7 @@ export interface UpdateProjectInput {
   goal_id?: number | null
   working_dir?: string | null
   work_mode?: WorkModePatch | null
+  recommended_tools?: RecommendedTool[] | null
   next_task_id?: number | null
 }
 
@@ -316,6 +319,9 @@ export interface Task {
   work_mode?: string | null
   parent_work_mode?: string | null
   project_work_mode?: string | null
+  recommended_tools?: string | null
+  parent_recommended_tools?: string | null
+  project_recommended_tools?: string | null
   start_command?: string | null
   git_branch?: string | null
   worktree_dir?: string | null
@@ -401,6 +407,7 @@ export interface UpdateTaskInput {
   external_url?: string | null
   waiting_for?: string | null
   work_mode?: WorkModePatch | null
+  recommended_tools?: RecommendedTool[] | null
   milestone_id?: number | null
   team_id?: number | null
   workflow_id?: number | null
