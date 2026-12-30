@@ -396,6 +396,8 @@ Servidor. Mockup primeiro: o código da tela só começa depois do "aprovado" no
 | P1 #1509  | Aviso de outra tarefa no mesmo repositório | M.3 |
 | P2 #1510  | Livre e Espera nas subtarefas, campo Worktree | M.4 |
 | P3 #1511  | Workflows e times seguem o modo, campo Modelo com versão exata | M.7, M.8 |
+| #1564     | Portal: dados, agentes e instrução (sem tela) | — |
+| #1565     | Portal: opção na tela (task #1559, mockup #1561) | M.9, M.10 |
 
 ## K — Memória do projeto
 
