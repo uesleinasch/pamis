@@ -486,8 +486,11 @@ contadores, por quem a fila espera e o stream-json do Claude Code em linhas (`pa
   roda), custo (com o teto do time, em `warning` a partir de 80%), delegações e nível contra os
   limites do time, sessões. Ações: **Auto mode** (`Switch`, só com a execução ativa) aprova sozinho
   os pedidos de permissão (Permitir) e responde Sim às perguntas Confirmar (nó Pergunta e
-  `ask_user`) da execução e das sub-execuções dela; comando destrutivo e pergunta de texto
-  continuam esperando. Ligar responde na hora os pedidos já abertos. Fica na execução raiz
+  `ask_user`) da execução e das sub-execuções dela; comando destrutivo também é
+  permitido quando o texto dele prova que fica dentro da pasta da execução. Continuam esperando:
+  comando destrutivo fora dela ou com `sudo`, edição de arquivo (`Write`/`Edit`) fora dela,
+  `git push` forçado ou que apaga e pergunta de texto. Ver `docs/mcp-server.md`. Ligar responde na
+  hora os pedidos já abertos. Fica na execução raiz
   (`workflow_runs.auto_mode`, `workflowRun:setAutoMode`); a resposta passa pelo `answerFeed` de
   sempre, então o item fica no Feed como respondido, sem notificação do sistema. Cancelar (com
   confirmação) enquanto está na fila, rodando, pausada ou aguardando; Rodar de novo com a mesma entrada (pede confirmação com acesso total; desligado na

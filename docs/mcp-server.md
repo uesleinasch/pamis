@@ -450,7 +450,12 @@ processo parado. As regras puras estão em `permissionPrompt.ts`.
 
 Com o **Auto mode** da execução ligado (Switch no cabeçalho da execução), o item é publicado sem
 notificação do sistema e respondido `permitir` na hora, pelo mesmo `answerFeed` do Feed; o pedido
-de comando destrutivo (sem `permission_rule`) continua esperando o usuário. Ver
+que sai da pasta da execução continua esperando o usuário (`staysInProject`, `projectScope.ts`):
+comando destrutivo com alvo fora dela ou com `sudo`, `git push` forçado ou que apaga, `curl | sh`, e
+`Write`/`Edit` em arquivo de fora. O comando destrutivo só é liberado quando dá para provar pelo texto
+que ele fica dentro: variável, `$()`, `xargs`, curinga no meio do caminho ou a própria raiz da pasta
+pedem ao usuário. Na execução sem pasta própria (na pasta pessoal), todo comando destrutivo pede. Os outros comandos do
+Bash não são analisados: um `cp` ou `>` para fora da pasta é permitido como antes. Ver
 `docs/ui/18-workflows.md`, "Execução".
 
 - **Sempre permitir** (`sempre`) grava a regra em `workflows.allowed_tools` (coluna JSON, também

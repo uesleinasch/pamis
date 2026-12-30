@@ -3057,7 +3057,7 @@
     {
       "id": "W.90",
       "fase": "W",
-      "titulo": "Execução ativa tem o Switch Auto mode no cabeçalho, com rótulo e a regra na dica aberta também pelo foco (aprova permissões e Confirmar; destrutivo e texto esperam) · #1278",
+      "titulo": "Execução ativa tem o Switch Auto mode no cabeçalho, com rótulo e a regra na dica aberta também pelo foco (aprova permissões e Confirmar; destrutivo ou edição fora da pasta do projeto, git push forçado e texto esperam) · #1278",
       "check": {
         "tipo": "contem-todos",
         "arquivos": "src/renderer/src/pages/WorkflowRunPage.tsx",

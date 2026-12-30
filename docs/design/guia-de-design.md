@@ -1589,7 +1589,8 @@ Concluída e Só marcada.
   trocadas, saída, sessão (com "Abrir no terminal" e Copiar comando). Cabeçalho com estado, início,
   duração, custo, sessões, Auto mode (Switch pequeno com rótulo, só com a execução ativa: aprova
   os pedidos de permissão e responde Sim às confirmações da execução e das sub-execuções; comando
-  destrutivo e pergunta de texto continuam esperando; a regra vai na dica, aberta também pelo
+  destrutivo ou edição de arquivo fora da pasta do projeto, `git push` forçado e pergunta de texto
+  continuam esperando; a regra vai na dica, aberta também pelo
   foco), Cancelar e Rodar de novo; com acesso total (do workflow ou herdado do
   time), Rodar de novo confirma antes com "Rodar de novo com acesso total?" (Voltar e Rodar com
   acesso total, mockup Q02 #1142). Pausada no limite do laço oferece Voltas a
