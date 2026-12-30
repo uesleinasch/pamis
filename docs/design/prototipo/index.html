@@ -9762,45 +9762,46 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     { id: 'agent:design-reviewer', prio: 'media' },
     { id: 'plugin:ponytail', prio: 'baixa' }
   ] };
-  const TASK_TOOLS = { 711: [], 803: [] };
+  const TASK_TOOLS = {};
   const PARENT_TOOLS = [{ id: 'skill:impeccable', prio: 'alta' }, { id: 'skill:mattpocock-skills:diagnosing-bugs', prio: 'media' }];
   const OWN_TOOLS = [{ id: 'skill:mattpocock-skills:tdd', prio: 'alta' }, { id: 'agent:feature-dev:code-reviewer', prio: 'media' }];
   const TOOL_SAMPLES = {
-    projeto: { label: 'Herda do projeto', own: [] },
-    pai: { label: 'Herda da tarefa pai', own: [], parent: PARENT_TOOLS, sub: true },
+    projeto: { label: 'Herda do projeto', own: null },
+    pai: { label: 'Herda da tarefa pai', own: null, parent: PARENT_TOOLS, sub: true },
     propria: { label: 'Lista própria', own: OWN_TOOLS },
     ausente: { label: 'Não instalada', own: [...OWN_TOOLS, { id: 'skill:frontend-design', prio: 'baixa' }] },
-    vazia: { label: 'Vazia', own: [], project: [] },
-    semmcp: { label: 'MCP não instalado', own: [], noMcp: true }
+    vazia: { label: 'Vazia', own: null, project: [] },
+    semmcp: { label: 'MCP não instalado', own: null, noMcp: true }
   };
   const sortTools = list => [...list].sort((a, b) => TOOL_PRIOS[a.prio].order - TOOL_PRIOS[b.prio].order);
   const resolveTools = ({ project, parent, own }) => {
     const globals = project.filter(x => x.global);
-    const from = own.length ? 'Esta tarefa' : parent.length ? 'Tarefa pai' : 'Projeto';
-    const rest = (own.length ? own : parent.length ? parent : project.filter(x => !x.global)).filter(x => !globals.some(g => g.id === x.id));
+    const from = own ? 'Esta tarefa' : parent.length ? 'Tarefa pai' : 'Projeto';
+    const rest = (own || (parent.length ? parent : project.filter(x => !x.global))).filter(x => !globals.some(g => g.id === x.id));
     return { from, rest, list: [...PAMIS_TOOLS, ...sortTools([...globals.map(x => ({ ...x, from: 'Global do projeto' })), ...rest.map(x => ({ ...x, from }))])] };
   };
 
   const ToolPrio = ({ prio }) => html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><${Lu} n=${TOOL_PRIOS[prio].icon} />${TOOL_PRIOS[prio].label}</span>`;
 
-  function ToolRow({ tool, onPrio, onRemove, onGlobal }) {
+  function ToolRow({ tool, toggle, on, locked, onToggle, onPrio, onRemove }) {
     const kind = toolKind(tool.id);
     const name = toolName(tool.id);
-    return html`<li style=${{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: 8, alignItems: 'center', minHeight: 48, padding: '4px 0' }}>
+    const tagStyle = { display: 'inline-flex', alignItems: 'center', gap: 4 };
+    return html`<li style=${{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: 8, alignItems: 'center', padding: '8px 0' }}>
       <div style=${{ minWidth: 0 }}>
         <span className="ct-ellipsis" title=${name} style=${{ display: 'block' }}>${name}</span>
         <div style=${{ display: 'flex', flexWrap: 'wrap', columnGap: 10, fontSize: 12, color: 'var(--ct-text-2)' }}>
-          <span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><${Lu} n=${kind.icon} />${kind.label}</span>
-          ${tool.from ? html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>${tool.fixed || tool.global ? html`<${Lu} n="Lock" />` : null}${tool.from}</span>` : null}
-          ${toolOf(tool.id) && !tool.missing ? null : html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--ct-warning)' }}><${Lu} n="TriangleAlert" />Não está instalada</span>`}
+          <span style=${tagStyle}><${Lu} n=${kind.icon} />${kind.label}</span>
+          <span style=${tagStyle}>${tool.from}</span>
+          ${toolOf(tool.id) && !tool.missing ? null : html`<span style=${{ ...tagStyle, color: 'var(--ct-warning)' }}><${Lu} n="TriangleAlert" />Não está instalada</span>`}
         </div>
-        ${onGlobal ? html`<label style=${{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, marginTop: 4, cursor: 'pointer' }}><${Switch} size="small" checked=${!!tool.global} onChange=${onGlobal} aria-label=${'Global: ' + name} />Global</label>` : null}
+        <label style=${{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, marginTop: 4, cursor: locked ? 'default' : 'pointer' }}><${Switch} size="small" checked=${on} disabled=${locked} onChange=${onToggle} aria-label=${toggle + ': ' + name} />${toggle}</label>
       </div>
       <${Flex} align="center" gap=${2}>
-        ${onPrio
-          ? html`<${Select} size="small" variant="borderless" value=${tool.prio} onChange=${onPrio} aria-label=${'Prioridade de ' + name} popupMatchSelectWidth=${false} style=${{ width: 108 }} options=${Object.keys(TOOL_PRIOS).map(k => ({ value: k, label: html`<${ToolPrio} prio=${k} />` }))} />`
-          : html`<span style=${{ fontSize: 13, color: 'var(--ct-text-2)' }}><${ToolPrio} prio=${tool.prio} /></span>`}
-        ${onRemove ? html`<${Tooltip} title="Remover"><${Button} size="small" type="text" aria-label=${'Remover ' + name} icon=${lu('X')} onClick=${onRemove} /><//>` : null}
+        <${Select} size="small" variant="borderless" value=${tool.prio} disabled=${locked} onChange=${onPrio} aria-label=${'Prioridade de ' + name} popupMatchSelectWidth=${false} style=${{ width: 108 }} options=${Object.keys(TOOL_PRIOS).map(k => ({ value: k, label: html`<${ToolPrio} prio=${k} />` }))} />
+        ${locked
+          ? html`<${Tooltip} title=${tool.from}><span role="img" aria-label=${tool.from} style=${{ width: 24, display: 'inline-flex', justifyContent: 'center', color: 'var(--ct-text-3)' }}><${Lu} n="Lock" /></span><//>`
+          : html`<${Tooltip} title="Remover"><${Button} size="small" type="text" aria-label=${'Remover ' + name} icon=${lu('X')} onClick=${onRemove} /><//>`}
       <//>
     </li>`;
   }
@@ -9853,7 +9854,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     <//>`;
   }
 
-  function ToolsCard({ list, hint, empty, sample, samples, onSample, noMcp, onInstall, rowProps, onAdd, taken, notice, canGlobal, action }) {
+  function ToolsCard({ list, toggle, hint, empty, sample, samples, onSample, noMcp, onInstall, rowProps, onAdd, taken, notice, canGlobal, action }) {
     const [open, setOpen] = useState(false);
     return html`<${Card} size="small" title=${html`<${Space} size=${6}><${Lu} n="Puzzle" />Ferramentas recomendadas<//>`}>
       <${Flex} vertical gap=${10}>
@@ -9861,7 +9862,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ${noMcp ? html`<${Alert} type="warning" showIcon message="O MCP da Pamis não está instalado"
           description=${html`<${Flex} vertical gap=${8} align="start"><span>Sem ele, o Claude Code não acessa suas tarefas.</span><${Button} size="small" type="primary" onClick=${onInstall}>Instalar<//><//>`} />` : null}
         ${hint ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>${hint}<//>` : null}
-        <${ToolList}>${list.map(x => html`<${ToolRow} key=${x.id} tool=${x.fixed && noMcp ? { ...x, missing: true } : x} ...${x.fixed ? {} : rowProps(x)} />`)}<//>
+        <${ToolList}>${list.map(x => html`<${ToolRow} key=${x.id} tool=${x.fixed && noMcp ? { ...x, missing: true } : x} toggle=${toggle} ...${x.fixed ? { on: true, locked: true } : rowProps(x)} />`)}<//>
         ${list.length > PAMIS_TOOLS.length ? null : html`<${Text} type="secondary">${empty}<//>`}
         <${Flex} gap=${8} wrap="wrap">
           <${Button} icon=${lu('Plus')} onClick=${() => setOpen(true)}>Adicionar ferramentas<//>
@@ -9875,7 +9876,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   function TaskToolsCard({ taskId, projectId, parent }) {
     const { message } = AntApp.useApp();
     const [sample, setSample] = useState(parent ? 'pai' : 'projeto');
-    const [own, setOwnState] = useState(TASK_TOOLS[taskId] || []);
+    const [own, setOwnState] = useState(TASK_TOOLS[taskId] || null);
     const cfg = TOOL_SAMPLES[sample];
     const setOwn = list => { TASK_TOOLS[taskId] = list; setOwnState(list); };
     const pick = s => { setSample(s); setOwn(TOOL_SAMPLES[s].own); };
@@ -9883,25 +9884,33 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const parentTools = parent ? cfg.parent || [] : [];
     const { list, rest } = resolveTools({ project, parent: parentTools, own });
     const source = parentTools.length ? 'da tarefa pai' : 'do projeto';
-    const back = resolveTools({ project, parent: parentTools, own: [] }).rest.length;
+    const back = resolveTools({ project, parent: parentTools, own: null }).rest.length;
     const inheritAgain = () => {
       const before = own;
-      setOwn([]);
+      setOwn(null);
       message.success({ content: html`<span>${back ? 'A tarefa voltou a herdar ' + source : 'Ferramentas da tarefa removidas'} · <a onClick=${() => setOwn(before)}>Desfazer</a></span>` });
     };
-    const taken = Object.fromEntries([...own.map(x => [x.id, 'Já está na lista']), ...project.filter(x => x.global).map(x => [x.id, 'Global do projeto'])]);
-    const notice = !own.length && rest.length
+    const taken = Object.fromEntries([...(own || []).map(x => [x.id, 'Já está na lista']), ...project.filter(x => x.global).map(x => [x.id, 'Global do projeto'])]);
+    const notice = !own && rest.length
       ? (rest.length === 1 ? 'A que você adicionar substitui a ferramenta herdada ' : 'As que você adicionar substituem as ' + rest.length + ' herdadas ') + source + '.' : null;
-    const rowProps = x => x.from !== 'Esta tarefa' ? {} : {
-      onPrio: prio => setOwn(own.map(o => o.id === x.id ? { ...o, prio } : o)),
-      onRemove: () => own.length === 1 ? inheritAgain() : setOwn(own.filter(o => o.id !== x.id))
+    const change = next => {
+      const before = own;
+      setOwn(next);
+      if (!before) message.info({ content: html`<span>Esta tarefa agora tem lista própria · <a onClick=${() => setOwn(null)}>Desfazer</a></span>` });
     };
-    return html`<${ToolsCard} list=${list} rowProps=${rowProps} taken=${taken} notice=${notice} onAdd=${add => setOwn([...own, ...add])}
+    const patch = (id, p) => change(rest.map(o => o.id === id ? { ...o, ...p } : o));
+    const rowProps = x => x.global ? { on: true, locked: true } : {
+      on: !x.off,
+      onToggle: on => patch(x.id, { off: !on }),
+      onPrio: prio => patch(x.id, { prio }),
+      onRemove: () => rest.length === 1 && own ? inheritAgain() : change(rest.filter(o => o.id !== x.id))
+    };
+    return html`<${ToolsCard} toggle="Usar" list=${list} rowProps=${rowProps} taken=${taken} notice=${notice} onAdd=${add => setOwn([...(own || []), ...add])}
       sample=${sample} onSample=${pick} samples=${Object.entries(TOOL_SAMPLES).filter(([, v]) => parent || !v.sub).map(([value, v]) => ({ value, label: v.label }))}
       noMcp=${cfg.noMcp} onInstall=${() => { setSample(parent ? 'pai' : 'projeto'); message.success('MCP da Pamis instalado'); }}
-      hint=${own.length ? 'Esta tarefa tem lista própria.' : rest.length ? 'Herda a lista ' + source + '.' : null}
+      hint=${own ? 'Esta tarefa tem lista própria.' : rest.length ? 'Herda a lista ' + source + '.' : null}
       empty="Nenhuma outra ferramenta recomendada. Escolha skills, agentes e outras para esta tarefa."
-      action=${own.length && back ? html`<${Button} type="text" icon=${lu('Undo2')} onClick=${inheritAgain}>Voltar a herdar ${source}<//>` : null} />`;
+      action=${own && back ? html`<${Button} type="text" icon=${lu('Undo2')} onClick=${inheritAgain}>Voltar a herdar ${source}<//>` : null} />`;
   }
 
   function ProjectToolsCard({ projectId }) {
@@ -9910,8 +9919,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [list, setListState] = useState(PROJECT_TOOLS[projectId] || []);
     const setList = next => { PROJECT_TOOLS[projectId] = next; setListState(next); };
     const patch = (id, p) => setList(list.map(x => x.id === id ? { ...x, ...p } : x));
-    const rowProps = x => ({ onPrio: prio => patch(x.id, { prio }), onGlobal: global => patch(x.id, { global }), onRemove: () => setList(list.filter(o => o.id !== x.id)) });
-    return html`<${ToolsCard} canGlobal list=${[...PAMIS_TOOLS, ...sortTools(list)]} rowProps=${rowProps} onAdd=${add => setList([...list, ...add])}
+    const rowProps = x => ({ on: !!x.global, onToggle: global => patch(x.id, { global }), onPrio: prio => patch(x.id, { prio }), onRemove: () => setList(list.filter(o => o.id !== x.id)) });
+    return html`<${ToolsCard} canGlobal toggle="Global" list=${[...PAMIS_TOOLS, ...sortTools(list).map(x => ({ ...x, from: x.global ? 'Global do projeto' : 'Projeto' }))]} rowProps=${rowProps} onAdd=${add => setList([...list, ...add])}
       taken=${Object.fromEntries(list.map(x => [x.id, 'Já está na lista']))}
       sample=${sample} onSample=${setSample} samples=${[{ value: 'normal', label: 'MCP instalado' }, { value: 'semmcp', label: 'MCP não instalado' }]}
       noMcp=${sample === 'semmcp'} onInstall=${() => { setSample('normal'); message.success('MCP da Pamis instalado'); }}
