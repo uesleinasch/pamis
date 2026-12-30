@@ -17,9 +17,5 @@ export const exportMenuItem = (onExport: () => void, blocked: string | null = nu
     'Exportar…'
   ),
   disabled: blocked !== null,
-  onClick: ({ domEvent }) => {
-    // O modal pega o foco ainda no keydown: sem isto, o mesmo Enter aciona o X e o fecha.
-    domEvent.preventDefault()
-    onExport()
-  }
+  onClick: () => onExport()
 })

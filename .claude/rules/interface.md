@@ -28,3 +28,6 @@ paths:
   (`components/dashboard/`) draws bars, columns and heatmaps in HTML with `CHART_COLORS`.
 - Carried over from `.github/copilot-instructions.md`: change only what the task requires, keep the
   code simple over clever, and reserve inline comments for genuinely non-obvious constraints.
+- Enter num item de menu: o antd age no `keydown`, e o diálogo aberto pelo item receberia o mesmo
+  Enter. O listener de captura em `main.tsx` cancela a ação padrão para todo `li[role="menuitem"]`;
+  não repita `preventDefault` por menu (`ui-tests/menus-teclado.spec.ts`).
