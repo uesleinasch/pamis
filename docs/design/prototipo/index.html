@@ -2049,7 +2049,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     <//>`;
   }
 
-  const WORK_MODE_DEFAULT = { orq: false, max: 3, par: false, metodo: 'auto', modelo: '' };
+  const WORK_MODE_DEFAULT = { orq: false, max: 3, portal: false, par: false, metodo: 'auto', modelo: '' };
   const PROJECT_MODE = { 13: { orq: true, max: 3 } };
   const TASK_MODE = { 803: { modelo: 'Opus 5.6' }, 804: { modelo: 'Sonnet 5.6' } };
   const WORK_METHODS = [{ value: 'auto', label: 'Automático' }, { value: 'tdd', label: 'TDD' }, { value: 'sdd', label: 'SDD' }];
@@ -2060,6 +2060,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   }));
   const modeSummary = m => [
     m.metodo.value !== 'auto' ? m.metodo.value.toUpperCase() : null,
+    m.portal.value ? 'Portal' : null,
     m.orq.value ? m.max.value + (m.max.value === 1 ? ' subagente' : ' subagentes') : null,
     m.par.value ? 'paralelo' : null,
     m.modelo.value || null
@@ -2107,10 +2108,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     return html`<${Flex} vertical gap=${4}>
       <${WorkModeRow} label="Usar subagentes" ...${row('orq')}><${Switch} checked=${m.orq.value} onChange=${v => set('orq', v)} aria-label="Usar subagentes" /><//>
       ${m.orq.value ? html`<${WorkModeRow} label="Máximo ao mesmo tempo" ...${row('max')}><${InputNumber} min=${1} max=${10} precision=${0} value=${m.max.value} onChange=${v => v && set('max', v)} style=${{ width: '100%' }} aria-label="Máximo de subagentes ao mesmo tempo" /><//>` : null}
+      <${WorkModeRow} label="Portal" ...${row('portal')}><${Switch} checked=${m.portal.value} onChange=${v => set('portal', v)} aria-label="Portal" /><//>
       <${WorkModeRow} label="Trabalho paralelo" ...${row('par')}><${Switch} checked=${m.par.value} onChange=${v => set('par', v)} aria-label="Trabalho paralelo" /><//>
       <${WorkModeRow} label="Método" ...${row('metodo')}><${Select} value=${m.metodo.value} onChange=${v => set('metodo', v)} options=${WORK_METHODS} style=${{ width: '100%' }} aria-label="Método de trabalho" /><//>
       <${WorkModeRow} label="Modelo" ...${row('modelo')}><${ModelField} key=${m.modelo.value} value=${m.modelo.value} onCommit=${v => v ? set('modelo', v) : clear('modelo')} /><//>
-      <${Text} type="secondary" style=${{ fontSize: 12, marginTop: 4 }}>No trabalho paralelo, cada tarefa usa a própria cópia do repositório.<//>
+      <${Text} type="secondary" style=${{ fontSize: 12, marginTop: 4 }}>No Portal, o Haiku lê os arquivos grandes e escreve o código repetitivo: custa menos e demora mais. No trabalho paralelo, cada tarefa usa a própria cópia do repositório.<//>
     <//>`;
   }
 
