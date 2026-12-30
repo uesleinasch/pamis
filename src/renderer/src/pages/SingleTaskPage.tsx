@@ -40,6 +40,7 @@ import { TaskRelationsPanel } from '@renderer/components/tasks/TaskRelationsPane
 import { useWorkflowPrefs } from '@renderer/lib/workflowPrefs'
 import { useWorkflowList } from '@renderer/hooks/useWorkflows'
 import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
+import { TaskToolsCard } from '@renderer/components/tools/RecommendedToolsCard'
 import { TaskTeamSection } from '@renderer/components/tasks/TaskTeamSection'
 import { TASK_TEAM_ANCHOR } from '@renderer/components/teams/teamWork'
 import { taskWorkflows } from '@renderer/components/workflow/workflowCentral'
@@ -575,6 +576,18 @@ export function SingleTaskPage(): React.JSX.Element {
               workflows={runnable}
               refreshTask={refreshTask}
               onRun={setRunTarget}
+            />
+          </RegionBoundary>
+        }
+        toolsSection={
+          <RegionBoundary region="ferramentas recomendadas" resetKeys={[task.id]}>
+            <TaskToolsCard
+              key={task.id}
+              task={task}
+              projectId={
+                task.project_id ?? (typeof parent === 'object' ? parent?.project_id : null) ?? null
+              }
+              refreshTask={refreshTask}
             />
           </RegionBoundary>
         }

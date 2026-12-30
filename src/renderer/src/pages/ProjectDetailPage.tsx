@@ -23,6 +23,7 @@ import {
   OutcomeCard,
   ProgressCard
 } from '@renderer/components/projects/ProjectSummary'
+import { ProjectToolsCard } from '@renderer/components/tools/RecommendedToolsCard'
 import { ProjectMilestones } from '@renderer/components/projects/ProjectMilestones'
 import { ProjectSequence } from '@renderer/components/projects/ProjectSequence'
 import { lacksNextAction, openTasks } from '@renderer/components/projects/projectList'
@@ -113,6 +114,11 @@ export function ProjectDetailPage(): React.JSX.Element {
       />
     </RegionBoundary>
   )
+  const toolsCard = (
+    <RegionBoundary region="ferramentas recomendadas" resetKeys={[project.id]}>
+      <ProjectToolsCard key={project.id} project={project} onChanged={load} />
+    </RegionBoundary>
+  )
   const taskArea = (
     <TaskListView
       key={project.id}
@@ -185,6 +191,7 @@ export function ProjectDetailPage(): React.JSX.Element {
                     {nextCard}
                     {milestonesCard}
                     {outcomeCard}
+                    {toolsCard}
                     {progressCard}
                   </Flex>
                 )
@@ -201,6 +208,7 @@ export function ProjectDetailPage(): React.JSX.Element {
                 {nextCard}
                 {milestonesCard}
                 {outcomeCard}
+                {toolsCard}
                 {progressCard}
               </Flex>
             </Col>
@@ -218,6 +226,7 @@ export function ProjectDetailPage(): React.JSX.Element {
                 {progressCard}
               </Col>
               <Col xs={24}>{milestonesCard}</Col>
+              <Col xs={24}>{toolsCard}</Col>
             </Row>
             {taskArea}
           </>
