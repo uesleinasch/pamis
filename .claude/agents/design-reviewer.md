@@ -20,22 +20,26 @@ Brasil, direto e curto. Não edite nenhum arquivo.
 
 ## Como revisar
 
-1. Descubra o escopo: `git diff --stat production...HEAD` e `git diff production...HEAD` (ou o diff
-   que o pedido indicar). Identifique as telas e componentes tocados.
-2. Para cada tela tocada, leia a função dela no protótipo e a seção dela no guia. Compare elemento
+1. Rode `npm run design:review` e `npm run design:audit -- --strict`. Copie os erros, avisos e
+   exceções para o relatório e julgue o motivo de cada exceção (`design-review-ignore`). Não refaça
+   à mão o que eles conferem: hex solto, classe de cor do Tailwind, `h-screen`, cor pronta do antd,
+   `message`/`Modal`/`notification` estáticos, seletor `.ant-*`, asset remoto, sintaxe do protótipo e
+   função que sumiu dele. Script verde não é aprovação: ele só lê texto.
+2. Descubra o escopo: `git diff --stat origin/production...HEAD` e `git diff origin/production...HEAD`
+   (ou o diff que o pedido indicar). Identifique as telas e componentes tocados.
+3. Para cada tela tocada, leia a função dela no protótipo e a seção dela no guia. Compare elemento
    por elemento: estrutura, controles, textos, ícones (lucide, com os nomes do guia §6), estados
    vazios, responsividade (breakpoints do antd), tema escuro e densidade compacta.
-3. Confira as regras fixas:
-   - cor só de token (`theme.useToken()`, variáveis do antd ou `semantic.ts`); nada de hex solto nem
-     classe de cor do Tailwind em código novo; nada da paleta padrão do antd (`color="blue"` etc.);
+4. Confira as regras que o script não vê:
+   - cor que passa pelo token errado ou que só funciona num tema;
    - status, categoria e energia com ícone e texto (`components/chips/`), nunca só cor;
+   - texto longo que trunca ou quebra, sem vazar do card;
    - números de tempo, ids e contadores em Geist Mono tabular;
    - `RegionBoundary` em toda região que pode quebrar sozinha;
    - página dentro do contêiner de página (margem 24px, 12px abaixo de `md`, largura máxima do
-     protótipo), `h-full` e nunca `h-screen`;
-   - `App.useApp()` para message/modal/notification;
+     protótipo);
+   - controle ou estado que saiu do protótipo mesmo com a função ainda lá;
    - sem comentário narrativo no código.
-4. Rode `npm run design:audit -- --fase=<fase>` da fase em questão e diga o que mudou.
 5. Procure recursos que aparecem no protótipo para a tela tocada e não existem no código nem têm
    subtarefa no plano ou na Pamis (num épico aberto; #745 está finalizado e não recebe subtarefa). Marque os que precisam de backend.
 

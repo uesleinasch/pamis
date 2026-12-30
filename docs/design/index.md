@@ -41,6 +41,7 @@ npm run design:audit                 # tudo, por fase
 npm run design:audit -- --fase=F1    # uma fase
 npm run design:audit -- --pendentes  # só o que falta
 npm run design:audit -- --strict     # erro se faltar item automático
+npm run design:review                # regras de design nas linhas novas da branch
 ```
 
 `✓` passou, `✗` falta, `○` espera o usuário conferir o visual no app, `◆` guarda (o que já existe
@@ -48,6 +49,6 @@ e não pode sumir; não conta no progresso).
 
 ## Manter a direção
 
-A skill do projeto `design-crafytask` (em `.claude/skills/`) é carregada pelo Claude Code antes de
+A skill do projeto `design-pamis` (em `.claude/skills/`) é carregada pelo Claude Code antes de
 mexer em qualquer tela. Ela manda seguir o guia, verificar com o script e, quando uma regra muda,
 atualizar junto o guia, os tokens, o protótipo, o checklist e `docs/ui/`.

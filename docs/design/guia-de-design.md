@@ -7,7 +7,7 @@ responsivo de 400px a monitor largo, com modo escuro. O [protótipo](prototipo/i
 [pesquisa](pesquisa/README.md) explica de onde cada uma veio.
 
 Quando código e guia discordarem, o guia vence. Para mudar uma regra, mude o guia primeiro (a skill
-`design-crafytask` descreve o passo a passo).
+`design-pamis` descreve o passo a passo).
 
 ## 1. Direção: bancada
 
