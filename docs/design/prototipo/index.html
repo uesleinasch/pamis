@@ -9703,22 +9703,29 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const wf = wfId ? wfOf(wfId) : null;
     const last = wf ? WF_RUNS.find(r => r.wf === wf.id && r.task === taskId) : null;
     const act = wf ? activeRun(wf.id) : null;
-    return html`<${Section} icon=${lu('Waypoints')} title="Workflow">
-      <${Field} label="Workflow"><${Select} allowClear placeholder="Sem workflow" value=${wfId || undefined} onChange=${v => setWfId(v || null)} style=${{ width: '100%' }} aria-label="Workflow da tarefa"
-        options=${WF_LIST.filter(w => w.task).map(w => ({ value: w.id, label: w.name }))} /><//>
-      ${wf ? html`<${Flex} gap=${8} align="center" wrap="wrap">
+    return html`<${Card} size="small" title=${html`<${Space} size=${6}><${Lu} n="Waypoints" />Workflow<//>`}>
+      <${Flex} vertical gap=${16}>
+        <${Flex} vertical gap=${8}>
+          <${Select} allowClear placeholder="Sem workflow" value=${wfId || undefined} onChange=${v => setWfId(v || null)} style=${{ width: '100%' }} aria-label="Workflow da tarefa"
+            options=${WF_LIST.filter(w => w.task).map(w => ({ value: w.id, label: w.name }))} />
+          ${wf ? null : html`<${Text} type="secondary" style=${{ fontSize: 12 }}>Escolha um workflow para rodar com esta tarefa como entrada, na pasta de trabalho dela.<//>`}
+        <//>
+        ${wf ? html`<${Flex} vertical gap=${6}>
+          <${Text} type="secondary" style=${{ fontSize: 12 }}>Última execução<//>
+          ${last ? html`<${Flex} gap=${10} align="center" wrap="wrap">
+            <a onClick=${() => goWith(go, 'execucao', { run: last.id })} aria-label=${'Abrir execução #' + last.id}><${LChip} def=${RUN_STATE[last.status]} mode=${mode} live=${last.status === 'rodando'} /></a>
+            <a className="ct-mono" onClick=${() => goWith(go, 'execucao', { run: last.id })}>#${last.id}</a>
+            <${Text} type="secondary" style=${{ fontSize: 12 }}>${last.start}<//>
+          <//>` : html`<${Text}>Ainda não rodou nesta tarefa.<//>`}
+        <//>` : null}
+        ${last && last.status === 'pausada' ? html`<${Alert} type="warning" showIcon icon=${lu('CirclePause')} message="O laço chegou ao limite e espera você." action=${html`<${Button} size="small" onClick=${() => goWith(go, 'execucao', { run: last.id })}>Ver<//>`} />` : null}
+        ${wf ? html`<${Flex} gap=${8} align="center">
           <${Tooltip} title=${act ? 'Já há uma execução de ' + wf.name + ' em andamento (#' + act.id + '): a nova entra na fila' : 'Roda com esta tarefa como entrada, na pasta de trabalho dela'}>
             <${Button} icon=${lu('Play')} onClick=${() => onRun(wf)}>Rodar workflow<//>
           <//>
-          <${Button} type="text" icon=${lu('Waypoints')} onClick=${() => goWith(go, 'workflow', { wf: wf.id })}>Abrir<//>
-        <//>`
-        : html`<${Text} type="secondary" style=${{ fontSize: 12 }}>Escolha um workflow para rodar com esta tarefa como entrada, na pasta de trabalho dela.<//>`}
-      ${last ? html`<${Field} label="Última"><${Flex} gap=${6} align="center" wrap="wrap">
-          <a onClick=${() => goWith(go, 'execucao', { run: last.id })} aria-label=${'Abrir execução #' + last.id}><${LChip} def=${RUN_STATE[last.status]} mode=${mode} live=${last.status === 'rodando'} /></a>
-          <a className="ct-mono" onClick=${() => goWith(go, 'execucao', { run: last.id })}>#${last.id}</a>
-          <${Text} type="secondary" style=${{ fontSize: 12 }}>${last.start}<//>
-        <//><//>` : wf ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>Ainda não rodou nesta tarefa.<//>` : null}
-      ${last && last.status === 'pausada' ? html`<${Alert} type="warning" showIcon icon=${lu('CirclePause')} message="O laço chegou ao limite e espera você." action=${html`<${Button} size="small" onClick=${() => goWith(go, 'execucao', { run: last.id })}>Ver<//>`} />` : null}
+          <${Button} icon=${lu('ExternalLink')} onClick=${() => goWith(go, 'workflow', { wf: wf.id })}>Abrir<//>
+        <//>` : null}
+      <//>
     <//>`;
   }
 
