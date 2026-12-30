@@ -723,7 +723,8 @@ notas:
     (no projeto, também "Global, em todas as tarefas"),
     e avisa antes quando as escolhidas vão substituir as herdadas.
   - Sem o servidor `pamis` no Claude Code, o cartão mostra "O MCP da Pamis não está instalado" com o
-    botão "Instalar". Ferramenta que saiu da máquina fica na lista com "Não está instalada".
+    botão "Instalar"; a falha mostra o motivo e o comando para copiar. Com o registro antigo, o botão é
+    "Migrar para pamis"; sem o Claude Code na máquina, "Ver em Workflows". Ferramenta que saiu da máquina fica na lista com "Não está instalada".
   - Lugar no projeto: na coluna lateral e na aba Resumo, entre Resultado desejado e Progresso; nas
     larguras médias, em linha inteira abaixo de Marcos.
 - **Aviso** "Sem próxima ação definida" com "Definir", quando ativo, com tarefas abertas e sem

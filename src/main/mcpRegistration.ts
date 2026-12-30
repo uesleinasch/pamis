@@ -1,7 +1,5 @@
+import { LEGACY_MCP_NAMES, MCP_NAME } from '@shared/mcpNames'
 import type { McpMigrationResult } from '@shared/types'
-
-export const MCP_NAME = 'pamis'
-export const LEGACY_MCP_NAMES = ['crafytask', 'ticktask']
 
 export interface ClaudeRun {
   code: number

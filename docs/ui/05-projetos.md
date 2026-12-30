@@ -210,7 +210,8 @@ mostra a ordem nova e volta atrás se a gravação falhar.
 - **Ferramentas recomendadas** (`ProjectToolsCard`, em `components/tools/`; entre `md` e `lg`, numa
   linha inteira abaixo de Marcos): o mesmo cartão da tarefa, com a chave **Global** no lugar de Usar.
   Global vale em toda tarefa; as outras, nas tarefas sem lista própria. O seletor tem também "Global,
-  em todas as tarefas". Remover oferece "Desfazer". Grava `projects.recommended_tools`.
+  em todas as tarefas". Remover oferece "Desfazer". Grava `projects.recommended_tools`. O aviso de MCP
+  da Pamis não instalado é o mesmo da tarefa.
 - **Progresso:** "N de M tarefas" com a porcentagem e a barra; `Statistic` em mono 20: Abertas,
   Bloqueadas (no laranja de Prioridade quando há), Tempo total e Prazo ("12 dias", "venceu").
 
