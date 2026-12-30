@@ -272,7 +272,7 @@ import type { StatusMapping } from './jiraPlan'
 import {
   // Notion
   getNotionConfig,
-  saveNotionConfig,
+  saveNotionSettings,
   clearNotionConfig,
   testNotionConnection,
   syncTaskToNotion,
@@ -1637,7 +1637,7 @@ function setupIpcHandlers(): void {
 
   // Notion Integration
   handle('notion:getConfig', () => getNotionConfig())
-  handle('notion:saveConfig', (_, config: NotionConfig) => saveNotionConfig(config))
+  handle('notion:saveConfig', (_, config: NotionConfig) => saveNotionSettings(config))
   handle('notion:clearConfig', () => clearNotionConfig())
   handle('notion:testConnection', () => testNotionConnection())
   handle('notion:syncTask', (_, taskId: number) => syncTaskToNotionNow(taskId))
