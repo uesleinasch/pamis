@@ -1,5 +1,5 @@
 import type { TerminalTabIcon } from './terminalTab'
-import type { RecommendedTool } from './recommendedTools'
+import type { RecommendedTool, ToolKind } from './recommendedTools'
 import type { WorkModePatch } from './workMode'
 
 // ===================== STATUS & CATEGORY =====================
@@ -1400,12 +1400,10 @@ export interface ClaudeDiscovery {
   skills: ClaudeItem[]
 }
 
-export type ClaudeToolKind = 'skill' | 'agent' | 'plugin' | 'mcp' | 'command' | 'mod'
-
 /** Ferramenta do Claude Code que se pode recomendar; `id` é `tipo:nome`. */
 export interface ClaudeTool {
   id: string
-  kind: ClaudeToolKind
+  kind: ToolKind
   name: string
   description: string
   source: ClaudeItemSource

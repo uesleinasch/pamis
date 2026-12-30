@@ -1,13 +1,8 @@
 import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
-import type {
-  ClaudeDiscovery,
-  ClaudeItem,
-  ClaudeItemSource,
-  ClaudeTool,
-  ClaudeToolKind
-} from '@shared/types'
+import type { ToolKind } from '@shared/recommendedTools'
+import type { ClaudeDiscovery, ClaudeItem, ClaudeItemSource, ClaudeTool } from '@shared/types'
 
 export interface DiscoveryFs {
   /** Nomes dentro da pasta; [] se ela não existe. */
@@ -361,7 +356,7 @@ export function discoverClaudeTools(opts: {
   const projects = projectNames(home, opts.projects)
   const found = new Map<string, ClaudeTool>()
   const add = (
-    kind: ClaudeToolKind,
+    kind: ToolKind,
     name: string,
     from: Pick<ClaudeTool, 'source'> & Partial<Pick<ClaudeTool, 'plugin' | 'project'>>,
     description = ''
