@@ -3712,6 +3712,21 @@
       }
     },
     {
+      "id": "M.10",
+      "fase": "M",
+      "titulo": "Opção Portal no Modo de trabalho, com herança e nota de custo e tempo · #1565",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx"
+        ],
+        "padroes": [
+          "label=\"Portal\"",
+          "custa\\s+menos\\s+e\\s+demora\\s+mais"
+        ]
+      }
+    },
+    {
       "id": "K.1",
       "fase": "K",
       "titulo": "Tela Memória com as abas Fatos e Para revisar · M3 #1527",
