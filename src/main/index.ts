@@ -125,7 +125,7 @@ import {
   getProject,
   listProjects,
   updateProject,
-  listModelsInUse,
+  listWorkModesInUse,
   onWorkModeChange,
   deleteProject,
   listTaskIdsInProject,
@@ -2110,7 +2110,7 @@ app.whenReady().then(async () => {
         if (!app.isPackaged && !process.env.TICKTASK_USER_DATA) return
         const sync = (): void => {
           try {
-            syncModelAgents(listModelsInUse(), homedir())
+            syncModelAgents(listWorkModesInUse(), homedir())
           } catch (error) {
             console.error('[modo de trabalho] agentes por modelo:', error)
           }
