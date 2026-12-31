@@ -84,6 +84,13 @@ grafo com `validateWorkflowGraph` antes de gravar e recusa com erro; membro pass
 `checkReportsTo`/`checkMemberRemoval` nas queries. As tools de escrita não aparecem para o token de
 um passo.
 
+Entrega de projeto pelo MCP: `tools/projectDelivery.ts` (`project_delivery`), sobre
+`projectDeliveryService.ts` por import dinâmico. O token de um passo é recusado na tool inteira,
+também na leitura (`STEP_BLOCKED_TOOLS`). **O cliente nunca informa `confirmed_dirs`**: com acesso
+total, `start` e `resume` com pasta pendente devolvem `needs_confirmation` (`confirmRisky`, com as
+pastas em `preview.dirs`), e as pastas confirmadas são as da prévia refeita na chamada com o token;
+elas entram no hash da operação, então pasta que muda entre as duas chamadas invalida o token.
+
 Modo código (épico #1221, decisões em `docs/adr/0005-code-mode-mcp.md`): a rota
 `/mcp/code` do mesmo servidor (mesmo Bearer, `confirmStore` e `X-Pamis-Client`) expõe
 `api_search`, `execute` e, no modo de permissão `perguntar`, `execute_write`
