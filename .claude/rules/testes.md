@@ -27,7 +27,8 @@ the session D-Bus and with `XDG_SESSION_TYPE`/`XDG_CURRENT_DESKTOP` removed, so 
 installed app, GNOME shortcuts or notifications. Claude Code is `e2e/fake-claude.mjs`, found as
 `~/.local/bin/claude` of that `HOME`. It reads the prompt from stdin, emits `init`/`result` in
 `stream-json` and logs each launch (run, step, pid, argv, prompt) to `calls.jsonl` in the temporary
-folder (`PAMIS_E2E_DIR`). It fails a `--resume` whose session is neither the step's own (relaunch,
+folder (`PAMIS_E2E_DIR`). Like the real one, its `total_cost_usd` on a `--resume` adds what the session had
+already spent (`custos/<session>`). It fails a `--resume` whose session is neither the step's own (relaunch,
 answered with `RETOMADA:` + prompt) nor one emitted before (the next step of a single session).
 Prompt commands: `RODAR_WORKFLOW <id> <input>` (`run_workflow`), `PERGUNTAR confirmar|texto <q>`
 (`ask_user`; with ` DESISTIR` it drops the call once the test creates the `desistir` file),

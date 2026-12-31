@@ -5,6 +5,7 @@ import {
   MAX_ARG_BYTES,
   agentHandle,
   buildClaudeArgs,
+  ownCostUsd,
   commandGuardCommand,
   closedAgentList,
   deniedAgents,
@@ -331,6 +332,21 @@ describe('buildClaudeArgs', () => {
       '1.25'
     )
     expect(buildClaudeArgs(base)).not.toContain('--max-budget-usd')
+  })
+
+  it('sessão retomada: o teto soma o que a sessão já gastou, e o custo do passo é só a diferença', () => {
+    expect(
+      flag(
+        buildClaudeArgs({ ...base, budget: { runRemainingUsd: 3, sessionSpentUsd: 5.07 } }),
+        '--max-budget-usd'
+      )
+    ).toBe('8.07')
+    expect(buildClaudeArgs({ ...base, budget: { sessionSpentUsd: 5.07 } })).not.toContain(
+      '--max-budget-usd'
+    )
+    expect(ownCostUsd(6.12, 5.07)).toBeCloseTo(1.05)
+    expect(ownCostUsd(2.16, 0)).toBe(2.16)
+    expect(ownCostUsd(0.4, 5.07)).toBe(0.4)
   })
 
   it('sessão continuar: --resume, e só --resume com a mesma identidade', () => {
