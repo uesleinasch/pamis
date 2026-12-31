@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Workflow, WorkflowRunDetail, WorkflowRunSummary } from '@shared/types'
+import type {
+  Workflow,
+  WorkflowRunDetail,
+  WorkflowRunSummary,
+  WorkflowRunTimes
+} from '@shared/types'
 import { notFoundAsNull } from '@renderer/components/workflow/editorSync'
 import { runEventConcerns } from '@renderer/lib/liveReload'
 import { useLiveLoad } from './useLiveLoad'
 
 const LOG_RELOAD_MS = 400
+const TIMES_RELOAD_MS = 5000
 
 export interface UseWorkflowRunReturn {
   run: WorkflowRunDetail | null | undefined
@@ -96,4 +102,27 @@ export function useStepLog(runId: number, stepId: number | null): string | null 
   }, [runId, stepId])
 
   return raw
+}
+
+export function useRunTimes(run: WorkflowRunDetail): WorkflowRunTimes {
+  const [times, setTimes] = useState<WorkflowRunTimes>({})
+  const { id, status } = run
+  const live = status === 'rodando' || status === 'aguardando'
+
+  useEffect(() => {
+    let alive = true
+    const load = (): void =>
+      void window.api
+        .getWorkflowRunTimes(id)
+        .then((next) => alive && setTimes(next))
+        .catch(() => {})
+    load()
+    const timer = live ? setInterval(load, TIMES_RELOAD_MS) : null
+    return () => {
+      alive = false
+      if (timer) clearInterval(timer)
+    }
+  }, [id, live])
+
+  return times
 }

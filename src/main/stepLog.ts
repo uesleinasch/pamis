@@ -13,7 +13,7 @@ export function openStepLog(path: string): WriteStream {
 
 export async function readStepLogTail(
   path: string,
-  maxBytes = STEP_LOG_TAIL_BYTES
+  maxBytes: number = STEP_LOG_TAIL_BYTES
 ): Promise<string | null> {
   try {
     const file = await open(path, 'r')

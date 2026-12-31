@@ -2551,6 +2551,89 @@ button.ct-teamchip:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.ct-wf-now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius);
+  font-size: 13px;
+}
+
+.ct-wf-now svg {
+  flex: none;
+  color: var(--ant-color-primary);
+}
+
+.ct-wf-now b {
+  flex: none;
+  max-width: 65%;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-wf-now-detail {
+  flex: 1;
+  min-width: 0;
+}
+
+.ct-wf-now code {
+  display: block;
+  overflow: hidden;
+  color: var(--ant-color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-wf-time {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  list-style: none;
+}
+
+.ct-wf-time li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+}
+
+.ct-wf-time-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ct-wf-time-label svg {
+  flex: none;
+  color: var(--ant-color-text-tertiary);
+}
+
+.ct-wf-time-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--ant-color-border-secondary);
+}
+
+.ct-wf-time-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ant-color-primary);
+}
+
 .ct-wf-log {
   max-height: 360px;
   overflow: auto;

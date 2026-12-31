@@ -146,6 +146,7 @@ import type {
   ResumeProjectDeliveryOptions,
   StartProjectDeliveryInput,
   WorkflowRunSummary,
+  WorkflowRunTimes,
   WorkflowRunFilters,
   WorkflowRunDetail,
   WorkflowRunEvent,
@@ -298,6 +299,8 @@ const api = {
     ipcRenderer.invoke('workflowRun:get', id),
   getWorkflowRunLog: (runId: number, stepId: number): Promise<string | null> =>
     ipcRenderer.invoke('workflowRun:log', runId, stepId),
+  getWorkflowRunTimes: (runId: number): Promise<WorkflowRunTimes> =>
+    ipcRenderer.invoke('workflowRun:times', runId),
   cancelWorkflowRun: (id: number): Promise<void> => ipcRenderer.invoke('workflowRun:cancel', id),
   setWorkflowRunAutoMode: (id: number, on: boolean): Promise<void> =>
     ipcRenderer.invoke('workflowRun:setAutoMode', id, on),
