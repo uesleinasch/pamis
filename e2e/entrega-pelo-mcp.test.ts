@@ -144,6 +144,58 @@ describe('Entrega de projeto pelo MCP', () => {
     ])
   })
 
+  it('E2E-ENT-MCP-04 tentar de novo com pasta nova: nada roda até o confirm_token, sem aviso repetido', async () => {
+    const dirA = tempDir()
+    const dirB = tempDir()
+    const project = await newProject({ working_dir: dirA })
+    const w = await wf.write(`Total que falha ${++seq}`, BY_NAME, { permission_mode: 'total' })
+    const falha = await newTask(project.name, 'FALHAR')
+    const started = await confirmed(mcp, fail, 'project_delivery', {
+      action: 'start',
+      project: project.id,
+      workflow: w
+    })
+    const failed = await waitStatus(project.name, 'pausada')
+    expect(failed).toMatchObject({ pause_kind: 'falha', pending_dirs: [] })
+    await api(`terminalSetTaskWorkspace(${falha}, ${JSON.stringify({ working_dir: dirB })})`)
+    const runCount = (): number =>
+      query('SELECT id FROM workflow_runs WHERE delivery_id = ?', [started.id]).length
+    const notices = async (): Promise<number> =>
+      ((await mcp('feed', { action: 'list', search: project.name })).items as Json[]).filter(
+        (item) => item.title === `Entrega do projeto ${project.name} pausada`
+      ).length
+    expect(await notices()).toBe(1)
+
+    const retry = { action: 'resume', project: project.id, resume: 'repetir' }
+    const asked = await fail('project_delivery', retry)
+    expect(asked.code).toBe('needs_confirmation')
+    expect(asked.preview.dirs).toEqual([dirB])
+    expect(asked.message).toMatch(/A tarefa não rodou.+falta confirmar/)
+    const waiting = await delivery({ action: 'get', project: project.id })
+    expect(waiting).toMatchObject({
+      status: 'pausada',
+      pause_kind: 'falha',
+      reason: failed.reason,
+      pending_dirs: [dirB]
+    })
+    expect(runCount()).toBe(1)
+    expect(await notices()).toBe(1)
+
+    const again = await mcp('project_delivery', { ...retry, confirm_token: asked.confirm_token })
+    expect(again).toMatchObject({ status: 'ativa', pending_dirs: [] })
+    const second = await until('a segunda tentativa na pasta nova', async () =>
+      calls().find((c) => c.run !== failed.tasks[0].run_id && c.cwd === dirB)
+    )
+    expect(second.args).toContain('--dangerously-skip-permissions')
+    expect(runCount()).toBe(2)
+    const failedAgain = await until('a segunda falha', async () => {
+      const current = await delivery({ action: 'get', project: project.id })
+      return current.status === 'pausada' && current.tasks[0].run_id === second.run && current
+    })
+    expect(failedAgain).toMatchObject({ pause_kind: 'falha', pending_dirs: [] })
+    expect(results(failedAgain)).toEqual([[falha, 'falhou']])
+  })
+
   it('E2E-ENT-MCP-03 o token de um passo não lê nem mexe na entrega', async () => {
     const project = await newProject()
     const reads = ['get', 'list', 'preview', 'stop'].map(

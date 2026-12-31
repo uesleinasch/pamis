@@ -17,6 +17,8 @@ const AUTO_MODE_CHANGE =
 const service = (): Promise<typeof import('../../projectDeliveryService')> =>
   import('../../projectDeliveryService')
 
+const NOT_RUN = 'A tarefa não rodou: falta confirmar o acesso total. '
+
 const NAME_OR_ID = z.union([z.string(), z.number()])
 
 const route = (projectId: number): string => `/project/${projectId}`
@@ -54,7 +56,8 @@ function confirmDirs(
   dirs: string[],
   payload: Record<string, unknown>,
   confirmToken: string | undefined,
-  projectId: number
+  projectId: number,
+  notice = ''
 ): Failure | null {
   if (dirs.length === 0) return null
   return confirmRisky(
@@ -62,7 +65,7 @@ function confirmDirs(
     [...dirs.map((dir) => `permissão total na pasta ${dir}`), AUTO_MODE_CHANGE],
     { kind: 'project_delivery_dirs', payload: { ...payload, dirs } },
     confirmToken,
-    `A entrega do projeto "${getProject(projectId)?.name ?? projectId}"`,
+    `${notice}A entrega do projeto "${getProject(projectId)?.name ?? projectId}"`,
     { dirs }
   )
 }
@@ -73,7 +76,7 @@ export function registerProjectDeliveryTools(server: McpServer, ctx: ToolContext
     {
       title: 'Entrega de projeto',
       description:
-        'Entrega um projeto a um time, ou roda um workflow nele: a Pamis executa as tarefas do projeto sozinha, uma por vez, na ordem da sequência. Projeto, time e workflow aceitam nome ou id. action=preview (project e team ou workflow) mostra o que entra (tasks), o que espera (waiting), o que fica de fora (skipped), os workflows e as pastas com acesso total, ou a recusa (refusal). action=start começa a entrega: plan_first cria e roda antes a tarefa "Planejar o projeto" (sem informar, liga quando nenhuma tarefa pode entrar) e budget_usd é o teto de gasto. Com acesso total, start devolve needs_confirmation com as pastas: mostre ao usuário e repita com confirm_token. action=get lê a última entrega do projeto: status (ativa, aguardando, pausada, concluida, encerrada), pause_kind, reason, pending_dirs, gasto e o resultado de cada tarefa. action=list lista as entregas, mais novas primeiro, com os filtros team, workflow e open. action=pause pausa: a tarefa da vez termina e a próxima não começa. action=resume retoma: resume=continuar segue (com budget_usd novo quando parou no teto; null tira o teto), resume=repetir tenta de novo a tarefa que falhou e resume=pular a deixa para trás; pasta nova pendente (pause_kind pasta) pede confirm_token de novo. action=stop encerra a entrega e cancela o que está na fila. Só uma entrega aberta por projeto.',
+        'Entrega um projeto a um time, ou roda um workflow nele: a Pamis executa as tarefas do projeto sozinha, uma por vez, na ordem da sequência. Projeto, time e workflow aceitam nome ou id. action=preview (project e team ou workflow) mostra o que entra (tasks), o que espera (waiting), o que fica de fora (skipped), os workflows e as pastas com acesso total, ou a recusa (refusal). action=start começa a entrega: plan_first cria e roda antes a tarefa "Planejar o projeto" (sem informar, liga quando nenhuma tarefa pode entrar) e budget_usd é o teto de gasto. Com acesso total, start devolve needs_confirmation com as pastas: mostre ao usuário e repita com confirm_token. action=get lê a última entrega do projeto: status (ativa, aguardando, pausada, concluida, encerrada), pause_kind, reason, pending_dirs, gasto e o resultado de cada tarefa. action=list lista as entregas, mais novas primeiro, com os filtros team, workflow e open. action=pause pausa: a tarefa da vez termina e a próxima não começa. action=resume retoma: resume=continuar segue (com budget_usd novo quando parou no teto; null tira o teto), resume=repetir tenta de novo a tarefa que falhou e resume=pular a deixa para trás; pasta com acesso total ainda não confirmada (pending_dirs, em continuar e em repetir) devolve needs_confirmation, e nada roda antes do confirm_token. action=stop encerra a entrega e cancela o que está na fila. Só uma entrega aberta por projeto.',
       inputSchema: {
         action: z.enum(['preview', 'start', 'get', 'list', 'pause', 'resume', 'stop']),
         project: NAME_OR_ID.optional().describe('Projeto (nome ou id). Só list dispensa.'),
@@ -159,23 +162,28 @@ export function registerProjectDeliveryTools(server: McpServer, ctx: ToolContext
 
         if (!args.resume) return fail('validation', 'action=resume exige resume.')
         const options = args.budget_usd !== undefined ? { budget_usd: args.budget_usd } : {}
-        const dirs = delivery.pending_dirs
-        const refusal = confirmDirs(
-          ctx,
-          dirs,
-          { delivery_id: delivery.id, resume: args.resume, ...options },
-          confirm_token,
-          project.id
-        )
-        if (refusal) return refusal
-        return ok(
-          view(
-            svc.resumeProjectDelivery(delivery.id, args.resume, {
-              ...options,
-              ...(dirs.length > 0 && { confirmed_dirs: dirs })
-            })
+        const resume = args.resume
+        const confirm = (pending: string[], token: string | undefined): Failure | null =>
+          confirmDirs(
+            ctx,
+            pending,
+            { delivery_id: delivery.id, resume, ...options },
+            token,
+            project.id,
+            resume === 'repetir' ? NOT_RUN : ''
           )
-        )
+        const dirs = resume === 'pular' ? [] : delivery.pending_dirs
+        const refusal = confirm(dirs, confirm_token)
+        if (refusal) return refusal
+        const resumed = svc.resumeProjectDelivery(delivery.id, resume, {
+          ...options,
+          ...(dirs.length > 0 && { confirmed_dirs: dirs })
+        })
+        const asked =
+          resume === 'repetir' && resumed.status === 'pausada'
+            ? confirm(resumed.pending_dirs, undefined)
+            : null
+        return asked ?? ok(view(resumed))
       } catch (error) {
         return failFrom(error)
       }

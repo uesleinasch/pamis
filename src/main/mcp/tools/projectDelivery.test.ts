@@ -322,4 +322,57 @@ describe('project_delivery: resume', () => {
       confirmed_dirs: pending
     })
   })
+
+  it('repetir com pasta que falta confirmar: a primeira resposta já pede a confirmação e diz que não rodou', async () => {
+    const pending = ['/repo/nova']
+    const failed = delivery({ status: 'pausada', pause_kind: 'falha', reason: 'quebrou' })
+    const asking = { ...failed, pending_dirs: pending }
+    svc.getProjectDelivery.mockReturnValue(failed)
+    svc.resumeProjectDelivery.mockReturnValue(asking)
+    const call = tool()
+    const args = { action: 'resume', project: 7, resume: 'repetir' }
+
+    const asked = body(await call(args))
+
+    expect(svc.resumeProjectDelivery).toHaveBeenCalledWith(40, 'repetir', {})
+    expect(asked.code).toBe('needs_confirmation')
+    expect(asked.preview.dirs).toEqual(pending)
+    expect(asked.message).toMatch(/A tarefa não rodou.+falta confirmar/)
+    expect(asked.message).toContain('/repo/nova')
+
+    svc.getProjectDelivery.mockReturnValue(asking)
+    svc.resumeProjectDelivery.mockClear()
+    svc.resumeProjectDelivery.mockReturnValue(delivery())
+    const done = body(await call({ ...args, confirm_token: asked.confirm_token }))
+
+    expect(done.status).toBe('ativa')
+    expect(svc.resumeProjectDelivery).toHaveBeenCalledTimes(1)
+    expect(svc.resumeProjectDelivery).toHaveBeenCalledWith(40, 'repetir', {
+      confirmed_dirs: pending
+    })
+  })
+
+  it('repetir de novo sem o token não roda nada e pede a confirmação outra vez', async () => {
+    svc.getProjectDelivery.mockReturnValue(
+      delivery({ status: 'pausada', pause_kind: 'falha', pending_dirs: ['/repo/nova'] })
+    )
+
+    const asked = body(await tool()({ action: 'resume', project: 7, resume: 'repetir' }))
+
+    expect(asked.code).toBe('needs_confirmation')
+    expect(asked.message).toMatch(/A tarefa não rodou.+falta confirmar/)
+    expect(svc.resumeProjectDelivery).not.toHaveBeenCalled()
+  })
+
+  it('pular com pasta pendente de uma falha não pede confirmação nem confirma pasta', async () => {
+    svc.getProjectDelivery.mockReturnValue(
+      delivery({ status: 'pausada', pause_kind: 'falha', pending_dirs: ['/repo/nova'] })
+    )
+    svc.resumeProjectDelivery.mockReturnValue(delivery())
+
+    const reply = body(await tool()({ action: 'resume', project: 7, resume: 'pular' }))
+
+    expect(reply.status).toBe('ativa')
+    expect(svc.resumeProjectDelivery).toHaveBeenCalledWith(40, 'pular', {})
+  })
 })
