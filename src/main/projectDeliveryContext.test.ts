@@ -38,8 +38,8 @@ function citedCalls(): { tool: string; args: Record<string, string> }[] {
 }
 
 describe('tools que o contexto do projeto manda chamar', () => {
-  it('cita create_task', () => {
-    expect(citedCalls().map((call) => call.tool)).toEqual(['create_task'])
+  it('cita create_task e work_session', () => {
+    expect(citedCalls().map((call) => call.tool)).toEqual(['create_task', 'work_session'])
   })
 
   it('só cita parâmetros que a tool tem', () => {
@@ -51,11 +51,14 @@ describe('tools que o contexto do projeto manda chamar', () => {
     }
   })
 
-  it('a criação aponta o projeto pelo id', () => {
-    expect(citedCalls()[0].args).toEqual({ project: '7' })
+  it('a criação aponta o projeto pelo id e a conclusão aponta a tarefa da vez', () => {
+    const [create, finish] = citedCalls()
+    expect(create.args).toEqual({ project: '7' })
+    expect(finish.args).toMatchObject({ action: 'finish', task_id: '12' })
+    expect(Object.keys(finish.args)).toContain('summary')
   })
 
-  it('o token de um passo pode fazer a chamada', () => {
+  it('o token de um passo pode fazer as duas chamadas', () => {
     for (const call of citedCalls()) expect(stepRefusal(call.tool, call.args)).toBeNull()
   })
 })

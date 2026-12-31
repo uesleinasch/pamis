@@ -66,6 +66,27 @@ const systemPrompt = (runId: number): string => {
   const at = args.indexOf('--append-system-prompt')
   return at < 0 ? '' : args[at + 1]
 }
+/** A tarefa cujo passo a conclui pelo MCP, com a chamada que o contexto do projeto manda fazer. */
+async function selfFinishing(project: string): Promise<number> {
+  const id = await newTask(project, 'Conclui a si mesma')
+  const call = { action: 'finish', task_id: id, summary: 'Entregue por completo.' }
+  await mcp('update_task', { id, name: `CHAMAR work_session ${JSON.stringify(call)}` })
+  return id
+}
+async function teamWithEntry(): Promise<number> {
+  const team = await wf.team(`Time de entrega ${++seq}`)
+  const entry = await wf.write(`Entrada ${seq}`, BY_NAME, { team_id: team })
+  await mcp('manage_teams', {
+    entity: 'entry',
+    action: 'set',
+    team_id: team,
+    entries: [{ workflow_id: entry, mode: 'isolado' }]
+  })
+  return team
+}
+const dependsOn = (task_id: number, depends_on_id: number): Promise<Json> =>
+  mcp('task_dependencies', { action: 'add', task_id, depends_on_id })
+const SWEEP_WAIT = 90_000
 const stopOpen = async (): Promise<void> => {
   for (const d of await api<Json[]>('listProjectDeliveries({ open: true })')) {
     await api(`stopProjectDelivery(${d.id})`)
@@ -145,7 +166,7 @@ describe('Entrega de projeto', () => {
     const w = await wf.write(`Avulso ${++seq}`, BY_NAME)
     const criadora = await newTask(
       project.name,
-      `CHAMAR create_task ${JSON.stringify({ name: 'Criada no meio', project: project.name })}`
+      `CHAMAR create_task ${JSON.stringify({ name: 'Criada no meio', project: project.id })}`
     )
 
     const started = await start(project.id, { kind: 'workflow', id: w })
@@ -348,6 +369,65 @@ describe('Entrega de projeto', () => {
     expect(stopped.status).toBe('encerrada')
     await api(`deleteWorkflow(${w})`)
   })
+
+  it('E2E-ENT-08 o passo conclui a tarefa pelo MCP e a que depende dela roda na mesma entrega', async () => {
+    const project = await newProject()
+    const team = await teamWithEntry()
+    const a = await selfFinishing(project.name)
+    const b = await newTask(project.name, 'Depende da primeira')
+    await dependsOn(b, a)
+
+    await start(project.id, { kind: 'team', id: team })
+
+    const done = await waitStatus(project.id, 'concluida')
+    expect(results(done)).toEqual([
+      [a, 'ok'],
+      [b, 'ok']
+    ])
+    const [first] = runsOf(done.id)
+    expect((await getRun(first.id)).output).toContain('TOOL')
+    expect(systemPrompt(first.id)).toContain(
+      `work_session com action=finish, task_id ${a} e summary`
+    )
+    expect((await mcp('get_task', { id: a })).task.status).toBe('finalizada')
+  })
+
+  it(
+    'E2E-ENT-09 tarefa que não foi concluída deixa a entrega aguardando; concluída depois, a entrega retoma',
+    async () => {
+      const project = await newProject()
+      const team = await teamWithEntry()
+      const a = await newTask(project.name, 'Fica aberta')
+      const b = await newTask(project.name, 'Espera a primeira')
+      await dependsOn(b, a)
+
+      await start(project.id, { kind: 'team', id: team })
+
+      const waiting = await waitStatus(project.id, 'aguardando')
+      expect(results(waiting)).toEqual([[a, 'ok']])
+      expect(waiting.reason).toBe(
+        `1 tarefa espera ser liberada: #${b} Espera a primeira (bloqueada).`
+      )
+      expect((await mcp('get_task', { id: a })).task.status).toBe('proximas')
+
+      await mcp('work_session', { action: 'finish', task_id: a, summary: 'Conferida.' })
+
+      const done = await until(
+        'a entrega retomar na varredura',
+        async () => {
+          const delivery = await deliveryOf(project.id)
+          if (delivery.status !== 'concluida') throw new Error(JSON.stringify(delivery))
+          return delivery
+        },
+        SWEEP_WAIT
+      )
+      expect(results(done)).toEqual([
+        [a, 'ok'],
+        [b, 'ok']
+      ])
+    },
+    SWEEP_WAIT + 30_000
+  )
 
   it(
     'E2E-ENT-07 reabrir o app: a execução interrompida deixa a entrega pausada e a que estava na fila segue',
