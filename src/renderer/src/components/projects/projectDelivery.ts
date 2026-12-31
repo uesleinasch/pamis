@@ -120,7 +120,7 @@ export const budgetIsLow = (
   budget: number | null
 ): boolean =>
   delivery.status === 'pausada' &&
-  delivery.pause_kind === 'teto' &&
+  (delivery.pause_kind === 'teto' || delivery.pause_kind === 'falha') &&
   budget !== null &&
   budget <= delivery.cost_usd
 
@@ -202,7 +202,7 @@ export function cardView(
           }
 
   const stuck = budgetIsLow(delivery, budget)
-    ? `Para continuar, informe um teto maior que ${formatUsd(delivery.cost_usd)} ou deixe vazio para seguir sem teto.`
+    ? `Para ${pause === 'falha' ? 'tentar de novo' : 'continuar'}, informe um teto maior que ${formatUsd(delivery.cost_usd)} ou deixe vazio para seguir sem teto.`
     : pause === 'limite'
       ? 'Limite de 50 tarefas atingido. Para seguir, encerre e entregue de novo: as já entregues não rodam outra vez.'
       : pause === 'pasta' && !draft.ack
@@ -228,7 +228,7 @@ export function cardView(
           ? ['continuar', 'encerrar']
           : ['pausar', 'encerrar'],
     stuck,
-    showBudget: pause === 'teto',
+    showBudget: pause === 'teto' || budgetIsLow(delivery, delivery.budget_usd),
     note:
       status === 'concluida'
         ? 'O status do projeto não mudou. Confira o resultado e conclua o projeto quando quiser.'
@@ -239,16 +239,21 @@ export function cardView(
 }
 
 export function resumeOptions(
-  delivery: Pick<ProjectDelivery, 'pause_kind' | 'pending_dirs'>,
+  delivery: Pick<
+    ProjectDelivery,
+    'status' | 'pause_kind' | 'pending_dirs' | 'budget_usd' | 'cost_usd'
+  >,
   budget: number | null,
   ack: boolean
 ): ResumeProjectDeliveryOptions | undefined {
   if (delivery.pause_kind === 'teto') return { budget_usd: budget }
-  const asksDirs =
-    delivery.pause_kind === 'pasta' ||
-    (delivery.pause_kind === 'falha' && delivery.pending_dirs.length > 0)
-  if (asksDirs && ack) return { confirmed_dirs: delivery.pending_dirs }
-  return undefined
+  const failed = delivery.pause_kind === 'falha'
+  const asksDirs = delivery.pause_kind === 'pasta' || (failed && delivery.pending_dirs.length > 0)
+  const options: ResumeProjectDeliveryOptions = {
+    ...(failed && budgetIsLow(delivery, delivery.budget_usd) && { budget_usd: budget }),
+    ...(asksDirs && ack && { confirmed_dirs: delivery.pending_dirs })
+  }
+  return Object.keys(options).length > 0 ? options : undefined
 }
 
 export const retryStarted = (delivery: Pick<ProjectDelivery, 'status'>): boolean =>

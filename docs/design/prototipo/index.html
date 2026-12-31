@@ -10279,6 +10279,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     falha: { label: 'Pausada: falha', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(698, 'falhou', 56)), 4, { pause_kind: 'falha', reason: 'O login do Claude Code expirou às 10:53. Rode claude /login e tente de novo.' }) },
     cancelada: { label: 'Pausada: execução cancelada', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(698, 'cancelada', 47)), 4, { pause_kind: 'falha', reason: 'A execução #47 foi cancelada.' }) },
     falhaPasta: { label: 'Pausada: falha e pasta nova', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(698, 'falhou', 56)), 4, { pause_kind: 'falha', reason: 'A execução #56 falhou.', pending_dirs: ['~/Code/pessoal/pamis/.claude/worktrees/698-corrigir-rolagem-do-terminal-ao-redimensionar'] }) },
+    falhaTeto: { label: 'Pausada: falha com o teto gasto', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(698, 'falhou', 56)), 4, { pause_kind: 'falha', cost_usd: 10.12, reason: 'A execução #56 falhou.' }) },
+    recusado: { label: 'Pausada: tentar de novo recusado', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(698, 'falhou', 56)), 4, { pause_kind: 'falha', reason: 'A execução #56 falhou.', refused: 'A tarefa já foi finalizada: pule para seguir.' }) },
     teto: { label: 'Pausada: teto de gasto', make: () => delivery13('pausada', DONE_TASKS, 4, { pause_kind: 'teto', cost_usd: 10.12, reason: 'O gasto chegou no teto: US$ 10,12 de US$ 10,00.' }) },
     limite: { label: 'Pausada: 50 tarefas', make: () => delivery13('pausada', Array.from({ length: DELIVERY_MAX }, (_, i) => dTask(600 + i, i === 12 ? 'pulada' : 'ok', i === 12 ? null : 57, 'Migrar a tela ' + (i + 1) + ' para Ant Design')), 12, { pause_kind: 'limite', budget_usd: null, cost_usd: 38.4, reason: 'A entrega chegou no limite de 50 tarefas.' }) },
     pasta: { label: 'Pausada: pasta não confirmada', make: () => delivery13('pausada', DONE_TASKS, 4, { target: { kind: 'team', id: 1, name: 'Jacto' }, pause_kind: 'pasta', reason: 'A pasta da tarefa #731 ainda não foi confirmada para acesso total.', pending_dirs: ['~/Code/pessoal/pamis/.claude/worktrees/731-corrigir-rolagem-do-terminal-ao-redimensionar'] }) },
@@ -10460,11 +10462,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [ack, setAck] = useState(false);
     useEffect(() => { setNewBudget(undefined); setAck(false); }, [d && d.id, pause, d && d.pending_dirs.join()]);
     const budget = newBudget === undefined ? d && d.budget_usd : newBudget;
-    const lowBudget = pause === 'teto' && budget != null && budget <= d.cost_usd;
+    const spent = pause === 'falha' && d.budget_usd != null && d.budget_usd <= d.cost_usd;
+    const lowBudget = (pause === 'teto' || pause === 'falha') && budget != null && budget <= d.cost_usd;
     const done = tasks.filter(t => t.result === 'ok').length;
     const sum = tasks.length + (d ? d.remaining : 0);
     const near = !!d && d.budget_usd != null && d.cost_usd >= d.budget_usd * 0.8;
-    const stuck = lowBudget ? 'Para continuar, informe um teto maior que ' + usd(d.cost_usd) + ' ou deixe vazio para seguir sem teto.'
+    const stuck = lowBudget ? 'Para ' + (pause === 'falha' ? 'tentar de novo' : 'continuar') + ', informe um teto maior que ' + usd(d.cost_usd) + ' ou deixe vazio para seguir sem teto.'
       : pause === 'limite' ? 'Limite de 50 tarefas atingido. Para seguir, encerre e entregue de novo: as já entregues não rodam outra vez.'
       : pause === 'pasta' && !ack ? 'Para continuar, confirme o acesso total.'
       : pause === 'falha' && d.pending_dirs.length && !ack ? 'Para tentar de novo, confirme o acesso total.' : null;
@@ -10505,6 +10508,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
               ${d.target.kind === 'team' ? html`<${TeamLabel} id=${d.target.id} />` : html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}><${Lu} n="Waypoints" /><span className="ct-ellipsis" title=${d.target.name}>${d.target.name}</span></span>`}
             </a><//>
             ${alert}
+            ${d.refused ? html`<${Alert} type="error" showIcon role="alert" message="Não deu para tentar de novo" description=${d.refused} />` : null}
             ${cur ? html`<${Field} label=${d.status === 'encerrada' ? 'Terminando' : 'Na vez'}><${Flex} vertical gap=${4} align="flex-start" style=${{ minWidth: 0 }}>
               <a className="ct-ellipsis" title=${'#' + cur.task_id + ' ' + cur.task_name} ...${linkTo('tarefa', () => go('tarefa'))} style=${{ color: 'var(--ct-text)', fontWeight: 500 }}><span className="ct-mono" style=${{ color: 'var(--ct-text-3)', fontWeight: 400 }}>#${cur.task_id}</span> ${cur.task_name}</a>
               <${Flex} gap=${8} align="center" wrap="wrap"><${LChip} def=${RUN_STATE[curState]} mode=${mode} live=${curState === 'rodando'} />
@@ -10520,7 +10524,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             <${Field} label="Gasto"><span className="ct-mono" style=${{ fontSize: 13, color: near ? 'var(--ct-warning)' : undefined }}>${near ? html`<${Lu} n="Gauge" /> ` : null}${usd(d.cost_usd)}${d.budget_usd != null ? ' de ' + usd(d.budget_usd) : ''}</span>${d.budget_usd == null ? html` <${Text} type="secondary" style=${{ fontSize: 12 }}>sem teto<//>` : null}<//>
             ${d.ended_at ? html`<${Field} label=${d.status === 'concluida' ? 'Concluída em' : 'Encerrada em'}><span className="ct-mono" style=${{ fontSize: 13 }}>${d.ended_at}</span><//>` : null}
             ${d.status === 'concluida' ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>O status do projeto não mudou. Confira o resultado e conclua o projeto quando quiser.<//>` : null}
-            ${pause === 'teto' ? html`<${Form} layout="vertical" component="div"><${DeliveryBudgetField} value=${budget} onChange=${setNewBudget} invalid=${lowBudget && newBudget !== undefined} /><//>` : null}
+            ${pause === 'teto' || spent ? html`<${Form} layout="vertical" component="div"><${DeliveryBudgetField} value=${budget} onChange=${setNewBudget} invalid=${lowBudget && newBudget !== undefined} /><//>` : null}
             <${Flex} gap=${8} wrap="wrap">
               ${broke ? html`<${Tooltip} title=${stuck}><${Button} icon=${lu('RotateCcw')} disabled=${!!stuck} onClick=${() => { patchLast('andando', { run_id: null }); message.success('#' + broke.task_id + ' vai rodar de novo'); }}>Tentar de novo<//><//>
                 <${Button} icon=${lu('SkipForward')} onClick=${skip}>Pular<//>`

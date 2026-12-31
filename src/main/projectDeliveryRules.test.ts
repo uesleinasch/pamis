@@ -258,7 +258,12 @@ describe('resumeRefusal', () => {
     expect(resumeRefusal(paused, 'repetir')).not.toBeNull()
     expect(resumeRefusal(paused, 'pular')).not.toBeNull()
     expect(resumeRefusal({ ...paused, pause_kind: 'falha' }, 'pular')).toBeNull()
-    expect(resumeRefusal({ ...paused, pause_kind: 'falha' }, 'repetir')).toBeNull()
+    expect(resumeRefusal({ ...paused, pause_kind: 'falha', budget_usd: 3.5 }, 'repetir')).toBeNull()
+    expect(
+      resumeRefusal({ ...paused, pause_kind: 'falha', budget_usd: null }, 'repetir')
+    ).toBeNull()
+    expect(resumeRefusal({ ...paused, pause_kind: 'falha' }, 'repetir')).toMatch(/teto maior/)
+    expect(resumeRefusal({ ...paused, pause_kind: 'falha', budget_usd: 99 }, 'repetir')).toBeNull()
   })
 })
 

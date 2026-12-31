@@ -194,7 +194,15 @@ export function resumeRefusal(
 ): string | null {
   const failed = paused.pause_kind === 'falha'
   if (action !== 'continuar') {
-    return failed ? null : 'Só dá para tentar de novo ou pular depois de uma falha.'
+    if (!failed) return 'Só dá para tentar de novo ou pular depois de uma falha.'
+    if (
+      action === 'repetir' &&
+      paused.budget_usd !== null &&
+      paused.budget_usd <= paused.cost_usd
+    ) {
+      return `Para tentar de novo, informe um teto maior que ${usd(paused.cost_usd)} ou deixe sem teto.`
+    }
+    return null
   }
   if (failed) return 'A tarefa falhou: escolha tentar de novo ou pular.'
   if (paused.pause_kind === 'limite') return LIMIT_REACHED

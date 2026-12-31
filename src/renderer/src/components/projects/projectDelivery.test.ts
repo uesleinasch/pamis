@@ -380,6 +380,21 @@ describe('cartão Entrega', () => {
 
   it('opções de Continuar por tipo de pausa', () => {
     expect(resumeOptions(delivery({ pause_kind: 'usuario' }), 5, true)).toBeUndefined()
+  })
+
+  it('falha com o teto já gasto: pede teto novo antes de tentar de novo', () => {
+    const over = delivery({ status: 'pausada', pause_kind: 'falha', budget_usd: 5, cost_usd: 7 })
+    const view = cardView(over, null)
+    expect(view.showBudget).toBe(true)
+    expect(view.stuck).toMatch(/tentar de novo, informe um teto maior/)
+    expect(cardView(over, null, { budget: 10 }).stuck).toBeNull()
+    expect(resumeOptions(over, 10, false)).toEqual({ budget_usd: 10 })
+    expect(
+      cardView(
+        delivery({ status: 'pausada', pause_kind: 'falha', budget_usd: 5, cost_usd: 1 }),
+        null
+      ).showBudget
+    ).toBe(false)
     expect(resumeOptions(delivery({ pause_kind: 'teto' }), 20, false)).toEqual({ budget_usd: 20 })
     expect(resumeOptions(delivery({ pause_kind: 'teto' }), null, false)).toEqual({
       budget_usd: null

@@ -221,7 +221,7 @@ mostra a ordem nova e volta atrás se a gravação falhar.
   acesso total ainda não confirmada, o main devolve a entrega ainda pausada por falha com
   `pending_dirs`: o aviso da falha ganha as pastas e a caixa de acesso total, **Tentar de novo** só
   libera com a caixa marcada e envia `confirmed_dirs`, **Pular** e **Encerrar…** seguem livres, e
-  "#N vai rodar de novo" só aparece se a entrega devolvida não está mais pausada), pelo teto (campo de teto; **Continuar** só
+  "#N vai rodar de novo" só aparece se a entrega devolvida não está mais pausada), por falha com o gasto já no teto (o mesmo campo de teto aparece e **Tentar de novo** só libera com um teto maior ou vazio; o main recusa sem isso), pelo teto (campo de teto; **Continuar** só
   com valor maior que o gasto ou vazio), pelo limite de 50 tarefas (Continuar desabilitado com o
   motivo) e por pasta (lista das pastas e a caixa de confirmação antes de **Continuar**). Execução
   que espera resposta mostra "A execução #id espera sua resposta" e **Responder** (abre a execução). **Pausar** e

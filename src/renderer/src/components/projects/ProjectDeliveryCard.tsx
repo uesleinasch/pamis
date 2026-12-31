@@ -110,7 +110,10 @@ function TaskName({
         fontWeight: strong ? 500 : undefined
       }}
     >
-      <span className="ct-wf-mono" style={{ color: token.colorTextTertiary, fontSize: 'inherit' }}>
+      <span
+        className="ct-wf-mono"
+        style={{ color: token.colorTextTertiary, fontSize: 'inherit', fontWeight: 400 }}
+      >
         #{task.task_id}
       </span>{' '}
       {task.task_name}
@@ -358,7 +361,10 @@ function DeliveryBody({
                 <RunStateChip status={view.runState} />
                 {current.run_id !== null && (
                   <Typography.Link {...go(`/workflows/runs/${current.run_id}`)}>
-                    Abrir execução <span className="ct-wf-mono">#{current.run_id}</span>
+                    Abrir execução{' '}
+                    <span className="ct-wf-mono" style={{ fontSize: 'inherit' }}>
+                      #{current.run_id}
+                    </span>
                   </Typography.Link>
                 )}
               </Flex>
