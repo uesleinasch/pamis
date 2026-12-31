@@ -807,8 +807,8 @@ describe('ganchos', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const broken = {
       ...fx,
-      addHistory: () => {
-        throw new Error('disco cheio')
+      runsChanged: () => {
+        throw new Error('janela fechada')
       }
     }
 
@@ -821,9 +821,42 @@ describe('ganchos', () => {
       dedupe_key: `entrega:${id}:erro`
     })
 
-    sweepDeliveries(db, fx)
+    expect(() => sweepDeliveries(db, fx)).not.toThrow()
     expect(activeRuns().map((r) => r.task_id)).toEqual([b])
     expect(getDelivery(db, id).status).toBe('ativa')
+  })
+
+  it('histórico que não grava não impede a fila de andar', () => {
+    const w = createWorkflow(db, { name: 'Fazer', graph }).id
+    newTask('A')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    fx.addHistory = () => {
+      throw new Error('disco cheio')
+    }
+
+    const delivery = start({ kind: 'workflow', id: w })
+    warn.mockRestore()
+    expect(delivery.status).toBe('ativa')
+    expect(fx.runsChanged).toHaveBeenCalledWith(activeRuns().map((r) => r.id))
+  })
+
+  it('entrega que não consegue começar não fica aberta', () => {
+    const w = createWorkflow(db, { name: 'Fazer', graph }).id
+    fx.createPlanTask = () => {
+      throw new Error('sem espaço')
+    }
+    expect(() => start({ kind: 'workflow', id: w }, { plan_first: true })).toThrow('sem espaço')
+    expect(listDeliveries(db)).toEqual([])
+  })
+
+  it('tarefa finalizada pelo usuário depois da falha não roda de novo', () => {
+    const w = createWorkflow(db, { name: 'Fazer', graph }).id
+    const a = newTask('A')
+    const { id } = start({ kind: 'workflow', id: w })
+    finish(activeRuns()[0].id, 'falhou')
+    raw.prepare("UPDATE tasks SET status = 'finalizada' WHERE id = ?").run(a)
+    expect(() => resumeDelivery(db, fx, id, 'repetir')).toThrow(/já foi finalizada/)
+    expect(resumeDelivery(db, fx, id, 'pular').status).toBe('concluida')
   })
 
   it('tarefa que não dá para iniciar vira tentativa com falha e pausa', () => {

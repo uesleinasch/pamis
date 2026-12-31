@@ -6,6 +6,7 @@ import type { ProjectDelivery, ProjectDeliveryPreview, ProjectDeliveryTarget } f
 import { markdownToProsemirror } from '@shared/markdownToProsemirror'
 import { addTaskHistory, createTask, updateTaskNotes, workflowDb } from './database'
 import { tellFeed } from './feedService'
+import { afterTaskWrite } from './mcp/effects'
 import * as engine from './projectDeliveryEngine'
 import {
   DELIVERY_FILTERS,
@@ -41,6 +42,7 @@ function createPlanTask(project: { id: number; name: string }): number {
     project_id: project.id
   })
   updateTaskNotes(task.id, JSON.stringify(markdownToProsemirror(PLAN_NOTE)))
+  afterTaskWrite(task.id)
   return task.id
 }
 

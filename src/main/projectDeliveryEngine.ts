@@ -586,12 +586,16 @@ function launch(
     })
     return
   }
-  fx.addHistory(
-    task.id,
-    target.kind === 'team'
-      ? it.receivedSummary(target.name, runIds.length)
-      : `Workflow "${target.name}" disparado pela entrega do projeto: execução #${runIds[0]} (${it.runRoute(runIds[0])}).`
-  )
+  try {
+    fx.addHistory(
+      task.id,
+      target.kind === 'team'
+        ? it.receivedSummary(target.name, runIds.length)
+        : `Workflow "${target.name}" disparado pela entrega do projeto: execução #${runIds[0]} (${it.runRoute(runIds[0])}).`
+    )
+  } catch (err) {
+    console.warn(`[entrega] o histórico da tarefa ${task.id} não foi gravado:`, err)
+  }
   fx.runsChanged(runIds)
 }
 
@@ -764,12 +768,17 @@ export function startDelivery(
         JSON.stringify(unique(input.confirmed_dirs))
       )
   )
-  if (input.plan_first) {
-    const taskId = fx.createPlanTask(project)
-    const [task] = projectTasks(db, project.id, taskId)
-    if (task) launchIfConfirmed(db, fx, requireRow(db, id), target, task)
-  } else {
-    advanceDelivery(db, fx, id)
+  try {
+    if (input.plan_first) {
+      const taskId = fx.createPlanTask(project)
+      const [task] = projectTasks(db, project.id, taskId)
+      if (task) launchIfConfirmed(db, fx, requireRow(db, id), target, task)
+    } else {
+      advanceDelivery(db, fx, id)
+    }
+  } catch (err) {
+    db.prepare('DELETE FROM project_deliveries WHERE id = ?').run(id)
+    throw err
   }
   return getDelivery(db, id)
 }
@@ -829,6 +838,9 @@ export function resumeDelivery(
   const target = requireTarget(db, targetOf(row))
   const [task] = attempt.task_id === null ? [] : projectTasks(db, row.project_id, attempt.task_id)
   if (!task) throw new Error('A tarefa não está mais no projeto: pule para seguir.')
+  if (task.status === 'finalizada') {
+    throw new Error('A tarefa já foi finalizada: pule para seguir.')
+  }
   const missing = missingDirs(
     fullAccessDirs(db, target, fx.home, row.project_id, task.id),
     confirmed,
