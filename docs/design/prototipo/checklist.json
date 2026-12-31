@@ -4063,7 +4063,8 @@
       "titulo": "Entregar projeto e cartão Entrega conferidos no app, em todos os estados, claro e escuro, de 400px a monitor largo (nome e pasta longos não vazam) · #1581",
       "check": {
         "tipo": "manual"
-      }
+      },
+      "validado": "2026-12-31"
     },
     {
       "id": "E.7",
@@ -4071,7 +4072,8 @@
       "titulo": "Origem da entrega e Projetos entregues conferidos no app, claro e escuro, de 400px a monitor largo · #1582",
       "check": {
         "tipo": "manual"
-      }
+      },
+      "validado": "2026-12-31"
     },
     {
       "id": "X.1",
