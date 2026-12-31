@@ -85,7 +85,9 @@ acima da grade, na Tabela uma linha de grupo.
 
 Botão direito no card ou na linha, e o `⋯`: **Abrir** · **Marcar como ▸** (os quatro status, com ✓
 no atual) · **Área de foco ▸** (as áreas e "Sem área") · **Meta ▸** (as metas agrupadas por H3, H4
-e H5, mais "Sem meta") · **Copiar #id** (como no cabeçalho do detalhe) · **Excluir…**, que
+e H5, mais "Sem meta") · **Entregar projeto…** (abre o modal de entrega; desabilitado, com o motivo
+na dica, em projeto não ativo ou com entrega aberta, pelas entregas abertas de
+`projectDelivery:list`; ao entregar, abre o projeto com o foco no cartão Entrega) · **Copiar #id** (como no cabeçalho do detalhe) · **Excluir…**, que
 pede confirmação e avisa que as tarefas não são apagadas: ficam sem projeto (`ON DELETE SET NULL`).
 
 ## Vazio
@@ -130,6 +132,9 @@ em `components/tasks/TaskListView.tsx`, o mesmo miolo da lista de tarefas. Dados
   e **descrição** (`TextArea` sem borda, grava ao sair).
 - **`⋯`:** Copiar #id · Copiar nome · Arquivar / Reativar · Excluir projeto… (confirma e avisa
   que as tarefas ficam sem projeto; depois volta para `/projects`).
+- **Entregar projeto** (`SendHorizontal`, à esquerda do terminal): abre o modal de entrega.
+  Desabilitado, com o motivo na dica, em projeto não ativo ("Só dá para entregar projeto ativo. Mude o status para Ativo.")
+  ou com entrega aberta (`deliveryBlock`).
 - **Terminal** (`SquareTerminal`, à esquerda do `⋯`): só com diretório de trabalho; tooltip "Terminal
   em {diretório}". Abre a sessão do projeto no painel do terminal, ou foca a que já existe; com ela em
   foco, esconde o painel. Ver [16-terminal.md](16-terminal.md).
@@ -155,6 +160,10 @@ em `components/tasks/TaskListView.tsx`, o mesmo miolo da lista de tarefas. Dados
 "Sem próxima ação definida: o projeto não anda até ter um próximo passo concreto." (`Alert` âmbar
 com `TriangleAlert`), quando o projeto está ativo, tem tarefa aberta e nenhuma próxima ação.
 **Definir** foca o seletor de próxima ação (abaixo de `md`, troca para a aba Resumo antes).
+
+Abaixo de `md`, com entrega aberta, um segundo `Alert` resume a entrega (`headerNotice`: informativo
+enquanto anda, âmbar quando espera o usuário) e **Ver** troca para a aba Resumo e foca o cartão
+Entrega.
 
 ## Tarefas
 
@@ -196,7 +205,25 @@ mostra a ordem nova e volta atrás se a gravação falhar.
   para fazer, e **Iniciar** liga o timer dela. "Depois" lista as duas seguintes da sequência. Escolhida
   à mão com outra na vez: "Escolhida fora da sequência." e **Seguir a sequência** (limpa
   `next_task_id`).
-- **Marcos** (`ProjectMilestones.tsx`, logo abaixo da Próxima ação; entre `md` e `lg`, numa linha
+- **Entrega** (`ProjectDeliveryCard`, logo abaixo da Próxima ação, em `RegionBoundary` próprio; entre
+  `md` e `lg`, numa linha inteira acima de Marcos): a entrega do projeto a um time ou workflow
+  (`useProjectDelivery`: `projectDelivery:get` mais o status da execução da tarefa da vez; recarrega
+  em `tasks:refresh`, `workflows:refresh` e `workflow:runEvent`). O que aparece vem de `cardView`
+  (`projectDelivery.ts`, puro e testado), sempre por `status` e `pause_kind`, nunca pelo texto.
+  Sem entrega: um convite e **Entregar projeto**. Com entrega: o destino
+  (`TeamLabel` ou o workflow, com link), o estado em chip no título, "Na vez" (ou "Terminando") com
+  link para a tarefa e para a execução, a barra "N de M tarefas", o gasto contra o teto (em âmbar com
+  `Gauge` a partir de 80%; sem teto, "sem teto" ao lado) e "Tarefas que já rodaram" com o resultado
+  de cada uma (as cinco últimas e **Mostrar todas**). Pausas: pelo usuário (**Continuar**), por falha
+  (**Tentar de novo** e **Pular**; tarefa apagada ou finalizada só pode ser pulada; a recusa do main
+  fica num `Alert` fixo "Não deu para tentar de novo"), pelo teto (campo de teto; **Continuar** só
+  com valor maior que o gasto ou vazio), pelo limite de 50 tarefas (Continuar desabilitado com o
+  motivo) e por pasta (lista das pastas e a caixa de confirmação antes de **Continuar**). Execução
+  que espera resposta mostra "A execução #id espera sua resposta" e **Responder** (abre a execução). **Pausar** e
+  **Encerrar…** (`modal.confirm` com Cancelar em foco; `stopWarning` diz o que acontece com a tarefa
+  da vez) ficam enquanto a entrega está aberta. Concluída ou encerrada: o resumo e **Entregar projeto**. Carregando: `Skeleton`; erro: "Não deu para carregar a entrega" com **Tentar de novo**.
+  A rota `/project/:id?entrega=1` foca o cartão ao abrir.
+- **Marcos** (`ProjectMilestones.tsx`, logo abaixo da Entrega; entre `md` e `lg`, numa linha
   inteira abaixo dos três cards): `Timeline` dos marcos (`milestone:list`, ordem início →
   desenvolvimento por data → fim) com nome (abre o `Modal`), `Tag` do tipo, data com "faltam Nd"
   (tom de `milestoneView.ts` em `colorWarning`/`colorError`, como o prazo), "· próximo" no primeiro aberto, barra das
@@ -214,6 +241,18 @@ mostra a ordem nova e volta atrás se a gravação falhar.
   da Pamis não instalado é o mesmo da tarefa.
 - **Progresso:** "N de M tarefas" com a porcentagem e a barra; `Statistic` em mono 20: Abertas,
   Bloqueadas (no laranja de Prioridade quando há), Tempo total e Prazo ("12 dias", "venceu").
+
+## Modal Entregar projeto (`DeliverProjectModal`)
+
+Abre pelo cabeçalho, pelo cartão Entrega e pelo `⋯` da lista. `Segmented` Time/Workflow e um
+`Select` do destino (times; workflows com "Pela task" ligado). A prévia (`projectDelivery:preview`)
+recarrega a cada destino, e a resposta de um destino antigo é descartada. `modalView` monta: a
+recusa do main num `Alert` ("Este projeto não pode ser entregue agora"), o resumo "N tarefas entram
+· N esperam ser liberadas · N ficam de fora" com as três listas, **Planejar antes** (ligado sozinho
+quando nenhuma tarefa entra), o teto de gasto (US$, mínimo 0,50, vazio = sem teto), o aviso do
+limite de 50 tarefas e, com acesso total, o aviso com as pastas, a frase do Auto mode e a caixa de
+confirmação que libera o botão. O botão diz **Entregar N tarefas** ou **Planejar e entregar**; clique duplo
+entrega uma vez só. Ao entregar: toast, fecha e foca o cartão Entrega.
 
 ## Larguras
 

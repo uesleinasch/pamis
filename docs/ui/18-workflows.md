@@ -51,7 +51,8 @@ ao vivo quando há alguma em andamento.
   interruptor "Pela task" ligado nas opções, `workflows.by_task`) ou "Manual". Mais de um gatilho mostra `+N` e todos na dica.
 - `⋯` (e clique direito no card): Abrir, Rodar…, Duplicar (a cópia nasce com a agenda desligada),
   Pausar/Retomar agenda (só com agenda), Exportar…, Excluir… (confirma; o histórico de execuções sai junto e as
-  tasks que usam o workflow ficam sem workflow).
+  tasks que usam o workflow ficam sem workflow; com entrega de projeto aberta para o workflow, um
+  aviso "Não dá para excluir o workflow …" lista os projetos e nada é excluído).
 - Vazio: convite para montar um workflow ou pedir pelo MCP, com Importar e Novo workflow; com filtro,
   "Limpar filtros".
 
@@ -481,7 +482,9 @@ contadores, por quem a fila espera e o stream-json do Claude Code em linhas (`pa
 `shared/claudeStream.ts`).
 
 - **Cabeçalho**: voltar para Execuções, trilha com o workflow, "Execução #id" e o estado; origem
-  (Manual, Agenda, Task, MCP, Time, ou "Sub-execução de #id" para a run que um membro disparou), a
+  (Manual, Agenda, Task, MCP, Time, ou "Sub-execução de #id" para a run que um membro disparou;
+  execução de uma entrega de projeto mostra antes "Projeto <nome>" com link para o projeto,
+  `delivery_id`), a
   task, a posição no recebimento ("2 de 3, em cadeia") e "Próxima"; início, duração (corre enquanto
   roda), custo (com o teto do time, em `warning` a partir de 80%), delegações e nível contra os
   limites do time, sessões. Ações: **Auto mode** (`Switch`, só com a execução ativa) aprova sozinho
