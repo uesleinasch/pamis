@@ -265,6 +265,9 @@ injetados (`DeliveryEffects`) e `projectDeliveryService.ts` liga ao Electron. Ta
 - **O acesso total da entrega é só o `auto_mode` da execução**: pasta nova pausa com `pause_kind
   'pasta'` e `pending_dirs`, comparada pelo caminho resolvido. `projectScope`, guarda de comando e
   pasta protegida seguem iguais.
+  Tentar de novo (`repetir`) com pasta ainda não confirmada **não lança**: a entrega segue `pausada`
+  por `falha`, com `pending_dirs`, sem rodar nada e sem aviso novo no Feed; quem chama confirma e
+  repete. `execução` e fila do time trazem `delivery_project` pela junção `DELIVERY_PROJECT_JOIN`.
 - **O contexto do projeto** vai por último no `--append-system-prompt` de todo passo da entrega e
   fica no retrato da execução (`delivery_context`); nome e descrição entram como dado, dentro de
   `<projeto-pamis>`, com as marcas removidas do texto.
