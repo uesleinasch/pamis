@@ -613,6 +613,69 @@ describe('acesso total (critério 11)', () => {
     expect(activeRuns().map((r) => r.task_id)).toEqual([b])
   })
 
+  describe('tentar de novo com pasta que falta confirmar', () => {
+    let id: number
+    let a: number
+    let reason: string | null
+
+    beforeEach(() => {
+      raw.exec("UPDATE projects SET working_dir = '/repo/loja'")
+      const w = createWorkflow(db, { name: 'Total', graph, ...full }).id
+      a = newTask('A')
+      newTask('B')
+      id = start({ kind: 'workflow', id: w }, { confirmed_dirs: ['/repo/loja'] }).id
+      finish(activeRuns()[0].id, 'falhou')
+      reason = getDelivery(db, id).reason
+      raw.prepare("UPDATE tasks SET working_dir = '/repo/segredo' WHERE id = ?").run(a)
+    })
+
+    it('não lança, não roda e devolve a entrega ainda pausada por falha com as pastas', () => {
+      const notices = fx.notices.length
+
+      const asked = resumeDelivery(db, fx, id, 'repetir')
+
+      expect(asked).toMatchObject({
+        status: 'pausada',
+        pause_kind: 'falha',
+        reason,
+        pending_dirs: ['/repo/segredo']
+      })
+      expect(results(id)).toEqual([[a, 'falhou']])
+      expect(activeRuns()).toEqual([])
+      expect(fx.notices).toHaveLength(notices)
+      expect(getDelivery(db, id).pending_dirs).toEqual(['/repo/segredo'])
+    })
+
+    it('repetir de novo com as pastas confirmadas roda a tarefa e limpa a lista', () => {
+      resumeDelivery(db, fx, id, 'repetir')
+      const half = resumeDelivery(db, fx, id, 'repetir', { confirmed_dirs: ['/repo/outra'] })
+      expect(half).toMatchObject({ status: 'pausada', pending_dirs: ['/repo/segredo'] })
+      expect(activeRuns()).toEqual([])
+
+      const again = resumeDelivery(db, fx, id, 'repetir', { confirmed_dirs: ['/repo/segredo/'] })
+
+      expect(again).toMatchObject({ status: 'ativa', pause_kind: null, pending_dirs: [] })
+      expect(activeRuns().map((r) => r.task_id)).toEqual([a])
+      expect(again.tasks).toHaveLength(1)
+    })
+
+    it('pular limpa a lista e segue; a nova falha não herda as pastas', () => {
+      resumeDelivery(db, fx, id, 'repetir')
+
+      const skipped = resumeDelivery(db, fx, id, 'pular')
+
+      expect(skipped).toMatchObject({ status: 'ativa', pending_dirs: [] })
+      finish(activeRuns()[0].id, 'falhou')
+      expect(getDelivery(db, id)).toMatchObject({ pause_kind: 'falha', pending_dirs: [] })
+    })
+
+    it('encerrar limpa a lista', () => {
+      resumeDelivery(db, fx, id, 'repetir')
+
+      expect(stopDelivery(db, fx, id)).toMatchObject({ status: 'encerrada', pending_dirs: [] })
+    })
+  })
+
   it('execução de entrega com permissão efetiva total nasce com auto mode; restrita não', () => {
     const total = team('Total', ['isolado'], { ...full, working_dir: '/repo/time' })
     const restrito = createWorkflow(db, { name: 'Restrito', graph }).id

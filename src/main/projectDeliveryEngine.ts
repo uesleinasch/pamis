@@ -305,7 +305,8 @@ function toDelivery(db: SqliteLike, row: DeliveryRow): ProjectDelivery {
     status: row.status,
     pause_kind: row.status === 'pausada' ? row.pause_kind : null,
     reason: row.reason,
-    pending_dirs: row.pause_kind === 'pasta' ? dirList(row.pending_dirs) : [],
+    pending_dirs:
+      row.pause_kind === 'pasta' || row.pause_kind === 'falha' ? dirList(row.pending_dirs) : [],
     budget_usd: row.budget_usd,
     cost_usd: row.cost_usd,
     remaining: left ? left.enter.length + left.waiting.length : 0,
@@ -855,7 +856,11 @@ export function resumeDelivery(
     fx.resolveDir
   )
   if (missing.length > 0) {
-    throw new Error(`Para tentar de novo, confirme o acesso total em: ${missing.join(', ')}.`)
+    db.prepare('UPDATE project_deliveries SET pending_dirs = ? WHERE id = ?').run(
+      JSON.stringify(missing),
+      id
+    )
+    return getDelivery(db, id)
   }
   reopen(db, id, budget, confirmed)
   launch(db, fx, requireRow(db, id), target, task, attempt.id)
