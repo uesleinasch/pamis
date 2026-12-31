@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useErrorBoundary } from 'react-error-boundary'
 import {
   Alert,
@@ -14,10 +14,18 @@ import {
   Tabs,
   type RefSelectProps
 } from 'antd'
-import { TriangleAlert } from 'lucide-react'
+import { CirclePause, TriangleAlert } from 'lucide-react'
 import type { Area, Goal, Project, ProjectMilestone, Task, UpdateProjectInput } from '@shared/types'
 import { localDateString } from '@shared/dueState'
+import { DeliverProjectModal } from '@renderer/components/projects/DeliverProjectModal'
+import { ProjectDeliveryCard } from '@renderer/components/projects/ProjectDeliveryCard'
 import { ProjectHeader } from '@renderer/components/projects/ProjectHeader'
+import {
+  DELIVERY_ANCHOR,
+  deliveryBlock,
+  headerNotice,
+  isDeliveryOpen
+} from '@renderer/components/projects/projectDelivery'
 import {
   NextActionCard,
   OutcomeCard,
@@ -31,6 +39,7 @@ import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { PageContainer } from '@renderer/components/shell/PageContainer'
 import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
 import { TaskListView } from '@renderer/components/tasks/TaskListView'
+import { useProjectDelivery } from '@renderer/hooks/useProjectDelivery'
 
 interface ProjectData {
   project: Project | null
@@ -50,6 +59,34 @@ export function ProjectDetailPage(): React.JSX.Element {
   const [tab, setTab] = useState('tarefas')
   const nextRef = useRef<RefSelectProps>(null)
   const today = localDateString(new Date())
+  const [params, setParams] = useSearchParams()
+  const focusDelivery = params.get('entrega') === '1'
+  const deliveryState = useProjectDelivery(projectId)
+  const [delivering, setDelivering] = useState(false)
+  const loaded = data !== null
+
+  const showDelivery = useCallback((): (() => void) => {
+    setTab('resumo')
+    const timer = window.setTimeout(() => {
+      const card = document.getElementById(DELIVERY_ANCHOR)
+      card?.scrollIntoView({ block: 'start' })
+      card?.focus({ preventScroll: true })
+    }, 60)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    if (!focusDelivery || !loaded) return
+    const cancel = showDelivery()
+    setParams(
+      (current) => {
+        current.delete('entrega')
+        return current
+      },
+      { replace: true }
+    )
+    return cancel
+  }, [focusDelivery, loaded, showDelivery, setParams])
 
   const load = useCallback((): Promise<void> => {
     return Promise.all([
@@ -101,6 +138,21 @@ export function ProjectDetailPage(): React.JSX.Element {
   }
 
   const narrow = screens.md === false
+  const deliverBlocked = deliveryBlock(
+    project.status,
+    isDeliveryOpen(deliveryState.delivery ?? null)
+  )
+  const deliveryNotice = headerNotice(deliveryState.delivery ?? null, deliveryState.runStatus)
+  const deliveryCard = (
+    <RegionBoundary region="entrega do projeto" resetKeys={[project.id]}>
+      <ProjectDeliveryCard
+        project={project}
+        state={deliveryState}
+        blocked={deliverBlocked}
+        onDeliver={() => setDelivering(true)}
+      />
+    </RegionBoundary>
+  )
   const nextCard = <NextActionCard ref={nextRef} project={project} tasks={tasks} onSave={save} />
   const outcomeCard = <OutcomeCard project={project} onSave={save} />
   const progressCard = <ProgressCard project={project} tasks={tasks} today={today} />
@@ -139,6 +191,8 @@ export function ProjectDetailPage(): React.JSX.Element {
           today={today}
           onSave={save}
           onReload={load}
+          deliverBlocked={deliverBlocked}
+          onDeliver={() => setDelivering(true)}
         />
         {lacksNextAction(project) && (
           <Alert
@@ -160,6 +214,29 @@ export function ProjectDetailPage(): React.JSX.Element {
             }
           />
         )}
+        {narrow && deliveryNotice && (
+          <Alert
+            type="warning"
+            showIcon
+            icon={<CirclePause size={16} strokeWidth={1.75} aria-hidden />}
+            style={{ marginTop: 12 }}
+            title={deliveryNotice}
+            action={
+              <Button size="small" onClick={showDelivery}>
+                Ver
+              </Button>
+            }
+          />
+        )}
+        <DeliverProjectModal
+          project={delivering ? project : null}
+          onClose={() => setDelivering(false)}
+          onDelivered={() => {
+            setDelivering(false)
+            deliveryState.reload()
+            showDelivery()
+          }}
+        />
         {narrow ? (
           <Tabs
             activeKey={tab}
@@ -189,6 +266,7 @@ export function ProjectDetailPage(): React.JSX.Element {
                 children: (
                   <Flex vertical gap={12}>
                     {nextCard}
+                    {deliveryCard}
                     {milestonesCard}
                     {outcomeCard}
                     {toolsCard}
@@ -206,6 +284,7 @@ export function ProjectDetailPage(): React.JSX.Element {
             <Col flex={screens.xxl ? '0 0 400px' : '0 0 340px'}>
               <Flex vertical gap={12}>
                 {nextCard}
+                {deliveryCard}
                 {milestonesCard}
                 {outcomeCard}
                 {toolsCard}
@@ -225,6 +304,7 @@ export function ProjectDetailPage(): React.JSX.Element {
               <Col xs={24} md={8}>
                 {progressCard}
               </Col>
+              <Col xs={24}>{deliveryCard}</Col>
               <Col xs={24}>{milestonesCard}</Col>
               <Col xs={24}>{toolsCard}</Col>
             </Row>

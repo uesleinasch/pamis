@@ -4055,3 +4055,98 @@ button.ct-teamchip:focus-visible {
     justify-self: start;
   }
 }
+
+.ct-deliver-list,
+.ct-deliver-rows,
+.ct-deliver-dirs {
+  min-width: 0;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ct-deliver-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.ct-deliver-n {
+  flex: none;
+  min-width: 18px;
+  color: var(--ant-color-text-tertiary);
+  text-align: right;
+}
+
+.ct-deliver-why {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
+}
+
+.ct-deliver-dirs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.ct-deliver-dirs li {
+  overflow-wrap: anywhere;
+}
+
+.ct-deliver-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px 24px;
+  min-width: 0;
+}
+
+.ct-deliver-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  padding: 8px 0;
+  font-size: 13px;
+}
+
+.ct-deliver-row + .ct-deliver-row {
+  border-top: 1px solid var(--ant-color-border-secondary);
+}
+
+.ct-deliver-name {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ct-deliver-origin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
+}
+
+.ct-deliver-card {
+  scroll-margin-top: 16px;
+  border-radius: var(--ant-border-radius-lg);
+}
+
+.ct-deliver-card:focus {
+  outline: none;
+}
+
+.ct-deliver-card:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 2px;
+}
