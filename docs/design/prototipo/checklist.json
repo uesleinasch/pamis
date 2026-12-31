@@ -3991,6 +3991,7 @@
           "Entram,\\s+nesta\\s+ordem",
           "Esperam\\s+ser\\s+liberadas",
           "Ficam\\s+de\\s+fora",
+          "já\\s+entregue",
           "Este\\s+projeto\\s+não\\s+pode\\s+ser\\s+entregue\\s+agora"
         ]
       }
@@ -4016,7 +4017,7 @@
     {
       "id": "E.4",
       "fase": "E",
-      "titulo": "Ações da entrega: Pausar, Continuar, Tentar de novo, Pular e Encerrar com confirmação · #1581",
+      "titulo": "Ações da entrega: Pausar, Continuar, Tentar de novo, Pular e Encerrar com confirmação; teto novo e pasta confirmada ao continuar · #1581",
       "check": {
         "tipo": "contem-todos",
         "arquivos": [
@@ -4027,6 +4028,10 @@
           "[>'\"\\s]Continuar[<'\"\\s]",
           "Tentar\\s+de\\s+novo",
           "[>'\"\\s]Pular[<'\"\\s]",
+          "pause_kind",
+          "pending_dirs",
+          "informe\\s+um\\s+teto\\s+maior\\s+que",
+          "Entendo\\s+e\\s+quero\\s+continuar\\s+com\\s+acesso\\s+total",
           "Encerrar\\s+a\\s+entrega\\s+do\\s+projeto"
         ]
       }

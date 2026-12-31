@@ -740,7 +740,8 @@ notas:
     Ordem: destino (`Segmented` Time/Workflow e `Select`), resumo em uma linha ("3 tarefas entram · 1
     espera ser liberada · 2 ficam de fora"), Planejar antes, teto de gasto, acesso total, workflows que
     rodam e as três listas. Decisão e risco vêm antes das listas, que podem ser longas. Lista vazia não
-    aparece. Cada tarefa presa ou de fora diz o motivo com ícone e texto.
+    aparece. Cada tarefa presa ou de fora diz o motivo com ícone e texto (de fora: em Someday, recorrente, de
+    outro time ou já entregue).
   - "Planejar antes" é um `Checkbox`, ligado quando nenhuma tarefa pode entrar. O primário diz o que vai
     acontecer: "Entregar 3 tarefas", "Planejar e entregar" ou "Entregar projeto". Recusa troca o resto do
     modal por um `Alert` com o motivo e o primário fica desabilitado. Acesso total lista as pastas em
@@ -755,8 +756,12 @@ notas:
     Aguardando `Hourglass` e Pausada `CirclePause` (Aguardando), Concluída `CircleCheck` (Finalizada),
     Encerrada `Ban` (Inbox). Tentativa pulada usa `SkipForward` (Inbox).
   - Ações: Pausar ou Continuar, no mesmo lugar, e Encerrar…. Depois de falha ou cancelamento, Tentar de
-    novo e Pular no lugar de Continuar. No teto de gasto ou nas 50 tarefas, Continuar fica desabilitado
-    com o motivo à vista. Só Encerrar pede confirmação, com o foco em Voltar; pausar, pular e tentar de
+    novo e Pular no lugar de Continuar. O motivo da pausa vem de `pause_kind`, nunca do texto. No teto de
+    gasto, o cartão mostra o mesmo campo de teto do modal, com o valor atual, e Continuar só libera com
+    um teto maior que o gasto ou com o campo vazio (sem teto). Na pasta não confirmada, o aviso lista as
+    pastas pendentes e Continuar só libera com a caixa de acesso total marcada. Nas 50 tarefas, Continuar
+    fica desabilitado: encerrar e entregar de novo não repete as já entregues. Desabilitado, o motivo
+    fica à vista. Só Encerrar pede confirmação, com o foco em Voltar; pausar, pular e tentar de
     novo são rotina ([NN/g](https://www.nngroup.com/articles/confirmation-dialog/)).
   - Concluída diz que o status do projeto não mudou; quem conclui o projeto é o usuário.
 - **Aviso** "Sem próxima ação definida" com "Definir", quando ativo, com tarefas abertas e sem
