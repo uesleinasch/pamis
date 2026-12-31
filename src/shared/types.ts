@@ -1247,6 +1247,7 @@ export interface WorkflowRunSummary {
   error: string | null
   cost_usd: number
   working_dir: string | null
+  delivery_id: number | null
 }
 
 export interface TeamSnapshotMember extends Omit<TeamMember, 'support_agents'> {
@@ -1274,6 +1275,8 @@ export interface CreateWorkflowRunInput {
   intake_mode?: TeamIntakeMode | null
   parent_step_id?: number | null
   input?: string | null
+  delivery_id?: number | null
+  auto_mode?: boolean
 }
 
 export interface UpdateWorkflowRunInput {
@@ -1662,4 +1665,66 @@ export interface FeedCounts {
   total: number
   unread: number
   pending: number
+}
+
+export type ProjectDeliveryTarget = { kind: 'team' | 'workflow'; id: number }
+export type ProjectDeliveryStatus = 'ativa' | 'aguardando' | 'pausada' | 'concluida' | 'encerrada'
+export type ProjectDeliveryTaskResult = 'andando' | 'ok' | 'falhou' | 'cancelada' | 'pulada'
+export type ProjectDeliveryPauseKind = 'usuario' | 'falha' | 'teto' | 'limite' | 'pasta'
+export type ProjectDeliveryResumeAction = 'continuar' | 'repetir' | 'pular'
+
+export interface StartProjectDeliveryInput {
+  project_id: number
+  target: ProjectDeliveryTarget
+  plan_first: boolean
+  budget_usd: number | null
+  confirmed_dirs: string[]
+}
+
+export interface ResumeProjectDeliveryOptions {
+  budget_usd?: number | null
+  confirmed_dirs?: string[]
+}
+
+export interface ProjectDeliveryPreview {
+  refusal: string | null
+  tasks: { id: number; name: string }[]
+  waiting: { id: number; name: string; reason: 'bloqueada' | 'aguardando' | 'executando' }[]
+  skipped: {
+    id: number
+    name: string
+    reason: 'someday' | 'recorrente' | 'outro_time' | 'ja_entregue'
+  }[]
+  workflows: { id: number; name: string }[]
+  full_access_dirs: string[]
+}
+
+export interface ProjectDeliveryTask {
+  task_id: number | null
+  task_name: string
+  run_id: number | null
+  result: ProjectDeliveryTaskResult
+}
+
+export interface ProjectDelivery {
+  id: number
+  project_id: number
+  project_name: string
+  target: ProjectDeliveryTarget & { name: string }
+  status: ProjectDeliveryStatus
+  pause_kind: ProjectDeliveryPauseKind | null
+  reason: string | null
+  pending_dirs: string[]
+  budget_usd: number | null
+  cost_usd: number
+  remaining: number
+  tasks: ProjectDeliveryTask[]
+  created_at: string
+  ended_at: string | null
+}
+
+export interface ProjectDeliveryFilters {
+  team_id?: number
+  workflow_id?: number
+  open?: boolean
 }
