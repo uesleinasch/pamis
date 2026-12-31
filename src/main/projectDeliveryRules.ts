@@ -110,7 +110,7 @@ export function nextStep(state: {
     return {
       kind: 'pausar',
       pause_kind: 'projeto',
-      reason: 'O projeto não está mais ativo. Para continuar, mude o status dele para Ativo.'
+      reason: 'O projeto deixou de ser ativo. A entrega só continua com ele em Ativo.'
     }
   }
   if (!task) {
