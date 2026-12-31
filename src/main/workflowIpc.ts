@@ -76,6 +76,7 @@ export function registerWorkflowIpc(): void {
   ipcMain.handle('workflowRun:log', (_, runId: unknown, stepId: unknown) =>
     ws.readStepLog(runId, stepId)
   )
+  ipcMain.handle('workflowRun:times', (_, runId: unknown) => ws.getRunTimes(runId))
   ipcMain.handle('workflowRun:cancel', (_, id: unknown) => ws.cancelWorkflowRun(id))
   ipcMain.handle('workflowRun:setAutoMode', (_, id: unknown, on: unknown) =>
     ws.setRunAutoMode(id, on)

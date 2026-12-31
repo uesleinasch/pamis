@@ -24,6 +24,11 @@ const emit = (event) => process.stdout.write(`${JSON.stringify(event)}\n`)
 let cost = 0.01
 // Sai só depois de o stdout esvaziar (saída grande num pipe); quem chama espera para sempre.
 const finish = (result, isError = false) => {
+  // Como o Claude Code real: no --resume, o total_cost_usd soma o que a sessão já gastou.
+  const spentFile = join(dir, 'custos', sessionId)
+  const total = (existsSync(spentFile) ? Number(readFileSync(spentFile, 'utf8')) : 0) + cost
+  mkdirSync(join(dir, 'custos'), { recursive: true })
+  writeFileSync(spentFile, String(total))
   process.stdout.write(
     `${JSON.stringify({
       type: 'result',
@@ -31,7 +36,7 @@ const finish = (result, isError = false) => {
       is_error: isError,
       result,
       session_id: sessionId,
-      total_cost_usd: cost,
+      total_cost_usd: total,
       num_turns: 1
     })}\n`,
     () => process.exit(isError ? 1 : 0)

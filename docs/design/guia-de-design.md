@@ -1591,6 +1591,15 @@ Concluída e Só marcada.
   descrição, time, projeto, pasta com o botão "Escolher pasta" `FolderOpen`), Execução (sessão única
   ou nova por passo, modelo, tempo limite e teto de gasto por passo em US$; vazio, sem teto por
   passo), Permissões (Restrita, padrão; Acesso total com confirmação) e Gatilho (pela task, agenda).
+  **Teto de gasto do time** (#1589): o campo segue o do passo e o da entrega, com `placeholder`
+  "Sem teto"; vazio, a execução não para por gasto. Sem teto, somem o "de US$ X" do cabeçalho e o aviso
+  de 80%, e a ajuda do campo diz que o tempo limite e os limites de delegação continuam valendo.
+  **O que o passo está fazendo** (#1590, protótipo `#execucao`): no detalhe do passo e da delegação,
+  a linha de agora (`Brain` Pensando, `Terminal` Rodando + comando em mono com reticências e
+  `Tooltip`, `Forward` Esperando o membro, `Hourglass` Esperando você) com o tempo "há X"; e **Onde foi
+  o tempo**, barras ordenadas da maior para a menor numa cor só (modelo, comandos, equipe, você), com
+  duração e porcentagem. A soma da execução fica recolhida abaixo da lista de passos. A delegação
+  mostra também o Modelo e de onde ele veio ("do agente", "do time", "padrão do seu Claude Code").
   **Ferramentas permitidas** (#1182, protótipo `#ferramentas-permitidas`): na seção
   Permissões, abaixo dos dois cartões, as regras de `workflows.allowed_tools`, que valem em todo
   passo restrito do workflow somadas às do agente. Lista com borda, uma linha por regra: a regra em

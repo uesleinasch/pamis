@@ -19,7 +19,8 @@
     "M": "Modo de trabalho",
     "K": "Memória do projeto",
     "T": "Ferramentas recomendadas",
-    "E": "Entrega de projeto"
+    "E": "Entrega de projeto",
+    "X": "Teto e transparência das execuções"
   },
   "itens": [
     {
@@ -4068,6 +4069,44 @@
       "id": "E.7",
       "fase": "E",
       "titulo": "Origem da entrega e Projetos entregues conferidos no app, claro e escuro, de 400px a monitor largo · #1582",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "X.1",
+      "fase": "X",
+      "titulo": "Teto de gasto do time vazio é Sem teto · #1589",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/teams/TeamConfigTab.tsx"
+        ],
+        "padroes": [
+          "placeholder=\"Sem teto\""
+        ]
+      }
+    },
+    {
+      "id": "X.2",
+      "fase": "X",
+      "titulo": "Passo mostra o que faz agora e onde foi o tempo · #1590",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/*.tsx"
+        ],
+        "padroes": [
+          "Onde foi o tempo",
+          "Tempo da execução inteira",
+          "Esperando você"
+        ]
+      }
+    },
+    {
+      "id": "X.3",
+      "fase": "X",
+      "titulo": "Teto opcional e tempo do passo conferidos no app, claro e escuro, de 400px a monitor largo: comando longo não vaza · #1589 #1590",
       "check": {
         "tipo": "manual"
       }

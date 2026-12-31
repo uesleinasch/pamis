@@ -141,6 +141,7 @@ const SCHEMA = [
     output TEXT,
     error TEXT,
     cost_usd REAL NOT NULL DEFAULT 0,
+    session_cost_usd REAL,
     started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     ended_at DATETIME,
     FOREIGN KEY (run_id) REFERENCES workflow_runs(id) ON DELETE CASCADE,
@@ -194,6 +195,9 @@ export function ensureWorkflowSchema(db: SqliteLike): void {
   }[]
   if (!stepColumns.some((c) => c.name === 'pid')) {
     db.prepare('ALTER TABLE workflow_run_steps ADD COLUMN pid INTEGER').run()
+  }
+  if (!stepColumns.some((c) => c.name === 'session_cost_usd')) {
+    db.prepare('ALTER TABLE workflow_run_steps ADD COLUMN session_cost_usd REAL').run()
   }
   renameLegacyMcpTools(db)
 }
@@ -1146,6 +1150,21 @@ export function createRunStep(db: SqliteLike, input: CreateWorkflowRunStepInput)
 /** Passo encerrado não volta a rodar; encerrar marca o fim. */
 export function setStepPid(db: SqliteLike, id: number, pid: number): void {
   db.prepare('UPDATE workflow_run_steps SET pid = ? WHERE id = ?').run(pid, id)
+}
+
+export function setStepSessionCost(db: SqliteLike, id: number, usd: number): void {
+  db.prepare('UPDATE workflow_run_steps SET session_cost_usd = ? WHERE id = ?').run(usd, id)
+}
+
+/** Quanto a sessão do Claude Code já tinha gasto. Passo de antes da coluna guardava o acumulado em cost_usd. */
+export function sessionCostUsd(db: SqliteLike, sessionId: string): number {
+  const row = db
+    .prepare(
+      `SELECT MAX(COALESCE(session_cost_usd, cost_usd)) AS usd FROM workflow_run_steps
+       WHERE claude_session_id = ?`
+    )
+    .get(sessionId) as { usd: number | null }
+  return row.usd ?? 0
 }
 
 export interface LiveStepProcess {

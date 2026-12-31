@@ -530,6 +530,17 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 .ct-wf-log .tool { color: var(--ct-text-2); }
 .ct-wf-log .err { color: var(--ct-error); }
 .ct-wf-log .agent { color: var(--ct-text); font-weight: 500; }
+.ct-wf-now { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border: 1px solid var(--ct-border); border-radius: 8px; font-size: 13px; }
+.ct-wf-now svg { flex: none; color: var(--ct-primary); }
+.ct-wf-now b { flex: none; font-weight: 500; max-width: 65%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-wf-now code { flex: 1; min-width: 0; font-size: 12px; color: var(--ct-text-2); }
+.ct-wf-time { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.ct-wf-time li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+.ct-wf-time-l { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ct-wf-time-l svg { flex: none; color: var(--ct-text-3); }
+.ct-wf-time-v { flex: none; font-size: 12px; color: var(--ct-text-2); white-space: nowrap; }
+.ct-wf-time-b { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--ct-border); overflow: hidden; }
+.ct-wf-time-b > span { display: block; height: 100%; border-radius: 2px; background: var(--ct-primary); }
 .ct-wf-log-row { display: flex; align-items: flex-start; gap: 6px; }
 .ct-wf-log-row > span { flex: 1; min-width: 0; }
 .ct-wf-log-toggle.ct-wf-log-toggle { flex: none; height: auto; padding: 0; }
@@ -6972,12 +6983,13 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     </span>`;
   }
   const usd = v => 'US$ ' + (v || 0).toFixed(2).replace('.', ',');
+  const teamCap = t => t.budgetRun ? usd(t.budgetRun) + ' por execução' : 'sem teto de gasto';
   const fmtSecs = s => s >= 3600 ? fmtShort(s) : s >= 60 ? Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s' : s + ' s';
 
   const WF_TEAMS = [
     { id: 1, name: 'Jacto', color: '#2A62D6', dir: '~/Code/jacto', model: 'Sonnet 5.6', permission: 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: 5, leader: 1, used: true, cost7: 11.46,
       entry: [{ wf: 6, mode: 'cadeia', on: true }, { wf: 7, mode: 'cadeia', on: true }, { wf: 4, mode: 'isolado', on: true }] },
-    { id: 2, name: 'Vida pessoal', color: '#0B7A50', dir: '~/Documentos', model: 'Haiku 5.5', permission: 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: 5, leader: 7, used: false, cost7: 0.21,
+    { id: 2, name: 'Vida pessoal', color: '#0B7A50', dir: '~/Documentos', model: 'Haiku 5.5', permission: 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: null, leader: 7, used: false, cost7: 0.21,
       entry: [{ wf: 8, mode: 'cadeia', on: true }] }
   ];
   const teamOf = id => WF_TEAMS.find(t => t.id === id);
@@ -7517,6 +7529,49 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
   const NODE_W = 232;
   const nodeH = n => n.type === 'pergunta' ? (n.ask === 'texto' ? 128 : 172) : n.type === 'condicao' ? 140 : n.type === 'agente' ? 150 : n.type === 'membro' ? 172 : n.type === 'org' ? ((n.support || []).length ? 172 : 150) + (n.iterative ? 22 : 0) : n.type === 'instrucao' ? 128 : 96;
+  const TIME_PARTS = {
+    model: { label: 'Modelo pensando e escrevendo', icon: 'Brain' },
+    tools: { label: 'Comandos e ferramentas', icon: 'Terminal' },
+    deleg: { label: 'Esperando a equipe', icon: 'Forward' },
+    user: { label: 'Esperando você', icon: 'Hourglass' }
+  };
+  function timeParts(x, dur) {
+    const waits = !!(x.perm || x.ask || x.state === 'aguardando');
+    const deleg = Math.min(Math.round(dur * .8), flatDeleg(x.children || x.deleg).filter(d => d.depth === (x.depth || 0) + 1).reduce((a, d) => a + (d.dur || 0), 0));
+    const user = waits ? Math.round((dur - deleg) * .3) : 0;
+    const tools = Math.round((dur - deleg - user) * .4);
+    return { model: dur - deleg - user - tools, tools, deleg, user };
+  }
+  const sumParts = list => list.reduce((o, p) => Object.keys(o).reduce((a, k) => ({ ...a, [k]: o[k] + p[k] }), {}), { model: 0, tools: 0, deleg: 0, user: 0 });
+  function TimeBreakdown({ parts }) {
+    const total = Object.values(parts).reduce((a, b) => a + b, 0);
+    if (!total) return null;
+    const rows = Object.keys(TIME_PARTS).filter(k => parts[k]).sort((a, b) => parts[b] - parts[a]);
+    return html`<ul className="ct-wf-time" aria-label="Onde foi o tempo">${rows.map(k => {
+      const pct = Math.round(parts[k] / total * 100);
+      return html`<li key=${k}>
+        <span className="ct-wf-time-l"><${Lu} n=${TIME_PARTS[k].icon} size=${14} /><span className="ct-ellipsis">${TIME_PARTS[k].label}</span></span>
+        <span className="ct-mono ct-wf-time-v">${fmtSecs(parts[k])} · ${pct}%</span>
+        <span className="ct-wf-time-b" aria-hidden="true"><span style=${{ width: Math.max(pct, 1) + '%' }}></span></span>
+      </li>`;
+    })}</ul>`;
+  }
+  function nowOf(x, tick) {
+    const at = tick % 24;
+    const child = (x.children || x.deleg || []).find(d => d.state === 'rodando' || d.state === 'aguardando');
+    if (x.state === 'aguardando') return { icon: 'Hourglass', label: 'Esperando você', secs: 140 + tick };
+    if (child) return { icon: 'Forward', label: 'Esperando ' + memberOf(child.member).role, secs: 372 + tick };
+    if (at < 8) return { icon: 'Brain', label: 'Pensando', secs: at + 1 };
+    return { icon: 'Terminal', label: 'Rodando', cmd: 'npx vitest run src/renderer/src/lib/taskGrouping.test.ts', secs: at - 7 };
+  }
+  function StepNow({ x, tick }) {
+    const now = nowOf(x, tick);
+    return html`<div className="ct-wf-now">
+      <${Lu} n=${now.icon} size=${16} /><b>${now.label}</b>
+      ${now.cmd ? html`<${Tooltip} title=${now.cmd}><code className="ct-mono ct-ellipsis" tabIndex=${0}>${now.cmd}</code><//>` : html`<span style=${{ flex: 1 }}></span>`}
+      <span className="ct-mono ct-wf-time-v">há ${fmtSecs(now.secs)}</span>
+    </div>`;
+  }
   function LogLine({ l }) {
     const [open, setOpen] = useState(false);
     const head = html`${l.ic ? html`<${Lu} n=${l.ic} size=${14} /> ` : null}${l.t}`;
@@ -8108,7 +8163,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           ${(mb.support || []).length ? html`<${Field} label="Apoio"><${Tooltip} title=${mb.support.map(x => agentOf(x.agent).name).join(', ')}><span className="ct-ellipsis"><${Lu} n="BotMessageSquare" /> ${mb.support.map(x => agentOf(x.agent).name).join(', ')}</span><//><//>` : null}
           <${Field} label="Reporta a">${chief ? chief.role : html`<span><${Lu} n="Crown" /> Líder do time</span>`}<//>
           <${Field} label="Delega">${mb.canDelegate && subs.length ? html`<span>Só a ${subs.map(s => s.role).join(', ')}</span>` : html`<${Text} type="secondary">Não delega<//>`}<//>
-          ${mb.canDelegate && subs.length && team ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>Limites do time: até ${team.maxDepth} níveis, ${team.maxDeleg} delegações e ${usd(team.budgetRun)} por execução.<//>` : null}
+          ${mb.canDelegate && subs.length && team ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>Limites do time: até ${team.maxDepth} níveis, ${team.maxDeleg} delegações e ${teamCap(team)}.<//>` : null}
         </div>` : null}
         ${title}${prompt}${model}
         ${F('Sessão do Claude Code', html`<${Text} type="secondary" style=${{ fontSize: 13 }}><${Lu} n="MessagesSquare" /> Cada membro tem a própria sessão na execução. Numa volta do laço, ele continua a dele; o contexto entre membros passa pelo texto.<//>`)}
@@ -8707,7 +8762,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const selChild = selStep ? allDeleg.find(d => d.id === selStep) : null;
     const usedDeleg = allDeleg.filter(d => d.state !== 'recusada').length;
     const depthMax = allDeleg.filter(d => d.state !== 'recusada').reduce((a, d) => Math.max(a, d.depth), 0);
-    const capPct = team ? sim.cost / team.budgetRun : 0;
+    const capPct = team && team.budgetRun ? sim.cost / team.budgetRun : 0;
     const nextRun = run.recv ? WF_RUNS.find(x => x.task === run.task && x.team === run.team && x.recv && x.recv.pos === run.recv.pos + 1 && !x.sampleOnly) : null;
 
     const outOf = id => { const s = sim.steps.slice().reverse().find(x => x.node === id && x.state === 'ok'); return s ? stepOutput(s, sim.steps, run) : '(sem saída ainda)'; };
@@ -8769,7 +8824,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       const askLog = !ask ? [] : [{ k: 'tool', t: '▸ mcp__pamis__ask_user ' + ask.kind + ' "' + ask.q + '"' }, { k: 'sys', ic: 'MessageCircleQuestion', t: m.role + ' perguntou às ' + ask.at + ': “' + ask.q + '”. O tempo esperando não conta no limite de ' + wf.timeout + ' min do passo.' }]
         .concat(ask.state === 'respondida' ? [{ k: 'sys', ic: 'CircleCheck', t: 'Você respondeu' + (ask.kind === 'texto' ? ': “' + ask.answer + '”' : ' ' + (ask.answer === 'Negado' ? 'Não' : 'Sim')) + '. O passo seguiu.' }] : ask.state === 'expirada' ? [{ k: 'sys', ic: 'Hourglass', t: (ask.reason || 'O prazo da pergunta venceu sem resposta.') + ' O passo seguiu.' }] : []);
       const log = d.state === 'recusada' ? [{ k: 'sys', t: '▸ delegate_to_member chamado por ' + by.role }, { k: 'tool', t: '⊘ ' + d.reason }, { k: 'sys', t: 'Nenhum processo aberto. O motivo voltou a ' + by.role + ' como resultado da tool.' }]
-        : [{ k: 'sys', t: '$ claude -p ' + ((m.support || []).length ? "--agents '{principal + " + plural(m.support.length, 'apoio', 'apoios') + "}' " : '') + '--agent ' + agentHandle(ag) + (earlier ? ' --resume ' + d.sid : '') + ' --append-system-prompt "<você é ' + m.role + ' do time ' + team.name + '. Responde a ' + by.role + '…>" --max-budget-usd ' + (team.budgetRun - sim.cost).toFixed(2) + ' --mcp-config <token do passo>' + (last || !(m.canDelegate && WF_MEMBERS.some(x => x.parent === m.id)) ? ' --disallowedTools mcp__pamis__delegate_to_member' : '') }, { k: 'text', t: d.instruction }].concat(d.member === 2 ? [{ k: 'agent', ic: 'BotMessageSquare', t: 'Chamou o agente de apoio Arquiteto', ins: 'Planeje a fila de reenvio: onde mora o código, como reenvia e qual teste prova que funciona.' }, { k: 'text', t: '  ← Plano: fila em src/queue/retry.ts, reenvio com espera crescente, teste de integração.' }, { k: 'agent', ic: 'BotMessageSquare', t: 'Chamou o agente de apoio design-reviewer', ins: 'Confira se a tela de pedidos segue o protótipo.' }, { k: 'tool', ic: 'BotOff', t: 'Recusado: design-reviewer não é agente de apoio de Engenheiro de backend, que segue com os da lista.' }] : []).concat([{ k: 'tool', t: '▸ Read src/queue/retry.ts' }, { k: 'tool', t: '▸ Bash npx vitest run src/queue' }]).concat(askLog).concat((d.children || []).map(k => ({ k: 'tool', t: '▸ delegate_to_member "' + memberOf(k.member).role + '" "' + k.instruction + '"' }))).concat(d.member === 2 && d.state === 'ok' ? [{ k: 'agent', ic: 'BotMessageSquare', t: 'Chamou o agente de apoio code-reviewer' }, { k: 'text', t: '  ← Diff limpo: só sugeriu nomear a constante do intervalo de reenvio.' }] : [])
+        : [{ k: 'sys', t: '$ claude -p ' + ((m.support || []).length ? "--agents '{principal + " + plural(m.support.length, 'apoio', 'apoios') + "}' " : '') + '--agent ' + agentHandle(ag) + (earlier ? ' --resume ' + d.sid : '') + ' --append-system-prompt "<você é ' + m.role + ' do time ' + team.name + '. Responde a ' + by.role + '…>"' + (team.budgetRun ? ' --max-budget-usd ' + (team.budgetRun - sim.cost).toFixed(2) : '') + ' --mcp-config <token do passo>' + (last || !(m.canDelegate && WF_MEMBERS.some(x => x.parent === m.id)) ? ' --disallowedTools mcp__pamis__delegate_to_member' : '') }, { k: 'text', t: d.instruction }].concat(d.member === 2 ? [{ k: 'agent', ic: 'BotMessageSquare', t: 'Chamou o agente de apoio Arquiteto', ins: 'Planeje a fila de reenvio: onde mora o código, como reenvia e qual teste prova que funciona.' }, { k: 'text', t: '  ← Plano: fila em src/queue/retry.ts, reenvio com espera crescente, teste de integração.' }, { k: 'agent', ic: 'BotMessageSquare', t: 'Chamou o agente de apoio design-reviewer', ins: 'Confira se a tela de pedidos segue o protótipo.' }, { k: 'tool', ic: 'BotOff', t: 'Recusado: design-reviewer não é agente de apoio de Engenheiro de backend, que segue com os da lista.' }] : []).concat([{ k: 'tool', t: '▸ Read src/queue/retry.ts' }, { k: 'tool', t: '▸ Bash npx vitest run src/queue' }]).concat(askLog).concat((d.children || []).map(k => ({ k: 'tool', t: '▸ delegate_to_member "' + memberOf(k.member).role + '" "' + k.instruction + '"' }))).concat(d.member === 2 && d.state === 'ok' ? [{ k: 'agent', ic: 'BotMessageSquare', t: 'Chamou o agente de apoio code-reviewer' }, { k: 'text', t: '  ← Diff limpo: só sugeriu nomear a constante do intervalo de reenvio.' }] : [])
           .concat(d.state === 'ok' ? [{ k: 'text', t: d.output }, { k: 'sys', t: 'Resultado · ' + fmtSecs(d.dur) + ' · ' + usd(d.cost) + ' · sessão ' + d.sid }] : []);
       return html`<${Flex} vertical gap=${10}>
         <${Flex} align="center" gap=${8} wrap="wrap">
@@ -8784,8 +8839,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             <span className="ct-mono" style=${{ fontSize: 13 }}>${d.sid}</span><${Text} type="secondary" style=${{ fontSize: 12 }}>${earlier ? 'continua a dele' : 'própria, nova'}<//>
             <${Tooltip} title=${'Abrir no terminal: cd ~/Code/pamis && claude --resume ' + d.sid}><${Button} size="small" type="text" aria-label="Abrir a sessão no terminal" icon=${lu('SquareTerminal')} onClick=${() => { openTerminal(); message.info('Terminal com claude --resume ' + d.sid); }} /><//>
           <//><//>` : null}
+          ${d.state !== 'recusada' ? html`<${Field} label="Modelo"><span className="ct-mono" style=${{ fontSize: 13 }}>${ag.model || team.model || 'Fable 5.2'} <${Text} type="secondary" style=${{ fontSize: 12, fontFamily: 'var(--ct-font)' }}>${ag.model ? 'do agente' : team.model ? 'do time' : 'padrão do seu Claude Code'}<//></span><//>` : null}
           <${Field} label="Custo"><span className="ct-mono" style=${{ fontSize: 13 }}>${d.cost ? usd(d.cost) : '—'}</span><//>
         </div>
+        ${d.state === 'rodando' || d.state === 'aguardando' ? html`<${StepNow} x=${d} tick=${tick} />` : null}
+        ${d.dur && d.state !== 'recusada' ? html`<div>
+          <div style=${{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Onde foi o tempo</div>
+          <${TimeBreakdown} parts=${timeParts(d, d.dur)} />
+        </div>` : null}
         ${d.state === 'aguardando' && dAsk(d) ? html`<${Alert} type="warning" showIcon icon=${lu('MessageCircleQuestion')} message=${m.role + ' pergunta a você (modo iterativo)'}
           description=${html`<${Flex} vertical gap=${8}><span style=${{ overflowWrap: 'anywhere' }}>${dAsk(d).body}</span><${NotifAnswer} n=${dAsk(d)} size="small" /><//>`} />` : null}
         ${d.state === 'recusada' ? html`<${Alert} type="warning" showIcon icon=${lu('CircleSlash')} message="Delegação recusada" description=${d.reason + ' A tool devolveu o motivo a ' + by.role + ', que seguiu com o que tinha. A execução não cai.'} />` : null}
@@ -8813,6 +8874,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             <${Tooltip} title=${'Abrir no terminal: cd ~/Code/pamis && claude --resume ' + sel.session.id}><${Button} size="small" type="text" aria-label="Abrir a sessão no terminal" icon=${lu('SquareTerminal')} onClick=${() => { openTerminal(); message.info('Terminal na pasta do workflow com claude --resume ' + sel.session.id); }} /><//>
           <//><//>` : null}
           <${Field} label="Custo"><span className="ct-mono" style=${{ fontSize: 13 }}>${sel.cost ? usd(sel.cost) : '—'} <${Text} type="secondary" style=${{ fontSize: 12, fontFamily: 'var(--ct-font)' }}>${wf.budget ? 'teto ' + usd(wf.budget) + ' por passo' : ''}<//></span><//>
+        </div>` : null}
+        ${isExec(sel.n) && (sel.state === 'rodando' || sel.state === 'aguardando') ? html`<${StepNow} x=${sel} tick=${tick} />` : null}
+        ${isExec(sel.n) && sel.dur ? html`<div>
+          <div style=${{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Onde foi o tempo</div>
+          <${TimeBreakdown} parts=${timeParts(sel, sel.dur)} />
         </div>` : null}
         <${Tabs} size="small" activeKey=${tab} onChange=${setTab} items=${[
           { key: 'log', label: html`<${Space} size=${4}>${sel.state === 'rodando' ? html`<span className="ct-live"></span>` : lu('ScrollText')}${sel.state === 'rodando' ? 'Log ao vivo' : 'Log'}<//>`,
@@ -8874,7 +8940,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           ${nextRun ? html`<span><${Lu} n="ArrowRight" /> Próxima: <a className="ct-mono" onClick=${() => setRunId(nextRun.id)}>#${nextRun.id}</a> ${wfOf(nextRun.wf).name}</span>` : null}
           <${Tooltip} title="Início"><span className="ct-mono"><${Lu} n="CalendarClock" /> ${run.start}</span><//>
           <${Tooltip} title="Duração"><span className="ct-mono"><${Lu} n="Timer" /> ${run.status === 'fila' ? '—' : fmtSecs(dur)}</span><//>
-          <${Tooltip} title=${team ? 'Custo da execução · teto do time ' + usd(team.budgetRun) + ' por execução' : wf.budget ? 'Custo da execução · teto de ' + usd(wf.budget) + ' por passo' : 'Custo da execução'}><span className="ct-mono" style=${capPct >= 0.8 ? { color: 'var(--ct-warning)' } : undefined}><${Lu} n="Coins" /> ${usd(sim.cost)}${team ? ' de ' + usd(team.budgetRun) : ''}</span><//>
+          <${Tooltip} title=${team ? 'Custo da execução · time ' + (team.budgetRun ? 'com teto de ' : '') + teamCap(team) : wf.budget ? 'Custo da execução · teto de ' + usd(wf.budget) + ' por passo' : 'Custo da execução'}><span className="ct-mono" style=${capPct >= 0.8 ? { color: 'var(--ct-warning)' } : undefined}><${Lu} n="Coins" /> ${usd(sim.cost)}${team && team.budgetRun ? ' de ' + usd(team.budgetRun) : ''}</span><//>
           ${team && run.status !== 'fila' ? html`<${Tooltip} title=${'Delegações nesta execução, somando níveis e voltas · limite do time ' + team.maxDeleg}><span style=${usedDeleg >= team.maxDeleg ? { color: 'var(--ct-warning)' } : undefined}><${Lu} n="Forward" /> <span className="ct-mono">${usedDeleg}</span> de <span className="ct-mono">${team.maxDeleg}</span> delegações</span><//>
             <${Tooltip} title=${'Nível mais fundo alcançado · limite do time ' + team.maxDepth}><span><${Lu} n="Network" /> nível <span className="ct-mono">${depthMax}</span> de <span className="ct-mono">${team.maxDepth}</span></span><//>` : null}
           <${Tooltip} title="Sessões do Claude Code usadas"><span><${Lu} n="MessagesSquare" /> ${sim.sessions} ${sim.sessions === 1 ? 'sessão' : 'sessões'}</span><//>
@@ -8902,6 +8968,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <div className="ct-wf-panel-head"><${Lu} n="ListOrdered" style=${{ color: 'var(--ct-text-3)' }} /><span style=${{ flex: 1 }}>Passos</span><${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12, fontWeight: 400 }}>${sim.steps.length}<//></div>
       <div className="ct-wf-panel-body" style=${{ paddingInline: 8 }}>
         ${sim.steps.length ? html`<div style=${{ display: 'flex', flexDirection: 'column', gap: 2 }}>${sim.steps.map(s => s.deleg && s.deleg.length ? html`<div key=${s.id}>${stepRow(s)}${s.deleg.map(d => delegRow(d, 1))}</div>` : stepRow(s))}</div>` : html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum passo ainda." />`}
+        ${sim.steps.filter(s => isExec(s.n) && s.dur).length > 1 ? html`<${Collapse} ghost size="small" style=${{ marginTop: 4 }} items=${[{ key: 't', label: 'Tempo da execução inteira', children: html`<${TimeBreakdown} parts=${sumParts(sim.steps.filter(s => isExec(s.n) && s.dur).map(s => timeParts(s, s.dur)))} />` }]} />` : null}
         <${Divider} style=${{ margin: '12px 0' }} />
         <div style=${{ padding: '0 8px' }}>${detail}</div>
         <${Text} type="secondary" style=${{ fontSize: 12, display: 'block', padding: '12px 8px 0' }}>Guardada até 24/11, com a transcrição de cada passo. Depois de 7 dias é apagada.<//>
@@ -10874,7 +10941,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             soleLeader ? null : 'Quem está abaixo dele não aparece: fecharia um ciclo.')}
           ${F('Abaixo dele', subs.length ? html`<${Flex} gap=${4} wrap="wrap">${subs.map(s => html`<${Tag} key=${s.id} bordered=${false} style=${{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%' }}><${Lu} n="UserRound" /><span className="ct-ellipsis">${s.title}</span><//>`)}<//>` : html`<${Text} type="secondary" style=${{ fontSize: 13 }}>Ninguém<//>`)}
           ${F('Pode delegar', html`<${Switch} checked=${!!n.canDelegate} disabled=${!subs.length} onChange=${v => update(n.id, { canDelegate: v })} aria-label="Pode delegar" />`,
-            subs.length ? 'Só a quem está logo abaixo: ' + subs.map(s => s.title).join(', ') + '. Limites do time: até ' + team.maxDepth + ' níveis, ' + team.maxDeleg + ' delegações e ' + usd(team.budgetRun) + ' por execução.' : 'Sem ninguém abaixo, não há a quem delegar.')}
+            subs.length ? 'Só a quem está logo abaixo: ' + subs.map(s => s.title).join(', ') + '. Limites do time: até ' + team.maxDepth + ' níveis, ' + team.maxDeleg + ' delegações e ' + teamCap(team) + '.' : 'Sem ninguém abaixo, não há a quem delegar.')}
           ${F('Modo iterativo', html`<${Switch} checked=${!!n.iterative} onChange=${v => update(n.id, { iterative: v })} aria-label="Modo iterativo" />`,
             n.iterative ? 'Ligado: quando faltar uma decisão sua, ele pergunta pela tool ask_user. A pergunta chega no Feed e o passo espera a resposta, sem contar no limite de tempo.' : 'Desligado (padrão): o membro trabalha sozinho até o fim. Ligue para ele poder parar e perguntar a você quando faltar uma decisão.')}
           ${F('Workflows que dispara', html`<${Select} mode="multiple" allowClear placeholder="Nenhum" value=${n.workflows} options=${wfOpts} onChange=${v => update(n.id, { workflows: v })} style=${{ width: '100%' }} aria-label="Workflows que dispara" />`,
@@ -11274,7 +11341,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <${Flex} gap=${16} wrap="wrap">
           ${F('Profundidade máxima', html`<${InputNumber} min=${1} max=${5} value=${team.maxDepth} onChange=${v => setTeam({ maxDepth: v || 1 })} addonAfter="níveis" style=${{ width: 150 }} />`, 'Saltos abaixo do membro chamado pelo nó. No último nível, o membro roda sem a tool de delegação.')}
           ${F('Delegações', html`<${InputNumber} min=${1} max=${50} value=${team.maxDeleg} onChange=${v => setTeam({ maxDeleg: v || 1 })} addonAfter="por execução" style=${{ width: 190 }} />`, 'Soma todos os níveis e todas as voltas do laço. Tentar de novo conta.')}
-          ${F('Teto de gasto', html`<${InputNumber} min=${0.5} max=${100} step=${0.5} precision=${2} decimalSeparator="," value=${team.budgetRun} onChange=${v => setTeam({ budgetRun: v || 1 })} addonBefore="US$" addonAfter="por execução" style=${{ width: 240 }} />`, 'Cada passo recebe em --max-budget-usd só o que sobra. Aviso a partir de 80%.')}
+          ${F('Teto de gasto', html`<${InputNumber} min=${0.5} max=${100} step=${0.5} precision=${2} decimalSeparator="," value=${team.budgetRun} placeholder="Sem teto" onChange=${v => setTeam({ budgetRun: v || null })} addonBefore="US$" addonAfter="por execução" style=${{ width: 260 }} />`, team.budgetRun ? 'Aviso a partir de 80%. Vazio, sem teto.' : 'Sem teto, a execução não para por gasto. O tempo limite do passo e os limites de delegação continuam valendo.')}
         <//>
         <${Text} type="secondary" style=${{ fontSize: 12 }}>No limite, a delegação é recusada com o motivo e o membro entrega o que tem. A execução não cai.<//>
       <//>

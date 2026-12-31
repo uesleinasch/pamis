@@ -55,7 +55,7 @@ import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
 import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
 import { useAgents } from '@renderer/hooks/useAgents'
 import { useSkills } from '@renderer/hooks/useSkills'
-import { useWorkflowRun } from '@renderer/hooks/useWorkflowRun'
+import { useRunTimes, useWorkflowRun } from '@renderer/hooks/useWorkflowRun'
 import { useFeed } from '@renderer/hooks/useFeed'
 import { FeedAnswer } from '@renderer/components/feed/FeedAnswer'
 import { useTeams } from '@renderer/hooks/useTeams'
@@ -68,6 +68,7 @@ import { WfNodeCard, type WfView } from '@renderer/components/workflow/WfNode'
 import { RunStateChip } from '@renderer/components/workflow/RunStateChip'
 import { RUN_ORIGINS } from '@renderer/components/workflow/runStateMeta'
 import { RunStepDetail, RunStepList, type RunPick } from '@renderer/components/workflow/RunSteps'
+import { RunTimeTotal } from '@renderer/components/workflow/RunTime'
 import {
   ACTIVE_RUN,
   clockOf,
@@ -195,7 +196,7 @@ function RunScreen({
   const navigate = useNavigate()
   const screens = Grid.useBreakpoint()
   const wide = !!screens.xl
-  const now = useNow(run.status === 'rodando')
+  const now = useNow(run.status === 'rodando' || run.status === 'aguardando')
   const [pick, setPick] = useState<RunPick>(null)
   const [extra, setExtra] = useState(DEFAULT_EXTRA_LOOPS)
   const [tab, setTab] = useState('log')
@@ -268,6 +269,7 @@ function RunScreen({
     [wfView, runs]
   )
 
+  const times = useRunTimes(run)
   const liveCost =
     all.reduce((sum, s) => sum + s.cost_usd, 0) +
     run.sub_runs.reduce((sum, r) => sum + r.cost_usd, 0)
@@ -859,6 +861,7 @@ function RunScreen({
             onOpenRun={openRun}
             now={now}
           />
+          <RunTimeTotal steps={run.steps} times={times} />
           <Divider style={{ margin: '12px 0' }} />
           <div style={{ padding: '0 8px' }}>
             {step ? (
@@ -871,6 +874,8 @@ function RunScreen({
                 agents={agents}
                 team={team}
                 stepBudgetUsd={workflow.step_budget_usd}
+                times={times}
+                now={now}
                 paused={!!paused && run.steps.at(-1)?.id === step.id}
                 tab={tab}
                 onTab={setTab}

@@ -442,6 +442,15 @@ entrar.
 | #1581     | Entregar e acompanhar no detalhe do projeto | #1578, #1579 | E.1 a E.4, E.6 |
 | #1582     | Entrega visível no time e na execução | #1581 | E.5, E.7 |
 
+## X — Teto e transparência das execuções
+
+Task #1587. Regras em §8 do guia ("Teto de gasto do time" e "O que o passo está fazendo").
+
+| Subtarefa | Entrega | Depende de | Fecha |
+| --------- | ------- | ---------- | ----- |
+| #1589     | Teto de gasto do time opcional | mockup | X.1, X.3 |
+| #1590     | O que o passo faz agora e onde foi o tempo | mockup | X.2, X.3 |
+
 ## Riscos
 
 | Risco                                            | Como tratar                                                                                                          |

@@ -528,7 +528,7 @@ export function OrgProps(props: OrgPropsProps): React.JSX.Element | null {
             label="Pode delegar"
             extra={
               subs.length
-                ? `Só a quem está logo abaixo: ${subs.map(roleOf).join(', ')}. Limites do time: até ${team.max_delegation_depth} níveis, ${team.max_delegations_per_run} delegações e ${formatUsd(team.run_budget_usd)} por execução.`
+                ? `Só a quem está logo abaixo: ${subs.map(roleOf).join(', ')}. Limites do time: até ${team.max_delegation_depth} níveis, ${team.max_delegations_per_run} delegações e ${team.run_budget_usd > 0 ? `${formatUsd(team.run_budget_usd)} por execução` : 'sem teto de gasto'}.`
                 : 'Sem ninguém abaixo, não há a quem delegar.'
             }
           >

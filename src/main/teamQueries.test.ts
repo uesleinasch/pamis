@@ -118,7 +118,9 @@ describe('times', () => {
     const team = createTeam(db, { name: 'T' })
     expect(() => updateTeam(db, team.id, { max_delegation_depth: 0 })).toThrow(/profundidade/)
     expect(() => updateTeam(db, team.id, { max_delegations_per_run: 1.5 })).toThrow(/delegações/)
-    expect(() => updateTeam(db, team.id, { run_budget_usd: 0 })).toThrow(/teto/)
+    expect(() => updateTeam(db, team.id, { run_budget_usd: -1 })).toThrow(/teto/)
+    updateTeam(db, team.id, { run_budget_usd: 0 })
+    expect(getTeam(db, team.id)).toMatchObject({ run_budget_usd: 0 })
   })
 
   it('recusa apagar time com tarefa atrelada', () => {

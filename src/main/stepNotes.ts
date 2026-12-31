@@ -64,5 +64,5 @@ export function replyNote(
 }
 
 /** A quebra antes protege a nota de uma linha do Claude Code ainda sem fim no arquivo. */
-export const stepNoteLine = (note: StepNote): string =>
-  `\n${JSON.stringify({ type: 'pamis', ...note })}\n`
+export const stepNoteLine = (note: StepNote, at = new Date()): string =>
+  `\n${JSON.stringify({ type: 'pamis', ...note, timestamp: at.toISOString() })}\n`
