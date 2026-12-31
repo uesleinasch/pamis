@@ -43,6 +43,7 @@ import { deliveryRoute, openDeliveryProjects } from '@renderer/components/projec
 import { useProjectMenu } from '@renderer/components/projects/useProjectMenu'
 import { PageContainer } from '@renderer/components/shell/PageContainer'
 import { usePersistedState } from '@renderer/hooks/usePersistedState'
+import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
 import { useProjectDeliveries } from '@renderer/hooks/useProjectDelivery'
 
 const OPEN_DELIVERIES = { open: true }
@@ -117,7 +118,11 @@ export function ProjectsPage(): React.JSX.Element {
   }, [load])
 
   const [delivering, setDelivering] = useState<Project | null>(null)
-  const { deliveries: openDeliveries } = useProjectDeliveries('open', OPEN_DELIVERIES)
+  const {
+    deliveries: openDeliveries,
+    error: deliveriesError,
+    reload: reloadDeliveries
+  } = useProjectDeliveries('open', OPEN_DELIVERIES)
   const delivery = useMemo(
     () => ({ open: openDeliveryProjects(openDeliveries), onDeliver: setDelivering }),
     [openDeliveries]
@@ -266,6 +271,15 @@ export function ProjectsPage(): React.JSX.Element {
   return (
     <div className="h-full overflow-y-auto">
       <PageContainer>
+        {!!deliveriesError && (
+          <div style={{ marginBottom: 12 }}>
+            <LoadErrorAlert
+              title="Não deu para carregar as entregas de projeto"
+              error={deliveriesError}
+              onRetry={reloadDeliveries}
+            />
+          </div>
+        )}
         {narrow ? (
           <Select
             value={tab}
