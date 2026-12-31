@@ -401,6 +401,12 @@ function DeliveryBody({
             {spend.near && <Gauge {...ICON} />}
             {spend.text}
           </span>
+          {spend.noBudget && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {' '}
+              sem teto
+            </Typography.Text>
+          )}
         </Field>
         {view.endedLabel && delivery.ended_at && (
           <Field label={view.endedLabel}>

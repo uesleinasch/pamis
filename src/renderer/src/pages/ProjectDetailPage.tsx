@@ -65,19 +65,23 @@ export function ProjectDetailPage(): React.JSX.Element {
   const [delivering, setDelivering] = useState(false)
   const loaded = data !== null
 
-  const showDelivery = useCallback((): (() => void) => {
+  const focusTimer = useRef<number | undefined>(undefined)
+
+  const showDelivery = useCallback((): void => {
     setTab('resumo')
-    const timer = window.setTimeout(() => {
+    window.clearTimeout(focusTimer.current)
+    focusTimer.current = window.setTimeout(() => {
       const card = document.getElementById(DELIVERY_ANCHOR)
       card?.scrollIntoView({ block: 'start' })
       card?.focus({ preventScroll: true })
     }, 60)
-    return () => window.clearTimeout(timer)
   }, [])
+
+  useEffect(() => () => window.clearTimeout(focusTimer.current), [])
 
   useEffect(() => {
     if (!focusDelivery || !loaded) return
-    const cancel = showDelivery()
+    showDelivery()
     setParams(
       (current) => {
         current.delete('entrega')
@@ -85,7 +89,6 @@ export function ProjectDetailPage(): React.JSX.Element {
       },
       { replace: true }
     )
-    return cancel
   }, [focusDelivery, loaded, showDelivery, setParams])
 
   const load = useCallback((): Promise<void> => {

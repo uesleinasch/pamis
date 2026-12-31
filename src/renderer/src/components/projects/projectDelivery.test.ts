@@ -358,13 +358,18 @@ describe('cartão Entrega', () => {
   })
 
   it('gasto com e sem teto, e o alerta a partir de 80%', () => {
-    expect(spendView(delivery())).toEqual({ text: 'US$ 4,37 de US$ 10,00', near: false })
-    expect(spendView(delivery({ cost_usd: 8 }))).toEqual({
+    expect(spendView(delivery())).toEqual({
+      text: 'US$ 4,37 de US$ 10,00',
+      noBudget: false,
+      near: false
+    })
+    expect(spendView(delivery({ cost_usd: 8 }))).toMatchObject({
       text: 'US$ 8,00 de US$ 10,00',
       near: true
     })
     expect(spendView(delivery({ budget_usd: null }))).toEqual({
-      text: 'US$ 4,37 sem teto',
+      text: 'US$ 4,37',
+      noBudget: true,
       near: false
     })
   })

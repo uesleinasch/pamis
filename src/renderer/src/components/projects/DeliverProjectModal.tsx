@@ -117,18 +117,26 @@ function TaskList<R extends string>({
   )
 }
 
-export function DeliverProjectModal({
-  project,
-  onClose,
-  onDelivered
-}: {
+interface DeliverProjectModalProps {
   project: Pick<Project, 'id' | 'name' | 'color'> | null
   onClose: () => void
   onDelivered: (delivery: ProjectDelivery) => void
-}): React.JSX.Element {
+}
+
+export function DeliverProjectModal(props: DeliverProjectModalProps): React.JSX.Element | null {
+  const [opened, setOpened] = useState(false)
+  if (props.project && !opened) setOpened(true)
+  return opened ? <DeliverModal {...props} /> : null
+}
+
+function DeliverModal({
+  project,
+  onClose,
+  onDelivered
+}: DeliverProjectModalProps): React.JSX.Element {
   const { message } = App.useApp()
   const teams = useTeams(true) ?? []
-  const workflows = useWorkflowList() ?? []
+  const workflows = (useWorkflowList() ?? []).filter((w) => w.by_task)
   const [kind, setKind] = useState<ProjectDeliveryTarget['kind']>('team')
   const [targetId, setTargetId] = useState<number | null>(null)
   const [plan, setPlan] = useState<boolean | null>(null)
@@ -304,6 +312,7 @@ export function DeliverProjectModal({
             showIcon
             icon={<TriangleAlert size={16} strokeWidth={1.75} aria-hidden />}
             title="Este projeto não pode ser entregue agora"
+            styles={{ section: { minWidth: 0 } }}
             description={<span style={{ overflowWrap: 'anywhere' }}>{view.refusal}</span>}
           />
         )}

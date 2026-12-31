@@ -237,13 +237,15 @@ export function resumeOptions(
 
 export function spendView(delivery: Pick<ProjectDelivery, 'cost_usd' | 'budget_usd'>): {
   text: string
+  noBudget: boolean
   near: boolean
 } {
   const { cost_usd, budget_usd } = delivery
   return budget_usd === null
-    ? { text: `${formatUsd(cost_usd)} sem teto`, near: false }
+    ? { text: formatUsd(cost_usd), noBudget: true, near: false }
     : {
         text: `${formatUsd(cost_usd)} de ${formatUsd(budget_usd)}`,
+        noBudget: false,
         near: cost_usd >= budget_usd * NEAR_BUDGET
       }
 }
