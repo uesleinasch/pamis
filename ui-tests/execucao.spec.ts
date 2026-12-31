@@ -375,7 +375,7 @@ test('UI-WF-67 "Sempre permitir" grava a regra e ela aparece nas Opções', asyn
   await expect(rules).toContainText(
     new RegExp(`"Sempre permitir" na execução #${id}, hoje às \\d\\d:\\d\\d`, 'i')
   )
-  await rules.getByText('Ver no Feed').click()
+  await rules.getByText('Ver no Feed').first().click()
   await expect(page).toHaveURL(new RegExp(`#/feed\\?id=${item}$`))
   await expect(page.getByRole('dialog', { name: 'Item do Feed' })).toContainText('Você respondeu')
 
