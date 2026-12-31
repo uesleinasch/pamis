@@ -8,6 +8,7 @@ import type {
   WorkflowRunSummary
 } from '@shared/types'
 import type { SqliteLike } from './tagQueries'
+import { effectiveRunSettings } from '@shared/workflowGraph'
 import { getTeam, listEntryWorkflows } from './teamQueries'
 import {
   ACTIVE_RUN_STATUSES,
@@ -16,6 +17,7 @@ import {
   closeRuns,
   createRun,
   getRun,
+  getWorkflow,
   listRuns,
   orphanWaitingSubRuns,
   placeholders,
@@ -167,9 +169,23 @@ function intakeRuns(db: SqliteLike, intakeId: number): TeamQueueRun[] {
     .all(intakeId) as TeamQueueRun[]
 }
 
-/** Uma run por workflow de entrada ligado, na ordem da lista; intake_id é o id da primeira. */
-function createIntake(db: SqliteLike, taskId: number, teamId: number): TeamQueueRun[] {
+/** Recebimento feito por uma entrega de projeto. */
+export interface IntakeDelivery {
+  delivery_id: number
+}
+
+/**
+ * Uma run por workflow de entrada ligado, na ordem da lista; intake_id é o id da primeira. A de
+ * uma entrega de projeto nasce com o auto mode ligado quando a permissão efetiva é total.
+ */
+function createIntake(
+  db: SqliteLike,
+  taskId: number,
+  teamId: number,
+  delivery?: IntakeDelivery
+): TeamQueueRun[] {
   const entries = listEntryWorkflows(db, teamId).filter((e) => e.enabled)
+  const team = delivery ? getTeam(db, teamId) : null
   const ids = entries.map(
     (e, i) =>
       createRun(db, {
@@ -178,7 +194,10 @@ function createIntake(db: SqliteLike, taskId: number, teamId: number): TeamQueue
         task_id: taskId,
         team_id: teamId,
         intake_position: i + 1,
-        intake_mode: e.mode
+        intake_mode: e.mode,
+        delivery_id: delivery?.delivery_id,
+        auto_mode:
+          !!delivery && effectiveRunSettings(getWorkflow(db, e.workflow_id), team).fullAccess
       }).id
   )
   if (ids.length === 0) return []
@@ -308,7 +327,8 @@ export function assignTeam(
   db: SqliteLike,
   taskId: number,
   from: number | null,
-  to: number | null
+  to: number | null,
+  delivery?: IntakeDelivery
 ): TeamAssignment {
   const result: TeamAssignment = { cancelled: [], runs: [] }
   db.transaction(() => {
@@ -320,12 +340,17 @@ export function assignTeam(
       )
     }
     db.prepare('UPDATE tasks SET team_id = ? WHERE id = ?').run(to, taskId)
-    if (to !== null) result.runs = createIntake(db, taskId, to)
+    if (to !== null) result.runs = createIntake(db, taskId, to, delivery)
   })()
   return result
 }
 
-export function resendIntake(db: SqliteLike, taskId: number, teamId: number): TeamQueueRun[] {
+export function resendIntake(
+  db: SqliteLike,
+  taskId: number,
+  teamId: number,
+  delivery?: IntakeDelivery
+): TeamQueueRun[] {
   let runs: TeamQueueRun[] = []
   db.transaction(() => {
     const open = db
@@ -335,7 +360,7 @@ export function resendIntake(db: SqliteLike, taskId: number, teamId: number): Te
       )
       .get(taskId, teamId, ...ACTIVE_RUN_STATUSES)
     if (open) throw new Error(INTAKE_IN_PROGRESS)
-    runs = createIntake(db, taskId, teamId)
+    runs = createIntake(db, taskId, teamId, delivery)
   })()
   return runs
 }

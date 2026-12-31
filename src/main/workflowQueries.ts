@@ -182,6 +182,12 @@ export function ensureWorkflowSchema(db: SqliteLike): void {
   if (!runColumns.some((c) => c.name === 'auto_mode')) {
     db.prepare('ALTER TABLE workflow_runs ADD COLUMN auto_mode INTEGER NOT NULL DEFAULT 0').run()
   }
+  if (!runColumns.some((c) => c.name === 'delivery_id')) {
+    db.prepare('ALTER TABLE workflow_runs ADD COLUMN delivery_id INTEGER').run()
+  }
+  db.prepare(
+    'CREATE INDEX IF NOT EXISTS idx_workflow_runs_delivery ON workflow_runs(delivery_id)'
+  ).run()
   const stepColumns = db.prepare("PRAGMA table_info('workflow_run_steps')").all() as {
     name: string
   }[]
@@ -621,7 +627,7 @@ const RUN_TRANSITIONS: Record<WorkflowRunStatus, WorkflowRunStatus[]> = {
 export const RUN_SUMMARY_COLUMNS = `r.id, r.workflow_id, w.name AS workflow_name, r.origin, r.task_id,
   r.team_id, r.intake_id, r.intake_position, r.intake_mode, r.parent_step_id, r.input, r.output,
   r.status, r.pause_reason, r.created_at, r.started_at, r.ended_at, r.error, r.cost_usd,
-  r.working_dir`
+  r.working_dir, r.delivery_id`
 
 type RunRow = Omit<WorkflowRun, 'graph_snapshot' | 'team_snapshot'> & {
   graph_snapshot: string
@@ -700,8 +706,9 @@ export function createRun(db: SqliteLike, input: CreateWorkflowRunInput): Workfl
   const result = db
     .prepare(
       `INSERT INTO workflow_runs (workflow_id, graph_snapshot, team_snapshot, origin, task_id,
-         team_id, intake_id, intake_position, intake_mode, parent_step_id, input)
-       SELECT id, graph, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM workflows WHERE id = ?`
+         team_id, intake_id, intake_position, intake_mode, parent_step_id, input, delivery_id,
+         auto_mode)
+       SELECT id, graph, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM workflows WHERE id = ?`
     )
     .run(
       workflow.team_id == null ? null : JSON.stringify(teamSnapshot(db, workflow.team_id)),
@@ -713,6 +720,8 @@ export function createRun(db: SqliteLike, input: CreateWorkflowRunInput): Workfl
       input.intake_mode ?? null,
       input.parent_step_id ?? null,
       input.input ?? null,
+      input.delivery_id ?? null,
+      input.auto_mode ? 1 : 0,
       input.workflow_id
     ) as { changes: number | bigint }
   if (Number(result.changes) === 0) throw new Error('Workflow não encontrado.')
@@ -823,6 +832,8 @@ export interface RunSettings {
   team: Team | null
   members: TeamMember[]
   task_mode?: RunTaskMode | null
+  /** Contexto do projeto, quando a execução é de uma entrega: a retomada usa o mesmo texto. */
+  delivery_context?: string | null
 }
 
 /** O que o modo de trabalho da task manda na execução. */
