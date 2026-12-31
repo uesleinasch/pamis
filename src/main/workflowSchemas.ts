@@ -277,7 +277,9 @@ export const START_DELIVERY = z.object({
 export const DELIVERY_FILTERS = z.object({
   team_id: id.optional(),
   workflow_id: id.optional(),
-  open: z.boolean().optional()
+  open: z.boolean().optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  offset: z.number().int().min(0).optional()
 })
 
 export const DELIVERY_RESUME = z.enum(['continuar', 'repetir', 'pular'])

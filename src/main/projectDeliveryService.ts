@@ -91,6 +91,9 @@ export const getProjectDelivery = (projectId: unknown): ProjectDelivery | null =
 export const listProjectDeliveries = (filters: unknown = {}): ProjectDelivery[] =>
   engine.listDeliveries(workflowDb(), parseInput(DELIVERY_FILTERS, filters))
 
+export const countProjectDeliveries = (filters: unknown = {}): number =>
+  engine.countDeliveries(workflowDb(), parseInput(DELIVERY_FILTERS, filters))
+
 export const pauseProjectDelivery = (id: unknown): ProjectDelivery =>
   changed(engine.pauseDelivery(workflowDb(), effects(), parseInput(ID, id)))
 

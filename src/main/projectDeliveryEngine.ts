@@ -327,10 +327,7 @@ export function latestDelivery(db: SqliteLike, projectId: number): ProjectDelive
   return row ? getDelivery(db, row.id) : null
 }
 
-export function listDeliveries(
-  db: SqliteLike,
-  filters: ProjectDeliveryFilters = {}
-): ProjectDelivery[] {
+function deliveryFilter(filters: ProjectDeliveryFilters): { where: string; params: number[] } {
   const where: string[] = []
   const params: number[] = []
   if (filters.team_id !== undefined) {
@@ -344,13 +341,24 @@ export function listDeliveries(
   if (filters.open !== undefined) {
     where.push(`status ${filters.open ? '' : 'NOT '}IN (${OPEN_SQL})`)
   }
+  return { where: where.length ? `WHERE ${where.join(' AND ')}` : '', params }
+}
+
+export function listDeliveries(
+  db: SqliteLike,
+  filters: ProjectDeliveryFilters = {}
+): ProjectDelivery[] {
+  const { where, params } = deliveryFilter(filters)
   const rows = db
-    .prepare(
-      `SELECT id FROM project_deliveries ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-       ORDER BY id DESC`
-    )
-    .all(...params) as { id: number }[]
+    .prepare(`SELECT id FROM project_deliveries ${where} ORDER BY id DESC LIMIT ? OFFSET ?`)
+    .all(...params, filters.limit ?? -1, filters.offset ?? 0) as { id: number }[]
   return rows.map((r) => getDelivery(db, r.id))
+}
+
+export function countDeliveries(db: SqliteLike, filters: ProjectDeliveryFilters = {}): number {
+  const { where, params } = deliveryFilter(filters)
+  const row = db.prepare(`SELECT COUNT(*) AS n FROM project_deliveries ${where}`).get(...params)
+  return (row as { n: number }).n
 }
 
 export function openDeliveryCount(db: SqliteLike, target: ProjectDeliveryTarget): number {

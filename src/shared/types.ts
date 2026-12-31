@@ -1727,4 +1727,6 @@ export interface ProjectDeliveryFilters {
   team_id?: number
   workflow_id?: number
   open?: boolean
+  limit?: number
+  offset?: number
 }

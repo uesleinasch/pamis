@@ -5,6 +5,7 @@ import {
   DELIVERY_STOPPED,
   PROJECT_DELETED,
   advanceDelivery,
+  countDeliveries,
   deliveryContext,
   ensureProjectDeliverySchema,
   getDelivery,
@@ -712,6 +713,28 @@ describe('recusas e exclusões (critério 12)', () => {
     expect(listDeliveries(db)).toEqual([])
     expect(runsSettled(db, fx, [queued.id])).toBe(false)
     expect(sweepDeliveries(db, fx)).toBe(false)
+  })
+})
+
+describe('lista de entregas', () => {
+  it('pagina no banco, da mais nova para a mais antiga, e conta com os mesmos filtros', () => {
+    const w = createWorkflow(db, { name: 'Fazer', graph }).id
+    const target = { kind: 'workflow' as const, id: w }
+    newTask('A')
+    const ids = [1, 2, 3].map((n) => {
+      const delivery = start(target)
+      if (n < 3) stopDelivery(db, fx, delivery.id)
+      return delivery.id
+    })
+
+    expect(listDeliveries(db, { limit: 2 }).map((d) => d.id)).toEqual([ids[2], ids[1]])
+    expect(listDeliveries(db, { limit: 2, offset: 2 }).map((d) => d.id)).toEqual([ids[0]])
+    expect(listDeliveries(db, { workflow_id: w, open: false, limit: 1 }).map((d) => d.id)).toEqual([
+      ids[1]
+    ])
+    expect(countDeliveries(db)).toBe(3)
+    expect(countDeliveries(db, { workflow_id: w, open: true })).toBe(1)
+    expect(countDeliveries(db, { team_id: 99 })).toBe(0)
   })
 })
 
