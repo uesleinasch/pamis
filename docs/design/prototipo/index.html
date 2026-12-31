@@ -8247,7 +8247,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const { message } = AntApp.useApp();
     const [txt, setTxt] = useState('');
     const list = wf.allowed || [];
-    const rule = txt.trim();
+    const raw = txt.trim();
+    const rule = /^[a-z][^()]*[ *]/.test(raw) ? 'Bash(' + raw + ')' : raw;
     const err = !rule ? '' : rule.startsWith('-') ? 'A regra não pode começar com "-".' : list.some(r => r.rule === rule) ? 'Essa regra já está na lista.' : '';
     const add = () => { if (!rule || err) return; setWf({ allowed: list.concat({ rule }) }); setTxt(''); };
     const remove = r => { setWf({ allowed: list.filter(x => x !== r) }); message.success('Regra removida. Se um passo precisar dela, ele pede de novo no Feed.'); };
@@ -8271,7 +8272,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       })}</ul>` : html`<p className="ct-wf-rules-empty">Nenhuma ainda. Quando um passo pedir uma ferramenta fora da lista, marque "Sempre permitir neste workflow" no Feed e a regra aparece aqui.</p>`}
       <${Space.Compact} style=${{ width: '100%' }}>
         <${AutoComplete} value=${txt} onChange=${setTxt} options=${TOOL_OPTS.filter(o => !list.some(r => r.rule === o.value))} filterOption=${(v, o) => o.value.toLowerCase().includes(v.toLowerCase())}
-          status=${err ? 'error' : undefined} placeholder="Ex.: Bash(npm run lint:*)" aria-label="Nova regra" style=${{ flex: 1, minWidth: 0 }}
+          status=${err ? 'error' : undefined} placeholder="Ex.: git log * ou WebFetch" aria-label="Nova regra" style=${{ flex: 1, minWidth: 0 }}
           onKeyDown=${e => { if (e.key === 'Enter' && !e.defaultPrevented) add(); }} />
         <${Button} icon=${lu('Plus')} disabled=${!rule || !!err} onClick=${add}>Adicionar<//>
       <//>
@@ -11472,6 +11473,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     { id: 'n16', origin: 'sistema', sub: 'Captura rápida', day: 1, at: '22:14', read: true, title: 'Capturado no Inbox: Responder e-mails do fornecedor', body: 'Criada pela captura rápida, sem projeto nem contexto.', ctx: { task: 706 } },
     { id: 'n15', origin: 'sistema', sub: 'Backup', day: 1, at: '06:00', read: true, title: 'Backup automático criado', body: '2026-11-16_060000 · 48 MB. Ficam os 14 automáticos mais recentes; os manuais nunca são apagados.', ctx: { settings: 'backup' } },
     { id: 'n12', origin: 'workflow', day: 3, at: '09:08', read: true, title: 'Publicar a release v3.16.0?', body: 'As notas estão prontas: 4 recursos, 1 correção e 12 commits desde a v3.15.2.', ask: { kind: 'confirmar' }, state: 'respondida', answer: 'Confirmado', answeredAt: '14/11 09:12', ctx: { wf: 9, run: 54, step: 'Publicar?' } },
+    { id: 'n21', origin: 'workflow', day: 0, at: '16:12', read: false, title: 'Executor quer usar Bash', body: 'O passo pediu uma ferramenta fora da lista do workflow Revisar PR, que roda com permissão restrita.', ask: { kind: 'permissao', tool: 'Bash', input: 'cd src/queue && git log --oneline -20 | head -5', rules: ['cd *', 'git log *', 'head *'] }, state: 'pendente', ctx: { wf: 1, run: 59, step: 'Executor', task: 731 } },
     { id: 'n18', origin: 'workflow', day: 0, at: '11:09', read: true, title: 'Revisor quer usar Bash', body: 'O passo pediu uma ferramenta fora da lista do workflow Revisar PR, que roda com permissão restrita.', ask: { kind: 'permissao', tool: 'Bash', input: 'npm test -- src/queue', rule: 'Bash(npm test:*)' }, state: 'respondida', answer: 'Permitido', always: true, answeredAt: '11:10', ctx: { wf: 1, run: 57, step: 'Revisor', task: 698 } },
     { id: 'n13', origin: 'workflow', day: 4, at: '19:01', read: true, title: 'Organizador GTD quer usar WebSearch', body: 'O passo pediu uma ferramenta fora da lista do workflow Processar Inbox.', ask: { kind: 'permissao', tool: 'WebSearch', input: 'como esclarecer itens do inbox GTD', rule: 'WebSearch' }, state: 'expirada', reason: 'A execução #47 foi cancelada antes da resposta.', ctx: { wf: 2, run: 47, step: 'Organizador GTD' } },
     { id: 'n17', origin: 'integracao', sub: 'Notion', day: 2, at: '10:14', read: true, tone: 'aviso', title: '2 tarefas demoraram a sincronizar com o Notion', body: 'O Notion respondeu 429 (muitas requisições). A Pamis tentou de novo e enviou as duas às 10:16.', ctx: { settings: 'notion' } }
@@ -11524,6 +11526,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const { message } = AntApp.useApp();
     const [txt, setTxt] = useState('');
     const [always, setAlways] = useState(false);
+    const [rules, setRules] = useState(() => n && n.ask && n.ask.rules || []);
     if (!n || !n.ask) return null;
     const stop = e => e.stopPropagation();
     if (n.state === 'respondida') return html`<div onClick=${stop} style=${{ display: 'flex', gap: 6, alignItems: 'baseline', fontSize: 13, color: 'var(--ct-text-2)', minWidth: 0 }}>
@@ -11534,7 +11537,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const send = (answer, extra) => {
       notifPatch([n.id], { state: 'respondida', read: true, answer, answeredAt: '16:25', ...(extra || {}) });
       const w = extra && extra.always && n.ctx && wfOf(n.ctx.wf);
-      if (w && !(w.allowed || []).some(r => r.rule === n.ask.rule)) w.allowed = (w.allowed || []).concat({ rule: n.ask.rule, origin: { run: n.ctx.run, feed: n.id, when: 'hoje', at: '16:25' } });
+      if (w) (n.ask.rules ? rules.map(r => 'Bash(' + r + ')') : [n.ask.rule]).filter(rule => !(w.allowed || []).some(r => r.rule === rule)).forEach(rule => { w.allowed = (w.allowed || []).concat({ rule, origin: { run: n.ctx.run, feed: n.id, when: 'hoje', at: '16:25' } }); });
       message.success(n.ctx && n.ctx.run ? 'Resposta enviada: a execução #' + n.ctx.run + ' segue.' : 'Resposta enviada.');
     };
     const k = n.ask.kind;
@@ -11548,9 +11551,13 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     </div>`;
     if (k === 'permissao') return html`<div onClick=${stop} style=${{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
       <div className="ct-nt-tool"><b>${n.ask.tool}</b><div style=${{ color: 'var(--ct-text-2)' }}>${n.ask.input}</div></div>
-      <${Checkbox} checked=${always} onChange=${e => setAlways(e.target.checked)} style=${{ fontSize: 13 }}><span style=${{ overflowWrap: 'anywhere' }}>Sempre permitir <span className="ct-mono" style=${{ fontSize: 12 }}>${n.ask.rule}</span> neste workflow</span><//>
+      <${Checkbox} checked=${always} onChange=${e => setAlways(e.target.checked)} style=${{ fontSize: 13 }}><span style=${{ overflowWrap: 'anywhere' }}>${n.ask.rules ? 'Sempre permitir comandos assim neste workflow' : html`Sempre permitir <span className="ct-mono" style=${{ fontSize: 12 }}>${n.ask.rule}</span> neste workflow`}</span><//>
+      ${always && n.ask.rules ? html`<div>
+        <${Select} mode="tags" size=${size} open=${false} suffixIcon=${null} value=${rules} onChange=${v => setRules(v.map(x => x.trim()).filter((x, i, a) => x && a.indexOf(x) === i))} tokenSeparators=${[',']} placeholder="Ex.: git log *" aria-label="Comandos liberados neste workflow" className="ct-mono" style=${{ width: '100%' }} />
+        <${Text} type="secondary" style=${{ fontSize: 12, display: 'block', marginTop: 4 }}>O <span className="ct-mono">*</span> vale por qualquer final. Tire ou escreva outros. Comando destrutivo continua pedindo.<//>
+      </div>` : null}
       <${Flex} gap=${8} wrap="wrap">
-        <${Button} size=${size} type="primary" icon=${lu('ShieldCheck')} onClick=${() => send('Permitido', { always })}>Permitir<//>
+        <${Button} size=${size} type="primary" icon=${lu('ShieldCheck')} disabled=${always && !!n.ask.rules && !rules.length} onClick=${() => send('Permitido', { always })}>Permitir<//>
         <${Button} size=${size} icon=${lu('X')} onClick=${() => send('Negado')}>Negar<//>
       <//>
     </div>`;

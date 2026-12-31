@@ -1590,6 +1590,11 @@ Concluída e Só marcada.
   descrição, time, projeto, pasta com o botão "Escolher pasta" `FolderOpen`), Execução (sessão única
   ou nova por passo, modelo, tempo limite e teto de gasto por passo em US$; vazio, sem teto por
   passo), Permissões (Restrita, padrão; Acesso total com confirmação) e Gatilho (pela task, agenda).
+  **Liberar comandos no pedido** (#1593, protótipo `#feed`, item "Executor quer usar Bash"): no pedido de
+  Bash, "Sempre permitir comandos assim neste workflow" abre um `Select` de `mode="tags"` com uma regra
+  por parte do comando composto (`cd *`, `git log *`, `head *`), que o usuário tira, muda ou completa.
+  Lista vazia desliga o Permitir. Nas Opções do workflow, a regra nova aceita o comando sem o
+  `Bash(…)`. Comando destrutivo continua pedindo, e o pedido dele não mostra a opção.
   **Teto de gasto do time** (#1589): o campo segue o do passo e o da entrega, com `placeholder`
   "Sem teto"; vazio, a execução não para por gasto. Sem teto, somem o "de US$ X" do cabeçalho e o aviso
   de 80%, e a ajuda do campo diz que o tempo limite e os limites de delegação continuam valendo.
