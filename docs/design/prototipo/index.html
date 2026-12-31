@@ -10421,7 +10421,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             <${DeliveryBudgetField} value=${budget} onChange=${setBudget} disabled=${busy} />
           <//>
           ${total ? html`<${Alert} type="warning" showIcon icon=${lu('ShieldAlert')} message="Acesso total à máquina"
-            description=${html`<${Flex} vertical gap=${8}><span>O agente pode alterar e apagar arquivos e rodar comandos, sem perguntar. As tarefas rodam nestas pastas:</span>
+            description=${html`<${Flex} vertical gap=${8}><span>O agente pode alterar e apagar arquivos e rodar comandos, sem perguntar. As perguntas Confirmar são respondidas Sim sozinhas; comando destrutivo fora da pasta e perguntas de texto ainda esperam você. As tarefas rodam nestas pastas:</span>
               <ul className="ct-deliver-dirs">${go.full_access_dirs.map(d => html`<li key=${d} className="ct-mono">${d}</li>`)}</ul>
               <${Checkbox} checked=${ack} disabled=${busy} onChange=${e => setAck(e.target.checked)}>Entendo e quero entregar com acesso total<//><//>`} />` : null}
           <section>

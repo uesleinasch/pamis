@@ -3988,6 +3988,7 @@
           "Planejar\\s+antes",
           "Teto\\s+de\\s+gasto\\s+\\(opcional\\)",
           "Entendo\\s+e\\s+quero\\s+entregar\\s+com\\s+acesso\\s+total",
+          "As\\s+perguntas\\s+Confirmar\\s+são\\s+respondidas\\s+Sim\\s+sozinhas",
           "Entram,\\s+nesta\\s+ordem",
           "Esperam\\s+ser\\s+liberadas",
           "Ficam\\s+de\\s+fora",
@@ -4003,7 +4004,8 @@
       "check": {
         "tipo": "contem-todos",
         "arquivos": [
-          "src/renderer/src/components/projects/*.tsx"
+          "src/renderer/src/components/projects/*.tsx",
+          "src/renderer/src/components/projects/projectDelivery.ts"
         ],
         "padroes": [
           "title=\"Entrega\"",
@@ -4021,7 +4023,8 @@
       "check": {
         "tipo": "contem-todos",
         "arquivos": [
-          "src/renderer/src/components/projects/*.tsx"
+          "src/renderer/src/components/projects/*.tsx",
+          "src/renderer/src/components/projects/projectDelivery.ts"
         ],
         "padroes": [
           "[>'\"\\s]Pausar[<'\"\\s]",
