@@ -549,6 +549,21 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 .ct-pkg { display: flex; flex-direction: column; gap: 20px; max-height: max(220px, calc(100vh - 290px)); overflow-y: auto; margin: 0 -24px; padding: 4px 24px 16px; background: linear-gradient(var(--ct-elevated) 0 0) bottom / 100% 1px no-repeat local, linear-gradient(var(--ct-border) 0 0) bottom / 100% 1px no-repeat scroll; }
 .ct-pkg > * { flex: none; min-width: 0; }
 .ct-pkg:focus-visible { outline: 2px solid var(--ct-primary); outline-offset: -2px; }
+.ct-deliver-list, .ct-deliver-rows, .ct-deliver-dirs { list-style: none; margin: 4px 0 0; padding: 0; min-width: 0; }
+.ct-deliver-list li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; font-size: 13px; }
+.ct-deliver-n { flex: none; min-width: 18px; font-size: 12px; color: var(--ct-text-3); text-align: right; }
+.ct-deliver-why { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ct-text-2); }
+.ct-deliver-dirs { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.ct-deliver-dirs li { font-size: 12px; overflow-wrap: anywhere; }
+.ct-deliver-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px 24px; min-width: 0; }
+.ct-deliver-cols .ant-alert-content { min-width: 0; overflow-wrap: anywhere; }
+.ct-deliver-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; padding: 8px 0; font-size: 13px; }
+.ct-deliver-row + .ct-deliver-row { border-top: 1px solid var(--ct-border); }
+.ct-deliver-name { flex: 1 1 200px; min-width: 0; }
+.ct-deliver-origin { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font-size: 12px; color: var(--ct-text-2); }
+#ct-project-delivery { scroll-margin-top: 16px; border-radius: 12px; }
+#ct-project-delivery:focus { outline: none; }
+#ct-project-delivery:focus-visible { outline: 2px solid var(--ct-primary); outline-offset: 2px; }
 .ct-pkg-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; outline: none; }
 .ct-pkg-sub { margin: 0; font-size: 14px; font-weight: 600; }
 .ct-pkg-notices, .ct-pkg-items, .ct-pkg-repeat, .ct-pkg-tools { list-style: none; margin: 0; padding: 0; min-width: 0; }
@@ -972,7 +987,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
   let LEAVE_GUARD = null;
   function useRoute() {
-    const get = () => { const h0 = (location.hash || '').replace('#', ''); if (h0 === 'ferramentas-permitidas') NAV_INTENT = { route: 'workflow', wf: 1, opts: 'permissoes' }; if (h0 === 'git' || h0 === 'arquivos') NAV_INTENT = { route: 'tarefa', tab: h0 }; const pkg = /^(exportar|importar)-pacote(?:-(\w+))?$/.exec(h0); if (pkg) NAV_INTENT = { route: 'times', pkg: { mode: pkg[1], sample: pkg[2] } }; if (h0 === 'sequencia') NAV_INTENT = { route: 'projeto', view: 'sequencia' }; if (h0 === 'servidor-mcp') { try { localStorage.setItem('ct:settings', 'mcp'); } catch (e) {} } const h = pkg ? 'times' : h0 === 'notificacoes' ? 'feed' : h0 === 'servidor-mcp' ? 'ajustes' : h0 === 'ferramentas-permitidas' ? 'workflow' : h0 === 'sequencia' ? 'projeto' : h0 === 'git' || h0 === 'arquivos' || h0 === 'ferramentas-recomendadas' ? 'tarefa' : h0; return BUILT.concat(['calendario', 'revisao', 'horizontes', 'rotulos', 'cadernos', 'dashboard', 'arquivo', 'ajustes']).includes(h) ? h : 'tarefas'; };
+    const get = () => { const h0 = (location.hash || '').replace('#', ''); if (h0 === 'ferramentas-permitidas') NAV_INTENT = { route: 'workflow', wf: 1, opts: 'permissoes' }; if (h0 === 'git' || h0 === 'arquivos') NAV_INTENT = { route: 'tarefa', tab: h0 }; const pkg = /^(exportar|importar)-pacote(?:-(\w+))?$/.exec(h0); if (pkg) NAV_INTENT = { route: 'times', pkg: { mode: pkg[1], sample: pkg[2] } }; if (h0 === 'sequencia') NAV_INTENT = { route: 'projeto', view: 'sequencia' }; const ent = /^(entrega|entregar)(?:-([\w-]+))?$/.exec(h0); const inTeam = h0 === 'entregas-do-time', inRun = h0 === 'entrega-na-execucao'; if (inTeam) NAV_INTENT = { route: 'time', team: 1, tab: 'fila' }; else if (inRun) NAV_INTENT = { route: 'execucao', run: 62 }; else if (ent) NAV_INTENT = { route: 'projeto', project: 13, ...(ent[1] === 'entregar' ? { deliver: ent[2] || 'normal' } : { delivery: ent[2] || 'ativa', focusDelivery: true }) }; if (h0 === 'servidor-mcp') { try { localStorage.setItem('ct:settings', 'mcp'); } catch (e) {} } const h = pkg ? 'times' : inTeam ? 'time' : inRun ? 'execucao' : ent ? 'projeto' : h0 === 'notificacoes' ? 'feed' : h0 === 'servidor-mcp' ? 'ajustes' : h0 === 'ferramentas-permitidas' ? 'workflow' : h0 === 'sequencia' ? 'projeto' : h0 === 'git' || h0 === 'arquivos' || h0 === 'ferramentas-recomendadas' ? 'tarefa' : h0; return BUILT.concat(['calendario', 'revisao', 'horizontes', 'rotulos', 'cadernos', 'dashboard', 'arquivo', 'ajustes']).includes(h) ? h : 'tarefas'; };
     const [route, setRoute] = useState(get);
     useEffect(() => { const h = () => setRoute(get()); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
     const go = r => { const to = () => { try { location.hash = r; } catch (e) {} setRoute(r); }; if (LEAVE_GUARD && LEAVE_GUARD(to)) return; to(); };
@@ -1020,6 +1035,13 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [capture, setCapture] = useState('');
     const [term, setTerm] = useState(false);
     const [projectId, setProjectId] = useState(13);
+    const [deliveryNav, setDeliveryNav] = useState(0);
+    if (route === 'projeto' && NAV_INTENT && NAV_INTENT.route === 'projeto' && NAV_INTENT.project && NAV_INTENT.project !== projectId) setProjectId(NAV_INTENT.project);
+    useEffect(() => {
+      const h = () => setTimeout(() => { if (NAV_INTENT && NAV_INTENT.route === 'projeto') setDeliveryNav(x => x + 1); }, 0);
+      window.addEventListener('hashchange', h);
+      return () => window.removeEventListener('hashchange', h);
+    }, []);
     const [notifOpen, setNotifOpen] = useState(false);
     const notifs = useNotifs();
     const nPending = notifs.filter(isPending).length;
@@ -1088,7 +1110,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       : route === 'tarefa' ? html`<${TaskDetailPage} mode=${mode} go=${go} screens=${screens} openTerminal=${() => setTerm(true)} openProject=${openProject} />`
       : route === 'hoje' ? html`<${TodayPage} mode=${mode} go=${go} />`
       : route === 'projetos' ? html`<${ProjectsPage} mode=${mode} isMobile=${isMobile} screens=${screens} openProject=${openProject} />`
-      : route === 'projeto' ? html`<${ProjectDetailPage} key=${projectId} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} projectId=${projectId} openTerminal=${() => setTerm(true)} />`
+      : route === 'projeto' ? html`<${ProjectDetailPage} key=${projectId + ':' + deliveryNav} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} projectId=${projectId} openTerminal=${() => setTerm(true)} />`
       : route === 'ajustes' ? html`<${SettingsPage} mode=${mode} isMobile=${isMobile} screens=${screens} themePref=${themePref} setThemePref=${setThemePref} compact=${compact} setCompact=${setCompact} mcpMig=${mcpMig} openBrandNotice=${() => setBrandNotice(true)} />`
       : route === 'horizontes' ? html`<${HorizonsPage} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} openProject=${openProject} />`
       : route === 'rotulos' ? html`<${LabelsPage} mode=${mode} go=${go} isMobile=${isMobile} screens=${screens} />`
@@ -3855,12 +3877,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       : null;
 
     const update = (id, patch) => setProjects(ps => ps.map(p => p.id === id ? { ...p, ...patch } : p));
+    const [delivering, setDelivering] = useState(null);
     const menuFor = p => ({
       items: [
         { key: 'open', icon: createElement(I.FolderOpenOutlined), label: 'Abrir' },
         { key: 'status', icon: createElement(I.CheckCircleOutlined), label: 'Marcar como', children: Object.entries(PROJECT_STATUS).map(([k, v]) => ({ key: 'status:' + k, label: (p.status === k ? '✓ ' : '') + v.label })) },
         { key: 'area', icon: createElement(I.RiseOutlined), label: 'Área de foco', children: AREAS.map(a => ({ key: 'area:' + a, label: (p.area === a ? '✓ ' : '') + a })).concat([{ key: 'area:', label: (!p.area ? '✓ ' : '') + 'Sem área' }]) },
         { key: 'goal', icon: createElement(I.TrophyOutlined), label: 'Meta', children: goalMenuGroups(p.goal, 'goal:').concat([{ key: 'goal:', label: (!p.goal ? '✓ ' : '') + 'Sem meta' }]) },
+        { key: 'deliver', icon: lu('SendHorizontal'), label: 'Entregar projeto…', disabled: !!deliveryBlock(p), title: deliveryBlock(p) || undefined },
         { type: 'divider' },
         { key: 'copy', icon: createElement(I.CopyOutlined), label: 'Copiar #' + p.id },
         { key: 'delete', icon: createElement(I.DeleteOutlined), label: 'Excluir…', danger: true }
@@ -3869,6 +3893,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         if (domEvent) domEvent.stopPropagation();
         const [kind, val] = key.split(':');
         if (kind === 'open') openProject(p.id);
+        if (kind === 'deliver') setDelivering(p);
         if (kind === 'copy') { try { navigator.clipboard.writeText(String(p.id)).catch(() => {}); } catch (e) {} message.success('#' + p.id + ' copiado'); }
         if (kind === 'status') { update(p.id, { status: val }); message.success(p.name + ': ' + PROJECT_STATUS[val].label); }
         if (kind === 'area') { update(p.id, { area: val || null }); message.success(val ? 'Área: ' + val : 'Sem área'); }
@@ -3979,6 +4004,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         message=${html`<span><b>${stalledCount === 1 ? '1 projeto ativo está parado.' : stalledCount + ' projetos ativos estão parados.'}</b> Sem sessão nem tarefa concluída há mais de 7 dias.</span>`}
         action=${html`<${Button} size="small" onClick=${() => setOnlyStalled(false)}>Mostrar todos<//>`} />` : null}
       ${body}
+      <${DeliverProjectModal} open=${!!delivering} project=${delivering} onClose=${() => setDelivering(null)} onDelivered=${d => { DELIVERIES[d.project_id] = d; setDelivering(null); openProject(d.project_id); }} />
       <${Modal} open=${!!draft} title="Novo projeto" okText="Criar projeto" cancelText="Cancelar" onCancel=${() => setDraft(null)} okButtonProps=${{ disabled: !draft || !draft.name.trim() }}
         onOk=${() => { const id = Date.now(); setProjects(ps => ps.concat([{ id, name: draft.name.trim(), outcome: draft.outcome.trim(), description: draft.description.trim(), area: draft.area || null, goal: draft.goal || null, color: draft.color, status: 'active', due: null, updated: TODAY }])); setDraft(null); message.success('Projeto criado: abre o detalhe'); }}>
         ${draft ? html`<${Form} layout="vertical" requiredMark=${false}>
@@ -4104,6 +4130,16 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const setSeq = ids => { SEQUENCE[p.id] = ids; setSeqState(ids); };
     const [workMode, setWorkModeState] = useState(PROJECT_MODE[p.id] || {});
     const setWorkMode = v => { PROJECT_MODE[p.id] = v; setWorkModeState(v); };
+    const [deliverySample, setDeliverySample] = useState(() => intent && DELIVERY_SAMPLES[intent.delivery] ? intent.delivery : 'sem');
+    const [delivery, setDeliveryState] = useState(() => intent && DELIVERY_SAMPLES[intent.delivery] ? (DELIVERIES[p.id] = DELIVERY_SAMPLES[intent.delivery].make()) : DELIVERIES[p.id] || null);
+    const setDelivery = d => { DELIVERIES[p.id] = d; setDeliveryState(d); };
+    const pickDelivery = s => { setDeliverySample(s); setDelivery(DELIVERY_SAMPLES[s].make()); };
+    const [delivering, setDelivering] = useState(!!(intent && intent.deliver));
+    const deliverBlocked = deliveryBlock(p);
+    const deliveryRun = delivery && WF_RUNS.find(r => (delivery.tasks.find(t => t.result === 'andando') || {}).run_id === r.id);
+    const deliveryAsks = delivery && (delivery.status === 'pausada' || (delivery.status === 'ativa' && deliveryRun && ['aguardando', 'pausada'].includes(deliveryRun.status)));
+    const showDelivery = () => { setNarrowTab('resumo'); setTimeout(() => { const el = document.getElementById('ct-project-delivery'); if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); } }, 60); };
+    useEffect(() => { if (intent && intent.focusDelivery) showDelivery(); }, []);
     const [pinned, setPinned] = useState(null);
     const [, bumpSteps] = useState(0);
     const upcoming = seq.map(id => st.tasks.find(t => t.id === id)).filter(t => t && canAct(t));
@@ -4187,6 +4223,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${Input.TextArea} variant="borderless" autoSize=${{ minRows: 1, maxRows: 4 }} placeholder="Adicionar descrição" defaultValue=${p.description} aria-label="Descrição" className="ct-inline-edit" style=${{ color: 'var(--ct-text-2)' }} />
         </div>
         <${Flex} align="center" gap=${4} wrap="wrap" style=${{ flex: 'none' }}>
+          <${Tooltip} title=${deliverBlocked}><${Button} icon=${lu('SendHorizontal')} disabled=${!!deliverBlocked} onClick=${() => setDelivering(true)}>Entregar projeto<//><//>
           ${p.workingDir ? html`<${Tooltip} title=${'Terminal em ' + p.workingDir}><${Button} type="text" aria-label="Terminal" icon=${html`<${I.CodeOutlined} />`} onClick=${openTerminal} /><//>` : null}
           <${Dropdown} menu=${moreMenu} trigger=${['click']} placement="bottomRight"><${Button} type="text" aria-label="Mais ações" icon=${html`<${I.EllipsisOutlined} />`} /><//>
         <//>
@@ -4194,8 +4231,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${propBar}
       ${noNextAction ? html`<${Alert} type="warning" showIcon style=${{ marginTop: 12 }} message="Sem próxima ação definida: o projeto não anda até ter um próximo passo concreto."
         action=${html`<${Button} size="small" onClick=${() => { setNarrowTab('resumo'); try { document.querySelector('.ct-next-select input') && document.querySelector('.ct-next-select input').focus(); } catch (e) {} }}>Definir<//>`} />` : null}
+      ${isMobile && deliveryAsks ? html`<${Alert} type="warning" showIcon icon=${lu('CirclePause')} style=${{ marginTop: 12 }} message=${delivery.status === 'pausada' ? 'Entrega pausada' : 'A entrega espera você'} action=${html`<${Button} size="small" onClick=${showDelivery}>Ver<//>`} />` : null}
+      <${DeliverProjectModal} open=${delivering} project=${p} start=${intent && intent.deliver} onClose=${() => setDelivering(false)} onDelivered=${d => { setDelivering(false); setDeliverySample('ativa'); setDelivery(d); showDelivery(); }} />
     </div>`;
 
+    const deliveryCard = html`<${Boundary} region="entrega do projeto" resetKey=${p.id}><${ProjectDeliveryCard} project=${p} d=${delivery} sample=${deliverySample} onSample=${pickDelivery} onChange=${setDelivery} onDeliver=${() => setDelivering(true)} blocked=${deliverBlocked} mode=${mode} go=${go} /><//>`;
     const milestonesCard = html`<${MilestonesCard} key=${'ms' + p.id} mode=${mode} projectId=${p.id} tasks=${st.tasks} />`;
     const outcomeCard = html`<${Card} size="small" title=${html`<${Space} size=${6}><${I.AimOutlined} />Resultado desejado<//>`}>
       <${Input.TextArea} variant="borderless" autoSize=${{ minRows: 2, maxRows: 8 }} defaultValue=${p.outcome} placeholder="Como vai ser quando este projeto estiver pronto?" aria-label="Resultado desejado" className="ct-inline-edit" style=${{ fontSize: 15 }} />
@@ -4251,7 +4291,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     if (isMobile) return html`<div className="ct-page-narrow">${head}
       <${Tabs} activeKey=${narrowTab} onChange=${setNarrowTab} items=${[
         { key: 'tarefas', label: 'Tarefas ' + st.open, children: tasksArea },
-        { key: 'resumo', label: 'Resumo', children: html`<${Flex} vertical gap=${12}>${nextCard}${milestonesCard}${outcomeCard}${toolsCard}${progressCard}<//>` }
+        { key: 'resumo', label: 'Resumo', children: html`<${Flex} vertical gap=${12}>${nextCard}${deliveryCard}${milestonesCard}${outcomeCard}${toolsCard}${progressCard}<//>` }
       ]} />
     </div>`;
 
@@ -4259,10 +4299,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${screens.xl
         ? html`<${Row} gutter=${16} wrap=${false} style=${{ marginTop: 16 }}>
             <${Col} flex="1 1 0" style=${{ minWidth: 0 }}>${tasksArea}<//>
-            <${Col} flex=${screens.xxl ? '0 0 400px' : '0 0 340px'}><${Flex} vertical gap=${12}>${nextCard}${milestonesCard}${outcomeCard}${toolsCard}${progressCard}<//><//>
+            <${Col} flex=${screens.xxl ? '0 0 400px' : '0 0 340px'}><${Flex} vertical gap=${12}>${nextCard}${deliveryCard}${milestonesCard}${outcomeCard}${toolsCard}${progressCard}<//><//>
           <//>`
         : html`<${Row} gutter=${[12, 12]} style=${{ margin: '16px 0' }}>
               <${Col} xs=${24} md=${8}>${nextCard}<//><${Col} xs=${24} md=${8}>${outcomeCard}<//><${Col} xs=${24} md=${8}>${progressCard}<//>
+              <${Col} xs=${24}>${deliveryCard}<//>
               <${Col} xs=${24}>${milestonesCard}<//>
               <${Col} xs=${24}>${toolsCard}<//>
             <//>
@@ -7201,20 +7242,20 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     { id: 67, wf: 1, status: 'aguardando', origin: 'task', task: 698, start: '17/11 16:13', dur: 96, cost: 0.12, permAt: 1, notif: 'n2' },
     { id: 66, wf: 9, status: 'aguardando', origin: 'manual', input: 'v3.17.0', start: '17/11 16:16', dur: 140, cost: 0.18, notif: 'n1' },
     { id: 65, wf: 4, status: 'fila', origin: 'time', team: 1, task: 702, recv: { pos: 1, of: 1, mode: 'isolado' }, start: '17/11 16:20', dur: 0, cost: 0 },
-    { id: 63, wf: 4, status: 'fila', origin: 'time', team: 1, task: 740, recv: { pos: 3, of: 3, mode: 'isolado' }, start: '17/11 15:22', dur: 0, cost: 0 },
-    { id: 62, wf: 7, status: 'rodando', origin: 'time', team: 1, task: 740, recv: { pos: 2, of: 3, mode: 'cadeia' }, start: '17/11 15:31', dur: 1820, cost: 1.07, stopAt: 1, deleg: DELEG_62 },
-    { id: 61, wf: 6, status: 'ok', origin: 'time', team: 1, task: 740, recv: { pos: 1, of: 3, mode: 'cadeia' }, start: '17/11 15:22', dur: 512, cost: 0.38 },
+    { id: 63, delivery: 4, wf: 4, status: 'fila', origin: 'time', team: 1, task: 740, recv: { pos: 3, of: 3, mode: 'isolado' }, start: '17/11 15:22', dur: 0, cost: 0 },
+    { id: 62, delivery: 4, wf: 7, status: 'rodando', origin: 'time', team: 1, task: 740, recv: { pos: 2, of: 3, mode: 'cadeia' }, start: '17/11 15:31', dur: 1820, cost: 1.07, stopAt: 1, deleg: DELEG_62 },
+    { id: 61, delivery: 4, wf: 6, status: 'ok', origin: 'time', team: 1, task: 740, recv: { pos: 1, of: 3, mode: 'cadeia' }, start: '17/11 15:22', dur: 512, cost: 0.38 },
     { id: 60, wf: 3, status: 'fila', origin: 'mcp', start: '17/11 16:14', dur: 0, cost: 0 },
     { id: 59, wf: 1, status: 'rodando', origin: 'task', task: 731, start: '17/11 16:12', dur: 492, cost: 0.74, stopAt: 4 },
     { id: 58, wf: 5, status: 'pausada', origin: 'task', task: 711, start: '17/11 15:40', dur: 1310, cost: 1.42 },
-    { id: 57, wf: 1, status: 'ok', origin: 'task', task: 698, start: '17/11 11:05', dur: 744, cost: 1.12 },
-    { id: 56, wf: 1, status: 'falhou', origin: 'task', task: 698, start: '17/11 10:51', dur: 161, cost: 0.31, error: 'O login do Claude Code expirou às 10:53. Rode claude /login (ou claude setup-token, para rotinas) e rode de novo.' },
+    { id: 57, delivery: 13, wf: 1, status: 'ok', origin: 'task', task: 698, start: '17/11 11:05', dur: 744, cost: 1.12 },
+    { id: 56, delivery: 13, wf: 1, status: 'falhou', origin: 'task', task: 698, start: '17/11 10:51', dur: 161, cost: 0.31, error: 'O login do Claude Code expirou às 10:53. Rode claude /login (ou claude setup-token, para rotinas) e rode de novo.' },
     { id: 55, wf: 2, status: 'ok', origin: 'agenda', start: '17/11 06:00', dur: 205, cost: 0.05 },
     { id: 54, wf: 9, status: 'ok', origin: 'manual', input: 'v3.16.0', answer: 'Confirmado', start: '14/11 09:04', dur: 310, cost: 0.46 },
     { id: 50, wf: 4, status: 'ok', origin: 'agenda', start: '14/11 08:30', dur: 388, cost: 0.35 },
     { id: 47, wf: 2, status: 'cancelada', origin: 'manual', start: '13/11 19:02', dur: 40, cost: 0.01 },
     { id: 44, wf: 3, status: 'ok', origin: 'agenda', start: '14/11 17:00', dur: 260, cost: 0.21 },
-    { id: 64, wf: 7, status: 'pausada', origin: 'time', team: 1, task: 740, recv: { pos: 2, of: 3, mode: 'cadeia' }, start: '17/11 15:31', dur: 2410, cost: 4.17, deleg: DELEG_64, sampleOnly: true }
+    { id: 64, delivery: 4, wf: 7, status: 'pausada', origin: 'time', team: 1, task: 740, recv: { pos: 2, of: 3, mode: 'cadeia' }, start: '17/11 15:31', dur: 2410, cost: 4.17, deleg: DELEG_64, sampleOnly: true }
   ];
   const ACTIVE = ['rodando', 'pausada', 'aguardando', 'fila'];
   const runsNotice = ids => { const n = WF_RUNS.filter(r => !r.sampleOnly && ACTIVE.includes(r.status) && ids.includes(r.task)).length; return n ? ' ' + plural(n, 'execução de workflow ainda não encerrada é cancelada', 'execuções de workflow ainda não encerradas são canceladas') + '.' : ''; };
@@ -8828,6 +8869,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <span style=${{ fontSize: 16, fontWeight: 600 }}>Execução <span className="ct-mono">#${run.id}</span></span>
         <${LChip} def=${RUN_STATE[run.status]} mode=${mode} live=${run.status === 'rodando'} />
         <${Flex} gap=${14} wrap="wrap" align="center" style=${{ fontSize: 13, color: 'var(--ct-text-2)', minWidth: 0 }}>
+          ${run.delivery ? html`<${DeliveryOrigin} d=${DELIVERIES[run.delivery] || { project_id: run.delivery, project_name: P[run.delivery].name }} go=${go} />` : null}
           <span><${Lu} n=${origin.icon} /> ${run.origin === 'time' && team ? html`<span>Time <a onClick=${() => goWith(go, 'time', { team: team.id, tab: 'fila' })}>${team.name}</a> · <a onClick=${() => go('tarefa')}>Task <span className="ct-mono">#${run.task}</span></a> · ${run.recv.pos} de ${run.recv.of}, ${ENTRY_MODE[run.recv.mode].label.toLowerCase()}</span>` : run.origin === 'task' && task ? html`<a onClick=${() => go('tarefa')}>Task <span className="ct-mono">#${task.id}</span></a>` : origin.label}</span>
           ${nextRun ? html`<span><${Lu} n="ArrowRight" /> Próxima: <a className="ct-mono" onClick=${() => setRunId(nextRun.id)}>#${nextRun.id}</a> ${wfOf(nextRun.wf).name}</span>` : null}
           <${Tooltip} title="Início"><span className="ct-mono"><${Lu} n="CalendarClock" /> ${run.start}</span><//>
@@ -9296,7 +9338,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         if (key === 'dup') message.success('Cópia criada: ' + w.name + ' (cópia)');
         if (key === 'export') pk.exp('workflow', w.id);
         if (key === 'sched') { w.schedule.on = !w.schedule.on; force(x => x + 1); message.success(w.schedule.on ? 'Agenda retomada: ' + schedLabel(w.schedule) : 'Agenda pausada. O workflow ainda roda à mão.'); }
-        if (key === 'del') modal.confirm({ title: 'Excluir o workflow ' + w.name + '?', content: 'O histórico de execuções dele também sai. Tasks que usam este workflow ficam sem workflow.', okText: 'Excluir', okButtonProps: { danger: true }, cancelText: 'Cancelar', onOk: () => message.success('Workflow excluído') });
+        const wfDels = Object.values(DELIVERIES).filter(d => isDeliveryOpen(d) && d.target.kind === 'workflow' && d.target.id === w.id).length;
+        if (key === 'del' && wfDels) modal.warning({ title: 'Não dá para excluir o workflow ' + w.name, content: deliveriesNotice(wfDels) + '.', okText: 'Entendi' });
+        else if (key === 'del') modal.confirm({ title: 'Excluir o workflow ' + w.name + '?', content: 'O histórico de execuções dele também sai. Tasks que usam este workflow ficam sem workflow.', okText: 'Excluir', okButtonProps: { danger: true }, cancelText: 'Cancelar', onOk: () => message.success('Workflow excluído') });
       }
     });
     const more = menu => html`<${Dropdown} menu=${menu} trigger=${['click']} placement="bottomRight"><${Button} size="small" type="text" aria-label="Mais ações" icon=${lu('Ellipsis')} onClick=${e => e.stopPropagation()} /><//>`;
@@ -10005,7 +10049,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   }
 
   const RECV = {
-    1: { current: { task: 740, at: '15:22' }, waiting: [{ task: 731, at: '16:01' }, { task: 702, at: '16:20' }], done: [{ task: 698, at: '16/11 18:40', state: 'ok', cost: 3.12, n: 3 }, { task: 711, at: '16/11 10:05', state: 'falhou', cost: 0.84, n: 3, note: 'Cadeia interrompida no 2º: o 3º em cadeia foi cancelado, o isolado rodou.' }] },
+    1: { current: { task: 740, at: '15:22', delivery: 4 }, waiting: [{ task: 731, at: '16:01' }, { task: 713, at: '16:08', delivery: 9 }, { task: 702, at: '16:20' }], done: [{ task: 698, at: '16/11 18:40', state: 'ok', cost: 3.12, n: 3 }, { task: 711, at: '16/11 10:05', state: 'falhou', cost: 0.84, n: 3, note: 'Cadeia interrompida no 2º: o 3º em cadeia foi cancelado, o isolado rodou.' }] },
     2: { current: null, waiting: [], done: [] }
   };
   const RECV_STATES = { andando: ['ok', 'rodando', 'fila'], parada: ['ok', 'pausada', 'fila'], concluida: ['ok', 'ok', 'ok'], novo: ['rodando', 'fila', 'fila'], cancelada: ['ok', 'rodando', 'cancelada'] };
@@ -10025,6 +10069,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const TASK_TEAM = {
     740: { team: 1, q: 'andando', pos: 2, of: 3, wf: 7, run: 62, member: 3, by: 1 },
     731: { team: 1, q: 'espera', of: 3 },
+    713: { team: 1, q: 'espera', of: 3 },
     698: { team: 1, q: 'concluida', pos: 3, of: 3, run: 61 }
   };
   const teamTaskIds = id => Object.keys(TASK_TEAM).map(Number).filter(k => TASK_TEAM[k].team === id);
@@ -10203,6 +10248,299 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     <//></div>`;
   }
 
+  const DELIVERY_STATE = {
+    ativa: { label: 'Ativa', icon: 'CirclePlay', light: STATUS.executando.light, dark: STATUS.executando.dark },
+    aguardando: { label: 'Aguardando', icon: 'Hourglass', light: STATUS.aguardando.light, dark: STATUS.aguardando.dark },
+    pausada: { label: 'Pausada', icon: 'CirclePause', light: STATUS.aguardando.light, dark: STATUS.aguardando.dark },
+    concluida: { label: 'Concluída', icon: 'CircleCheck', light: STATUS.finalizada.light, dark: STATUS.finalizada.dark },
+    encerrada: { label: 'Encerrada', icon: 'Ban', light: STATUS.inbox.light, dark: STATUS.inbox.dark }
+  };
+  const DELIVERY_RESULT = {
+    ok: RUN_STATE.ok, falhou: RUN_STATE.falhou, cancelada: RUN_STATE.cancelada,
+    pulada: { label: 'Pulada', icon: 'SkipForward', light: STATUS.inbox.light, dark: STATUS.inbox.dark }
+  };
+  const linkTo = (route, open) => ({ href: '#' + route, onClick: e => { e.preventDefault(); e.stopPropagation(); open(); } });
+  const DELIVERY_OPEN = ['ativa', 'aguardando', 'pausada'];
+  const DELIVERY_MAX = 50;
+  const DELIVERY_RECURRENT = [705];
+  const DELIVERY_WAIT = { bloqueada: ['Lock', 'bloqueada'], aguardando: ['Hourglass', 'em Aguardando'], executando: ['CirclePlay', 'em Executando'] };
+  const DELIVERY_SKIP = { someday: ['Lightbulb', 'em Someday'], recorrente: ['Repeat', 'recorrente'], outro_time: ['UsersRound', 'de outro time'] };
+  const isDeliveryOpen = d => !!d && DELIVERY_OPEN.includes(d.status);
+  const dTask = (task_id, result, run_id, task_name) => ({ task_id, task_name: task_name || (TASKS.find(t => t.id === task_id) || {}).name || 'Tarefa', run_id: run_id || null, result });
+  const DONE_TASKS = [dTask(680, 'ok', 57, 'Tema escuro nos gráficos'), dTask(681, 'ok', 57, 'Paleta de comandos com busca por projeto, tarefa, página de caderno e comando recente'), dTask(682, 'ok', 57, 'Barra de status')];
+  const delivery13 = (status, tasks, remaining, x) => ({ id: 3, project_id: 13, project_name: 'Pamis', target: { kind: 'workflow', id: 1, name: 'Revisar PR' }, status, reason: null, budget_usd: 10, cost_usd: 4.37, remaining, tasks, created_at: '17/11 14:02', ended_at: null, ...(x || {}) });
+  const DELIVERY_SAMPLES = {
+    sem: { label: 'Sem entrega', make: () => null },
+    ativa: { label: 'Ativa', make: () => delivery13('ativa', DONE_TASKS.concat(dTask(731, 'andando', 59)), 4) },
+    planejando: { label: 'Ativa: planejando', make: () => delivery13('ativa', [dTask(900, 'andando', 59, 'Planejar o projeto Pamis')], 0, { cost_usd: 0.74, budget_usd: null }) },
+    resposta: { label: 'Ativa: espera sua resposta', make: () => delivery13('ativa', DONE_TASKS.concat(dTask(698, 'andando', 67)), 3) },
+    aguardando: { label: 'Aguardando', make: () => delivery13('aguardando', DONE_TASKS, 2, { reason: 'Esperando a #711, em Executando, e a #698, em Aguardando.' }) },
+    voce: { label: 'Pausada por você', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(731, 'andando', 59)), 4) },
+    falha: { label: 'Pausada: falha', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(698, 'falhou', 56)), 4, { reason: 'O login do Claude Code expirou às 10:53. Rode claude /login e tente de novo.' }) },
+    cancelada: { label: 'Pausada: execução cancelada', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(698, 'cancelada', 47)), 4, { reason: 'A execução #47 foi cancelada.' }) },
+    teto: { label: 'Pausada: teto de gasto', make: () => delivery13('pausada', DONE_TASKS, 4, { cost_usd: 10.12, reason: 'O gasto chegou no teto: US$ 10,12 de US$ 10,00.' }) },
+    limite: { label: 'Pausada: 50 tarefas', make: () => delivery13('pausada', Array.from({ length: DELIVERY_MAX }, (_, i) => dTask(600 + i, i === 12 ? 'pulada' : 'ok', i === 12 ? null : 57, 'Migrar a tela ' + (i + 1) + ' para Ant Design')), 12, { budget_usd: null, cost_usd: 38.4, reason: 'A entrega chegou no limite de 50 tarefas.' }) },
+    pasta: { label: 'Pausada: pasta não confirmada', make: () => delivery13('pausada', DONE_TASKS, 4, { target: { kind: 'team', id: 1, name: 'Jacto' }, reason: 'A pasta ~/Code/pessoal/pamis/.claude/worktrees/731-corrigir-rolagem-do-terminal-ao-redimensionar, da tarefa #731, não foi confirmada para acesso total.' }) },
+    concluida: { label: 'Concluída', make: () => delivery13('concluida', DONE_TASKS.concat(dTask(731, 'ok', 57), dTask(698, 'pulada', 56), dTask(null, 'ok', 57, 'Rascunho das notas da versão')), 0, { cost_usd: 7.9, ended_at: '17/11 16:12' }) },
+    encerrada: { label: 'Encerrada', make: () => delivery13('encerrada', DONE_TASKS.concat(dTask(731, 'cancelada', null)), 4, { ended_at: '17/11 15:20' }) },
+    carregando: { label: 'Carregando', make: () => null },
+    erro: { label: 'Erro ao carregar', make: () => null }
+  };
+  const DELIVERIES = {
+    4: { id: 1, project_id: 4, project_name: 'Squad Connect', target: { kind: 'team', id: 1, name: 'Jacto' }, status: 'ativa', reason: null, budget_usd: 20, cost_usd: 5.21, remaining: 1,
+      tasks: [dTask(null, 'ok', 61, 'Levantar os campos do pedido no ERP'), dTask(740, 'andando', 62)], created_at: '17/11 13:40', ended_at: null },
+    7: { id: 2, project_id: 7, project_name: 'Day Zero Playbook', target: { kind: 'team', id: 1, name: 'Jacto' }, status: 'aguardando', reason: 'Esperando a #708, em Aguardando.', budget_usd: null, cost_usd: 1.32, remaining: 1,
+      tasks: [dTask(null, 'ok', 61, 'Traduzir capítulo 2 do playbook')], created_at: '16/11 09:12', ended_at: null },
+    9: { id: 4, project_id: 9, project_name: 'Saúde 2026', target: { kind: 'team', id: 1, name: 'Jacto' }, status: 'ativa', reason: null, budget_usd: 5, cost_usd: 0, remaining: 1,
+      tasks: [dTask(713, 'andando', null)], created_at: '17/11 16:08', ended_at: null }
+  };
+  const teamDeliveries = teamId => Object.values(DELIVERIES).filter(d => d && d.target.kind === 'team' && d.target.id === teamId);
+  const openTeamDeliveries = teamId => teamDeliveries(teamId).filter(isDeliveryOpen);
+  const deliveriesNotice = n => n ? plural(n, 'entrega de projeto está aberta', 'entregas de projeto estão abertas') + ' (encerre no projeto)' : null;
+  const deliveryBlock = p => p.status !== 'active' ? 'Só dá para entregar projeto ativo. Mude o status para Ativo.' : isDeliveryOpen(DELIVERIES[p.id]) ? 'Este projeto já tem uma entrega aberta. Encerre-a para entregar de novo.' : null;
+  const taskDir = (t, p) => t.ownDir || p.workingDir || '~';
+  function deliveryPreview(p, target, sample) {
+    const out = { refusal: null, tasks: [], waiting: [], skipped: [], workflows: [], full_access_dirs: [] };
+    if (sample === 'inativo') return { ...out, refusal: 'O projeto não está ativo. Mude o status para Ativo e entregue de novo.' };
+    if (sample === 'aberta') return { ...out, refusal: 'Este projeto já tem uma entrega aberta. Encerre-a para entregar de novo.' };
+    if (sample === 'sem-entrada') return { ...out, refusal: 'O time ' + (teamOf(target.id) || {}).name + ' não tem workflow de entrada. Escolha os workflows na aba Entrada do time.' };
+    const seq = SEQUENCE[p.id] || [];
+    const rank = t => { const i = seq.indexOf(t.id); return i < 0 ? 1e6 + t.id : i; };
+    TASKS.filter(t => t.project === p.id && t.status !== 'finalizada').sort((a, b) => rank(a) - rank(b)).forEach(t => {
+      const row = { id: t.id, name: t.name };
+      const tm = TASK_TEAM[t.id] && TASK_TEAM[t.id].team;
+      if (t.status === 'someday') out.skipped.push({ ...row, reason: 'someday' });
+      else if (DELIVERY_RECURRENT.includes(t.id)) out.skipped.push({ ...row, reason: 'recorrente' });
+      else if (tm && !(target.kind === 'team' && target.id === tm)) out.skipped.push({ ...row, reason: 'outro_time' });
+      else if (t.blocked) out.waiting.push({ ...row, reason: 'bloqueada' });
+      else if (t.status === 'aguardando' || t.status === 'executando') out.waiting.push({ ...row, reason: t.status });
+      else out.tasks.push(row);
+    });
+    if (sample === 'vazio') { out.tasks = []; out.waiting = []; }
+    if (sample === 'esperando') out.tasks = [];
+    if (sample === 'muitas') out.tasks = out.tasks.concat(Array.from({ length: 60 }, (_, i) => ({ id: 1200 + i, name: i === 1 ? 'Migrar a tela de configurações para Ant Design, com os cartões de integração, a paleta de atalhos e a tabela de contextos' : 'Migrar a tela ' + (i + 1) + ' para Ant Design' })));
+    const wfs = target.kind === 'team' ? (teamOf(target.id).entry || []).filter(e => e.on).map(e => wfOf(e.wf)) : [wfOf(target.id)];
+    out.workflows = wfs.map(w => ({ id: w.id, name: w.name }));
+    if (sample === 'acesso' || wfs.some(w => wfPerm(w) === 'total')) out.full_access_dirs = [...new Set(out.tasks.concat(out.waiting).map(r => taskDir(TASKS.find(t => t.id === r.id) || {}, p)).concat(taskDir({}, p)))];
+    if (sample === 'acesso') out.full_access_dirs = out.full_access_dirs.concat('~/Code/pessoal/pamis/.claude/worktrees/731-corrigir-rolagem-do-terminal-ao-redimensionar');
+    return out;
+  }
+  const DELIVER_SAMPLES = [
+    { value: 'normal', label: 'Normal' }, { value: 'vazio', label: 'Nenhuma tarefa pronta' }, { value: 'esperando', label: 'Só tarefas presas' }, { value: 'muitas', label: 'Mais de 50 tarefas' }, { value: 'acesso', label: 'Acesso total' },
+    { value: 'sem-entrada', label: 'Recusa: time sem entrada' }, { value: 'inativo', label: 'Recusa: projeto não ativo' }, { value: 'aberta', label: 'Recusa: entrega já aberta' },
+    { value: 'carregando', label: 'Carregando' }, { value: 'falha', label: 'Erro ao carregar' }, { value: 'recusou', label: 'Erro ao entregar' }
+  ];
+
+  function DeliveryTaskList({ title, hint, rows, reasons, numbered }) {
+    if (!rows.length) return null;
+    return html`<section>
+      <h3 className="ct-pkg-sub">${title} <span className="ct-mono" style=${{ fontWeight: 400, color: 'var(--ct-text-3)' }}>${rows.length}</span></h3>
+      ${hint ? html`<${Text} type="secondary" style=${{ fontSize: 12, display: 'block' }}>${hint}<//>` : null}
+      <ul className="ct-deliver-list">${rows.map((r, i) => { const why = reasons && reasons[r.reason]; return html`<li key=${r.id}>
+        ${numbered ? html`<span className="ct-mono ct-deliver-n">${i + 1}</span>` : null}
+        <span className="ct-mono" style=${{ fontSize: 12, color: 'var(--ct-text-3)', flex: 'none' }}>#${r.id}</span>
+        <span className="ct-ellipsis" style=${{ flex: '1 1 0' }} title=${r.name}>${r.name}</span>
+        ${why ? html`<span className="ct-deliver-why"><${Lu} n=${why[0]} />${why[1]}</span>` : null}
+      </li>`; })}</ul>
+    </section>`;
+  }
+
+  function DeliverProjectModal({ open, project, start, onClose, onDelivered }) {
+    const { message } = AntApp.useApp();
+    const [kind, setKind] = useState('team');
+    const [targetId, setTargetId] = useState(null);
+    const [plan, setPlan] = useState(null);
+    const [budget, setBudget] = useState(null);
+    const [ack, setAck] = useState(false);
+    const [sample, setSample] = useState('normal');
+    const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const pick = id => { setTargetId(id); setPlan(null); setAck(false); setFailed(false); };
+    const pickSample = s => { setSample(s); setPlan(null); setAck(false); setFailed(false); if (s !== 'normal' && (!targetId || s === 'sem-entrada')) { setKind('team'); setTargetId(s === 'acesso' ? 1 : 2); } };
+    useEffect(() => { if (open) { setKind('team'); setTargetId(null); setPlan(null); setBudget(null); setAck(false); setBusy(false); setFailed(false); setSample('normal'); if (start && start !== 'normal') pickSample(start); } }, [open]);
+    if (!project) return null;
+    const ready = !!targetId && sample !== 'carregando' && sample !== 'falha';
+    const pv = ready ? deliveryPreview(project, { kind, id: targetId }, sample) : null;
+    const go = pv && !pv.refusal ? pv : null;
+    const n = go ? go.tasks.length : 0;
+    const planOn = go ? (plan === null ? n === 0 : plan) : false;
+    const nothing = !!go && !planOn && n === 0 && !go.waiting.length;
+    const total = !!go && go.full_access_dirs.length > 0;
+    const ok = !!go && !nothing && (!total || ack) && !busy;
+    const targetName = !targetId ? '' : kind === 'team' ? teamOf(targetId).name : wfOf(targetId).name;
+    const send = () => {
+      if (!ok) return;
+      setBusy(true); setFailed(false);
+      setTimeout(() => {
+        setBusy(false);
+        if (sample === 'recusou') { setFailed(true); return; }
+        const first = planOn ? dTask(900, 'andando', null, 'Planejar o projeto ' + project.name) : n ? dTask(go.tasks[0].id, 'andando', null, go.tasks[0].name) : null;
+        onDelivered({ id: Date.now(), project_id: project.id, project_name: project.name, target: { kind, id: targetId, name: targetName }, status: first ? 'ativa' : 'aguardando',
+          reason: first ? null : 'Esperando ' + go.waiting.map(w => 'a #' + w.id).join(' e ') + '.', budget_usd: budget, cost_usd: 0, remaining: n + go.waiting.length - (planOn || !first ? 0 : 1), tasks: first ? [first] : [], created_at: '17/11 16:20', ended_at: null });
+        message.success('Projeto entregue ' + (kind === 'team' ? 'ao time ' : 'ao workflow ') + targetName + '.');
+      }, 600);
+    };
+    const summary = go ? [n === 1 ? '1 tarefa entra' : n + ' tarefas entram', go.waiting.length ? (go.waiting.length === 1 ? '1 espera ser liberada' : go.waiting.length + ' esperam ser liberadas') : null, go.skipped.length ? (go.skipped.length === 1 ? '1 fica de fora' : go.skipped.length + ' ficam de fora') : null].filter(Boolean).join(' · ') : '';
+    return html`<${Modal} open=${open} onCancel=${busy ? undefined : onClose} closable=${!busy} maskClosable=${!busy} keyboard=${!busy} title="Entregar projeto" width=${600} style=${{ top: 48 }} destroyOnClose
+      footer=${html`<${Flex} justify="end" gap=${8} align="center" wrap="wrap">
+        <${Button} onClick=${onClose} disabled=${busy}>Cancelar<//>
+        <${Tooltip} title="Ctrl+Enter"><${Button} type="primary" icon=${lu('SendHorizontal')} loading=${busy} disabled=${!ok && !busy} onClick=${send}>${planOn ? 'Planejar e entregar' : n && n <= DELIVERY_MAX ? 'Entregar ' + plural(n, 'tarefa', 'tarefas') : 'Entregar projeto'}<//><//>
+      <//>`}>
+      <div className="ct-pkg" tabIndex=${0} role="group" aria-label="Entrega do projeto" onKeyDown=${e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); send(); } }}>
+        <${PaneSample} select value=${sample} onChange=${pickSample} options=${DELIVER_SAMPLES} />
+        <${Flex} align="center" gap=${8} style=${{ minWidth: 0 }}><span className="ct-dot" style=${{ background: project.color, flex: 'none' }}></span><h2 className="ct-pkg-title">${project.name}</h2><//>
+        <${Form} layout="vertical" component="div">
+          <${Form.Item} label="Entregar a" style=${{ marginBottom: 0 }}>
+            <${Flex} gap=${8} wrap="wrap">
+              <${Segmented} value=${kind} disabled=${busy} onChange=${v => { setKind(v); pick(null); setSample('normal'); }} aria-label="Tipo de destino" options=${[{ value: 'team', label: 'Time', icon: lu('UsersRound') }, { value: 'workflow', label: 'Workflow', icon: lu('Waypoints') }]} />
+              <${Select} key=${kind} showSearch disabled=${busy} placeholder=${kind === 'team' ? 'Escolha o time' : 'Escolha o workflow'} value=${targetId || undefined} onChange=${pick} style=${{ flex: '1 1 220px', minWidth: 0 }} aria-label=${kind === 'team' ? 'Time' : 'Workflow'} optionFilterProp="title"
+                options=${kind === 'team' ? WF_TEAMS.map(t => ({ value: t.id, title: t.name, label: html`<${TeamLabel} id=${t.id} />` })) : WF_LIST.filter(w => w.task).map(w => ({ value: w.id, title: w.name, label: w.name }))} />
+            <//>
+          <//>
+        <//>
+        ${!targetId ? html`<${Text} type="secondary">As tarefas rodam uma por vez, na ordem do projeto. Você é avisado no fim, em falha e em pausa.<//>` : null}
+        ${targetId && sample === 'carregando' ? html`<div role="status" aria-busy="true" aria-label="Carregando as tarefas do projeto"><${antd.Skeleton} active title=${false} paragraph=${{ rows: 5 }} /></div>` : null}
+        ${targetId && sample === 'falha' ? html`<${LoadErrorAlert} title="Não deu para carregar as tarefas do projeto" error=${LOAD_ERROR} onRetry=${() => setSample('normal')} />` : null}
+        ${pv && pv.refusal ? html`<${Alert} type="warning" showIcon icon=${lu('TriangleAlert')} message="Este projeto não pode ser entregue agora" description=${pv.refusal} />` : null}
+        ${go ? html`<b role="status">${summary}</b>
+          ${failed ? html`<${Alert} type="error" showIcon message="Não deu para entregar o projeto" description="Este projeto já tem uma entrega aberta. Encerre-a para entregar de novo." />` : null}
+          <div>
+            <${Checkbox} checked=${planOn} disabled=${busy} onChange=${e => setPlan(e.target.checked)}>Planejar antes<//>
+            <${Text} type="secondary" style=${{ fontSize: 12, display: 'block', paddingInlineStart: 24 }}>Primeiro roda a tarefa “Planejar o projeto ${project.name}”, que cria as tarefas que faltam. Elas entram nesta entrega.<//>
+          </div>
+          ${nothing ? html`<${Alert} type="info" showIcon message="Nenhuma tarefa pode entrar" description="Ligue Planejar antes ou crie tarefas em Próximas." />` : null}
+          <${Form} layout="vertical" component="div">
+            <${Form.Item} label="Teto de gasto (opcional)" extra="Ao chegar no teto, a entrega pausa antes da próxima tarefa." style=${{ marginBottom: 0 }}>
+              <${InputNumber} min=${0.5} step=${0.5} precision=${2} decimalSeparator="," disabled=${busy} placeholder="Sem teto" value=${budget} onChange=${setBudget} addonBefore="US$" aria-label="Teto de gasto da entrega, em dólares" style=${{ width: 200 }} />
+            <//>
+          <//>
+          ${total ? html`<${Alert} type="warning" showIcon icon=${lu('ShieldAlert')} message="Acesso total à máquina"
+            description=${html`<${Flex} vertical gap=${8}><span>O agente pode alterar e apagar arquivos e rodar comandos, sem perguntar. As tarefas rodam nestas pastas:</span>
+              <ul className="ct-deliver-dirs">${go.full_access_dirs.map(d => html`<li key=${d} className="ct-mono">${d}</li>`)}</ul>
+              <${Checkbox} checked=${ack} disabled=${busy} onChange=${e => setAck(e.target.checked)}>Entendo e quero entregar com acesso total<//><//>`} />` : null}
+          <section>
+            <h3 className="ct-pkg-sub">${go.workflows.length === 1 ? 'Cada tarefa roda este workflow' : 'Cada tarefa roda estes workflows, um por vez'}</h3>
+            <ol style=${{ margin: '4px 0 0', paddingInlineStart: 20, fontSize: 13 }}>${go.workflows.map(w => html`<li key=${w.id}><span className="ct-ellipsis" title=${w.name}>${w.name}</span></li>`)}</ol>
+          </section>
+          <${DeliveryTaskList} title="Entram, nesta ordem" numbered rows=${go.tasks} hint=${n > DELIVERY_MAX ? 'Cada entrega roda até 50 tarefas. Depois disso ela pausa.' : null} />
+          <${DeliveryTaskList} title="Esperam ser liberadas" rows=${go.waiting} reasons=${DELIVERY_WAIT} hint="A entrega espera por elas depois de rodar as outras." />
+          <${DeliveryTaskList} title="Ficam de fora" rows=${go.skipped} reasons=${DELIVERY_SKIP} />` : null}
+      </div>
+    <//>`;
+  }
+
+  function DeliveryTaskRow({ t, mode, go }) {
+    return html`<li className="ct-deliver-row">
+      <span className="ct-deliver-name">${t.task_id ? html`<a className="ct-ellipsis" title=${'#' + t.task_id + ' ' + t.task_name} ...${linkTo('tarefa', () => go('tarefa'))} style=${{ color: 'var(--ct-text)' }}><span className="ct-mono" style=${{ color: 'var(--ct-text-3)' }}>#${t.task_id}</span> ${t.task_name}</a>` : html`<span className="ct-ellipsis" title=${t.task_name + ' (tarefa excluída)'}>${t.task_name} <${Text} type="secondary" style=${{ fontSize: 12 }}>(excluída)<//></span>`}</span>
+      <${LChip} def=${DELIVERY_RESULT[t.result] || RUN_STATE.fila} mode=${mode} />
+      ${t.run_id ? html`<${Button} type="link" size="small" className="ct-mono" style=${{ padding: 0 }} aria-label=${'Abrir execução #' + t.run_id} onClick=${() => goWith(go, 'execucao', { run: t.run_id })}>#${t.run_id}<//>` : html`<${Text} type="secondary" style=${{ fontSize: 12 }}>sem execução<//>`}
+    </li>`;
+  }
+
+  function ProjectDeliveryCard({ project, d, sample, onSample, onChange, onDeliver, blocked, mode, go }) {
+    const { message, modal } = AntApp.useApp();
+    const [all, setAll] = useState(false);
+    const open = isDeliveryOpen(d);
+    const tasks = d ? d.tasks : [];
+    const cur = tasks.find(t => t.result === 'andando');
+    const curRun = cur && cur.run_id ? WF_RUNS.find(r => r.id === cur.run_id) : null;
+    const curState = curRun ? curRun.status : 'fila';
+    const tried = tasks.filter(t => t !== cur).reverse();
+    const last = tasks[tasks.length - 1];
+    const broke = d && d.status === 'pausada' && last && (last.result === 'falhou' || last.result === 'cancelada') ? last : null;
+    const done = tasks.filter(t => t.result === 'ok').length;
+    const sum = tasks.length + (d ? d.remaining : 0);
+    const over = !!d && d.budget_usd != null && d.cost_usd >= d.budget_usd;
+    const full = tasks.length >= DELIVERY_MAX;
+    const near = !!d && d.budget_usd != null && d.cost_usd >= d.budget_usd * 0.8;
+    const stuck = over ? 'Teto atingido. Para seguir, encerre e entregue de novo com outro teto.' : full ? 'Limite atingido. Para seguir, encerre e entregue de novo.' : null;
+    const patchLast = (result, extra) => onChange({ ...d, status: 'ativa', reason: null, tasks: tasks.slice(0, -1).concat({ ...last, result, ...(extra || {}) }) });
+    const skip = () => {
+      const skipped = tasks.slice(0, -1).concat({ ...last, result: 'pulada' });
+      onChange({ ...d, status: 'ativa', reason: null, remaining: Math.max(0, d.remaining - 1), tasks: skipped.concat(dTask(731, 'andando', 59)) });
+      message.info('#' + last.task_id + ' pulada. Ela fica no projeto, como está.');
+    };
+    const stop = () => modal.confirm({
+      title: 'Encerrar a entrega do projeto ' + project.name + '?', width: 460, autoFocusButton: 'cancel',
+      content: (cur ? (curState === 'fila' ? 'A tarefa #' + cur.task_id + ' sai da fila. ' : 'A execução #' + cur.run_id + ', em andamento, termina e fica no histórico. ') : '') + (d.remaining ? plural(d.remaining, 'tarefa restante fica', 'tarefas restantes ficam') + ' no projeto, sem rodar.' : 'As tarefas ficam no projeto, como estão.'),
+      okText: 'Encerrar entrega', okButtonProps: { danger: true }, cancelText: 'Voltar',
+      onOk: () => { onChange({ ...d, status: 'encerrada', reason: null, ended_at: '17/11 16:20', tasks: cur && curState === 'fila' ? tasks.map(t => t === cur ? { ...t, result: 'cancelada' } : t) : tasks }); message.info('Entrega encerrada'); }
+    });
+    const deliver = html`<${Tooltip} title=${blocked}><${Button} icon=${lu('SendHorizontal')} disabled=${!!blocked} onClick=${onDeliver}>Entregar projeto<//><//>`;
+    const alert = !d ? null
+      : d.status === 'aguardando' ? html`<${Alert} type="info" showIcon icon=${lu('Hourglass')} message="Esperando tarefas" description=${d.reason} />`
+      : broke ? html`<${Alert} type="error" showIcon message=${'A tarefa #' + broke.task_id + (broke.result === 'falhou' ? ' falhou' : ' foi cancelada')} description=${d.reason} />`
+      : d.status === 'pausada' ? html`<${Alert} type="warning" showIcon icon=${lu('CirclePause')} message=${d.reason ? 'Entrega pausada' : 'Pausada por você'} description=${d.reason || (cur ? 'A tarefa em curso termina. A próxima só começa quando você continuar.' : 'A próxima tarefa só começa quando você continuar.')} />`
+      : cur && (curState === 'aguardando' || curState === 'pausada') ? html`<${Alert} type="warning" showIcon icon=${lu(RUN_STATE[curState].icon)} message=${curState === 'aguardando' ? 'A execução #' + cur.run_id + ' espera sua resposta' : 'A execução #' + cur.run_id + ' pausou'}
+          description=${html`<${Button} size="small" onClick=${() => goWith(go, 'execucao', { run: cur.run_id })}>${curState === 'aguardando' ? 'Responder' : 'Resolver'}<//>`} />` : null;
+    const body = sample === 'carregando' ? html`<div role="status" aria-busy="true" aria-label="Carregando a entrega"><${antd.Skeleton} active title=${false} paragraph=${{ rows: 3 }} /></div>`
+      : sample === 'erro' ? html`<${LoadErrorAlert} title="Não deu para carregar a entrega" error=${LOAD_ERROR} onRetry=${() => onSample('ativa')} />`
+      : !d ? html`<${Flex} vertical gap=${8} align="flex-start">
+          <${Text} type="secondary">Entregue o projeto a um time ou a um workflow. As tarefas rodam sozinhas, uma por vez.<//>
+          ${deliver}
+          ${blocked ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>${blocked}<//>` : null}
+        <//>`
+      : html`<div className="ct-deliver-cols">
+          <${Flex} vertical gap=${12} style=${{ minWidth: 0 }}>
+            <${Field} label="Entregue a"><a style=${{ color: 'var(--ct-text)', display: 'flex', minWidth: 0 }} ...${linkTo(d.target.kind === 'team' ? 'time' : 'workflow', () => d.target.kind === 'team' ? goWith(go, 'time', { team: d.target.id, tab: 'fila' }) : goWith(go, 'workflow', { wf: d.target.id }))}>
+              ${d.target.kind === 'team' ? html`<${TeamLabel} id=${d.target.id} />` : html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}><${Lu} n="Waypoints" /><span className="ct-ellipsis" title=${d.target.name}>${d.target.name}</span></span>`}
+            </a><//>
+            ${alert}
+            ${cur ? html`<${Field} label=${d.status === 'encerrada' ? 'Terminando' : 'Na vez'}><${Flex} vertical gap=${4} align="flex-start" style=${{ minWidth: 0 }}>
+              <a className="ct-ellipsis" title=${'#' + cur.task_id + ' ' + cur.task_name} ...${linkTo('tarefa', () => go('tarefa'))} style=${{ color: 'var(--ct-text)', fontWeight: 500 }}><span className="ct-mono" style=${{ color: 'var(--ct-text-3)', fontWeight: 400 }}>#${cur.task_id}</span> ${cur.task_name}</a>
+              <${Flex} gap=${8} align="center" wrap="wrap"><${LChip} def=${RUN_STATE[curState]} mode=${mode} live=${curState === 'rodando'} />
+                ${cur.run_id ? html`<${Button} type="link" size="small" style=${{ padding: 0 }} onClick=${() => goWith(go, 'execucao', { run: cur.run_id })}>Abrir execução <span className="ct-mono">#${cur.run_id}</span><//>` : null}<//>
+            <//><//>` : null}
+            <div>
+              <${Flex} justify="space-between" gap=${8} wrap="wrap" style=${{ fontSize: 12, color: 'var(--ct-text-2)' }}>
+                <span><span className="ct-mono">${done}</span> ${done === 1 ? 'feita' : 'feitas'}</span>
+                <span><span className="ct-mono">${d.remaining}</span> ${d.remaining === 1 ? 'restante' : 'restantes'}</span>
+              <//>
+              <${Progress} percent=${sum ? Math.round(tried.length / sum * 100) : 0} showInfo=${false} size="small" status="normal" style=${{ margin: 0 }} aria-label=${done + ' feitas, ' + d.remaining + ' restantes'} />
+            </div>
+            <${Field} label="Gasto"><span className="ct-mono" style=${{ fontSize: 13, color: near ? 'var(--ct-warning)' : undefined }}>${near ? html`<${Lu} n="Gauge" /> ` : null}${usd(d.cost_usd)}${d.budget_usd != null ? ' de ' + usd(d.budget_usd) : ''}</span>${d.budget_usd == null ? html` <${Text} type="secondary" style=${{ fontSize: 12 }}>sem teto<//>` : null}<//>
+            ${d.ended_at ? html`<${Field} label=${d.status === 'concluida' ? 'Concluída em' : 'Encerrada em'}><span className="ct-mono" style=${{ fontSize: 13 }}>${d.ended_at}</span><//>` : null}
+            ${d.status === 'concluida' ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>O status do projeto não mudou. Confira o resultado e conclua o projeto quando quiser.<//>` : null}
+            <${Flex} gap=${8} wrap="wrap">
+              ${broke ? html`<${Button} icon=${lu('RotateCcw')} onClick=${() => { patchLast('andando', { run_id: null }); message.success('#' + broke.task_id + ' vai rodar de novo'); }}>Tentar de novo<//>
+                <${Button} icon=${lu('SkipForward')} onClick=${skip}>Pular<//>`
+                : d.status === 'pausada' ? html`<${Tooltip} title=${stuck}><${Button} icon=${lu('CirclePlay')} disabled=${!!stuck} onClick=${() => { onChange({ ...d, status: 'ativa', reason: null, tasks: cur ? tasks : tasks.concat(dTask(731, 'andando', 59)), remaining: cur ? d.remaining : Math.max(0, d.remaining - 1) }); message.success('A entrega continua'); }}>Continuar<//><//>`
+                : open ? html`<${Button} icon=${lu('CirclePause')} onClick=${() => { onChange({ ...d, status: 'pausada', reason: null }); message.info(cur ? 'Entrega pausada. A tarefa em curso termina.' : 'Entrega pausada'); }}>Pausar<//>` : null}
+              ${open ? html`<${Button} icon=${lu('CircleStop')} onClick=${stop}>Encerrar…<//>` : deliver}
+            <//>
+            ${stuck && d.status === 'pausada' && !broke ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>${stuck}<//>` : null}
+            ${!open && blocked ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>${blocked}<//>` : null}
+          <//>
+          ${tried.length ? html`<section style=${{ minWidth: 0 }}>
+            <${Text} type="secondary" style=${{ fontSize: 12 }}>Tarefas que já rodaram<//>
+            <ul className="ct-deliver-rows">${(all ? tried : tried.slice(0, 5)).map((t, i) => html`<${DeliveryTaskRow} key=${i} t=${t} mode=${mode} go=${go} />`)}</ul>
+            ${tried.length > 5 ? html`<${Button} type="link" size="small" style=${{ padding: 0 }} aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? 'Mostrar só as últimas' : 'Mostrar todas (' + tried.length + ')'}<//>` : null}
+          </section>` : null}
+        </div>`;
+    return html`<div id="ct-project-delivery" tabIndex=${-1}><${SectionCard} icon=${lu('SendHorizontal')} title="Entrega"
+        extra=${html`<span role="status">${d && sample !== 'carregando' && sample !== 'erro' ? html`<${LChip} def=${DELIVERY_STATE[d.status]} mode=${mode} live=${d.status === 'ativa'} />` : null}</span>`}>
+      ${project.id === 13 ? html`<${PaneSample} select value=${sample} onChange=${onSample} options=${Object.entries(DELIVERY_SAMPLES).map(([value, s]) => ({ value, label: s.label }))} />` : null}
+      ${body}
+    <//></div>`;
+  }
+
+  function DeliveryOrigin({ d, go }) {
+    return d ? html`<a className="ct-deliver-origin" title=${'Entrega do projeto ' + d.project_name} ...${linkTo('projeto', () => goWith(go, 'projeto', { project: d.project_id, focusDelivery: true }))}><${Lu} n="Folder" /><span className="ct-ellipsis">Projeto ${d.project_name}</span></a>` : null;
+  }
+
+  function TeamDeliveriesCard({ team, mode, go }) {
+    const list = openTeamDeliveries(team.id);
+    if (!list.length) return null;
+    return html`<${Card} size="small" title=${html`<span><${Lu} n="Folder" style=${{ color: 'var(--ct-text-3)' }} /> Projetos entregues</span>`} extra=${html`<span className="ct-mono" style=${{ fontSize: 12, color: 'var(--ct-text-3)' }}>${list.length}</span>`}>
+      <ul className="ct-deliver-rows" style=${{ margin: 0 }}>${list.map(d => { const cur = d.tasks.find(t => t.result === 'andando'); return html`<li key=${d.id} className="ct-deliver-row">
+        <span className="ct-deliver-name"><a className="ct-ellipsis" title=${d.project_name} style=${{ color: 'var(--ct-text)', fontWeight: 500 }} ...${linkTo('projeto', () => goWith(go, 'projeto', { project: d.project_id, focusDelivery: true }))}>${d.project_name}</a>
+          <${Text} type="secondary" className="ct-ellipsis" style=${{ fontSize: 12, display: 'block' }} title=${cur ? 'Na vez: #' + cur.task_id + ' ' + cur.task_name : d.reason || undefined}>${cur ? html`Na vez: <span className="ct-mono">#${cur.task_id}</span> ${cur.task_name}` : d.reason || 'Pausada por você.'}<//></span>
+        <${Text} type="secondary" style=${{ fontSize: 12 }}>${plural(d.tasks.filter(t => t.result === 'ok').length, 'feita', 'feitas')} · ${plural(d.remaining, 'restante', 'restantes')} · <span className="ct-mono">${usd(d.cost_usd)}</span><//>
+        <${LChip} def=${DELIVERY_STATE[d.status]} mode=${mode} live=${d.status === 'ativa'} />
+      </li>`; })}</ul>
+    <//>`;
+  }
+
   function TeamsPage({ mode, go, screens, isMobile }) {
     const { message, modal } = AntApp.useApp();
     const [intent] = useState(() => takeIntent('times'));
@@ -10244,7 +10582,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         if (key === 'export') pk.exp('team', t.id);
         if (key === 'del') {
           const tasks = teamTaskIds(t.id).length; const wfs = WF_LIST.filter(w => w.team === t.id).length;
-          if (tasks || wfs) modal.warning({ title: 'Não dá para excluir o time ' + t.name, content: [tasks ? plural(tasks, 'task está', 'tasks estão') + ' com este time (tire o time delas)' : null, wfs ? plural(wfs, 'workflow é', 'workflows são') + ' do time (mova para outro time ou para Global)' : null].filter(Boolean).join('; ') + '.', okText: 'Entendi' });
+          const dels = openTeamDeliveries(t.id).length;
+          if (tasks || wfs || dels) modal.warning({ title: 'Não dá para excluir o time ' + t.name, content: [deliveriesNotice(dels), tasks ? plural(tasks, 'task está', 'tasks estão') + ' com este time (tire o time delas)' : null, wfs ? plural(wfs, 'workflow é', 'workflows são') + ' do time (mova para outro time ou para Global)' : null].filter(Boolean).join('; ') + '.', okText: 'Entendi' });
           else modal.confirm({ title: 'Excluir o time ' + t.name + '?', content: 'O organograma sai junto. Agentes e skills continuam no catálogo.', okText: 'Excluir', okButtonProps: { danger: true }, cancelText: 'Cancelar', onOk: () => { WF_TEAMS.splice(WF_TEAMS.indexOf(t), 1); force(x => x + 1); message.success('Time excluído'); } });
         }
       }
@@ -10664,7 +11003,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     ].map(t => ({ key: t.key, label: html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><${Lu} n=${t.icon} style=${{ color: 'var(--ct-text-2)' }} />${t.label}${t.key === 'fila' && q === 'andando' ? html`<span className="ct-live" style=${{ width: 6, height: 6 }}></span>` : null}${t.n !== undefined ? html`<span className="ct-mono" style=${{ fontSize: 12, color: 'var(--ct-text-3)', background: 'var(--ct-bg)', borderRadius: 6, padding: '0 6px', border: '1px solid var(--ct-border)' }}>${t.n}</span>` : null}</span>` }));
     const delTeam = () => {
       const tasks = teamTaskIds(team.id).length; const wfs = WF_LIST.filter(w => w.team === team.id).length;
-      if (tasks || wfs) modal.warning({ title: 'Não dá para excluir o time ' + team.name, content: [tasks ? plural(tasks, 'task está', 'tasks estão') + ' com este time (tire o time delas)' : null, wfs ? plural(wfs, 'workflow é', 'workflows são') + ' do time (mova para outro time ou para Global)' : null].filter(Boolean).join('; ') + '.', okText: 'Entendi' });
+      const dels = openTeamDeliveries(team.id).length;
+      if (tasks || wfs || dels) modal.warning({ title: 'Não dá para excluir o time ' + team.name, content: [deliveriesNotice(dels), tasks ? plural(tasks, 'task está', 'tasks estão') + ' com este time (tire o time delas)' : null, wfs ? plural(wfs, 'workflow é', 'workflows são') + ' do time (mova para outro time ou para Global)' : null].filter(Boolean).join('; ') + '.', okText: 'Entendi' });
       else modal.confirm({ title: 'Excluir o time ' + team.name + '?', content: 'O organograma sai junto. Agentes e skills continuam no catálogo.', okText: 'Excluir', okButtonProps: { danger: true }, cancelText: 'Cancelar', onOk: () => { message.success('Time excluído'); go('times'); } });
     };
     const head = html`<div className="ct-wf-head">
@@ -10849,6 +11189,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             <a onClick=${() => go('tarefa')} style=${{ color: 'var(--ct-text)', fontWeight: 500 }}><span className="ct-mono" style=${{ color: 'var(--ct-text-3)' }}>#${task.id}</span> ${task.name}</a>
             <${Chip} def=${STATUS[st === 'parada' ? 'aguardando' : 'executando']} mode=${mode} />
           <//>
+          ${recv.current.delivery ? html`<${Field} label="Origem"><${DeliveryOrigin} d=${DELIVERIES[recv.current.delivery]} go=${go} /><//>` : null}
           <${Field} label="Membro">${d ? html`<span style=${{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span className="ct-live" style=${{ width: 6, height: 6 }}></span>${memberOf(d.member).role} <${Text} type="secondary" style=${{ fontSize: 12 }}>delegado pelo ${memberOf(d.by).role} · nível ${d.depth}<//></span>` : html`<${Text} type="secondary">Ninguém: a execução espera você<//>`}<//>
           <div style=${{ border: '1px solid var(--ct-border)', borderRadius: 8, padding: 4 }}>${runs.map(r => html`<${RecvRunRow} key=${r.pos} r=${r} mode=${mode} go=${go} />`)}</div>
         <//>
@@ -10856,12 +11197,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       ${has ? html`<${Card} size="small" title=${html`<span><${Lu} n="Clock" style=${{ color: 'var(--ct-text-3)' }} /> Esperando a vez</span>`} extra=${html`<span className="ct-mono" style=${{ fontSize: 12, color: 'var(--ct-text-3)' }}>${waiting.length}</span>`}>
         ${waiting.length ? waiting.map(w => { const t = TASKS.find(x => x.id === w.task); return html`<${Flex} key=${w.task} align="center" gap=${8} wrap="wrap" style=${{ padding: '4px 0' }}>
           <a onClick=${() => go('tarefa')} className="ct-ellipsis" style=${{ flex: 1, color: 'var(--ct-text)' }}><span className="ct-mono" style=${{ color: 'var(--ct-text-3)' }}>#${t.id}</span> ${t.name}</a>
+          ${w.delivery ? html`<${DeliveryOrigin} d=${DELIVERIES[w.delivery] || { project_id: w.delivery, project_name: P[w.delivery].name }} go=${go} />` : null}
           <${Text} type="secondary" style=${{ fontSize: 12 }}>recebida às <span className="ct-mono">${w.at}</span> · ${plural(team.entry.filter(e => e.on).length, 'workflow', 'workflows')}<//>
           <${Popconfirm} title="Tirar esta tarefa da fila?" description="Ela continua no time, sem rodar. Use Enviar de novo ao time na tarefa para pôr de volta." okText="Tirar da fila" cancelText="Voltar" onConfirm=${() => { setWaiting(ws => ws.filter(x => x.task !== w.task)); message.info('Tarefa fora da fila'); }}>
             <${Button} size="small" icon=${lu('CircleStop')}>Tirar da fila<//>
           <//>
         <//>`; }) : html`<${Text} type="secondary">Ninguém esperando.<//>`}
       <//>` : null}
+      <${TeamDeliveriesCard} team=${team} mode=${mode} go=${go} />
       ${recv.done.length ? html`<${Card} size="small" title=${html`<span><${Lu} n="History" style=${{ color: 'var(--ct-text-3)' }} /> Recebimentos recentes</span>`}>
         ${recv.done.map(r => { const t = TASKS.find(x => x.id === r.task); return html`<${Flex} key=${r.task} vertical gap=${2} style=${{ padding: '6px 0', borderBottom: '1px solid var(--ct-border)' }}>
           <${Flex} align="center" gap=${8} wrap="wrap">
@@ -10924,6 +11267,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     ['Times', 'Líder', 'Crown'], ['Times', 'Membro', 'UserRound'], ['Times', 'Novo membro', 'UserPlus'], ['Times', 'Pode delegar / delegou', 'Forward'], ['Times', 'Não delega / recusada', 'CircleSlash'],
     ['Times', 'Organizar em árvore', 'AlignVerticalDistributeCenter'], ['Times', 'Desligar “reporta a”', 'Unplug'], ['Times', 'Em cadeia', 'Link'], ['Times', 'Isolado', 'Unlink'],
     ['Times', 'Reordenar (arrastar)', 'GripVertical'], ['Times', 'Subir', 'ChevronUp'], ['Times', 'Descer', 'ChevronDown'], ['Times', 'Limites por execução', 'Gauge'], ['Times', 'Tirar da fila', 'CircleStop'],
+    ['Projetos', 'Entregar projeto', 'SendHorizontal'], ['Projetos', 'Entrega aguardando', 'Hourglass'], ['Projetos', 'Pausar / pausada', 'CirclePause'], ['Projetos', 'Pular / pulada', 'SkipForward'], ['Projetos', 'Encerrar entrega', 'CircleStop'], ['Times', 'Projetos entregues / origem', 'Folder'],
     ['Times', 'O que o Claude Code recebe', 'FileText'], ['Times', 'Excluir time', 'Trash2'],
     ['Central', 'Aba Workflows', 'Waypoints'], ['Central', 'Aba Execuções', 'History'], ['Central', 'Abrir Agentes e Skills', 'Bot'], ['Agentes e Skills', 'Aba Agentes', 'Bot'], ['Agentes e Skills', 'Aba Skills', 'Puzzle'],
     ['Central', 'Seletor de time', 'UsersRound'], ['Central', 'Abrir Times', 'UsersRound'], ['Central', 'Selo Entrada do time', 'ArrowDownToLine'], ['Central', 'Global', 'Globe'], ['Central', 'Buscar', 'Search'], ['Central', 'Novo', 'Plus'],
