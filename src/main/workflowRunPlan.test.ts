@@ -12,6 +12,7 @@ import {
   LOGIN_SHELL_PATH_MARKER,
   loginShellPath,
   loginShellPathCommand,
+  stepPath,
   onAbort,
   orphanStepGroups,
   pausedInLane,
@@ -205,6 +206,15 @@ describe('findClaudeBinary', () => {
       chosen
     )
     expect(findClaudeBinary({ home, pathEnv: '', chosen, isExecutable: only(local) })).toBe(local)
+  })
+})
+
+describe('stepPath', () => {
+  it('põe o PATH do shell na frente, sem repetir nem deixar pasta vazia', () => {
+    expect(stepPath('/home/u/.nvm/bin:/usr/bin', '/usr/bin:/opt/x:')).toBe(
+      '/home/u/.nvm/bin:/usr/bin:/opt/x'
+    )
+    expect(stepPath('', '/usr/bin')).toBe('/usr/bin')
   })
 })
 

@@ -7,7 +7,10 @@ import { api, linear, tempDir } from './fixtures'
 import { e2eApp, isAlive, until, type HookRun } from './harness'
 
 const ROOT = resolve(__dirname, '..')
-const app = e2eApp()
+const shell = join(tempDir(), 'shell-de-login')
+writeFileSync(shell, '#!/bin/sh\nPATH=/pasta/do/shell:$PATH\neval "$2"\n')
+chmodSync(shell, 0o755)
+const app = e2eApp({ env: { SHELL: shell } })
 const configFile = (): string => join(app.userData, 'mcp-config.json')
 const serverInfo = { name: 'server_info', arguments: {} }
 const initialize = {
@@ -133,6 +136,15 @@ describe('Comando hook da ponte', () => {
     const { env } = app.calls().find((call) => call.run === run)!
     expect(env.PAMIS_STEP).toBe('1')
     expect(silent(app.hook(subagent, { PAMIS_STEP: env.PAMIS_STEP }))).toEqual(SILENT)
+  })
+
+  it('passo recebe o PATH do shell de login na frente do PATH do app', async () => {
+    const wf = api(app.mcp, app.fail)
+    const run = await wf.run(await wf.write('Passo com PATH', linear('eco')))
+    await app.waitRun(run, 'ok')
+    const { env } = app.calls().find((call) => call.run === run)!
+    expect(env.PATH.split(':')[0]).toBe('/pasta/do/shell')
+    expect(env.PATH).toContain('/usr/bin')
   })
 
   it('app travado: cala em tempo limitado', async () => {

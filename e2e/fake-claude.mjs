@@ -56,7 +56,7 @@ const server = existsSync(configPath)
   ? JSON.parse(readFileSync(configPath, 'utf8')).mcpServers.pamis
   : null
 const env = Object.fromEntries(
-  Object.entries(process.env).filter(([key]) => /^(CLAUDE_|MCP_|PAMIS_STEP$)/.test(key))
+  Object.entries(process.env).filter(([key]) => /^(CLAUDE_|MCP_|PATH$|PAMIS_STEP$)/.test(key))
 )
 
 appendFileSync(

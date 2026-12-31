@@ -133,6 +133,7 @@ import {
   onAbort,
   loginShellPath,
   loginShellPathCommand,
+  stepPath,
   orphanStepGroups,
   questionFeedText,
   readRunDirs,
@@ -690,6 +691,7 @@ async function startStep(
         : JSON.stringify({ mcpServers: {} }),
       { mode: 0o600 }
     )
+    await (loginShellProbe ??= probeLoginShell())
     const result = await spawnClaude(
       ctx,
       entry,
@@ -704,6 +706,7 @@ async function startStep(
       l.signal,
       {
         ...process.env,
+        PATH: stepPath(loginShellPathEnv, process.env.PATH ?? ''),
         MCP_TOOL_TIMEOUT: String(toolTimeoutMs),
         PAMIS_STEP: '1',
         ...(ctx.taskMode?.max_subagents

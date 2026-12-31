@@ -202,6 +202,8 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   Claude Code contam a sessão inteira. `startStep` lê o que a sessão já gastou (`sessionCostUsd`, o
   maior `workflow_run_steps.session_cost_usd` dela), soma isso ao teto do passo e devolve só a
   diferença (`ownCostUsd`, `claudeArgs.ts`); `cost_usd` do passo e da run são sempre o gasto próprio.
+- **PATH do passo.** O app aberto pelo menu não tem o PATH do shell (o `node` do nvm some). `startStep` espera
+  a leitura do shell de login (uma por abertura do app) e lança o passo com `stepPath`: o do shell na frente.
 - **Hooks da Pamis no passo.** Todo passo roda com `PAMIS_STEP=1`: o `mcp-bridge.js hook` do usuário, herdado
   pelo processo, sai sem entregar a cápsula da task.
 - **Modelo com versão exata.** Toda escrita passa por `settleModel` (`shared/workMode.ts`), no

@@ -225,6 +225,10 @@ export function loginShellPath(stdout: string): string {
   return line ? line.slice(LOGIN_SHELL_PATH_MARKER.length).trim() : ''
 }
 
+/** O app aberto pelo menu não herda o PATH do shell: sem ele, `node` do nvm não existe para o passo. */
+export const stepPath = (loginPath: string, appPath: string): string =>
+  [...new Set(`${loginPath}:${appPath}`.split(':').filter(Boolean))].join(':')
+
 export const isClaudeVersionOutput = (stdout: string): boolean => /\(Claude Code\)/.test(stdout)
 
 export function slug(text: string): string {
