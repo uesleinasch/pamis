@@ -164,10 +164,10 @@ function resolveIn(
   }
 }
 
-const resolveTeam = (input: string | number): Resolution =>
+export const resolveTeam = (input: string | number): Resolution =>
   resolveIn(listTeams(workflowDb()), input, 'Time')
 
-const resolveWorkflow = (input: string | number): Resolution =>
+export const resolveWorkflow = (input: string | number): Resolution =>
   resolveIn(listWorkflows(workflowDb()), input, 'Workflow')
 
 const teamService = (): Promise<typeof import('../../workflowService')> =>

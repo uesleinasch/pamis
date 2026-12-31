@@ -35,4 +35,6 @@ Use notify ao terminar um trabalho longo, nunca para progresso. Para pedir uma d
 
 Para montar times, agentes e workflows: leia workflow_guide, pegue os ids em list_workflows, crie agentes com manage_agents e o time e os membros com manage_teams, grave o grafo com write_workflow (com erro de validação nada é gravado: corrija pelo issues) e rode com run_workflow, acompanhando por workflow_runs.
 
+Para entregar um projeto inteiro a um time, ou rodar um workflow em cada tarefa dele, use project_delivery: action=preview mostra o que entra, action=start começa e action=get acompanha; a Pamis roda as tarefas sozinha, uma por vez.
+
 Operações destrutivas ou em massa devolvem needs_confirmation com um preview e um confirm_token: mostre o preview ao usuário e só então repita a chamada com o token.`

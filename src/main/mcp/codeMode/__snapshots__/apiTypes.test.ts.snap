@@ -68,5 +68,6 @@ list_workflows — Times, agentes e workflows (leitura)
 workflow_guide — Guia de workflow (leitura)
 manage_agents — Agentes e skills (leitura com action get; escrita no resto)
 manage_teams — Times e organograma (escrita)
-write_workflow — Gravar workflow (escrita)"
+write_workflow — Gravar workflow (escrita)
+project_delivery — Entrega de projeto (leitura com action preview, get, list; escrita no resto)"
 `;

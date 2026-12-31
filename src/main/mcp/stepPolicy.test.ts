@@ -33,6 +33,12 @@ describe('stepRefusal', () => {
     expect(stepRefusal('manage_structure', { action: 'create' })).toBeNull()
   })
 
+  it('recusa a entrega de projeto inteira, também a leitura', () => {
+    for (const action of ['preview', 'start', 'get', 'list', 'pause', 'resume', 'stop']) {
+      expect(stepRefusal('project_delivery', { action, project: 1 })).toContain('project_delivery')
+    }
+  })
+
   it('recusa integrações e marcar o Feed', () => {
     expect(stepRefusal('integrations', { action: 'backup' })).toContain('integrations')
     expect(stepRefusal('feed', { action: 'mark', all: true })).not.toBeNull()
