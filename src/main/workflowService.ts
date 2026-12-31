@@ -90,6 +90,7 @@ import {
   UPDATE_WORKFLOW
 } from './workflowSchemas'
 import { assertWorkingDir } from './protectedPaths'
+import { projectDeliveryRefusal, sweepProjectDeliveries } from './projectDeliveryService'
 
 const CLI_TIMEOUT_MS = 15_000
 const run = promisify(execFile)
@@ -332,7 +333,10 @@ export function updateTeam(id: unknown, input: unknown): Team {
 }
 
 export function deleteTeam(id: unknown): void {
-  tq.deleteTeam(workflowDb(), getTeam(id).id)
+  const team = getTeam(id)
+  const refusal = projectDeliveryRefusal({ kind: 'team', id: team.id })
+  if (refusal) throw new Error(refusal)
+  tq.deleteTeam(workflowDb(), team.id)
   refreshWorkflows()
 }
 
@@ -445,7 +449,10 @@ export function updateWorkflow(id: unknown, input: unknown): Workflow {
 }
 
 export function deleteWorkflow(id: unknown): void {
-  const runIds = wq.deleteWorkflow(workflowDb(), getWorkflow(id).id)
+  const workflow = getWorkflow(id)
+  const refusal = projectDeliveryRefusal({ kind: 'workflow', id: workflow.id })
+  if (refusal) throw new Error(refusal)
+  const runIds = wq.deleteWorkflow(workflowDb(), workflow.id)
   for (const runId of runIds)
     rmSync(join(runsDir(), String(runId)), { recursive: true, force: true })
   refreshWorkflows()
@@ -551,6 +558,11 @@ export function startWorkflowScheduler(): void {
     } catch (err) {
       console.error('[workflows] falha ao expirar as perguntas:', err)
     }
+    try {
+      sweepProjectDeliveries()
+    } catch (err) {
+      console.error('[workflows] falha na varredura das entregas de projeto:', err)
+    }
   }
   check()
   scheduleTimer = setInterval(check, SCHEDULE_CHECK_MS)
@@ -569,6 +581,7 @@ export function getRunDetail(id: unknown): WorkflowRunDetail {
   const found = required(wq.getRun(db, parseInput(ID, id)), 'Execução')
   return {
     ...found,
+    delivery_project: wq.runDeliveryProject(db, found.id),
     steps: wq.runStepTree(wq.listRunSteps(db, found.id)),
     parent_run_id:
       found.parent_step_id !== null

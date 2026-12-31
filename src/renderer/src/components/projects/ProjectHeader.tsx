@@ -22,6 +22,7 @@ import {
   Copy,
   Ellipsis,
   FolderOpen,
+  SendHorizontal,
   SquareTerminal,
   Trash2,
   TrendingUp,
@@ -58,6 +59,8 @@ interface ProjectHeaderProps {
   today: string
   onSave: (patch: UpdateProjectInput, success?: string) => Promise<void>
   onReload: () => void
+  deliverBlocked: string | null
+  onDeliver: () => void
 }
 
 function dueLabel(date: string, today: string): string {
@@ -72,7 +75,9 @@ export function ProjectHeader({
   goals,
   today,
   onSave,
-  onReload
+  onReload,
+  deliverBlocked,
+  onDeliver
 }: ProjectHeaderProps): React.JSX.Element {
   const navigate = useNavigate()
   const { token } = theme.useToken()
@@ -253,6 +258,15 @@ export function ProjectHeader({
           />
         </div>
         <Flex align="center" gap={4} wrap="wrap" style={{ flex: 'none' }}>
+          <Tooltip title={deliverBlocked}>
+            <Button
+              icon={<SendHorizontal {...ICON} />}
+              disabled={!!deliverBlocked}
+              onClick={onDeliver}
+            >
+              Entregar projeto
+            </Button>
+          </Tooltip>
           {project.working_dir && (
             <TerminalProjectButton projectId={project.id} workingDir={project.working_dir} />
           )}

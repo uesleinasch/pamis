@@ -59,6 +59,7 @@ import { useWorkflowRun } from '@renderer/hooks/useWorkflowRun'
 import { useFeed } from '@renderer/hooks/useFeed'
 import { FeedAnswer } from '@renderer/components/feed/FeedAnswer'
 import { useTeams } from '@renderer/hooks/useTeams'
+import { DeliveryOrigin } from '@renderer/components/projects/DeliveryParts'
 import { entryOf } from '@renderer/components/teams/teamMeta'
 import { useTerminalStore } from '@renderer/stores/terminalStore'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
@@ -602,6 +603,12 @@ function RunScreen({
       align="center"
       style={{ fontSize: 13, color: 'var(--ant-color-text-secondary)', minWidth: 0 }}
     >
+      {run.delivery_project && (
+        <DeliveryOrigin
+          projectId={run.delivery_project.id}
+          projectName={run.delivery_project.name}
+        />
+      )}
       <span className="ct-wf-step-meta" style={{ minWidth: 0 }}>
         <origin.icon {...ICON} />
         {run.origin === 'membro' && run.parent_run_id !== null ? (

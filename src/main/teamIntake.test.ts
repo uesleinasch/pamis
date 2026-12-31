@@ -29,6 +29,7 @@ import {
   teamQueueCounts,
   type IntakeEffects
 } from './teamIntake'
+import { ensureProjectDeliverySchema } from './projectDeliveryEngine'
 import { createMember, createTeam, ensureTeamSchema, setEntryWorkflows } from './teamQueries'
 import {
   createRun,
@@ -70,6 +71,7 @@ beforeEach(() => {
   db = adapt(raw)
   ensureWorkflowSchema(db)
   ensureTeamSchema(db)
+  ensureProjectDeliverySchema(db)
   taskId = 1
 })
 

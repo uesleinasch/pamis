@@ -19,6 +19,7 @@ import { CirclePause, LayoutGrid, Plus, Search, Table2, TriangleAlert, Trophy } 
 import type { Area, CreateProjectInput, Goal, Project } from '@shared/types'
 import { localDateString } from '@shared/dueState'
 import { HEALTH_LIMITS } from '@shared/healthLimits'
+import { DeliverProjectModal } from '@renderer/components/projects/DeliverProjectModal'
 import { NewProjectModal } from '@renderer/components/projects/NewProjectModal'
 import { ProjectCard } from '@renderer/components/projects/ProjectCard'
 import { ProjectGroupHeader, ProjectTabLabel } from '@renderer/components/projects/ProjectCells'
@@ -38,9 +39,14 @@ import {
   type ProjectView
 } from '@renderer/components/projects/projectList'
 import { goalIdFromSearch } from '@renderer/components/projects/projectGoals'
+import { deliveryRoute, openDeliveryProjects } from '@renderer/components/projects/projectDelivery'
 import { useProjectMenu } from '@renderer/components/projects/useProjectMenu'
 import { PageContainer } from '@renderer/components/shell/PageContainer'
 import { usePersistedState } from '@renderer/hooks/usePersistedState'
+import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
+import { useProjectDeliveries } from '@renderer/hooks/useProjectDelivery'
+
+const OPEN_DELIVERIES = { open: true }
 
 const CARD_GRID: React.CSSProperties = {
   display: 'grid',
@@ -111,7 +117,17 @@ export function ProjectsPage(): React.JSX.Element {
     return window.api.onTasksRefresh(load)
   }, [load])
 
-  const menuFor = useProjectMenu(areas, goals, load)
+  const [delivering, setDelivering] = useState<Project | null>(null)
+  const {
+    deliveries: openDeliveries,
+    error: deliveriesError,
+    reload: reloadDeliveries
+  } = useProjectDeliveries('open', OPEN_DELIVERIES)
+  const delivery = useMemo(
+    () => ({ open: openDeliveryProjects(openDeliveries), onDeliver: setDelivering }),
+    [openDeliveries]
+  )
+  const menuFor = useProjectMenu(areas, goals, load, delivery)
   const all = useMemo(() => projects ?? [], [projects])
   const counts = useMemo(() => statusCounts(all), [all])
   const withoutNext = all.filter(lacksNextAction).length
@@ -255,6 +271,15 @@ export function ProjectsPage(): React.JSX.Element {
   return (
     <div className="h-full overflow-y-auto">
       <PageContainer>
+        {!!deliveriesError && (
+          <div style={{ marginBottom: 12 }}>
+            <LoadErrorAlert
+              title="Não deu para carregar as entregas de projeto"
+              error={deliveriesError}
+              onRetry={reloadDeliveries}
+            />
+          </div>
+        )}
         {narrow ? (
           <Select
             value={tab}
@@ -404,6 +429,14 @@ export function ProjectsPage(): React.JSX.Element {
         onCreated={(project) => {
           setCreating(null)
           navigate(`/project/${project.id}`)
+        }}
+      />
+      <DeliverProjectModal
+        project={delivering}
+        onClose={() => setDelivering(null)}
+        onDelivered={(d) => {
+          setDelivering(null)
+          navigate(deliveryRoute(d.project_id))
         }}
       />
     </div>

@@ -171,6 +171,8 @@ export function e2eApp(options: E2eOptions = {}): {
     delete env.XDG_SESSION_TYPE
     delete env.XDG_CURRENT_DESKTOP
     delete env.ELECTRON_RUN_AS_NODE
+    // Quem roda os testes de dentro do Claude Code tem esta variável, e o app a repassaria ao passo.
+    delete env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS
     if (process.env.PAMIS_COVERAGE) env.NODE_V8_COVERAGE = join(process.env.PAMIS_COVERAGE, 'raw')
     return { ...env, ...(typeof options.env === 'function' ? options.env() : options.env) }
   }

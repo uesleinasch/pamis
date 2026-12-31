@@ -137,6 +137,13 @@ import type {
   UpdateWorkflowInput,
   WorkflowRun,
   WorkflowRunInput,
+  ProjectDelivery,
+  ProjectDeliveryFilters,
+  ProjectDeliveryPreview,
+  ProjectDeliveryResumeAction,
+  ProjectDeliveryTarget,
+  ResumeProjectDeliveryOptions,
+  StartProjectDeliveryInput,
   WorkflowRunSummary,
   WorkflowRunFilters,
   WorkflowRunDetail,
@@ -254,6 +261,21 @@ interface API {
   cancelWorkflowRun: (id: number) => Promise<void>
   setWorkflowRunAutoMode: (id: number, on: boolean) => Promise<void>
   resumeWorkflowRunLoop: (id: number, action: ResumeAction) => Promise<void>
+  previewProjectDelivery: (
+    projectId: number,
+    target: ProjectDeliveryTarget
+  ) => Promise<ProjectDeliveryPreview>
+  startProjectDelivery: (input: StartProjectDeliveryInput) => Promise<ProjectDelivery>
+  /** A entrega mais recente do projeto, aberta ou não. */
+  getProjectDelivery: (projectId: number) => Promise<ProjectDelivery | null>
+  listProjectDeliveries: (filters?: ProjectDeliveryFilters) => Promise<ProjectDelivery[]>
+  pauseProjectDelivery: (id: number) => Promise<ProjectDelivery>
+  resumeProjectDelivery: (
+    id: number,
+    action: ProjectDeliveryResumeAction,
+    options?: ResumeProjectDeliveryOptions
+  ) => Promise<ProjectDelivery>
+  stopProjectDelivery: (id: number) => Promise<ProjectDelivery>
   getClaudeStatus: () => Promise<ClaudeStatus>
   pickClaudeBinary: () => Promise<ClaudeStatus | null>
   discoverClaude: () => Promise<ClaudeDiscovery>

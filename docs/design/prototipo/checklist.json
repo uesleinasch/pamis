@@ -18,7 +18,8 @@
     "C": "Modo código do MCP",
     "M": "Modo de trabalho",
     "K": "Memória do projeto",
-    "T": "Ferramentas recomendadas"
+    "T": "Ferramentas recomendadas",
+    "E": "Entrega de projeto"
   },
   "itens": [
     {
@@ -3956,6 +3957,119 @@
           "button: 'Instalar'",
           "O Claude Code não foi encontrado nesta máquina"
         ]
+      }
+    },
+    {
+      "id": "E.1",
+      "fase": "E",
+      "titulo": "Entregar projeto no cabeçalho do detalhe e no menu do projeto, desabilitado com o motivo · #1581",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/projects/ProjectHeader.tsx",
+          "src/renderer/src/components/projects/useProjectMenu.tsx"
+        ],
+        "padroes": [
+          "Entregar\\s+projeto(?!…)",
+          "Entregar\\s+projeto…"
+        ]
+      }
+    },
+    {
+      "id": "E.2",
+      "fase": "E",
+      "titulo": "Modal de entrega: destino, Planejar antes, teto de gasto, acesso total com pastas e as três listas · #1581",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/projects/*.tsx"
+        ],
+        "padroes": [
+          "Planejar\\s+antes",
+          "Teto\\s+de\\s+gasto\\s+\\(opcional\\)",
+          "Entendo\\s+e\\s+quero\\s+entregar\\s+com\\s+acesso\\s+total",
+          "As\\s+perguntas\\s+Confirmar\\s+são\\s+respondidas\\s+Sim\\s+sozinhas",
+          "Entram,\\s+nesta\\s+ordem",
+          "Esperam\\s+ser\\s+liberadas",
+          "Ficam\\s+de\\s+fora",
+          "já\\s+entregue",
+          "Este\\s+projeto\\s+não\\s+pode\\s+ser\\s+entregue\\s+agora"
+        ]
+      }
+    },
+    {
+      "id": "E.3",
+      "fase": "E",
+      "titulo": "Cartão Entrega com tarefa da vez, gasto, tarefas que já rodaram e erro ao carregar · #1581",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/projects/*.tsx",
+          "src/renderer/src/components/projects/projectDelivery.ts"
+        ],
+        "padroes": [
+          "title=\"Entrega\"",
+          "Na\\s+vez",
+          "Tarefas\\s+que\\s+já\\s+rodaram",
+          "Pausada\\s+por\\s+você",
+          "Não\\s+deu\\s+para\\s+carregar\\s+a\\s+entrega"
+        ]
+      }
+    },
+    {
+      "id": "E.4",
+      "fase": "E",
+      "titulo": "Ações da entrega: Pausar, Continuar, Tentar de novo, Pular e Encerrar com confirmação; teto novo e pasta confirmada ao continuar · #1581",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/projects/*.tsx",
+          "src/renderer/src/components/projects/projectDelivery.ts"
+        ],
+        "padroes": [
+          "[>'\"\\s]Pausar[<'\"\\s]",
+          "[>'\"\\s]Continuar[<'\"\\s]",
+          "Tentar\\s+de\\s+novo",
+          "[>'\"\\s]Pular[<'\"\\s]",
+          "pause_kind",
+          "pending_dirs",
+          "informe\\s+um\\s+teto\\s+maior\\s+que",
+          "Entendo\\s+e\\s+quero\\s+continuar\\s+com\\s+acesso\\s+total",
+          "Encerrar\\s+a\\s+entrega\\s+do\\s+projeto"
+        ]
+      }
+    },
+    {
+      "id": "E.5",
+      "fase": "E",
+      "titulo": "Origem \"Projeto X\" na fila do time e na execução, e Projetos entregues no time · #1582",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/teams/*.tsx",
+          "src/renderer/src/components/workflow/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "delivery_project",
+          "Projetos\\s+entregues"
+        ]
+      }
+    },
+    {
+      "id": "E.6",
+      "fase": "E",
+      "titulo": "Entregar projeto e cartão Entrega conferidos no app, em todos os estados, claro e escuro, de 400px a monitor largo (nome e pasta longos não vazam) · #1581",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "E.7",
+      "fase": "E",
+      "titulo": "Origem da entrega e Projetos entregues conferidos no app, claro e escuro, de 400px a monitor largo · #1582",
+      "check": {
+        "tipo": "manual"
       }
     }
   ]

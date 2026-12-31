@@ -85,6 +85,7 @@ import { ensureDriveSchema } from './driveFileQueries'
 import { ensureWorkflowSchema } from './workflowQueries'
 import { taskTeamBadges } from './teamIntake'
 import { ensureTeamSchema } from './teamQueries'
+import { ensureProjectDeliverySchema } from './projectDeliveryEngine'
 import { ensureFeedSchema } from './feedQueries'
 import {
   ensurePrefsSchema,
@@ -513,6 +514,7 @@ export function initDatabase(): string[] {
   ensureSequenceSchema(tagDb())
   ensureWorkflowSchema(tagDb())
   ensureTeamSchema(tagDb())
+  ensureProjectDeliverySchema(tagDb())
   ensureFeedSchema(tagDb())
   ensureTimerSchema(tagDb())
   ensureNoteAssetTrash(tagDb())

@@ -2,6 +2,7 @@ import { CircleDashed, CirclePause, CirclePlay, type LucideIcon } from 'lucide-r
 import type { Team, TeamSummary } from '@shared/types'
 import { TEAM_DEFAULT_LIMITS } from '@shared/teamTree'
 import { STATUS_COLORS, USER_COLORS } from '@renderer/theme/semantic'
+import { deliveriesNotice } from '@renderer/components/projects/projectDelivery'
 
 export type TeamQueueState = 'andando' | 'parada' | 'vazia'
 
@@ -38,8 +39,13 @@ export function isFactoryLimits(team: Pick<Team, keyof typeof TEAM_DEFAULT_LIMIT
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
-export function teamDeleteBlockers(tasks: number, workflows: number): string | null {
+export function teamDeleteBlockers(
+  tasks: number,
+  workflows: number,
+  deliveries = 0
+): string | null {
   const parts = [
+    deliveriesNotice(deliveries),
     tasks > 0 &&
       `${count(tasks, 'tarefa está', 'tarefas estão')} com este time (tire o time delas)`,
     workflows > 0 &&
