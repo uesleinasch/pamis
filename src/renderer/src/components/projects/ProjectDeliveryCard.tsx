@@ -48,6 +48,7 @@ import {
   budgetIsLow,
   cardView,
   resumeOptions,
+  retryStarted,
   spendView,
   stopWarning,
   type DeliveryAlert
@@ -170,33 +171,35 @@ function AlertBox({
       />
     )
   }
-  if (alert.kind === 'pasta')
+  if (alert.kind === 'pasta' || alert.kind === 'falha') {
+    const failed = alert.kind === 'falha'
     return (
       <Alert
-        type="warning"
+        type={failed ? 'error' : 'warning'}
         showIcon
-        icon={<ShieldAlert {...ALERT_ICON} />}
+        icon={failed ? undefined : <ShieldAlert {...ALERT_ICON} />}
         title={alert.title}
         styles={section}
         description={
-          <Flex vertical gap={8}>
-            {alert.text && <span>{alert.text}</span>}
-            <span>
-              O agente pode alterar e apagar arquivos e rodar comandos, sem perguntar.{' '}
-              {alert.dirsLabel}
-            </span>
-            <DeliveryDirs dirs={alert.dirs} />
-            <Checkbox checked={ack} onChange={(e) => onAck(e.target.checked)}>
-              Entendo e quero continuar com acesso total
-            </Checkbox>
-          </Flex>
+          alert.dirs.length === 0 ? (
+            alert.text
+          ) : (
+            <Flex vertical gap={8}>
+              {alert.text && <span>{alert.text}</span>}
+              <span>
+                O agente pode alterar e apagar arquivos e rodar comandos, sem perguntar.{' '}
+                {alert.dirsLabel}
+              </span>
+              <DeliveryDirs dirs={alert.dirs} />
+              <Checkbox checked={ack} onChange={(e) => onAck(e.target.checked)}>
+                Entendo e quero continuar com acesso total
+              </Checkbox>
+            </Flex>
+          )
         }
       />
     )
-  if (alert.kind === 'falha')
-    return (
-      <Alert type="error" showIcon title={alert.title} description={alert.text} styles={section} />
-    )
+  }
   return (
     <Alert
       type={alert.kind === 'aguardando' ? 'info' : 'warning'}
@@ -257,8 +260,8 @@ function DeliveryBody({
 
   const act = async (
     kind: Exclude<Busy, null>,
-    call: () => Promise<unknown>,
-    done: () => void,
+    call: () => Promise<ProjectDelivery>,
+    done: (result: ProjectDelivery) => void,
     keepError = false
   ): Promise<void> => {
     if (busyRef.current) return
@@ -266,8 +269,7 @@ function DeliveryBody({
     setBusy(kind)
     setRefused(null)
     try {
-      await call()
-      done()
+      done(await call())
       state.reload()
     } catch (error) {
       if (keepError) setRefused(errorMessage(error))
@@ -429,21 +431,30 @@ function DeliveryBody({
         )}
         <Flex gap={8} wrap="wrap">
           {view.actions.includes('repetir') && (
-            <Button
-              icon={<RotateCcw {...ICON} />}
-              loading={busy === 'repetir'}
-              disabled={busy !== null && busy !== 'repetir'}
-              onClick={() =>
-                void act(
-                  'repetir',
-                  () => window.api.resumeProjectDelivery(delivery.id, 'repetir'),
-                  () => void message.success(`${lastRef} vai rodar de novo`),
-                  true
-                )
-              }
-            >
-              Tentar de novo
-            </Button>
+            <Tooltip title={view.stuck}>
+              <Button
+                icon={<RotateCcw {...ICON} />}
+                loading={busy === 'repetir'}
+                disabled={!!view.stuck || (busy !== null && busy !== 'repetir')}
+                onClick={() =>
+                  void act(
+                    'repetir',
+                    () =>
+                      window.api.resumeProjectDelivery(
+                        delivery.id,
+                        'repetir',
+                        resumeOptions(delivery, budget, ack)
+                      ),
+                    (result) => {
+                      if (retryStarted(result)) void message.success(`${lastRef} vai rodar de novo`)
+                    },
+                    true
+                  )
+                }
+              >
+                Tentar de novo
+              </Button>
+            </Tooltip>
           )}
           {view.actions.includes('pular') && (
             <Button

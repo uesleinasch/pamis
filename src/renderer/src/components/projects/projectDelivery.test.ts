@@ -6,13 +6,13 @@ import {
   deliveredMessage,
   deliveriesNotice,
   deliveryBlock,
-  deliveryOfRun,
   deliveryRoute,
   headerNotice,
   isDeliveryOpen,
   modalView,
   openDeliveryProjects,
   resumeOptions,
+  retryStarted,
   spendView,
   stopWarning,
   teamDeliveryLine
@@ -253,13 +253,45 @@ describe('cartão Entrega', () => {
     expect(cardView(failed, null).alert).toEqual({
       kind: 'falha',
       title: 'A tarefa #698 falhou',
-      text: 'O login expirou.'
+      text: 'O login expirou.',
+      dirsLabel: 'As tarefas rodam nestas pastas:',
+      dirs: []
     })
+    expect(cardView(failed, null).stuck).toBeNull()
     expect(cardView(failed, null).actions).toEqual(['repetir', 'pular', 'encerrar'])
     const cancelled = { ...failed, tasks: [task(698, 'cancelada', 47)] }
     expect(cardView(cancelled, null).alert).toMatchObject({ title: 'A tarefa #698 foi cancelada' })
     const deleted = { ...failed, tasks: [task(null, 'falhou', 47, 'Sumiu')] }
     expect(cardView(deleted, null).alert).toMatchObject({ title: 'A tarefa “Sumiu” falhou' })
+  })
+
+  it('tentar de novo com pasta nova: mostra a falha, as pastas e exige a confirmação', () => {
+    const failed = delivery({
+      status: 'pausada',
+      pause_kind: 'falha',
+      reason: 'O login expirou.',
+      pending_dirs: ['/repo/wt'],
+      tasks: [task(698, 'falhou', 56)]
+    })
+    const view = cardView(failed, null)
+    expect(view.alert).toEqual({
+      kind: 'falha',
+      title: 'A tarefa #698 falhou',
+      text: 'O login expirou.',
+      dirsLabel: 'A tarefa roda nesta pasta:',
+      dirs: ['/repo/wt']
+    })
+    expect(view.actions).toEqual(['repetir', 'pular', 'encerrar'])
+    expect(view.stuck).toBe('Para tentar de novo, confirme o acesso total.')
+    expect(cardView(failed, null, { ack: true }).stuck).toBeNull()
+    expect(resumeOptions(failed, null, false)).toBeUndefined()
+    expect(resumeOptions(failed, null, true)).toEqual({ confirmed_dirs: ['/repo/wt'] })
+    expect(resumeOptions({ ...failed, pending_dirs: [] }, null, true)).toBeUndefined()
+  })
+
+  it('a tentativa só começou quando a entrega devolvida não está mais pausada', () => {
+    expect(retryStarted(delivery({ status: 'ativa' }))).toBe(true)
+    expect(retryStarted(delivery({ status: 'pausada', pause_kind: 'falha' }))).toBe(false)
   })
 
   it('fechar o app no meio: falha com a tentativa ainda andando não quebra o título', () => {
@@ -426,11 +458,7 @@ describe('time e execução', () => {
     expect(deliveriesNotice(3)).toBe('3 entregas de projeto estão abertas (encerre no projeto)')
   })
 
-  it('acha a entrega de uma execução e monta a rota do cartão', () => {
-    const list = [delivery({ id: 1 }), delivery({ id: 2, project_id: 9 })]
-    expect(deliveryOfRun(list, 2)?.project_id).toBe(9)
-    expect(deliveryOfRun(list, 7)).toBeNull()
-    expect(deliveryOfRun(list, null)).toBeNull()
+  it('monta a rota do cartão', () => {
     expect(deliveryRoute(9)).toBe('/project/9?entrega=1')
   })
 })

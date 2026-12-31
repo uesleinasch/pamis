@@ -86,8 +86,14 @@ export function modalView(
 export type DeliveryAction = 'pausar' | 'continuar' | 'repetir' | 'pular' | 'encerrar' | 'entregar'
 
 export type DeliveryAlert =
-  | { kind: 'aguardando' | 'pausada' | 'falha'; title: string; text: string | null }
-  | { kind: 'pasta'; title: string; text: string | null; dirsLabel: string; dirs: string[] }
+  | { kind: 'aguardando' | 'pausada'; title: string; text: string | null }
+  | {
+      kind: 'pasta' | 'falha'
+      title: string
+      text: string | null
+      dirsLabel: string
+      dirs: string[]
+    }
   | { kind: 'execucao'; title: string; action: 'Responder' | 'Resolver'; runId: number }
 
 export interface DeliveryCardView {
@@ -136,6 +142,14 @@ export function cardView(
   const budget = draft.budget === undefined ? delivery.budget_usd : draft.budget
   const settled = tasks.filter((t) => t !== current)
   const total = tasks.length + delivery.remaining
+  const dirs = {
+    dirsLabel:
+      delivery.pending_dirs.length === 1
+        ? 'A tarefa roda nesta pasta:'
+        : 'As tarefas rodam nestas pastas:',
+    dirs: delivery.pending_dirs
+  }
+  const needsAck = delivery.pending_dirs.length > 0 && !draft.ack
 
   let alert: DeliveryAlert | null = null
   if (status === 'aguardando')
@@ -146,18 +160,15 @@ export function cardView(
       title: last
         ? `A tarefa ${taskRef(last)} ${last.result === 'falhou' ? 'falhou' : 'foi cancelada'}`
         : 'Entrega pausada',
-      text: delivery.reason
+      text: delivery.reason,
+      ...dirs
     }
   else if (pause === 'pasta')
     alert = {
       kind: 'pasta',
       title: 'Entrega pausada',
       text: delivery.reason,
-      dirsLabel:
-        delivery.pending_dirs.length === 1
-          ? 'A tarefa roda nesta pasta:'
-          : 'As tarefas rodam nestas pastas:',
-      dirs: delivery.pending_dirs
+      ...dirs
     }
   else if (status === 'pausada')
     alert = {
@@ -196,7 +207,9 @@ export function cardView(
       ? 'Limite de 50 tarefas atingido. Para seguir, encerre e entregue de novo: as já entregues não rodam outra vez.'
       : pause === 'pasta' && !draft.ack
         ? 'Para continuar, confirme o acesso total.'
-        : null
+        : pause === 'falha' && needsAck
+          ? 'Para tentar de novo, confirme o acesso total.'
+          : null
 
   return {
     open,
@@ -231,9 +244,15 @@ export function resumeOptions(
   ack: boolean
 ): ResumeProjectDeliveryOptions | undefined {
   if (delivery.pause_kind === 'teto') return { budget_usd: budget }
-  if (delivery.pause_kind === 'pasta' && ack) return { confirmed_dirs: delivery.pending_dirs }
+  const asksDirs =
+    delivery.pause_kind === 'pasta' ||
+    (delivery.pause_kind === 'falha' && delivery.pending_dirs.length > 0)
+  if (asksDirs && ack) return { confirmed_dirs: delivery.pending_dirs }
   return undefined
 }
+
+export const retryStarted = (delivery: Pick<ProjectDelivery, 'status'>): boolean =>
+  delivery.status !== 'pausada'
 
 export function spendView(delivery: Pick<ProjectDelivery, 'cost_usd' | 'budget_usd'>): {
   text: string
@@ -295,9 +314,3 @@ export const deliveriesNotice = (open: number): string | null =>
   open > 0
     ? `${plural(open, 'entrega de projeto está aberta', 'entregas de projeto estão abertas')} (encerre no projeto)`
     : null
-
-export const deliveryOfRun = (
-  deliveries: readonly ProjectDelivery[],
-  deliveryId: number | null
-): ProjectDelivery | null =>
-  deliveryId === null ? null : (deliveries.find((d) => d.id === deliveryId) ?? null)

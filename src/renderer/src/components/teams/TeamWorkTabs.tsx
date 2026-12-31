@@ -45,7 +45,6 @@ import { formatUsd, runTimeLabel } from '@renderer/components/workflow/workflowC
 import { useNow } from '@renderer/hooks/useNow'
 import { useProjectDeliveries } from '@renderer/hooks/useProjectDelivery'
 import { DeliveryOrigin } from '@renderer/components/projects/DeliveryParts'
-import { deliveryOfRun } from '@renderer/components/projects/projectDelivery'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { MenuRow } from '@renderer/components/shell/MenuRow'
 import { RowMenuContext } from '@renderer/components/shell/rowMenuContext'
@@ -231,23 +230,17 @@ export function TeamQueueTab({
   const now = useNow(false)
   const navigate = useNavigate()
   const { message } = App.useApp()
-  // shortcut: só as 50 entregas mais novas do time; trocar quando a fila trouxer o nome do projeto
   const {
     deliveries,
     error: deliveriesError,
     reload: reloadDeliveries
-  } = useProjectDeliveries(`team:${team.id}`, { team_id: team.id, limit: 50 })
+  } = useProjectDeliveries(`team:${team.id}`, { team_id: team.id, open: true })
   if (!work) return <Loading />
 
   const { current, waiting, recent } = queueView(work.intakes)
   const originOf = (intake: Intake): React.JSX.Element | null => {
-    const delivery = deliveryOfRun(
-      deliveries,
-      intake.runs.find((r) => r.delivery_id != null)?.delivery_id ?? null
-    )
-    return delivery ? (
-      <DeliveryOrigin projectId={delivery.project_id} projectName={delivery.project_name} />
-    ) : null
+    const project = intake.runs.find((r) => r.delivery_project)?.delivery_project
+    return project ? <DeliveryOrigin projectId={project.id} projectName={project.name} /> : null
   }
   const currentOrigin = current ? originOf(current) : null
   const run = current ? currentRun(current) : null
