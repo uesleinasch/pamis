@@ -106,6 +106,34 @@ Uma ligação que volta a um nó anterior passando por uma Condição vira **la�
   `.claude` de um projeto só existe quando o passo roda na pasta desse projeto; fora dela o passo
   falha com o motivo.
 
+## Entregar um projeto
+
+Em vez de entregar tarefa por tarefa, passe o projeto inteiro a um time ou a um workflow. A Pamis
+roda as tarefas uma por vez, na ordem da sequência do projeto.
+
+- **Onde**: botão **Entregar projeto** no cabeçalho do projeto, no cartão **Entrega** ou no `⋯` da
+  lista de projetos. Só projeto **Ativo** e sem outra entrega aberta.
+- **Destino**: um time (cada tarefa passa pelo recebimento dele) ou um workflow com o gatilho "Pela
+  task". O modal mostra antes o que entra, o que espera e o que fica de fora.
+- **Entram**: tarefas em Inbox ou Próximas, sem bloqueio. Épico entra como uma tarefa só.
+- **Esperam**: tarefas bloqueadas, em Aguardando ou em Executando. A entrega fica em Aguardando e
+  segue sozinha quando uma delas é liberada.
+- **Ficam de fora**: Someday, recorrentes, subtarefas e tarefas de outro time.
+- **Planejar antes**: sem tarefa que possa entrar, a Pamis cria a tarefa "Planejar o projeto", que
+  monta as tarefas; depois a entrega segue com elas.
+- **Teto de gasto**: opcional, conferido antes de cada tarefa. Ao bater nele a entrega pausa, e você
+  continua com um teto novo. O limite é de 50 tarefas por entrega.
+- **Falha ou cancelamento**: a entrega pausa e avisa no Feed. No cartão Entrega você escolhe
+  **Tentar de novo**, **Pular** ou **Encerrar**.
+- **Acesso total**: a execução nasce com o **Auto mode** ligado e não pergunta o que fica dentro da
+  pasta dela. Pasta nova pede a sua confirmação antes. Comando destrutivo ou edição fora da pasta,
+  `git push` forçado, pasta protegida e pergunta de texto continuam parando. Dá para desligar o Auto
+  mode na tela da execução.
+- **Acompanhar**: o cartão Entrega mostra a tarefa da vez, o gasto e o resultado de cada tarefa. A
+  fila do time e a tela da execução mostram de qual projeto a tarefa veio.
+- **Fim**: sem tarefa para entrar nem para esperar, a entrega fica Concluída e avisa no Feed. O
+  status do projeto não muda sozinho.
+
 ## Exportar e importar
 
 Um time, workflow, agente ou skill vira um arquivo `.pamis.json`, com tudo o que ele usa. Quem
@@ -195,7 +223,7 @@ Ao exportar, "O pacote ficou grande demais" tem dois casos: um texto com mais de
 
 Um assistente conectado ao [servidor MCP](../integracoes/mcp.md) monta e roda tudo isso:
 `list_workflows`, `workflow_guide`, `write_workflow`, `manage_agents`, `manage_teams`,
-`run_workflow` e `workflow_runs`. Lista em [Ferramentas MCP](../comandos/ferramentas-mcp.md#workflows-e-times).
+`run_workflow`, `workflow_runs` e `project_delivery` (entrega de projeto). Lista em [Ferramentas MCP](../comandos/ferramentas-mcp.md#workflows-e-times).
 Exportar e importar pacotes só pela tela.
 
 ## Dados e privacidade
