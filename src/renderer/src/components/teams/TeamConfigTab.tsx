@@ -232,7 +232,11 @@ export function TeamConfigTab({
             </F>
             <F
               label="Teto de gasto"
-              extra="Cada passo recebe em --max-budget-usd só o que sobra. Aviso a partir de 80%."
+              extra={
+                team.run_budget_usd > 0
+                  ? 'Aviso a partir de 80%. Vazio, sem teto.'
+                  : 'Sem teto, a execução não para por gasto. O tempo limite do passo e os limites de delegação continuam valendo.'
+              }
             >
               <InputNumber
                 min={0.5}
@@ -240,11 +244,12 @@ export function TeamConfigTab({
                 step={0.5}
                 precision={2}
                 decimalSeparator=","
-                value={team.run_budget_usd}
+                value={team.run_budget_usd || null}
+                placeholder="Sem teto"
                 prefix="US$"
                 suffix="por execução"
-                style={{ width: 240 }}
-                onChange={(v) => onChange({ run_budget_usd: Number(v) || 1 })}
+                style={{ width: 260 }}
+                onChange={(v) => onChange({ run_budget_usd: Number(v) || 0 })}
               />
             </F>
           </Flex>

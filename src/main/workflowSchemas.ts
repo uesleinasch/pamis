@@ -179,7 +179,7 @@ export const CREATE_TEAM = z.object({
   permission_mode: PERMISSION_MODE.optional(),
   max_delegation_depth: z.number().int().min(1).max(5).optional(),
   max_delegations_per_run: z.number().int().min(1).max(50).optional(),
-  run_budget_usd: z.number().min(0.5).max(100).optional()
+  run_budget_usd: z.union([z.literal(0), z.number().min(0.5).max(100)]).optional()
 })
 
 export const UPDATE_TEAM = CREATE_TEAM.partial()

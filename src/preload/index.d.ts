@@ -145,6 +145,7 @@ import type {
   ResumeProjectDeliveryOptions,
   StartProjectDeliveryInput,
   WorkflowRunSummary,
+  WorkflowRunTimes,
   WorkflowRunFilters,
   WorkflowRunDetail,
   WorkflowRunEvent,
@@ -258,6 +259,7 @@ interface API {
   listWorkflowRuns: (filters?: WorkflowRunFilters) => Promise<WorkflowRunSummary[]>
   getWorkflowRun: (id: number) => Promise<WorkflowRunDetail>
   getWorkflowRunLog: (runId: number, stepId: number) => Promise<string | null>
+  getWorkflowRunTimes: (runId: number) => Promise<WorkflowRunTimes>
   cancelWorkflowRun: (id: number) => Promise<void>
   setWorkflowRunAutoMode: (id: number, on: boolean) => Promise<void>
   resumeWorkflowRunLoop: (id: number, action: ResumeAction) => Promise<void>

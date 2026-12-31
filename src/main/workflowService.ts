@@ -31,6 +31,7 @@ import type {
   WorkflowRunDetail,
   WorkflowRunOrigin,
   WorkflowRunSummary,
+  WorkflowRunTimes,
   WorkflowUsage
 } from '@shared/types'
 import { newMemberPosition, teamLeader } from '@shared/teamTree'
@@ -56,6 +57,7 @@ import {
 } from './workflowRunner'
 import { scheduleRestarts, scheduleSkipNotice, scheduleTick } from './workflowSchedule'
 import { readStepLogTail } from './stepLog'
+import { stepTime } from '@shared/stepTime'
 import {
   fullAccessDirChanges,
   isClaudeVersionOutput,
@@ -601,6 +603,20 @@ export function readStepLog(runId: unknown, stepId: unknown): Promise<string | n
   const step = wq.getRunStep(workflowDb(), parseInput(ID, stepId))
   if (!step || step.run_id !== parseInput(ID, runId)) throw new Error('Passo não encontrado.')
   return readStepLogTail(join(runsDir(), String(step.run_id), `${step.id}.jsonl`))
+}
+
+/** Lê o log inteiro, não só o fim: cortar o começo tiraria tempo da conta. */
+export async function getRunTimes(runId: unknown): Promise<WorkflowRunTimes> {
+  const run = parseInput(ID, runId)
+  const times: WorkflowRunTimes = {}
+  for (const step of wq.listRunSteps(workflowDb(), run)) {
+    const raw = await readStepLogTail(join(runsDir(), String(run), `${step.id}.jsonl`), Infinity)
+    if (!raw) continue
+    const live = step.status === 'rodando' || step.status === 'aguardando'
+    const { parts, model } = stepTime(raw, live ? Date.now() : undefined)
+    times[step.id] = { parts, model }
+  }
+  return times
 }
 
 export function cancelWorkflowRun(id: unknown): void {
