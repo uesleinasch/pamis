@@ -468,8 +468,9 @@ Bash não são analisados: um `cp` ou `>` para fora da pasta é permitido como a
 
 - **Sempre permitir** (`sempre`) grava a regra em `workflows.allowed_tools` (coluna JSON, também
   em `write_workflow`), que `buildClaudeArgs` soma às do agente em todo passo restrito daquele
-  workflow, inclusive delegação. A execução em curso enxerga a regra a partir do próximo passo
-  lançado (o `ctx.workflow` vivo é atualizado). Cada entrada é `{ "rule": "...", "origin":
+  workflow, inclusive delegação. A regra vale já no passo que está rodando: `ask_permission` confere
+  as regras de agora antes de publicar o pedido. Pela tela, um Bash composto grava uma regra por parte
+  (`Bash(cd *)`, `Bash(git log *)`) no lugar do comando inteiro. Cada entrada é `{ "rule": "...", "origin":
   { "run_id", "feed_item_id", "at" } }`; a origem vem do pedido respondido e fica no workflow (não
   some com a retenção do Feed). Regra repetida não duplica. `write_workflow` aceita também a regra
   como string (sem origem) e recusa regra repetida. A lista aparece em Opções do workflow →

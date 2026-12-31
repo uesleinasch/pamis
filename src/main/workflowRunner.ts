@@ -31,6 +31,7 @@ import type {
 } from '@shared/types'
 import { claudeAgentRefusal } from '@shared/claudeAgents'
 import { toolRules, withTool } from '@shared/allowedTools'
+import { commandAllowed } from '@shared/commandRules'
 import { directReports } from '@shared/teamTree'
 import {
   effectiveRunSettings,
@@ -1604,28 +1605,31 @@ function refreshWorkflowList(): void {
   }
 }
 
-function allowInWorkflow(item: FeedItem): void {
+function allowInWorkflow(item: FeedItem, rules: string[]): void {
   const { workflow_id, permission_rule, run_id } = item
   if (workflow_id == null || run_id == null || !permission_rule) return
   const db = workflowDb()
   const workflow = wq.getWorkflow(db, workflow_id)
   const at = item.answered_at ?? new Date().toISOString().slice(0, 19).replace('T', ' ')
-  const tools =
-    workflow &&
-    withTool(workflow.allowed_tools, permission_rule, { run_id, feed_item_id: item.id, at })
-  if (!tools) return
+  if (!workflow) return
+  const origin = { run_id, feed_item_id: item.id, at }
+  const tools = (rules.length ? rules : [permission_rule]).reduce(
+    (list, rule) => withTool(list, rule, origin) ?? list,
+    workflow.allowed_tools
+  )
+  if (tools === workflow.allowed_tools) return
   wq.updateWorkflow(db, workflow_id, { allowed_tools: tools })
   const ctx = item.run_id == null ? undefined : live.get(item.run_id)?.ctx
   if (ctx?.workflow.id === workflow_id) ctx.workflow.allowed_tools = tools
   refreshWorkflowList()
 }
 
-function questionAnswered(item: FeedItem): void {
+function questionAnswered(item: FeedItem, rules: string[]): void {
   if (item.run_id == null || item.answer === null) return
   const permission = item.kind === 'permissao'
   if (permission && item.answer === 'sempre') {
     try {
-      allowInWorkflow(item)
+      allowInWorkflow(item, rules)
     } catch (err) {
       console.error('[workflows] falha ao gravar a regra no workflow:', err)
     }
@@ -1665,6 +1669,16 @@ function stepLabel(ctx: RunContext, caller: StepIdentity): string | null {
   return member?.role ?? (node?.title?.trim() || null)
 }
 
+// O processo vivo só conhece as regras do lançamento: a gravada depois dele vale por aqui.
+function allowedSinceLaunch(ctx: RunContext, tool: string, input: ToolInput): boolean {
+  if (effectiveRunSettings(ctx.workflow, ctx.team).fullAccess) return false
+  const now = wq.getWorkflow(workflowDb(), ctx.workflow.id)
+  const rules = toolRules(now?.allowed_tools ?? [])
+  return tool === 'Bash'
+    ? commandAllowed(String(input.command ?? ''), rules)
+    : rules.includes(tool) || rules.includes(permissionRule(tool, input))
+}
+
 export async function askPermission(
   caller: StepIdentity,
   tool: string,
@@ -1673,6 +1687,9 @@ export async function askPermission(
 ): Promise<PermissionDecision> {
   const { entry } = liveTree(caller)
   const destructive = tool === 'Bash' ? dangerousCommand(String(input.command ?? '')) : null
+  if (!destructive && allowedSinceLaunch(entry.ctx, tool, input)) {
+    return { behavior: 'allow', updatedInput: input }
+  }
   const item = await askFromStep(
     caller,
     {

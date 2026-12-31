@@ -77,19 +77,21 @@ export function deleteFeed(ids: number[]): number {
   return deleted
 }
 
-const answerListeners = new Set<(item: FeedItem) => void>()
+type AnswerListener = (item: FeedItem, rules: string[]) => void
+const answerListeners = new Set<AnswerListener>()
 
 /** Quem perguntou (o runner de workflows) segue com a resposta. */
-export function onFeedAnswered(listener: (item: FeedItem) => void): void {
+export function onFeedAnswered(listener: AnswerListener): void {
   answerListeners.add(listener)
 }
 
-export function answerFeed(id: number, answer: string): FeedItem {
+/** `rules`: as regras do "Sempre permitir" no lugar da regra do próprio pedido. */
+export function answerFeed(id: number, answer: string, rules: string[] = []): FeedItem {
   const item = fq.answerFeedItem(feedDb(), id, answer)
   refreshFeed()
   for (const listener of answerListeners) {
     try {
-      listener(item)
+      listener(item, rules)
     } catch (error) {
       console.error('[feed] falha ao seguir a resposta:', error)
     }

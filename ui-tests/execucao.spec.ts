@@ -346,10 +346,17 @@ test('UI-WF-67 "Sempre permitir" grava a regra e ela aparece nas Opções', asyn
   const alert = page.getByRole('alert').filter({ hasText: 'Aguardando sua resposta desde' })
   const always = alert.getByRole('checkbox', { name: /^Sempre permitir .+ neste workflow$/ })
   await always.check()
-  const label = (await alert.getByText(/^Sempre permitir/).textContent()) ?? ''
-  const rule = /^Sempre permitir (.+) neste workflow$/.exec(label.trim())?.[1].trim() ?? ''
-  expect(rule).toMatch(/^Bash\(/)
-  await alert.getByRole('button', { name: 'Permitir' }).click()
+  const rule = 'Bash(npm test *)'
+  await expect(alert.getByText('npm test *', { exact: true })).toBeVisible()
+  const commands = alert.getByRole('combobox', { name: 'Comandos liberados neste workflow' })
+  const allow = alert.getByRole('button', { name: 'Permitir' })
+  await commands.press('Backspace')
+  await expect(allow).toBeDisabled()
+  await commands.fill('npm test *')
+  await commands.press('Enter')
+  await commands.fill('git log *')
+  await commands.press('Enter')
+  await allow.click()
   await expect(runState(page, 'Concluída')).toBeVisible()
   await stepButton(page, 'Testar').click()
   await expect(page.getByRole('log')).toContainText(
@@ -357,7 +364,7 @@ test('UI-WF-67 "Sempre permitir" grava a regra e ela aparece nas Opções', asyn
   )
 
   const saved = await allowedTools(wfId)
-  expect(saved.map((t) => t.rule)).toEqual([rule])
+  expect(saved.map((t) => t.rule)).toEqual([rule, 'Bash(git log *)'])
   expect(saved[0].origin?.run_id).toBe(id)
   const item = saved[0].origin?.feed_item_id as number
 
@@ -368,7 +375,7 @@ test('UI-WF-67 "Sempre permitir" grava a regra e ela aparece nas Opções', asyn
   await expect(rules).toContainText(
     new RegExp(`"Sempre permitir" na execução #${id}, hoje às \\d\\d:\\d\\d`, 'i')
   )
-  await rules.getByText('Ver no Feed').click()
+  await rules.getByText('Ver no Feed').first().click()
   await expect(page).toHaveURL(new RegExp(`#/feed\\?id=${item}$`))
   await expect(page.getByRole('dialog', { name: 'Item do Feed' })).toContainText('Você respondeu')
 
@@ -643,20 +650,19 @@ const waitingAlerts = (page: Page): ReturnType<Page['getByRole']> =>
   page.getByRole('alert').filter({ hasText: 'Aguardando sua resposta desde' })
 
 test('[WF-05] UI-WF-68 regra do "Sempre permitir" não é mais larga que o comando', async () => {
-  const id = await runWorkflow(
+  const wfId = await seedWorkflow(
     pamis,
-    await seedWorkflow(pamis, name('Script'), permGraph('PERMISSAO_CMD python3 tool.py'), {
-      permission_mode: 'restrito'
-    })
+    name('Script'),
+    permGraph('PERMISSAO_CMD python3 tool.py'),
+    { permission_mode: 'restrito' }
   )
-  const page = await openRun(id)
-  const always = waitingAlerts(page).getByText(/^Sempre permitir/)
-  await expect(always).toBeVisible()
-  const rule = /^Sempre permitir (.+) neste workflow$/.exec(
-    ((await always.textContent()) ?? '').trim()
-  )?.[1]
-  expect(rule).not.toBe('Bash(python3:*)')
-  expect(rule).toContain('tool.py')
+  const page = await openRun(await runWorkflow(pamis, wfId))
+  const alert = waitingAlerts(page)
+  await alert.getByRole('checkbox', { name: /^Sempre permitir/ }).check()
+  await expect(alert.getByText('python3 tool.py', { exact: true }).last()).toBeVisible()
+  await alert.getByRole('button', { name: 'Permitir' }).click()
+  await expect(runState(page, 'Concluída')).toBeVisible()
+  expect((await allowedTools(wfId)).map((t) => t.rule)).toEqual(['Bash(python3 tool.py)'])
 })
 
 test('[WF-04] UI-WF-72 duas permissões abertas do mesmo passo', async () => {

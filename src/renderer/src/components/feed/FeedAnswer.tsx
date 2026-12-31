@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { App, Button, Checkbox, Flex, Input, Typography, theme } from 'antd'
+import { useMemo, useState } from 'react'
+import { App, Button, Checkbox, Flex, Input, Select, Typography, theme } from 'antd'
+import { suggestedCommands } from '@shared/commandRules'
 import { Check, CircleCheck, Hourglass, Send, ShieldCheck, X } from 'lucide-react'
 import type { FeedItem } from '@shared/types'
 import { FEED_ANSWER_LIMIT } from '@shared/feed'
@@ -19,6 +20,11 @@ export function FeedAnswer({ item, size }: FeedAnswerProps): React.JSX.Element |
   const { token } = theme.useToken()
   const [text, setText] = useState('')
   const [always, setAlways] = useState(false)
+  const suggested = useMemo(() => {
+    const command = /^Bash\((.+)\)$/s.exec(item.permission_rule ?? '')?.[1]
+    return command ? suggestedCommands(command) : []
+  }, [item.permission_rule])
+  const [commands, setCommands] = useState(suggested)
   const [sending, setSending] = useState(false)
 
   if (item.kind === 'informativo' || !item.ask_state) return null
@@ -71,10 +77,10 @@ export function FeedAnswer({ item, size }: FeedAnswerProps): React.JSX.Element |
     )
   }
 
-  const send = async (answer: string): Promise<void> => {
+  const send = async (answer: string, rules?: string[]): Promise<void> => {
     setSending(true)
     try {
-      await window.api.answerFeed(item.id, answer)
+      await window.api.answerFeed(item.id, answer, rules)
       void message.success(
         item.run_id ? `Resposta enviada: a execução #${item.run_id} segue.` : 'Resposta enviada.'
       )
@@ -126,6 +132,7 @@ export function FeedAnswer({ item, size }: FeedAnswerProps): React.JSX.Element |
 
   if (item.kind === 'permissao') {
     const rule = item.permission_rule
+    const byPart = always && suggested.length > 0
     return (
       <div onClick={stop} style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
         {item.permission_tool && (
@@ -139,11 +146,42 @@ export function FeedAnswer({ item, size }: FeedAnswerProps): React.JSX.Element |
         {rule && (
           <Checkbox checked={always} onChange={(e) => setAlways(e.target.checked)}>
             <span style={{ overflowWrap: 'anywhere', fontSize: 13 }}>
-              Sempre permitir{' '}
-              <span style={{ fontFamily: token.fontFamilyCode, fontSize: 12 }}>{rule} </span>
-              neste workflow
+              {suggested.length ? (
+                'Sempre permitir comandos assim neste workflow'
+              ) : (
+                <>
+                  Sempre permitir{' '}
+                  <span style={{ fontFamily: token.fontFamilyCode, fontSize: 12 }}>{rule} </span>
+                  neste workflow
+                </>
+              )}
             </span>
           </Checkbox>
+        )}
+        {byPart && (
+          <div>
+            <Select
+              mode="tags"
+              size={size}
+              open={false}
+              suffix={null}
+              value={commands}
+              onChange={(next: string[]) =>
+                setCommands([...new Set(next.map((c) => c.trim()).filter(Boolean))])
+              }
+              placeholder="Ex.: git log *"
+              aria-label="Comandos liberados neste workflow"
+              disabled={sending}
+              style={{ width: '100%', fontFamily: token.fontFamilyCode }}
+            />
+            <Typography.Text
+              type="secondary"
+              style={{ fontSize: 12, display: 'block', marginTop: 4 }}
+            >
+              O <span style={{ fontFamily: token.fontFamilyCode }}>*</span> vale por qualquer final.
+              Tire ou escreva outros. Comando destrutivo continua pedindo.
+            </Typography.Text>
+          </div>
         )}
         <Flex gap={8} wrap="wrap">
           <Button
@@ -151,7 +189,13 @@ export function FeedAnswer({ item, size }: FeedAnswerProps): React.JSX.Element |
             type="primary"
             icon={icon(ShieldCheck)}
             loading={sending}
-            onClick={() => void send(always && rule ? 'sempre' : 'permitir')}
+            disabled={byPart && !commands.length}
+            onClick={() =>
+              void send(
+                always && rule ? 'sempre' : 'permitir',
+                byPart ? commands.map((c) => (c.startsWith('Bash(') ? c : `Bash(${c})`)) : undefined
+              )
+            }
           >
             Permitir
           </Button>

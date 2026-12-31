@@ -4110,6 +4110,29 @@
       "check": {
         "tipo": "manual"
       }
+    },
+    {
+      "id": "X.4",
+      "fase": "X",
+      "titulo": "Pedido de Bash libera comandos com * por parte do comando · #1593",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/feed/FeedAnswer.tsx"
+        ],
+        "padroes": [
+          "Sempre permitir comandos assim",
+          "mode=\"tags\""
+        ]
+      }
+    },
+    {
+      "id": "X.5",
+      "fase": "X",
+      "titulo": "Liberar comandos no pedido conferido no app, claro e escuro, de 400px a monitor largo: regra longa não vaza · #1593",
+      "check": {
+        "tipo": "manual"
+      }
     }
   ]
 }

@@ -75,6 +75,29 @@ describe('argumentos de permissão do passo', () => {
   })
 })
 
+describe('regra com curinga gravada no workflow', () => {
+  it('libera o comando no processo vivo sem ir ao Feed, menos o destrutivo', async () => {
+    const run = async (rules: string[], command: string): Promise<number> =>
+      wf.run(
+        await wf.write(`Curinga ${command}`, linear(`PERMISSAO_CMD ${command}`), {
+          allowed_tools: rules
+        })
+      )
+
+    const free = await run(['Bash(cd *)', 'Bash(git log *)'], 'cd src && git log -3')
+    const done = await waitRun(free, 'ok')
+    expect(decisionOf(stepOf(done, 'a').output)).toMatchObject({ behavior: 'allow' })
+    const items = (await mcp('feed', { action: 'list', run_id: free })).items as Json[]
+    expect(items.map((i) => i.kind)).toEqual(['informativo'])
+
+    const partial = await run(['Bash(cd *)'], 'cd src && git log -3')
+    expect((await question(partial)).permission_rule).toBe('Bash(cd src && git log -3)')
+
+    const danger = await run(['Bash(*)'], 'git push --force')
+    expect((await question(danger)).permission_rule).toBeNull()
+  })
+})
+
 describe('pedido de permissão com o processo morto', () => {
   const graph = {
     nodes: [
