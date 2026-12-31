@@ -159,11 +159,11 @@ Paleta à esquerda e painel à direita a partir de `xl`; abaixo, "Adicionar memb
   delegação, `current_depth`; "Ninguém: a execução espera você" na pausa) e
   as execuções do recebimento (posição, cadeia ou isolado, estado, custo, `#id`; clique abre).
   Recebimento que veio de uma entrega de projeto mostra **Origem**: "Projeto <nome>" com link para o
-  projeto (`deliveryOfRun`, pelo `delivery_id` da execução).
+  projeto (`delivery_project` da execução na fila).
 - **Esperando a vez**: os outros recebimentos, com hora e **Tirar da fila** (confirmação;
   `team:cancelQueue` só cancela o que espera). O que veio de entrega mostra o projeto de origem.
 - **Projetos entregues** (`TeamDeliveriesCard`, antes de Recebimentos recentes): as entregas abertas
-  do time (`projectDelivery:list` com `team_id`, as 50 mais recentes), com o projeto em link, o
+  do time (`projectDelivery:list` com `team_id` e `open: true`), com o projeto em link, o
   estado e "N de M tarefas"; some sem entrega aberta. Erro: "Não deu para carregar os projetos
   entregues" com **Tentar de novo**.
 - **Recebimentos recentes**: os cinco últimos terminados, com o resultado (Falhou se algum falhou),

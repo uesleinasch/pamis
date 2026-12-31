@@ -87,7 +87,8 @@ Botão direito no card ou na linha, e o `⋯`: **Abrir** · **Marcar como ▸** 
 no atual) · **Área de foco ▸** (as áreas e "Sem área") · **Meta ▸** (as metas agrupadas por H3, H4
 e H5, mais "Sem meta") · **Entregar projeto…** (abre o modal de entrega; desabilitado, com o motivo
 na dica, em projeto não ativo ou com entrega aberta, pelas entregas abertas de
-`projectDelivery:list`; ao entregar, abre o projeto com o foco no cartão Entrega) · **Copiar #id** (como no cabeçalho do detalhe) · **Excluir…**, que
+`projectDelivery:list`; se elas não carregam, um `LoadErrorAlert` "Não deu para carregar as entregas
+de projeto" fica no topo da lista, com **Tentar de novo**; ao entregar, abre o projeto com o foco no cartão Entrega) · **Copiar #id** (como no cabeçalho do detalhe) · **Excluir…**, que
 pede confirmação e avisa que as tarefas não são apagadas: ficam sem projeto (`ON DELETE SET NULL`).
 
 ## Vazio
@@ -216,7 +217,11 @@ mostra a ordem nova e volta atrás se a gravação falhar.
   `Gauge` a partir de 80%; sem teto, "sem teto" ao lado) e "Tarefas que já rodaram" com o resultado
   de cada uma (as cinco últimas e **Mostrar todas**). Pausas: pelo usuário (**Continuar**), por falha
   (**Tentar de novo** e **Pular**; tarefa apagada ou finalizada só pode ser pulada; a recusa do main
-  fica num `Alert` fixo "Não deu para tentar de novo"), pelo teto (campo de teto; **Continuar** só
+  fica num `Alert` fixo "Não deu para tentar de novo"; quando a tarefa passou a rodar numa pasta de
+  acesso total ainda não confirmada, o main devolve a entrega ainda pausada por falha com
+  `pending_dirs`: o aviso da falha ganha as pastas e a caixa de acesso total, **Tentar de novo** só
+  libera com a caixa marcada e envia `confirmed_dirs`, **Pular** e **Encerrar…** seguem livres, e
+  "#N vai rodar de novo" só aparece se a entrega devolvida não está mais pausada), pelo teto (campo de teto; **Continuar** só
   com valor maior que o gasto ou vazio), pelo limite de 50 tarefas (Continuar desabilitado com o
   motivo) e por pasta (lista das pastas e a caixa de confirmação antes de **Continuar**). Execução
   que espera resposta mostra "A execução #id espera sua resposta" e **Responder** (abre a execução). **Pausar** e

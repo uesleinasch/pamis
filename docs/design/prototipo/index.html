@@ -10278,6 +10278,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     voce: { label: 'Pausada por você', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(731, 'andando', 59)), 4, { pause_kind: 'usuario' }) },
     falha: { label: 'Pausada: falha', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(698, 'falhou', 56)), 4, { pause_kind: 'falha', reason: 'O login do Claude Code expirou às 10:53. Rode claude /login e tente de novo.' }) },
     cancelada: { label: 'Pausada: execução cancelada', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(698, 'cancelada', 47)), 4, { pause_kind: 'falha', reason: 'A execução #47 foi cancelada.' }) },
+    falhaPasta: { label: 'Pausada: falha e pasta nova', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(698, 'falhou', 56)), 4, { pause_kind: 'falha', reason: 'A execução #56 falhou.', pending_dirs: ['~/Code/pessoal/pamis/.claude/worktrees/698-corrigir-rolagem-do-terminal-ao-redimensionar'] }) },
     teto: { label: 'Pausada: teto de gasto', make: () => delivery13('pausada', DONE_TASKS, 4, { pause_kind: 'teto', cost_usd: 10.12, reason: 'O gasto chegou no teto: US$ 10,12 de US$ 10,00.' }) },
     limite: { label: 'Pausada: 50 tarefas', make: () => delivery13('pausada', Array.from({ length: DELIVERY_MAX }, (_, i) => dTask(600 + i, i === 12 ? 'pulada' : 'ok', i === 12 ? null : 57, 'Migrar a tela ' + (i + 1) + ' para Ant Design')), 12, { pause_kind: 'limite', budget_usd: null, cost_usd: 38.4, reason: 'A entrega chegou no limite de 50 tarefas.' }) },
     pasta: { label: 'Pausada: pasta não confirmada', make: () => delivery13('pausada', DONE_TASKS, 4, { target: { kind: 'team', id: 1, name: 'Jacto' }, pause_kind: 'pasta', reason: 'A pasta da tarefa #731 ainda não foi confirmada para acesso total.', pending_dirs: ['~/Code/pessoal/pamis/.claude/worktrees/731-corrigir-rolagem-do-terminal-ao-redimensionar'] }) },
@@ -10465,7 +10466,11 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const near = !!d && d.budget_usd != null && d.cost_usd >= d.budget_usd * 0.8;
     const stuck = lowBudget ? 'Para continuar, informe um teto maior que ' + usd(d.cost_usd) + ' ou deixe vazio para seguir sem teto.'
       : pause === 'limite' ? 'Limite de 50 tarefas atingido. Para seguir, encerre e entregue de novo: as já entregues não rodam outra vez.'
-      : pause === 'pasta' && !ack ? 'Para continuar, confirme o acesso total.' : null;
+      : pause === 'pasta' && !ack ? 'Para continuar, confirme o acesso total.'
+      : pause === 'falha' && d.pending_dirs.length && !ack ? 'Para tentar de novo, confirme o acesso total.' : null;
+    const dirsAck = d && d.pending_dirs.length ? html`<span>O agente pode alterar e apagar arquivos e rodar comandos, sem perguntar. ${d.pending_dirs.length === 1 ? 'A tarefa roda nesta pasta:' : 'As tarefas rodam nestas pastas:'}</span>
+            <ul className="ct-deliver-dirs">${d.pending_dirs.map(x => html`<li key=${x} className="ct-mono">${x}</li>`)}</ul>
+            <${Checkbox} checked=${ack} onChange=${e => setAck(e.target.checked)}>Entendo e quero continuar com acesso total<//>` : null;
     const patchLast = (result, extra) => onChange({ ...d, status: 'ativa', pause_kind: null, reason: null, pending_dirs: [], tasks: tasks.slice(0, -1).concat({ ...last, result, ...(extra || {}) }) });
     const skip = () => {
       const skipped = tasks.slice(0, -1).concat({ ...last, result: 'pulada' });
@@ -10481,11 +10486,9 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const deliver = html`<${Tooltip} title=${blocked}><${Button} icon=${lu('SendHorizontal')} disabled=${!!blocked} onClick=${onDeliver}>Entregar projeto<//><//>`;
     const alert = !d ? null
       : d.status === 'aguardando' ? html`<${Alert} type="info" showIcon icon=${lu('Hourglass')} message="Esperando tarefas" description=${d.reason} />`
-      : broke ? html`<${Alert} type="error" showIcon message=${'A tarefa #' + broke.task_id + (broke.result === 'falhou' ? ' falhou' : ' foi cancelada')} description=${d.reason} />`
+      : broke ? html`<${Alert} type="error" showIcon message=${'A tarefa #' + broke.task_id + (broke.result === 'falhou' ? ' falhou' : ' foi cancelada')} description=${dirsAck ? html`<${Flex} vertical gap=${8}><span>${d.reason}</span>${dirsAck}<//>` : d.reason} />`
       : pause === 'pasta' ? html`<${Alert} type="warning" showIcon icon=${lu('ShieldAlert')} message="Entrega pausada"
-          description=${html`<${Flex} vertical gap=${8}><span>${d.reason}</span><span>O agente pode alterar e apagar arquivos e rodar comandos, sem perguntar. ${d.pending_dirs.length === 1 ? 'A tarefa roda nesta pasta:' : 'As tarefas rodam nestas pastas:'}</span>
-            <ul className="ct-deliver-dirs">${d.pending_dirs.map(x => html`<li key=${x} className="ct-mono">${x}</li>`)}</ul>
-            <${Checkbox} checked=${ack} onChange=${e => setAck(e.target.checked)}>Entendo e quero continuar com acesso total<//><//>`} />`
+          description=${html`<${Flex} vertical gap=${8}><span>${d.reason}</span>${dirsAck}<//>`} />`
       : d.status === 'pausada' ? html`<${Alert} type="warning" showIcon icon=${lu('CirclePause')} message=${pause === 'usuario' ? 'Pausada por você' : 'Entrega pausada'} description=${pause !== 'usuario' ? d.reason : (cur ? 'A tarefa em curso termina. A próxima só começa quando você continuar.' : 'A próxima tarefa só começa quando você continuar.')} />`
       : cur && (curState === 'aguardando' || curState === 'pausada') ? html`<${Alert} type="warning" showIcon icon=${lu(RUN_STATE[curState].icon)} message=${curState === 'aguardando' ? 'A execução #' + cur.run_id + ' espera sua resposta' : 'A execução #' + cur.run_id + ' pausou'}
           description=${html`<${Button} size="small" onClick=${() => goWith(go, 'execucao', { run: cur.run_id })}>${curState === 'aguardando' ? 'Responder' : 'Resolver'}<//>`} />` : null;
@@ -10519,7 +10522,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             ${d.status === 'concluida' ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>O status do projeto não mudou. Confira o resultado e conclua o projeto quando quiser.<//>` : null}
             ${pause === 'teto' ? html`<${Form} layout="vertical" component="div"><${DeliveryBudgetField} value=${budget} onChange=${setNewBudget} invalid=${lowBudget && newBudget !== undefined} /><//>` : null}
             <${Flex} gap=${8} wrap="wrap">
-              ${broke ? html`<${Button} icon=${lu('RotateCcw')} onClick=${() => { patchLast('andando', { run_id: null }); message.success('#' + broke.task_id + ' vai rodar de novo'); }}>Tentar de novo<//>
+              ${broke ? html`<${Tooltip} title=${stuck}><${Button} icon=${lu('RotateCcw')} disabled=${!!stuck} onClick=${() => { patchLast('andando', { run_id: null }); message.success('#' + broke.task_id + ' vai rodar de novo'); }}>Tentar de novo<//><//>
                 <${Button} icon=${lu('SkipForward')} onClick=${skip}>Pular<//>`
                 : d.status === 'pausada' ? html`<${Tooltip} title=${stuck}><${Button} icon=${lu('CirclePlay')} disabled=${!!stuck} onClick=${() => { onChange({ ...d, status: 'ativa', pause_kind: null, reason: null, pending_dirs: [], budget_usd: pause === 'teto' ? budget : d.budget_usd, tasks: cur ? tasks : tasks.concat(dTask(731, 'andando', 59)), remaining: cur ? d.remaining : Math.max(0, d.remaining - 1) }); message.success('A entrega continua'); }}>Continuar<//><//>`
                 : open ? html`<${Button} icon=${lu('CirclePause')} onClick=${() => { onChange({ ...d, status: 'pausada', pause_kind: 'usuario', reason: null }); message.info(cur ? 'Entrega pausada. A tarefa em curso termina.' : 'Entrega pausada'); }}>Pausar<//>` : null}

@@ -484,7 +484,7 @@ contadores, por quem a fila espera e o stream-json do Claude Code em linhas (`pa
 - **Cabeçalho**: voltar para Execuções, trilha com o workflow, "Execução #id" e o estado; origem
   (Manual, Agenda, Task, MCP, Time, ou "Sub-execução de #id" para a run que um membro disparou;
   execução de uma entrega de projeto mostra antes "Projeto <nome>" com link para o projeto,
-  `delivery_id`), a
+  `delivery_project`), a
   task, a posição no recebimento ("2 de 3, em cadeia") e "Próxima"; início, duração (corre enquanto
   roda), custo (com o teto do time, em `warning` a partir de 80%), delegações e nível contra os
   limites do time, sessões. Ações: **Auto mode** (`Switch`, só com a execução ativa) aprova sozinho
