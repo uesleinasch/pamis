@@ -4051,7 +4051,7 @@
           "src/renderer/src/pages/*.tsx"
         ],
         "padroes": [
-          "delivery_id",
+          "delivery_project",
           "Projetos\\s+entregues"
         ]
       }
