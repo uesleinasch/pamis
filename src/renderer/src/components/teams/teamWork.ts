@@ -36,7 +36,11 @@ export type IntakeRun = WorkflowRunSummary &
   Partial<
     Pick<
       TeamQueueRun,
-      'task_name' | 'current_member_id' | 'current_delegated_by_member_id' | 'current_depth'
+      | 'task_name'
+      | 'delivery_project'
+      | 'current_member_id'
+      | 'current_delegated_by_member_id'
+      | 'current_depth'
     >
   >
 

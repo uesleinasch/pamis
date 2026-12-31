@@ -30,14 +30,15 @@ export function confirmRisky(
   changes: string[],
   operation: { kind: string; payload: unknown },
   confirmToken: string | undefined,
-  target: string
+  target: string,
+  preview: Record<string, unknown> = {}
 ): ReturnType<typeof fail> | null {
   if (changes.length === 0) return null
   if (!confirmToken) {
     return fail(
       'needs_confirmation',
       `${target} passa a rodar o Claude Code com ${changes.join('; ')}. Confirme com o usuário.`,
-      { confirm_token: ctx.confirmStore.issue(operation), preview: { changes } }
+      { confirm_token: ctx.confirmStore.issue(operation), preview: { changes, ...preview } }
     )
   }
   const consumed = ctx.confirmStore.consume(confirmToken, operation)

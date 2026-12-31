@@ -158,8 +158,14 @@ Paleta à esquerda e painel à direita a partir de `xl`; abaixo, "Adicionar memb
 - **Agora**: a tarefa, o status dela, o membro atual ("delegado pelo <cargo> · nível N" numa
   delegação, `current_depth`; "Ninguém: a execução espera você" na pausa) e
   as execuções do recebimento (posição, cadeia ou isolado, estado, custo, `#id`; clique abre).
+  Recebimento que veio de uma entrega de projeto mostra **Origem**: "Projeto <nome>" com link para o
+  projeto (`delivery_project` da execução na fila).
 - **Esperando a vez**: os outros recebimentos, com hora e **Tirar da fila** (confirmação;
-  `team:cancelQueue` só cancela o que espera).
+  `team:cancelQueue` só cancela o que espera). O que veio de entrega mostra o projeto de origem.
+- **Projetos entregues** (`TeamDeliveriesCard`, antes de Recebimentos recentes): as entregas abertas
+  do time (`projectDelivery:list` com `team_id` e `open: true`), com o projeto em link, o
+  estado e "N de M tarefas"; some sem entrega aberta. Erro: "Não deu para carregar os projetos
+  entregues" com **Tentar de novo**.
 - **Recebimentos recentes**: os cinco últimos terminados, com o resultado (Falhou se algum falhou),
   hora, execuções e custo; com a cadeia interrompida, uma nota diz onde ela parou, quem foi
   cancelado e se os isolados rodaram (`chainNote`).
@@ -176,7 +182,7 @@ Paleta à esquerda e painel à direita a partir de `xl`; abaixo, "Adicionar memb
   100). Nos de fábrica (3, 10, US$ 5) o cartão diz "Valores de fábrica"; fora deles aparece **Voltar
   aos de fábrica**.
 - **Excluir**: recusa com "Não dá para excluir o time …" quando há tarefas com o time ou workflows
-  dele (`teamDeleteBlockers`, contados na hora do clique, não pelo resumo já carregado na tela); o
+  dele ou entrega de projeto aberta (`teamDeleteBlockers`, contados na hora do clique, não pelo resumo já carregado na tela); o
   main também recusa time usado em nó Membro ou com execução ativa, e o motivo aparece no mesmo
   aviso.
 

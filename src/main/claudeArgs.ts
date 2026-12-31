@@ -55,6 +55,8 @@ export interface ClaudeStepInput {
   team?: Pick<Team, 'default_model' | 'permission_mode'> | null
   taskModel?: string | null
   taskTools?: string | null
+  /** Contexto do projeto de uma execução com entrega; fica fora do stepIdentity, como taskTools. */
+  projectContext?: string | null
   pluginDir?: string | null
   // Só com o MCP no ar: sem a tool, o Claude Code sai com erro.
   permissionPrompt?: boolean
@@ -178,7 +180,11 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   if (input.pluginDir) args.push('--plugin-dir', input.pluginDir)
 
   const delegate = canDelegate(input)
-  const system = [input.member && memberIdentity(input.member, delegate), input.taskTools]
+  const system = [
+    input.member && memberIdentity(input.member, delegate),
+    input.taskTools,
+    input.projectContext
+  ]
     .filter(Boolean)
     .join('\n\n')
   if (system) args.push('--append-system-prompt', system)

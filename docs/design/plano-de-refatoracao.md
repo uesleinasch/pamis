@@ -430,6 +430,18 @@ Servidor. Mockup primeiro: o código da tela só começa depois do "aprovado" no
 | T5 #1556  | Cartão e seletor no projeto e na tarefa | T1, T2, T4 | T.2, T.5, T.6 |
 | T6 #1557  | Aviso de MCP da Pamis não instalado | T5 | T.3, T.7 |
 
+## E — Entrega de projeto
+
+Task #1577, mockup #1578. Regras em §8 do guia ("Entrega de projeto" e "Entrada, Fila e Tarefas do
+time"). As subtarefas saem num PR só: os itens automáticos ficam em falta no `design:audit` até a tela
+entrar.
+
+| Subtarefa | Entrega | Depende de | Fecha |
+| --------- | ------- | ---------- | ----- |
+| #1579     | Motor da entrega: banco, laço, contexto e IPC (sem tela) | — | — |
+| #1581     | Entregar e acompanhar no detalhe do projeto | #1578, #1579 | E.1 a E.4, E.6 |
+| #1582     | Entrega visível no time e na execução | #1581 | E.5, E.7 |
+
 ## Riscos
 
 | Risco                                            | Como tratar                                                                                                          |

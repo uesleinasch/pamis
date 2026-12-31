@@ -6,16 +6,19 @@ export function SectionCard({
   icon: Icon,
   title,
   gap = 12,
+  extra,
   children
 }: {
   icon: LucideIcon
   title: string
   gap?: number
+  extra?: ReactNode
   children: ReactNode
 }): React.JSX.Element {
   return (
     <Card
       size="small"
+      extra={extra}
       title={
         <Flex align="center" gap={6}>
           <Icon size={14} strokeWidth={1.75} aria-hidden style={{ flex: 'none' }} />

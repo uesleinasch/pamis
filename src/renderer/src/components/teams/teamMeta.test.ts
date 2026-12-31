@@ -27,6 +27,12 @@ describe('teamMeta', () => {
     expect(teamDeleteBlockers(2, 3)).toBe(
       '2 tarefas estão com este time (tire o time delas); 3 workflows são do time (mova para outro time ou para Global).'
     )
+    expect(teamDeleteBlockers(0, 0, 1)).toBe(
+      '1 entrega de projeto está aberta (encerre no projeto).'
+    )
+    expect(teamDeleteBlockers(1, 0, 2)).toBe(
+      '2 entregas de projeto estão abertas (encerre no projeto); 1 tarefa está com este time (tire o time delas).'
+    )
   })
 
   it('a cadeia de entrada pula os desligados', () => {

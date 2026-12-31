@@ -2,6 +2,7 @@
 paths:
   - "src/main/workflow*.ts"
   - "src/main/team*.ts"
+  - "src/main/projectDelivery*.ts"
   - "src/main/claude*.ts"
   - "src/main/package{Export,File,Import,Ipc}.ts"
   - "src/main/step*.ts"
@@ -246,3 +247,33 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `packageExport.ts`, `packageImport.ts` e no schema de `packageFile.ts`** (que deriva do
   `workflowSchemas.ts` e recusa campo desconhecido ou faltando), com `PACKAGE_VERSION` maior se já
   houve release com pacotes e a versão antiga ainda lida.
+
+## Entrega de projeto
+
+Entregar um projeto a um time, ou rodar um workflow nele, executa as tarefas do projeto uma por vez,
+na ordem da sequência. `projectDeliveryRules.ts` é puro (classificação, próximo passo, resultado da
+tentativa, contexto do projeto), `projectDeliveryEngine.ts` roda sobre `SqliteLike` com os efeitos
+injetados (`DeliveryEffects`) e `projectDeliveryService.ts` liga ao Electron. Tabelas
+`project_deliveries` e `project_delivery_tasks`, mais `workflow_runs.delivery_id`.
+
+- **Uma entrega aberta por projeto**: o índice único parcial `idx_project_deliveries_open` garante;
+  `startDelivery` só traduz o erro.
+- **`delivery_id` e `auto_mode` entram na criação da execução**, na mesma transação da linha da
+  tentativa; `fx.runsChanged` (o `pump()`) só roda depois. Marcar depois abriria a corrida em que a
+  execução termina sem pertencer à entrega.
+- **Só `advanceDelivery` anda a entrega**, e ela é idempotente: o runner avisa por `onDeliveryRuns`
+  (fim de execução, fila cancelada, interrompidas fechadas) e a varredura de minuto repete a chamada.
+  Erro ali vira aviso no Feed e nunca derruba o runner.
+- **A próxima tarefa só começa quando todo o recebimento da atual acabou** (`attemptOutcome` olha
+  todas as execuções da tentativa, não só a raiz).
+- **O acesso total da entrega é só o `auto_mode` da execução**: pasta nova pausa com `pause_kind
+  'pasta'` e `pending_dirs`, comparada pelo caminho resolvido. `projectScope`, guarda de comando e
+  pasta protegida seguem iguais.
+  Tentar de novo (`repetir`) com pasta ainda não confirmada **não lança**: a entrega segue `pausada`
+  por `falha`, com `pending_dirs`, sem rodar nada e sem aviso novo no Feed; quem chama confirma e
+  repete. `execução` e fila do time trazem `delivery_project` pela junção `DELIVERY_PROJECT_JOIN`.
+- **O contexto do projeto** vai por último no `--append-system-prompt` de todo passo da entrega e
+  fica no retrato da execução (`delivery_context`); nome e descrição entram como dado, dentro de
+  `<projeto-pamis>`, com as marcas removidas do texto.
+- Time ou workflow com entrega aberta não é apagado; apagar o projeto encerra a entrega e cancela a
+  fila antes (`stopDeliveriesOfProject`).

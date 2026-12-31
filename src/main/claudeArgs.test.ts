@@ -190,6 +190,21 @@ describe('buildClaudeArgs', () => {
     expect(both).toMatch(/^Você é Engenheiro[^]*\n\nUse skill:tdd\.$/)
   })
 
+  it('contexto do projeto entra por último no prompt de sistema, sem mudar o resto nem a identidade', () => {
+    const plain = buildClaudeArgs(base)
+    const args = buildClaudeArgs({ ...base, projectContext: 'Projeto: Loja' })
+    expect(flag(args, '--append-system-prompt')).toBe('Projeto: Loja')
+    const at = args.indexOf('--append-system-prompt')
+    expect([...args.slice(0, at), ...args.slice(at + 2)]).toEqual(plain)
+
+    const member = ctx({ member: engineer, boss: leader, reports: [] })
+    const input = { ...base, member, taskTools: 'Use skill:tdd.' }
+    expect(
+      flag(buildClaudeArgs({ ...input, projectContext: 'Projeto: Loja' }), '--append-system-prompt')
+    ).toMatch(/^Você é Engenheiro[^]*\n\nUse skill:tdd\.\n\nProjeto: Loja$/)
+    expect(stepIdentity({ ...input, projectContext: 'Projeto: Loja' })).toBe(stepIdentity(input))
+  })
+
   it('tira a tool de delegação de quem não pode delegar', () => {
     const blocked = (input: ClaudeStepInput): boolean =>
       flag(buildClaudeArgs(input), '--disallowedTools') === DELEGATE_TOOL

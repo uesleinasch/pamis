@@ -147,6 +147,7 @@ import {
   withSupportSkills
 } from './workflowRunPlan'
 import { readClaudeBinaryPref } from './workflowPrefsStore'
+import { deliveryContext } from './projectDeliveryEngine'
 import { holdWait, parksAtEnd, QUESTION_EXPIRED, releaseWait, replyOf } from './stepWaiting'
 
 const KILL_GRACE_MS = 5000
@@ -210,6 +211,7 @@ interface RunContext {
   binary: string
   cwd: string
   taskMode: wq.RunTaskMode | null
+  projectContext: string | null
   baseDepth: number
   budgetUsd: number | null
   sub: boolean
@@ -264,6 +266,20 @@ let stopping = false
 const SHUTDOWN_WAIT_MS = 3_000
 let released = false
 let pruneTimer: ReturnType<typeof setInterval> | null = null
+let deliveryListener: ((runIds: number[], closing: boolean) => void) | null = null
+
+/** A entrega de projeto segue as execuções dela: encerradas, canceladas ou postas na fila. */
+export function onDeliveryRuns(listener: (runIds: number[], closing: boolean) => void): void {
+  deliveryListener = listener
+}
+
+function deliveryRuns(runIds: number[]): void {
+  try {
+    deliveryListener?.(runIds, stopping)
+  } catch (err) {
+    console.error('[workflows] falha ao seguir a entrega do projeto:', err)
+  }
+}
 
 export const runsDir = (): string => join(app.getPath('userData'), 'workflow-runs')
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
@@ -422,6 +438,17 @@ function runTaskWorktree(taskId: number, cwd: string): Promise<string> {
   return turn
 }
 
+/** A sub-execução usa o texto que a execução raiz gravou ao começar. */
+function projectContextOf(runId: number): string | null {
+  const db = workflowDb()
+  const [rootId] = wq.runTreeIds(db, runId)
+  const kept =
+    rootId !== undefined && rootId !== runId
+      ? wq.readRunSettings(db, rootId)?.delivery_context
+      : undefined
+  return kept ?? deliveryContext(db, runId)
+}
+
 function prepare(run: WorkflowRun, sub?: SubRunOptions): RunContext {
   const db = workflowDb()
   const current = wq.getWorkflow(db, run.workflow_id)
@@ -464,6 +491,7 @@ function prepare(run: WorkflowRun, sub?: SubRunOptions): RunContext {
     binary,
     cwd,
     taskMode: saved ? (saved.task_mode ?? null) : taskModeOf(run.task_id),
+    projectContext: saved ? (saved.delivery_context ?? null) : projectContextOf(run.id),
     baseDepth: sub?.baseDepth ?? 0,
     budgetUsd: sub ? sub.budgetUsd : team && team.run_budget_usd > 0 ? team.run_budget_usd : null,
     sub: !!sub
@@ -634,6 +662,7 @@ async function startStep(
     team,
     taskModel: ctx.taskMode?.model,
     taskTools: ctx.taskMode?.tools,
+    projectContext: ctx.projectContext,
     permissionPrompt: mcpUp,
     commandGuard: commandGuardCommand(process.execPath, commandGuardHookPath),
     session: l.session,
@@ -1280,6 +1309,7 @@ function afterChange(runId: number, status: WorkflowRunStatus, detail: string | 
     })
   }
   intakeChanged(runId)
+  if (ended) deliveryRuns([runId])
   if (run?.parent_step_id != null && ended) subRunEnded(run)
   pump()
 }
@@ -1832,7 +1862,8 @@ async function execute(runId: number, sub?: SubRunOptions): Promise<void> {
     workflow: ctx.workflow,
     team: ctx.team,
     members: ctx.members,
-    task_mode: ctx.taskMode
+    task_mode: ctx.taskMode,
+    delivery_context: ctx.projectContext
   })
   wq.updateRun(workflowDb(), runId, { status: 'rodando', working_dir: ctx.cwd })
   emit({ run_id: runId, status: 'rodando' })
@@ -1918,6 +1949,7 @@ export function queueChanged(runIds: number[]): void {
     const run = wq.getRun(workflowDb(), id)
     if (run) emit({ run_id: id, status: run.status })
   }
+  deliveryRuns(runIds)
   pump()
 }
 
@@ -1985,6 +2017,7 @@ function closeInterrupted(status: 'falhou' | 'cancelada'): void {
   try {
     const closed = closeInterruptedRuns(workflowDb(), status, intakeEffects())
     for (const id of closed) expireQuestions('run_id', id, RUN_ENDED[status])
+    deliveryRuns(closed)
     if (closed.length) broadcastRefresh()
   } catch (err) {
     console.error('[workflows] falha ao fechar as runs interrompidas:', err)

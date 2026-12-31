@@ -1,6 +1,7 @@
 import { homedir } from 'node:os'
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import type { TaskDirPatch } from '@shared/types'
+import * as pd from './projectDeliveryService'
 import * as ws from './workflowService'
 
 export function registerWorkflowIpc(): void {
@@ -82,6 +83,20 @@ export function registerWorkflowIpc(): void {
   ipcMain.handle('workflowRun:resumeLoop', (_, id: unknown, action: unknown) =>
     ws.resumeWorkflowRun(id, action)
   )
+
+  ipcMain.handle('projectDelivery:preview', (_, projectId: unknown, target: unknown) =>
+    pd.previewProjectDelivery(projectId, target)
+  )
+  ipcMain.handle('projectDelivery:start', (_, input: unknown) => pd.startProjectDelivery(input))
+  ipcMain.handle('projectDelivery:get', (_, projectId: unknown) => pd.getProjectDelivery(projectId))
+  ipcMain.handle('projectDelivery:list', (_, filters: unknown) =>
+    pd.listProjectDeliveries(filters ?? {})
+  )
+  ipcMain.handle('projectDelivery:pause', (_, id: unknown) => pd.pauseProjectDelivery(id))
+  ipcMain.handle('projectDelivery:resume', (_, id: unknown, action: unknown, options: unknown) =>
+    pd.resumeProjectDelivery(id, action, options)
+  )
+  ipcMain.handle('projectDelivery:stop', (_, id: unknown) => pd.stopProjectDelivery(id))
 
   ipcMain.handle('claude:status', () => ws.claudeStatus())
   ipcMain.handle('claude:pickBinary', async (event) => {

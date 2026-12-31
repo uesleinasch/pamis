@@ -138,6 +138,13 @@ import type {
   UpdateWorkflowInput,
   WorkflowRun,
   WorkflowRunInput,
+  ProjectDelivery,
+  ProjectDeliveryFilters,
+  ProjectDeliveryPreview,
+  ProjectDeliveryResumeAction,
+  ProjectDeliveryTarget,
+  ResumeProjectDeliveryOptions,
+  StartProjectDeliveryInput,
   WorkflowRunSummary,
   WorkflowRunFilters,
   WorkflowRunDetail,
@@ -296,6 +303,26 @@ const api = {
     ipcRenderer.invoke('workflowRun:setAutoMode', id, on),
   resumeWorkflowRunLoop: (id: number, action: ResumeAction): Promise<void> =>
     ipcRenderer.invoke('workflowRun:resumeLoop', id, action),
+  previewProjectDelivery: (
+    projectId: number,
+    target: ProjectDeliveryTarget
+  ): Promise<ProjectDeliveryPreview> =>
+    ipcRenderer.invoke('projectDelivery:preview', projectId, target),
+  startProjectDelivery: (input: StartProjectDeliveryInput): Promise<ProjectDelivery> =>
+    ipcRenderer.invoke('projectDelivery:start', input),
+  getProjectDelivery: (projectId: number): Promise<ProjectDelivery | null> =>
+    ipcRenderer.invoke('projectDelivery:get', projectId),
+  listProjectDeliveries: (filters?: ProjectDeliveryFilters): Promise<ProjectDelivery[]> =>
+    ipcRenderer.invoke('projectDelivery:list', filters),
+  pauseProjectDelivery: (id: number): Promise<ProjectDelivery> =>
+    ipcRenderer.invoke('projectDelivery:pause', id),
+  resumeProjectDelivery: (
+    id: number,
+    action: ProjectDeliveryResumeAction,
+    options?: ResumeProjectDeliveryOptions
+  ): Promise<ProjectDelivery> => ipcRenderer.invoke('projectDelivery:resume', id, action, options),
+  stopProjectDelivery: (id: number): Promise<ProjectDelivery> =>
+    ipcRenderer.invoke('projectDelivery:stop', id),
   getClaudeStatus: (): Promise<ClaudeStatus> => ipcRenderer.invoke('claude:status'),
   pickClaudeBinary: (): Promise<ClaudeStatus | null> => ipcRenderer.invoke('claude:pickBinary'),
   discoverClaude: (): Promise<ClaudeDiscovery> => ipcRenderer.invoke('claude:discover'),

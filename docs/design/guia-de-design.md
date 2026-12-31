@@ -673,7 +673,7 @@ giram em torno disso.
   Prazo (`md+`, âmbar a 7 dias, vermelho vencido) · Tempo (`xl+`) · `⋯`. Uma linha por projeto,
   mesma regra de altura constante da tabela de tarefas.
 - Menu de contexto (botão direito e `⋯`): Abrir · Marcar como ▸ · Área de foco ▸ · Meta ▸ (metas
-  agrupadas por H3/H4/H5, mais "Sem meta") · Copiar #id · Excluir… (avisa que as tarefas ficam sem projeto).
+  agrupadas por H3/H4/H5, mais "Sem meta") · Entregar projeto… · Copiar #id · Excluir… (avisa que as tarefas ficam sem projeto).
 - **Novo projeto:** `Modal` com Nome, Resultado desejado (com a pergunta "Como fica o mundo quando o
   projeto estiver pronto?"), Descrição, Área de foco, Meta (`Select` agrupado por H3/H4/H5, com a
   pergunta "A que meta, visão ou propósito este projeto serve?") e Cor (as dez de `USER_COLORS`).
@@ -683,7 +683,7 @@ giram em torno disso.
 notas:
 
 - **Cabeçalho:** voltar para Projetos / área; status do projeto e `Tag` `#id` em mono ("Copiar
-  número": clique, Enter ou Espaço), como na tarefa; cor + nome e descrição editáveis; terminal (se
+  número": clique, Enter ou Espaço), como na tarefa; cor + nome e descrição editáveis; **Entregar projeto** (abaixo); terminal (se
   houver diretório) e `⋯` (copiar #id, copiar nome, arquivar/reativar, excluir).
 - **Pílulas:** Área de foco (editável aqui: resolve E2; link para Horizontes), Meta (`Trophy`; o
   mesmo `Select` agrupado do "Novo projeto" e link para Horizontes; o nome longo corta com
@@ -730,6 +730,40 @@ notas:
     instalada".
   - Lugar no projeto: na coluna lateral e na aba Resumo, entre Resultado desejado e Progresso; nas
     larguras médias, em linha inteira abaixo de Marcos.
+- **Entrega de projeto** (`SendHorizontal`; mockup #1578, protótipo `#entregar` e `#entrega-ativa`): o
+  projeto vai para um time ou um workflow, e as tarefas rodam sozinhas, uma por vez.
+  - **Entregar projeto** é botão padrão no cabeçalho, à esquerda do terminal, e item do menu do projeto
+    na lista. Não entra no `⋯` do detalhe, que não repete botão à vista. Projeto não ativo ou com
+    entrega aberta deixa a ação desabilitada; a dica diz o motivo, e o cartão Entrega o repete em texto
+    quando o projeto não está ativo.
+  - **Modal** de 600px com o miolo que rola e o rodapé parado (o mesmo de Exportar e importar pacotes).
+    Ordem: destino (`Segmented` Time/Workflow e `Select`), resumo em uma linha ("3 tarefas entram · 1
+    espera ser liberada · 2 ficam de fora"), Planejar antes, teto de gasto, acesso total, workflows que
+    rodam e as três listas. Decisão e risco vêm antes das listas, que podem ser longas. Lista vazia não
+    aparece. Cada tarefa presa ou de fora diz o motivo com ícone e texto (de fora: em Someday, recorrente, de
+    outro time ou já entregue).
+  - "Planejar antes" é um `Checkbox`, ligado quando nenhuma tarefa pode entrar. O primário diz o que vai
+    acontecer: "Entregar 3 tarefas", "Planejar e entregar" ou "Entregar projeto". Recusa troca o resto do
+    modal por um `Alert` com o motivo e o primário fica desabilitado. Acesso total lista as pastas em
+    mono, com quebra em qualquer ponto, e só libera com a caixa marcada; trocar o destino a desmarca.
+  - **Cartão Entrega**, sempre presente, logo abaixo da Próxima ação (`xl+`), em linha inteira acima de
+    Marcos (`md` a `lg`) e na aba Resumo (abaixo de `md`). Abaixo de `md`, entrega pausada ou esperando
+    resposta mostra um `Alert` com "Ver" no cabeçalho, porque o cartão está em outra aba.
+  - Ordem do cartão: destino, aviso, tarefa da vez com o estado da execução, feitas e restantes, gasto e
+    teto (`Gauge` e `warning` a partir de 80%), ações e as tarefas que já rodaram, da mais nova para a
+    mais antiga (cinco, com "Mostrar todas (N)"). Com espaço, a lista vai para uma segunda coluna.
+  - Estados, sempre com ícone e texto e as cores dos status de tarefa: Ativa `CirclePlay` (Executando),
+    Aguardando `Hourglass` e Pausada `CirclePause` (Aguardando), Concluída `CircleCheck` (Finalizada),
+    Encerrada `Ban` (Inbox). Tentativa pulada usa `SkipForward` (Inbox).
+  - Ações: Pausar ou Continuar, no mesmo lugar, e Encerrar…. Depois de falha ou cancelamento, Tentar de
+    novo e Pular no lugar de Continuar. O motivo da pausa vem de `pause_kind`, nunca do texto. No teto de
+    gasto, o cartão mostra o mesmo campo de teto do modal, com o valor atual, e Continuar só libera com
+    um teto maior que o gasto ou com o campo vazio (sem teto). Na pasta não confirmada, o aviso lista as
+    pastas pendentes e Continuar só libera com a caixa de acesso total marcada. Nas 50 tarefas, Continuar
+    fica desabilitado: encerrar e entregar de novo não repete as já entregues. Desabilitado, o motivo
+    fica à vista. Só Encerrar pede confirmação, com o foco em Voltar; pausar, pular e tentar de
+    novo são rotina ([NN/g](https://www.nngroup.com/articles/confirmation-dialog/)).
+  - Concluída diz que o status do projeto não mudou; quem conclui o projeto é o usuário.
 - **Aviso** "Sem próxima ação definida" com "Definir", quando ativo, com tarefas abertas e sem
   próxima.
 - **Área principal:** a mesma tabela de tarefas (abas de status, busca, filtros, agrupamento, menu
@@ -1587,8 +1621,9 @@ Concluída e Só marcada.
 - **Execução `/workflows/runs/:id`:** o canvas só leitura com o estado em cada nó e, ao lado, os
   passos (lista com estado, duração e custo; delegações em árvore sob o nó Membro, com "Delegado
   por" e a recusa com o motivo) e o passo aberto: log ao vivo em mono, prompt com as variáveis
-  trocadas, saída, sessão (com "Abrir no terminal" e Copiar comando). Cabeçalho com estado, início,
-  duração, custo, sessões, Auto mode (Switch pequeno com rótulo, só com a execução ativa: aprova
+  trocadas, saída, sessão (com "Abrir no terminal" e Copiar comando). Cabeçalho com estado, a
+  origem "Projeto X" antes do time ou da tarefa quando a execução é de uma entrega de projeto
+  (protótipo `#entrega-na-execucao`), início, duração, custo, sessões, Auto mode (Switch pequeno com rótulo, só com a execução ativa: aprova
   os pedidos de permissão e responde Sim às confirmações da execução e das sub-execuções; comando
   destrutivo ou edição de arquivo fora da pasta do projeto, `git push` forçado e pergunta de texto
   continuam esperando; a regra vai na dica, aberta também pelo
@@ -1622,7 +1657,7 @@ Concluída e Só marcada.
   um time. O cabeçalho da tela do time tem o nome
   editável, o chip da fila do time (Trabalhando, Fila parada, Sem fila), Desfazer, Refazer, o
   indicador de salvamento, Problemas do organograma (sem líder, mais de um líder, cargo vazio, sem agente, níveis acima do limite de delegação),
-  Salvar e `⋯` (Ver workflows do time, Excluir time…, recusado com tarefas ou workflows do time). A
+  Salvar e `⋯` (Ver workflows do time, Excluir time…, recusado com tarefas, workflows ou entrega de projeto aberta no time; workflow com entrega aberta também não se exclui). A
   cor fica na aba Configuração, na paleta fixa de dez dos cadernos, cada amostra com nome. Abas Organograma (`Network`), Tarefas (`ListTodo`), Entrada
   (`ArrowDownToLine`), Fila (`ListOrdered`) e Configuração (`Settings2`); as abas que não são canvas
   ficam no contêiner de página com largura máxima.
@@ -1681,7 +1716,11 @@ Concluída e Só marcada.
   Em cadeia (`Link`) ou Isolado (`Unlink`) em cada workflow. Fila mostra o que roda agora, o membro
   atual ("delegado pelo X · nível N" numa delegação), quem espera a vez (Tirar da fila), "Fila
   parada" com Resolver quando uma execução pausou e, nos recebimentos recentes, a nota da cadeia
-  interrompida. Tarefas é a tabela das tarefas do time (status, fila, workflow em curso, membro
+  interrompida. Tarefa que veio de uma entrega de projeto mostra a origem (`Folder`, "Projeto X", link
+  para o projeto) em Agora e em Esperando a vez, e o cartão **Projetos entregues** lista as entregas
+  abertas no time, com a tarefa da vez, feitas, restantes, gasto e estado; sem nenhuma, o cartão não
+  aparece. A ordem é Agora, Esperando a vez, Projetos entregues e Recebimentos recentes (mockup #1578,
+  protótipo `#entregas-do-time`). Tarefas é a tabela das tarefas do time (status, fila, workflow em curso, membro
   agora com "· delegado pelo X", Tirar do time), com o menu `⋯` também no clique direito da linha.
 - **Selo do time** (`TeamChip`): 24px, borda `border`, raio 6; à esquerda o ponto na cor do time e
   o nome (reticências, 160px por padrão, 220px no cabeçalho da tarefa e 96px na tabela; nome inteiro
