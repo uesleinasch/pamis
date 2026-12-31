@@ -744,3 +744,65 @@ test('UI-ENT-12 prévia lenta do destino anterior não sobrescreve a do novo; no
     )
   })
 })
+
+test('UI-ENT-13 Tentar de novo com pasta nova: mostra a falha e as pastas, e só repete com o acesso total confirmado', async () => {
+  const dirA = mkdtempSync(join(pamis.dir, 'falha-a-'))
+  const dirB = mkdtempSync(join(pamis.dir, 'falha-b-'))
+  const total = (
+    await confirmed(pamis, 'write_workflow', {
+      name: 'Fluxo total que falha',
+      graph: ecoGraph(agent, BY_NAME),
+      permission_mode: 'total',
+      by_task: true
+    })
+  ).workflow.id as number
+  const project = await newProject('Entrega com pasta nova')
+  await api(`updateProject(${project.id}, ${JSON.stringify({ working_dir: dirA })})`)
+  const ruim = await newTask(project.name, 'FALHAR na pasta')
+  await openProject(project)
+  await start(project.id, { kind: 'workflow', id: total }, { confirmed_dirs: [dirA] })
+  await waitDelivery(project.id, 'pausar na falha', (d) => d.pause_kind === 'falha')
+  const alert = card()
+    .getByRole('alert')
+    .filter({ hasText: `A tarefa #${ruim} falhou` })
+  await expect(alert).toBeVisible()
+  await expect(alert.getByRole('checkbox')).toHaveCount(0)
+
+  await api(`terminalSetTaskWorkspace(${ruim}, ${JSON.stringify({ working_dir: dirB })})`)
+  const retry = card().getByRole('button', { name: 'Tentar de novo' })
+  await retry.click()
+  await expect(alert.getByRole('listitem')).toHaveText([dirB])
+  await expect(alert).toContainText('A tarefa roda nesta pasta:')
+  await expect(toast(/vai rodar de novo/)).toHaveCount(0)
+  await expect(card().getByText('Não deu para tentar de novo')).toHaveCount(0)
+  await expect(chip('Pausada')).toBeVisible()
+  await expect(retry).toBeDisabled()
+  await expect(card().getByText('Para tentar de novo, confirme o acesso total.')).toBeVisible()
+  await expect(card().getByRole('button', { name: 'Pular' })).toBeEnabled()
+  await expect(card().getByRole('button', { name: 'Encerrar…' })).toBeEnabled()
+  const paused = await deliveryOf(project.id)
+  expect(paused).toMatchObject({ pause_kind: 'falha', pending_dirs: [dirB] })
+  const firstRun = (paused?.tasks as Json[])[0].run_id
+
+  await alert.getByRole('checkbox', { name: 'Entendo e quero continuar com acesso total' }).check()
+  await retry.click()
+  await expect(toast(`#${ruim} vai rodar de novo`)).toBeVisible()
+  await waitDelivery(
+    project.id,
+    'rodar de novo',
+    (d) => (d.tasks as Json[])[0].run_id !== firstRun && (d.pending_dirs as Json[]).length === 0
+  )
+})
+
+test('UI-ENT-14 lista de projetos: falha ao carregar as entregas aparece no aviso, com Tentar de novo', async () => {
+  const { page } = pamis
+  await failIpc('projectDelivery:list', 'entregas fora do ar')
+  await pamis.goto('/projects')
+  const notice = page.getByRole('main').getByRole('alert').filter({
+    hasText: 'Não deu para carregar as entregas de projeto'
+  })
+  await expect(notice).toContainText('entregas fora do ar')
+  await restoreIpc('projectDelivery:list')
+  await notice.getByRole('button', { name: 'Tentar de novo' }).click()
+  await expect(notice).toHaveCount(0)
+})
