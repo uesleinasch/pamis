@@ -44,6 +44,7 @@ import { useTeams } from '@renderer/hooks/useTeams'
 import { ImportPackageButton, PackageModals } from '@renderer/components/packages/PackageModals'
 import { exportMenuItem } from '@renderer/components/packages/exportMenuItem'
 import { TeamLabel } from '@renderer/components/teams/TeamLabel'
+import { deliveriesNotice } from '@renderer/components/projects/projectDelivery'
 import { useClaudeStatus, useWorkflows } from '@renderer/hooks/useWorkflows'
 import { CountTag } from '@renderer/components/workflow/CountTag'
 import {
@@ -188,25 +189,43 @@ export function WorkflowsPage(): React.JSX.Element {
             )
           )
           .catch((error) => message.error(`Não consegui mudar a agenda: ${errorText(error)}`))
-      if (key === 'del')
-        modal.confirm({
-          title: `Excluir o workflow ${w.name}?`,
-          content:
-            'O histórico de execuções dele também sai. Tasks que usam este workflow ficam sem workflow.',
-          okText: 'Excluir',
-          okButtonProps: { danger: true },
-          cancelText: 'Cancelar',
-          onOk: async () => {
-            try {
-              await window.api.deleteWorkflow(w.id)
-              message.success('Workflow excluído.')
-            } catch (error) {
-              message.error(`Não consegui excluir: ${errorText(error)}`)
-            }
-          }
-        })
+      if (key === 'del') void confirmDelete(w)
     }
   })
+
+  const confirmDelete = async (w: Workflow): Promise<void> => {
+    try {
+      const open = await window.api.listProjectDeliveries({ workflow_id: w.id, open: true })
+      const notice = deliveriesNotice(open.length)
+      if (notice) {
+        modal.warning({
+          title: `Não dá para excluir o workflow ${w.name}`,
+          content: `${notice}.`,
+          okText: 'Entendi'
+        })
+        return
+      }
+    } catch (error) {
+      message.error(`Não consegui conferir o workflow: ${errorText(error)}`)
+      return
+    }
+    modal.confirm({
+      title: `Excluir o workflow ${w.name}?`,
+      content:
+        'O histórico de execuções dele também sai. Tasks que usam este workflow ficam sem workflow.',
+      okText: 'Excluir',
+      okButtonProps: { danger: true },
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await window.api.deleteWorkflow(w.id)
+          message.success('Workflow excluído.')
+        } catch (error) {
+          message.error(`Não consegui excluir: ${errorText(error)}`)
+        }
+      }
+    })
+  }
 
   const tabItems = TABS.map(({ key, label, icon: Icon }) => ({
     key,

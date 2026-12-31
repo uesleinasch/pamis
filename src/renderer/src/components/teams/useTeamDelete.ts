@@ -16,11 +16,16 @@ export function useTeamDelete(): (team: Pick<Team, 'id' | 'name'>, onDone?: () =
           okText: 'Entendi'
         })
       }
-      void Promise.all([window.api.listWorkflows(), window.api.listTeams()])
-        .then(([workflows, teams]) => {
+      void Promise.all([
+        window.api.listWorkflows(),
+        window.api.listTeams(),
+        window.api.listProjectDeliveries({ team_id: team.id, open: true })
+      ])
+        .then(([workflows, teams, deliveries]) => {
           const blockers = teamDeleteBlockers(
             teams.find((t) => t.id === team.id)?.task_count ?? 0,
-            workflows.filter((w) => w.team_id === team.id).length
+            workflows.filter((w) => w.team_id === team.id).length,
+            deliveries.length
           )
           if (blockers) {
             refuse(blockers)

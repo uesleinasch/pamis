@@ -59,6 +59,9 @@ import { useWorkflowRun } from '@renderer/hooks/useWorkflowRun'
 import { useFeed } from '@renderer/hooks/useFeed'
 import { FeedAnswer } from '@renderer/components/feed/FeedAnswer'
 import { useTeams } from '@renderer/hooks/useTeams'
+import { useProjectDeliveries } from '@renderer/hooks/useProjectDelivery'
+import { DeliveryOrigin } from '@renderer/components/projects/DeliveryParts'
+import { deliveryOfRun } from '@renderer/components/projects/projectDelivery'
 import { entryOf } from '@renderer/components/teams/teamMeta'
 import { useTerminalStore } from '@renderer/stores/terminalStore'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
@@ -201,6 +204,13 @@ function RunScreen({
   const [busy, setBusy] = useState(false)
   const [autoBusy, setAutoBusy] = useState(false)
 
+  const delivery = deliveryOfRun(
+    useProjectDeliveries(
+      run.delivery_id === null ? null : `run:${run.id}`,
+      run.team_id !== null ? { team_id: run.team_id } : { workflow_id: run.workflow_id }
+    ),
+    run.delivery_id
+  )
   const graph = run.graph_snapshot
   const team: Team | null = teamOf(view.context.teams, run.team_id)
   const entryTeam = entryOf(useTeams(true) ?? [], workflow.id)?.team.name ?? null
@@ -602,6 +612,9 @@ function RunScreen({
       align="center"
       style={{ fontSize: 13, color: 'var(--ant-color-text-secondary)', minWidth: 0 }}
     >
+      {delivery && (
+        <DeliveryOrigin projectId={delivery.project_id} projectName={delivery.project_name} />
+      )}
       <span className="ct-wf-step-meta" style={{ minWidth: 0 }}>
         <origin.icon {...ICON} />
         {run.origin === 'membro' && run.parent_run_id !== null ? (

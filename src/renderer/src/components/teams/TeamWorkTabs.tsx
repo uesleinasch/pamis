@@ -42,10 +42,14 @@ import { RunStateChip } from '@renderer/components/workflow/RunStateChip'
 import { RUN_STATES } from '@renderer/components/workflow/runStateMeta'
 import { formatUsd, runTimeLabel } from '@renderer/components/workflow/workflowCentral'
 import { useNow } from '@renderer/hooks/useNow'
+import { useProjectDeliveries } from '@renderer/hooks/useProjectDelivery'
+import { DeliveryOrigin } from '@renderer/components/projects/DeliveryParts'
+import { deliveryOfRun } from '@renderer/components/projects/projectDelivery'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { MenuRow } from '@renderer/components/shell/MenuRow'
 import { RowMenuContext } from '@renderer/components/shell/rowMenuContext'
 import { CardTitle } from './TeamConfigTab'
+import { TeamDeliveriesCard } from './TeamDeliveriesCard'
 import { useTeamWork, type TeamWork } from './useTeamWork'
 import {
   TASK_QUEUE,
@@ -226,9 +230,20 @@ export function TeamQueueTab({
   const now = useNow(false)
   const navigate = useNavigate()
   const { message } = App.useApp()
+  const deliveries = useProjectDeliveries(`team:${team.id}`, { team_id: team.id })
   if (!work) return <Loading />
 
   const { current, waiting, recent } = queueView(work.intakes)
+  const originOf = (intake: Intake): React.JSX.Element | null => {
+    const delivery = deliveryOfRun(
+      deliveries,
+      intake.runs.find((r) => r.delivery_id != null)?.delivery_id ?? null
+    )
+    return delivery ? (
+      <DeliveryOrigin projectId={delivery.project_id} projectName={delivery.project_name} />
+    ) : null
+  }
+  const currentOrigin = current ? originOf(current) : null
   const run = current ? currentRun(current) : null
   const paused =
     current?.state === 'parada'
@@ -284,6 +299,7 @@ export function TeamQueueTab({
               </div>
               {task ? <StatusChip status={task.status} /> : <TaskQueueChip state={current.state} />}
             </Flex>
+            {currentOrigin && <Field label="Origem">{currentOrigin}</Field>}
             <Field label="Membro">
               {paused ? (
                 <Typography.Text type="secondary">Ninguém: a execução espera você</Typography.Text>
@@ -343,6 +359,7 @@ export function TeamQueueTab({
                   <div style={{ flex: '1 1 200px', minWidth: 0 }}>
                     <TaskLink id={intake.task_id} name={taskName(work, intake)} />
                   </div>
+                  {originOf(intake)}
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     recebida às <span className="ct-wf-mono">{receivedAt(intake, now)}</span> ·{' '}
                     {plural(intake.runs.length, 'workflow', 'workflows')}
@@ -366,6 +383,7 @@ export function TeamQueueTab({
           )}
         </Card>
       )}
+      <TeamDeliveriesCard deliveries={deliveries} />
       {recent.length > 0 && (
         <Card size="small" title={<CardTitle icon={History}>Recebimentos recentes</CardTitle>}>
           <Flex vertical>
