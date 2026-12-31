@@ -29,7 +29,13 @@ import {
   NOTHING_TO_DELIVER,
   NOT_ACTIVE_PROJECT
 } from './projectDeliveryRules'
-import { NO_ENTRY_WORKFLOWS, assignTeam, followIntake } from './teamIntake'
+import {
+  NO_ENTRY_WORKFLOWS,
+  assignTeam,
+  followIntake,
+  taskTeamState,
+  teamQueue
+} from './teamIntake'
 import { createTeam, ensureTeamSchema, setEntryWorkflows } from './teamQueries'
 import {
   createRun,
@@ -37,6 +43,7 @@ import {
   createWorkflow,
   ensureWorkflowSchema,
   runAutoMode,
+  runDeliveryProject,
   updateRun
 } from './workflowQueries'
 import type { SqliteLike } from './tagQueries'
@@ -713,6 +720,45 @@ describe('recusas e exclusões (critério 12)', () => {
     expect(listDeliveries(db)).toEqual([])
     expect(runsSettled(db, fx, [queued.id])).toBe(false)
     expect(sweepDeliveries(db, fx)).toBe(false)
+  })
+})
+
+describe('projeto da entrega na execução e na fila', () => {
+  it('a fila do time e o recebimento da tarefa trazem o projeto; execução sem entrega traz null', () => {
+    const t = team('Squad')
+    const a = newTask('A')
+    const solta = newTask('Solta', { project_id: null })
+    start({ kind: 'team', id: t })
+    raw.prepare('UPDATE tasks SET team_id = ? WHERE id = ?').run(t, solta)
+    assignTeam(db, solta, null, t)
+    const name = (
+      raw.prepare('SELECT name FROM projects WHERE id = ?').get(project) as never as {
+        name: string
+      }
+    ).name
+
+    const queue = teamQueue(db, t)
+    expect(queue.map((r) => [r.task_id, r.delivery_project])).toEqual([
+      [a, { id: project, name }],
+      [solta, null]
+    ])
+    expect(queue[0]).not.toHaveProperty('delivery_project_id')
+    expect(taskTeamState(db, a)?.intake.map((r) => r.delivery_project)).toEqual([
+      { id: project, name }
+    ])
+    expect(taskTeamState(db, solta)?.intake.map((r) => r.delivery_project)).toEqual([null])
+  })
+
+  it('o detalhe da execução acha o projeto pela entrega', () => {
+    const w = createWorkflow(db, { name: 'Fazer', graph }).id
+    newTask('A')
+    start({ kind: 'workflow', id: w })
+    const [inDelivery] = activeRuns()
+    const alone = createRun(db, { workflow_id: w, origin: 'manual' })
+
+    expect(runDeliveryProject(db, inDelivery.id)).toMatchObject({ id: project })
+    expect(runDeliveryProject(db, alone.id)).toBeNull()
+    expect(runDeliveryProject(db, 9999)).toBeNull()
   })
 })
 

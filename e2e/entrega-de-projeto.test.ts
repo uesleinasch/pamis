@@ -130,6 +130,12 @@ describe('Entrega de projeto', () => {
       'Este projeto já tem uma entrega aberta. Encerre-a para entregar de novo.'
     )
 
+    const queue = await api<Json[]>(`teamQueue(${team})`)
+    expect(queue.length).toBeGreaterThan(0)
+    for (const item of queue) {
+      expect(item.delivery_project).toEqual({ id: project.id, name: project.name })
+    }
+
     const done = await waitStatus(project.id, 'concluida')
     expect(results(done)).toEqual([
       [a, 'ok'],
@@ -148,7 +154,10 @@ describe('Entrega de projeto', () => {
       const ended = [runs[first].ended_at, runs[first + 1].ended_at].sort().at(-1)
       expect(runs[next].created_at >= ended).toBe(true)
     }
-    expect((await getRun(runs[0].id)).delivery_id).toBe(done.id)
+    expect(await getRun(runs[0].id)).toMatchObject({
+      delivery_id: done.id,
+      delivery_project: { id: project.id, name: project.name }
+    })
 
     const prompt = systemPrompt(runs[2].id)
     expect(prompt).toContain(`Projeto: ${project.name} (#${project.id})`)
@@ -184,6 +193,7 @@ describe('Entrega de projeto', () => {
     const sozinha = await newTask(project.name, 'Tarefa sozinha')
     const solo = await waitRun(await wf.run(w, undefined, { task_id: sozinha }), 'ok')
     expect(solo.delivery_id).toBeNull()
+    expect(solo.delivery_project).toBeNull()
     expect(systemPrompt(solo.id)).not.toContain('projeto-pamis')
   })
 

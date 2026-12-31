@@ -581,6 +581,7 @@ export function getRunDetail(id: unknown): WorkflowRunDetail {
   const found = required(wq.getRun(db, parseInput(ID, id)), 'Execução')
   return {
     ...found,
+    delivery_project: wq.runDeliveryProject(db, found.id),
     steps: wq.runStepTree(wq.listRunSteps(db, found.id)),
     parent_run_id:
       found.parent_step_id !== null

@@ -12,6 +12,8 @@ import { effectiveRunSettings } from '@shared/workflowGraph'
 import { getTeam, listEntryWorkflows } from './teamQueries'
 import {
   ACTIVE_RUN_STATUSES,
+  DELIVERY_PROJECT_COLUMNS,
+  DELIVERY_PROJECT_JOIN,
   RUN_SUMMARY_COLUMNS,
   closeRunIds,
   closeRuns,
@@ -21,7 +23,8 @@ import {
   listRuns,
   orphanWaitingSubRuns,
   placeholders,
-  updateRun
+  updateRun,
+  withDeliveryProject
 } from './workflowQueries'
 import { BLOCKED_FOR_TEAM, CHAIN_BROKEN } from '@shared/teamTree'
 
@@ -155,18 +158,26 @@ export function runEndSummary(
 
 const QUEUE_SELECT = `SELECT ${RUN_SUMMARY_COLUMNS}, t.name AS task_name,
     cs.member_id AS current_member_id, cs.delegated_by_member_id AS current_delegated_by_member_id,
-    cs.depth AS current_depth
+    cs.depth AS current_depth, ${DELIVERY_PROJECT_COLUMNS}
   FROM workflow_runs r
   JOIN workflows w ON w.id = r.workflow_id
   LEFT JOIN tasks t ON t.id = r.task_id
+  ${DELIVERY_PROJECT_JOIN}
   LEFT JOIN workflow_run_steps cs ON cs.id = (SELECT s.id FROM workflow_run_steps s
       WHERE s.run_id = r.id AND s.status = 'rodando' AND s.member_id IS NOT NULL
       ORDER BY s.depth DESC, s.id DESC LIMIT 1)`
 
+type QueueRow = Parameters<typeof withDeliveryProject>[0] & Omit<TeamQueueRun, 'delivery_project'>
+
+const queueRuns = (rows: unknown[]): TeamQueueRun[] =>
+  (rows as QueueRow[]).map((row) => withDeliveryProject(row))
+
 function intakeRuns(db: SqliteLike, intakeId: number): TeamQueueRun[] {
-  return db
-    .prepare(`${QUEUE_SELECT} WHERE r.intake_id = ? ORDER BY r.intake_position, r.id`)
-    .all(intakeId) as TeamQueueRun[]
+  return queueRuns(
+    db
+      .prepare(`${QUEUE_SELECT} WHERE r.intake_id = ? ORDER BY r.intake_position, r.id`)
+      .all(intakeId)
+  )
 }
 
 /** Recebimento feito por uma entrega de projeto. */
@@ -366,12 +377,14 @@ export function resendIntake(
 }
 
 export function teamQueue(db: SqliteLike, teamId: number): TeamQueueRun[] {
-  return db
-    .prepare(
-      `${QUEUE_SELECT} WHERE r.team_id = ? AND r.parent_step_id IS NULL
-         AND r.status IN (${placeholders(ACTIVE_RUN_STATUSES)}) ORDER BY r.id`
-    )
-    .all(teamId, ...ACTIVE_RUN_STATUSES) as TeamQueueRun[]
+  return queueRuns(
+    db
+      .prepare(
+        `${QUEUE_SELECT} WHERE r.team_id = ? AND r.parent_step_id IS NULL
+           AND r.status IN (${placeholders(ACTIVE_RUN_STATUSES)}) ORDER BY r.id`
+      )
+      .all(teamId, ...ACTIVE_RUN_STATUSES)
+  )
 }
 
 /** Por time: tarefas com execução rodando, pausada ou aguardando, e as que só esperam a vez. */

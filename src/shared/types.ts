@@ -1378,7 +1378,11 @@ export interface WorkflowRunStepNode extends WorkflowRunStep {
   children: WorkflowRunStepNode[]
 }
 
+/** Projeto da entrega que criou a execução; null fora de uma entrega de projeto. */
+export type RunDeliveryProject = { id: number; name: string } | null
+
 export interface WorkflowRunDetail extends WorkflowRun {
+  delivery_project: RunDeliveryProject
   steps: WorkflowRunStepNode[]
   parent_run_id: number | null
   sub_runs: WorkflowRunSummary[]
@@ -1539,6 +1543,7 @@ export interface TeamEntryWorkflowInput {
 
 export interface TeamQueueRun extends WorkflowRunSummary {
   task_name: string | null
+  delivery_project: RunDeliveryProject
   /** Membro do passo mais fundo rodando agora (inclui o subordinado numa delegação). */
   current_member_id: number | null
   current_delegated_by_member_id: number | null

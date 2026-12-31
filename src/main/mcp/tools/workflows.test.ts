@@ -96,6 +96,7 @@ const detail = (extra: Partial<WorkflowRunDetail> = {}): WorkflowRunDetail => ({
     edges: []
   },
   team_snapshot: null,
+  delivery_project: null,
   steps: [
     step(10, {
       node_id: 'm',
@@ -263,6 +264,20 @@ describe('workflow_runs', () => {
     expect((root.children as Record<string, unknown>[])[0]).toMatchObject({
       id: 11,
       node_type: 'delegacao'
+    })
+  })
+
+  it('mostra o projeto da entrega que criou a execução', async () => {
+    const handler = tools().get('workflow_runs')!
+    vi.mocked(service.getRunDetail).mockReturnValue(detail())
+    expect(body(await handler({ action: 'get', run_id: 1 })).delivery_project).toBeNull()
+
+    vi.mocked(service.getRunDetail).mockReturnValue(
+      detail({ delivery_project: { id: 7, name: 'Loja' } })
+    )
+    expect(body(await handler({ action: 'get', run_id: 1 })).delivery_project).toEqual({
+      id: 7,
+      name: 'Loja'
     })
   })
 

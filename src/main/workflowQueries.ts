@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { currentMcpTool } from './claudeArgs'
 import type {
+  RunDeliveryProject,
   Agent,
   AgentMemberUsage,
   AgentUsage,
@@ -628,6 +629,41 @@ export const RUN_SUMMARY_COLUMNS = `r.id, r.workflow_id, w.name AS workflow_name
   r.team_id, r.intake_id, r.intake_position, r.intake_mode, r.parent_step_id, r.input, r.output,
   r.status, r.pause_reason, r.created_at, r.started_at, r.ended_at, r.error, r.cost_usd,
   r.working_dir, r.delivery_id`
+
+export const DELIVERY_PROJECT_COLUMNS =
+  'dp.id AS delivery_project_id, dp.name AS delivery_project_name'
+
+/** Sobre uma consulta com workflow_runs r. */
+export const DELIVERY_PROJECT_JOIN = `LEFT JOIN project_deliveries pd ON pd.id = r.delivery_id
+  LEFT JOIN projects dp ON dp.id = pd.project_id`
+
+type DeliveryProjectRow = {
+  delivery_project_id: number | null
+  delivery_project_name: string | null
+}
+
+export function withDeliveryProject<T extends DeliveryProjectRow>(
+  row: T
+): Omit<T, keyof DeliveryProjectRow> & { delivery_project: RunDeliveryProject } {
+  const { delivery_project_id, delivery_project_name, ...rest } = row
+  return {
+    ...rest,
+    delivery_project:
+      delivery_project_id === null
+        ? null
+        : { id: delivery_project_id, name: delivery_project_name! }
+  }
+}
+
+export function runDeliveryProject(db: SqliteLike, runId: number): RunDeliveryProject {
+  const row = db
+    .prepare(
+      `SELECT ${DELIVERY_PROJECT_COLUMNS} FROM workflow_runs r ${DELIVERY_PROJECT_JOIN}
+       WHERE r.id = ?`
+    )
+    .get(runId) as DeliveryProjectRow | undefined
+  return row ? withDeliveryProject(row).delivery_project : null
+}
 
 type RunRow = Omit<WorkflowRun, 'graph_snapshot' | 'team_snapshot'> & {
   graph_snapshot: string
