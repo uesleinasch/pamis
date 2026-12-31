@@ -760,7 +760,8 @@ notas:
     gasto, o cartão mostra o mesmo campo de teto do modal, com o valor atual, e Continuar só libera com
     um teto maior que o gasto ou com o campo vazio (sem teto). Na pasta não confirmada, o aviso lista as
     pastas pendentes e Continuar só libera com a caixa de acesso total marcada. Nas 50 tarefas, Continuar
-    fica desabilitado: encerrar e entregar de novo não repete as já entregues. Desabilitado, o motivo
+    fica desabilitado: encerrar e entregar de novo não repete as já entregues. Projeto fora de Ativo
+    desabilita Continuar e Tentar de novo até o status voltar. Desabilitado, o motivo
     fica à vista. Só Encerrar pede confirmação, com o foco em Voltar; pausar, pular e tentar de
     novo são rotina ([NN/g](https://www.nngroup.com/articles/confirmation-dialog/)).
   - Concluída diz que o status do projeto não mudou; quem conclui o projeto é o usuário.

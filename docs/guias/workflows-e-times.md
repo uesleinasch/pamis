@@ -125,6 +125,8 @@ roda as tarefas uma por vez, na ordem da sequência do projeto.
   continua com um teto novo. O limite é de 50 tarefas por entrega.
 - **Falha ou cancelamento**: a entrega pausa e avisa no Feed. No cartão Entrega você escolhe
   **Tentar de novo**, **Pular** ou **Encerrar**.
+- **Projeto que deixa de ser Ativo**: a tarefa da vez termina, a próxima não começa e a entrega pausa
+  com aviso no Feed. Volte o projeto para Ativo e clique em **Continuar**.
 - **Acesso total**: a execução nasce com o **Auto mode** ligado e não pergunta o que fica dentro da
   pasta dela. Pasta nova pede a sua confirmação antes. Comando destrutivo ou edição fora da pasta,
   `git push` forçado, pasta protegida e pergunta de texto continuam parando. Dá para desligar o Auto

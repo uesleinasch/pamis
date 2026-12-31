@@ -38,6 +38,9 @@ execução "de projeto", sem tarefa, teria de refazer tudo isso.
    fora da pasta, `git push` forçado, pasta protegida, pergunta de texto, falha e as travas
    continuam parando. Tarefa avulsa entregue a um time não muda.
 9. **O status do projeto não muda sozinho.** No fim a entrega fica Concluída e avisa no Feed.
+10. **Projeto que deixa de ser Ativo pausa a entrega.** A tarefa da vez termina e nada novo começa.
+    Ela não volta sozinha: o usuário muda o status para Ativo e continua. Sem tarefa para entrar nem
+    esperar, a entrega conclui em vez de pausar.
 
 ## Consequências
 

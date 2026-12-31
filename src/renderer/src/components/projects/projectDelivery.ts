@@ -131,7 +131,8 @@ export const budgetIsLow = (
 export function cardView(
   delivery: ProjectDelivery,
   runStatus: WorkflowRunStatus | null,
-  draft: { budget?: number | null; ack?: boolean } = {}
+  draft: { budget?: number | null; ack?: boolean } = {},
+  projectActive = true
 ): DeliveryCardView {
   const { tasks, status } = delivery
   const open = isDeliveryOpen(delivery)
@@ -201,15 +202,18 @@ export function cardView(
             runId: current.run_id
           }
 
-  const stuck = budgetIsLow(delivery, budget)
-    ? `Para ${pause === 'falha' ? 'tentar de novo' : 'continuar'}, informe um teto maior que ${formatUsd(delivery.cost_usd)} ou deixe vazio para seguir sem teto.`
-    : pause === 'limite'
-      ? 'Limite de 50 tarefas atingido. Para seguir, encerre e entregue de novo: as já entregues não rodam outra vez.'
-      : pause === 'pasta' && !draft.ack
-        ? 'Para continuar, confirme o acesso total.'
-        : pause === 'falha' && needsAck
-          ? 'Para tentar de novo, confirme o acesso total.'
-          : null
+  const stuck =
+    pause !== null && pause !== 'limite' && !projectActive
+      ? `Para ${pause === 'falha' ? 'tentar de novo' : 'continuar'}, mude o status do projeto para Ativo.`
+      : budgetIsLow(delivery, budget)
+        ? `Para ${pause === 'falha' ? 'tentar de novo' : 'continuar'}, informe um teto maior que ${formatUsd(delivery.cost_usd)} ou deixe vazio para seguir sem teto.`
+        : pause === 'limite'
+          ? 'Limite de 50 tarefas atingido. Para seguir, encerre e entregue de novo: as já entregues não rodam outra vez.'
+          : pause === 'pasta' && !draft.ack
+            ? 'Para continuar, confirme o acesso total.'
+            : pause === 'falha' && needsAck
+              ? 'Para tentar de novo, confirme o acesso total.'
+              : null
 
   return {
     open,
