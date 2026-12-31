@@ -197,6 +197,11 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `pamis`, que por isso levam `timestamp`). O main lê os logs inteiros (`workflowRun:times`); a linha de agora
   (`StepNow`) sai do fim do log que a tela já carrega. O total da execução soma só os passos do grafo: a
   delegação já está no tempo de equipe de quem delegou.
+||||||| b0f0833
+- **Custo de sessão retomada.** No `--resume` (e no fork), o `total_cost_usd` e o `--max-budget-usd` do
+  Claude Code contam a sessão inteira. `startStep` lê o que a sessão já gastou (`sessionCostUsd`, o
+  maior `workflow_run_steps.session_cost_usd` dela), soma isso ao teto do passo e devolve só a
+  diferença (`ownCostUsd`, `claudeArgs.ts`); `cost_usd` do passo e da run são sempre o gasto próprio.
 - **Hooks da Pamis no passo.** Todo passo roda com `PAMIS_STEP=1`: o `mcp-bridge.js hook` do usuário, herdado
   pelo processo, sai sem entregar a cápsula da task.
 - **Modelo com versão exata.** Toda escrita passa por `settleModel` (`shared/workMode.ts`), no

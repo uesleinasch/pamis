@@ -62,7 +62,11 @@ export interface ClaudeStepInput {
   permissionPrompt?: boolean
   commandGuard?: string | null
   session?: StepSession | null
-  budget?: { stepUsd?: number | null; runRemainingUsd?: number | null }
+  budget?: {
+    stepUsd?: number | null
+    runRemainingUsd?: number | null
+    sessionSpentUsd?: number
+  }
 }
 
 export function canDelegate(input: ClaudeStepInput): boolean {
@@ -139,8 +143,12 @@ function stepBudget(budget: ClaudeStepInput['budget']): number | null {
   const limits = [budget?.stepUsd, budget?.runRemainingUsd].filter(
     (v): v is number => typeof v === 'number' && Number.isFinite(v)
   )
-  return limits.length ? Math.max(0, Math.min(...limits)) : null
+  return limits.length ? Math.max(0, Math.min(...limits)) + (budget?.sessionSpentUsd ?? 0) : null
 }
+
+/** No --resume, o total_cost_usd e o --max-budget-usd do Claude Code contam a sessão inteira, não só este passo. */
+export const ownCostUsd = (reportedUsd: number, sessionSpentUsd: number): number =>
+  reportedUsd >= sessionSpentUsd ? reportedUsd - sessionSpentUsd : reportedUsd
 
 export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   const args = ['-p', '--output-format', 'stream-json', '--verbose']
