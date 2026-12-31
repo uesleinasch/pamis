@@ -37,6 +37,7 @@ import { StatusChip } from '@renderer/components/chips/StatusChip'
 import { LiveDot } from '@renderer/components/chips/LiveDot'
 import { chipStyle } from '@renderer/components/chips/chipStyle'
 import { Field } from '@renderer/components/shell/SectionHeader'
+import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { RunStateChip } from '@renderer/components/workflow/RunStateChip'
 import { RUN_STATES } from '@renderer/components/workflow/runStateMeta'
@@ -230,7 +231,12 @@ export function TeamQueueTab({
   const now = useNow(false)
   const navigate = useNavigate()
   const { message } = App.useApp()
-  const deliveries = useProjectDeliveries(`team:${team.id}`, { team_id: team.id })
+  // shortcut: só as 50 entregas mais novas do time; trocar quando a fila trouxer o nome do projeto
+  const {
+    deliveries,
+    error: deliveriesError,
+    reload: reloadDeliveries
+  } = useProjectDeliveries(`team:${team.id}`, { team_id: team.id, limit: 50 })
   if (!work) return <Loading />
 
   const { current, waiting, recent } = queueView(work.intakes)
@@ -383,7 +389,15 @@ export function TeamQueueTab({
           )}
         </Card>
       )}
-      <TeamDeliveriesCard deliveries={deliveries} />
+      {deliveriesError ? (
+        <LoadErrorAlert
+          title="Não deu para carregar os projetos entregues"
+          error={deliveriesError}
+          onRetry={reloadDeliveries}
+        />
+      ) : (
+        <TeamDeliveriesCard deliveries={deliveries} />
+      )}
       {recent.length > 0 && (
         <Card size="small" title={<CardTitle icon={History}>Recebimentos recentes</CardTitle>}>
           <Flex vertical>

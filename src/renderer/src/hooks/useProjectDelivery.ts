@@ -2,9 +2,7 @@ import type { ProjectDelivery, ProjectDeliveryFilters, WorkflowRunStatus } from 
 import { useLiveLoad } from './useLiveLoad'
 
 export interface ProjectDeliveryState {
-  /** undefined enquanto carrega; null quando o projeto nunca foi entregue. */
   delivery: ProjectDelivery | null | undefined
-  /** Status da execução da tarefa da vez; null sem execução. */
   runStatus: WorkflowRunStatus | null
   error: unknown
   reload: () => void
@@ -34,14 +32,26 @@ export function useProjectDelivery(projectId: number): ProjectDeliveryState {
   }
 }
 
+const NONE: ProjectDelivery[] = []
+
+export interface ProjectDeliveriesState {
+  deliveries: ProjectDelivery[]
+  error: unknown
+  reload: () => void
+}
+
 export function useProjectDeliveries(
   key: string | null,
   filters: ProjectDeliveryFilters
-): ProjectDelivery[] {
-  const { data } = useLiveLoad(key, () => window.api.listProjectDeliveries(filters), {
-    what: 'as entregas de projeto',
-    on: { tasks: true, workflows: true, runs: true },
-    firstError: 'state'
-  })
-  return data ?? []
+): ProjectDeliveriesState {
+  const { data, error, reload } = useLiveLoad(
+    key,
+    () => window.api.listProjectDeliveries(filters),
+    {
+      what: 'as entregas de projeto',
+      on: { tasks: true, workflows: true, runs: true },
+      firstError: 'state'
+    }
+  )
+  return { deliveries: data ?? NONE, error, reload }
 }

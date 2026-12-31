@@ -117,7 +117,7 @@ export function ProjectsPage(): React.JSX.Element {
   }, [load])
 
   const [delivering, setDelivering] = useState<Project | null>(null)
-  const openDeliveries = useProjectDeliveries('open', OPEN_DELIVERIES)
+  const { deliveries: openDeliveries } = useProjectDeliveries('open', OPEN_DELIVERIES)
   const delivery = useMemo(
     () => ({ open: openDeliveryProjects(openDeliveries), onDeliver: setDelivering }),
     [openDeliveries]

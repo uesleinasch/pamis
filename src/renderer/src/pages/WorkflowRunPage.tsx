@@ -207,8 +207,11 @@ function RunScreen({
   const delivery = deliveryOfRun(
     useProjectDeliveries(
       run.delivery_id === null ? null : `run:${run.id}`,
-      run.team_id !== null ? { team_id: run.team_id } : { workflow_id: run.workflow_id }
-    ),
+      // shortcut: procura nas 100 entregas mais novas (o máximo da listagem) do destino; trocar quando houver busca por id
+      run.team_id !== null
+        ? { team_id: run.team_id, limit: 100 }
+        : { workflow_id: run.workflow_id, limit: 100 }
+    ).deliveries,
     run.delivery_id
   )
   const graph = run.graph_snapshot
