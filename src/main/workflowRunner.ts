@@ -48,6 +48,7 @@ import {
   stepMcpConfig,
   supportHandles,
   type ClaudeStepInput,
+  ownCostUsd,
   type StepSession
 } from './claudeArgs'
 import commandGuardHookPath from './commandGuardHook?modulePath'
@@ -602,6 +603,8 @@ async function startStep(
   const grant = resumeGrants.get(l.step.id)
   resumeGrants.delete(l.step.id)
   const mcpUp = isMcpRunning()
+  const sessionSpent =
+    l.session.mode !== 'nova' && l.session.id ? wq.sessionCostUsd(workflowDb(), l.session.id) : 0
   const token = stepTokens.issue({
     runId: run.id,
     stepId: l.step.id,
@@ -634,7 +637,11 @@ async function startStep(
     permissionPrompt: mcpUp,
     commandGuard: commandGuardCommand(process.execPath, commandGuardHookPath),
     session: l.session,
-    budget: { stepUsd: workflow.step_budget_usd, runRemainingUsd: l.budgetUsd }
+    budget: {
+      stepUsd: workflow.step_budget_usd,
+      runRemainingUsd: l.budgetUsd,
+      sessionSpentUsd: sessionSpent
+    }
   }
   if (canDelegate(input)) entry.tree?.delegates.add(l.step.id)
   const agentsJson = oversizedAgentsJson(input)
@@ -676,7 +683,12 @@ async function startStep(
       },
       (text) => emit({ run_id: run.id, status: 'rodando', step_id: l.step.id, text })
     )
-    return { ...result, identity: stepIdentity(input) }
+    if (!stopping) wq.setStepSessionCost(workflowDb(), l.step.id, result.costUsd)
+    return {
+      ...result,
+      costUsd: ownCostUsd(result.costUsd, sessionSpent),
+      identity: stepIdentity(input)
+    }
   } finally {
     stepTokens.revoke(token)
     rmSync(mcpConfigPath, { force: true })
@@ -778,7 +790,7 @@ async function runStep(
       wq.updateRunStep(db, step.id, {
         status: 'aguardando',
         claude_session_id: result.sessionId,
-        cost_usd: result.costUsd
+        cost_usd: step.cost_usd + result.costUsd
       })
       return {
         ...result,
@@ -801,7 +813,7 @@ async function runStep(
       claude_session_id: result.sessionId,
       output: result.output,
       error,
-      cost_usd: result.costUsd
+      cost_usd: step.cost_usd + result.costUsd
     })
     emit({ run_id: run.id, status: 'rodando', step_id: step.id })
     const costUsd = result.costUsd + tree.childCostUsd

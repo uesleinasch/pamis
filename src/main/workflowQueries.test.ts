@@ -42,6 +42,8 @@ import {
   orphanRunDirs,
   runStepTree,
   setStepPid,
+  setStepSessionCost,
+  sessionCostUsd,
   updateAgent,
   updateRun,
   updateRunStep,
@@ -652,6 +654,30 @@ describe('runs', () => {
     updateRunStep(db, done.id, { status: 'ok' })
 
     expect(liveStepProcesses(db)).toEqual([{ id: live.id, run_id: run.id, pid: 4242 }])
+  })
+
+  it('gasto da sessão: o maior acumulado gravado, ou o cost_usd dos passos de antes da coluna', () => {
+    const wf = createWorkflow(db, { name: 'W' })
+    const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    const step = (session: string): number =>
+      createRunStep(db, {
+        run_id: run.id,
+        node_id: 'n',
+        node_type: 'agente',
+        claude_session_id: session
+      }).id
+    const first = step('s1')
+    updateRunStep(db, first, { status: 'ok', cost_usd: 5 })
+    setStepSessionCost(db, first, 5)
+    const second = step('s1')
+    updateRunStep(db, second, { status: 'ok', cost_usd: 1 })
+    setStepSessionCost(db, second, 6)
+    step('s1')
+    updateRunStep(db, step('antiga'), { status: 'ok', cost_usd: 2.5 })
+
+    expect(sessionCostUsd(db, 's1')).toBe(6)
+    expect(sessionCostUsd(db, 'antiga')).toBe(2.5)
+    expect(sessionCostUsd(db, 'nunca')).toBe(0)
   })
 
   it('encerra de uma vez as runs nos estados pedidos e os passos rodando delas', () => {

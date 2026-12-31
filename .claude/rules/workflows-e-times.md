@@ -185,6 +185,10 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`; o modelo segue `resolveModel`: nó, agente, task, workflow, time.
   As ferramentas recomendadas da task (`tools`, de `stepToolsPrompt`) vão no `--append-system-prompt`, junto da identidade do
   membro; só o texto muda, nunca permissão ou `--mcp-config`, e ficam fora do `stepIdentity`.
+- **Custo de sessão retomada.** No `--resume` (e no fork), o `total_cost_usd` e o `--max-budget-usd` do
+  Claude Code contam a sessão inteira. `startStep` lê o que a sessão já gastou (`sessionCostUsd`, o
+  maior `workflow_run_steps.session_cost_usd` dela), soma isso ao teto do passo e devolve só a
+  diferença (`ownCostUsd`, `claudeArgs.ts`); `cost_usd` do passo e da run são sempre o gasto próprio.
 - **Hooks da Pamis no passo.** Todo passo roda com `PAMIS_STEP=1`: o `mcp-bridge.js hook` do usuário, herdado
   pelo processo, sai sem entregar a cápsula da task.
 - **Modelo com versão exata.** Toda escrita passa por `settleModel` (`shared/workMode.ts`), no
