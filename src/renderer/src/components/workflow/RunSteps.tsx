@@ -576,6 +576,15 @@ export function RunStepDetail({
           </Field>
         )}
       </Flex>
+      {activity && (
+        <StepNow
+          kind={waiting ? 'user' : activity.kind}
+          activity={activity}
+          child={busyChild ? stepTitle(busyChild, graph, members) : null}
+          now={now}
+        />
+      )}
+      <StepTimeBlock parts={times[step.id]?.parts} />
       {refused ? (
         <Alert
           type="warning"
@@ -587,14 +596,6 @@ export function RunStepDetail({
       ) : (
         step.error && step.status !== 'ok' && <Alert type="error" showIcon title={step.error} />
       )}
-      {activity && (
-        <StepNow
-          activity={waiting ? { ...activity, kind: 'user' } : activity}
-          child={busyChild ? stepTitle(busyChild, graph, members) : null}
-          now={now}
-        />
-      )}
-      <StepTimeBlock parts={times[step.id]?.parts} />
       <Tabs
         size="small"
         activeKey={tab}

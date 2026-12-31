@@ -83,37 +83,40 @@ export function RunTimeTotal({
 }
 
 export function StepNow({
+  kind,
   activity,
   child,
   now
 }: {
+  kind: TimeKind
   activity: StepActivity
   child: string | null
   now: Date
 }): React.JSX.Element {
-  const Icon = PARTS[activity.kind].icon
-  const detail =
-    activity.kind === 'tools' ? (activity.command ?? toolName(activity.tool ?? '')) : null
+  const Icon = PARTS[kind].icon
+  const detail = kind === 'tools' ? (activity.command ?? toolName(activity.tool ?? '')) : null
   const label = {
     model: 'Pensando',
     tools: activity.command ? 'Rodando' : 'Usando',
     team: `Esperando ${child ?? 'a equipe'}`,
     user: 'Esperando você'
-  }[activity.kind]
+  }[kind]
   return (
     <div className="ct-wf-now">
       <Icon size={16} strokeWidth={1.75} aria-hidden />
       <b title={label}>{label}</b>
       <span className="ct-wf-now-detail">
         {detail && (
-          <Tooltip title={detail}>
+          <Tooltip title={detail} trigger={['hover', 'focus']}>
             <code tabIndex={0}>{detail}</code>
           </Tooltip>
         )}
       </span>
-      <span className="ct-wf-step-num">
-        há {formatSeconds(Math.max(0, Math.round((now.getTime() - activity.since) / 1000)))}
-      </span>
+      {kind === activity.kind && (
+        <span className="ct-wf-step-num">
+          há {formatSeconds(Math.max(0, Math.round((now.getTime() - activity.since) / 1000)))}
+        </span>
+      )}
     </div>
   )
 }

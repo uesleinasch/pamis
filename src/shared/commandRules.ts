@@ -124,5 +124,5 @@ export function commandAllowed(command: string, rules: string[]): boolean {
 /** `git log *` digitado sem o nome da ferramenta vira `Bash(git log *)`. */
 export function asToolRule(text: string): string {
   const value = text.trim()
-  return /^[a-z.~/][^()]*[ *]/.test(value) && !value.startsWith('mcp__') ? `Bash(${value})` : value
+  return /^[a-z.~/]/.test(value) && !value.startsWith('mcp__') ? `Bash(${value})` : value
 }

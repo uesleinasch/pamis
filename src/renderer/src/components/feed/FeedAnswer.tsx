@@ -193,7 +193,7 @@ export function FeedAnswer({ item, size }: FeedAnswerProps): React.JSX.Element |
             onClick={() =>
               void send(
                 always && rule ? 'sempre' : 'permitir',
-                byPart ? commands.map((c) => `Bash(${c})`) : undefined
+                byPart ? commands.map((c) => (c.startsWith('Bash(') ? c : `Bash(${c})`)) : undefined
               )
             }
           >

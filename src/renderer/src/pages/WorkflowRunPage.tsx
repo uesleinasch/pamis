@@ -678,7 +678,9 @@ function RunScreen({
             ? `Custo da execução · teto do time ${formatUsd(budget)} por execução`
             : workflow.step_budget_usd
               ? `Custo da execução · teto de ${formatUsd(workflow.step_budget_usd)} por passo`
-              : 'Custo da execução'
+              : team
+                ? 'Custo da execução · time sem teto de gasto'
+                : 'Custo da execução'
         }
       >
         <span

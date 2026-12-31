@@ -1593,7 +1593,8 @@ Concluída e Só marcada.
   **Liberar comandos no pedido** (#1593, protótipo `#feed`, item "Executor quer usar Bash"): no pedido de
   Bash, "Sempre permitir comandos assim neste workflow" abre um `Select` de `mode="tags"` com uma regra
   por parte do comando composto (`cd *`, `git log *`, `head *`), que o usuário tira, muda ou completa.
-  Lista vazia desliga o Permitir. Nas Opções do workflow, a regra nova aceita o comando sem o
+  Lista vazia desliga o Permitir. O comando que não dá para separar (laço, heredoc, `$()`, escrita em
+  arquivo) mantém a caixa com a regra exata. Nas Opções do workflow, a regra nova aceita o comando sem o
   `Bash(…)`. Comando destrutivo continua pedindo, e o pedido dele não mostra a opção.
   **Teto de gasto do time** (#1589): o campo segue o do passo e o da entrega, com `placeholder`
   "Sem teto"; vazio, a execução não para por gasto. Sem teto, somem o "de US$ X" do cabeçalho e o aviso

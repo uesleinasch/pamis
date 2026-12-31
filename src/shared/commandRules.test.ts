@@ -82,6 +82,7 @@ describe('asToolRule', () => {
   it.each([
     ['git log *', 'Bash(git log *)'],
     [' npm test ', 'Bash(npm test)'],
+    ['ls', 'Bash(ls)'],
     ['WebFetch', 'WebFetch'],
     ['Bash(ls *)', 'Bash(ls *)'],
     ['mcp__pamis__*', 'mcp__pamis__*']
