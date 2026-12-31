@@ -116,7 +116,10 @@ async function entryTeam(name: string, prompt = BY_NAME): Promise<number> {
 
 test.beforeAll(async () => {
   agent = await seedAgent(pamis, 'Agente da entrega')
-  workflow = await seedWorkflow(pamis, 'Fluxo por nome', ecoGraph(agent, BY_NAME))
+  workflow = await seedWorkflow(pamis, 'Fluxo por nome', ecoGraph(agent, BY_NAME), {
+    by_task: true
+  })
+  await seedWorkflow(pamis, 'Fluxo sem tarefa', ecoGraph(agent, 'oi'))
   team = await entryTeam('Squad Entrega')
 })
 
@@ -157,7 +160,12 @@ test('UI-ENT-01 entregar a um workflow: resumo, listas, um clique só, Aguardand
   const primary = dialog().getByRole('button', { name: /^Entregar/ })
   await expect(primary).toBeDisabled()
 
-  await pickTarget('Workflow', 'Fluxo por nome')
+  await dialog().locator('.ant-segmented').getByText('Workflow').click()
+  await dialog().getByRole('combobox', { name: 'Workflow' }).click()
+  const options = pamis.page.getByRole('listbox').locator('..')
+  await expect(options.getByTitle('Fluxo por nome', { exact: true })).toBeVisible()
+  await expect(options.getByTitle('Fluxo sem tarefa', { exact: true })).toHaveCount(0)
+  await options.getByTitle('Fluxo por nome', { exact: true }).click()
   await expect(dialog().getByRole('status')).toHaveText(
     '2 tarefas entram · 1 espera ser liberada · 1 fica de fora'
   )
@@ -189,7 +197,8 @@ test('UI-ENT-01 entregar a um workflow: resumo, listas, um clique só, Aguardand
   await expect(card().getByText('Fluxo por nome')).toBeVisible()
   await expect(card().getByText('2 feitas')).toBeVisible()
   await expect(card().getByText('1 restante')).toBeVisible()
-  await expect(card().getByText(/^US\$ 0,02 sem teto$/)).toBeVisible()
+  await expect(card().getByText('US$ 0,02', { exact: true })).toBeVisible()
+  await expect(card().getByText('sem teto', { exact: true })).toBeVisible()
   const rodaram = card().getByRole('region', { name: 'Tarefas que já rodaram' })
   await expect(rodaram.getByRole('listitem')).toHaveText([
     new RegExp(`^#${b} Tarefa BConcluída#\\d+$`),
@@ -423,7 +432,8 @@ test('UI-ENT-06 acesso total: pastas e Auto mode no aviso, a caixa libera a entr
     await confirmed(pamis, 'write_workflow', {
       name: 'Fluxo com acesso total',
       graph: ecoGraph(agent, BY_NAME),
-      permission_mode: 'total'
+      permission_mode: 'total',
+      by_task: true
     })
   ).workflow.id as number
   const project = await newProject('Entrega Total')
@@ -616,7 +626,9 @@ test('UI-ENT-09 limite de 50 tarefas: Continuar fica desabilitado com o motivo; 
 
 test('UI-ENT-10 execução que espera resposta avisa no cartão e leva à execução', async () => {
   const { page } = pamis
-  const pergunta = await seedWorkflow(pamis, 'Fluxo que pergunta', askGraph('Publicar agora?'))
+  const pergunta = await seedWorkflow(pamis, 'Fluxo que pergunta', askGraph('Publicar agora?'), {
+    by_task: true
+  })
   const project = await newProject('Entrega que pergunta')
   await newTask(project.name, 'Tarefa com pergunta')
   await openProject(project)
