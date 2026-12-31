@@ -105,7 +105,8 @@ describe('nextStep', () => {
     waiting: [],
     attempts: 0,
     budget_usd: null,
-    cost_usd: 0
+    cost_usd: 0,
+    project_active: true
   }
 
   it('inicia a primeira da lista', () => {
@@ -131,6 +132,14 @@ describe('nextStep', () => {
     const full = { ...base, attempts: MAX_DELIVERY_TASKS }
     expect(nextStep(full)).toMatchObject({ kind: 'pausar', pause_kind: 'limite' })
     expect(nextStep({ ...full, enter: [] })).toEqual({ kind: 'concluir' })
+  })
+
+  it('projeto que deixou de ser ativo pausa em vez de iniciar ou esperar; sem nada a fazer, conclui', () => {
+    const off = { ...base, project_active: false }
+    const waiting = [{ id: 5, name: 'B', reason: 'bloqueada' as const }]
+    expect(nextStep(off)).toMatchObject({ kind: 'pausar', pause_kind: 'projeto' })
+    expect(nextStep({ ...off, enter: [], waiting })).toMatchObject({ pause_kind: 'projeto' })
+    expect(nextStep({ ...off, enter: [] })).toEqual({ kind: 'concluir' })
   })
 
   it('gasto no teto pausa antes da tarefa seguinte, com o motivo', () => {
@@ -224,7 +233,8 @@ describe('resumeRefusal', () => {
     pause_kind: 'usuario' as const,
     cost_usd: 3,
     budget_usd: 2,
-    missing: [] as string[]
+    missing: [] as string[],
+    project_active: true
   }
 
   it('continuar não serve à falha nem ao limite', () => {
@@ -252,6 +262,16 @@ describe('resumeRefusal', () => {
       /\/x/
     )
     expect(resumeRefusal({ ...paused, pause_kind: 'pasta' }, 'continuar')).toBeNull()
+  })
+
+  it('com o projeto fora de Ativo só dá para pular', () => {
+    const off = { ...paused, budget_usd: null, project_active: false }
+    expect(resumeRefusal({ ...off, pause_kind: 'projeto' }, 'continuar')).toMatch(/para Ativo/)
+    expect(resumeRefusal({ ...off, pause_kind: 'falha' }, 'repetir')).toMatch(/para Ativo/)
+    expect(resumeRefusal({ ...off, pause_kind: 'falha' }, 'pular')).toBeNull()
+    expect(
+      resumeRefusal({ ...off, pause_kind: 'projeto', project_active: true }, 'continuar')
+    ).toBeNull()
   })
 
   it('repetir e pular só depois de falha', () => {

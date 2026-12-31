@@ -382,6 +382,14 @@ describe('cartão Entrega', () => {
     expect(resumeOptions(delivery({ pause_kind: 'usuario' }), 5, true)).toBeUndefined()
   })
 
+  it('projeto fora de Ativo trava continuar e tentar de novo, com o motivo', () => {
+    const at = (pause_kind: ProjectDelivery['pause_kind'], active: boolean): string | null =>
+      cardView(delivery({ status: 'pausada', pause_kind }), null, {}, active).stuck
+    expect(at('projeto', false)).toBe('Para continuar, mude o status do projeto para Ativo.')
+    expect(at('falha', false)).toBe('Para tentar de novo, mude o status do projeto para Ativo.')
+    expect(at('projeto', true)).toBeNull()
+  })
+
   it('falha com o teto já gasto: pede teto novo antes de tentar de novo', () => {
     const over = delivery({ status: 'pausada', pause_kind: 'falha', budget_usd: 5, cost_usd: 7 })
     const view = cardView(over, null)

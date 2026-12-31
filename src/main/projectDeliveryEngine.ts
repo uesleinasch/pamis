@@ -117,6 +117,7 @@ interface DeliveryRow {
   id: number
   project_id: number
   project_name: string
+  project_status: string
   target_kind: ProjectDeliveryTarget['kind']
   target_id: number
   target_name: string
@@ -148,7 +149,8 @@ interface Target {
   workflows: Workflow[]
 }
 
-const DELIVERY_SELECT = `SELECT d.*, p.name AS project_name FROM project_deliveries d
+const DELIVERY_SELECT = `SELECT d.*, p.name AS project_name, p.status AS project_status
+  FROM project_deliveries d
   JOIN projects p ON p.id = d.project_id`
 
 const isOpen = (status: ProjectDeliveryStatus): boolean => OPEN_STATUSES.includes(status)
@@ -657,7 +659,8 @@ function startNext(db: SqliteLike, fx: DeliveryEffects, row: DeliveryRow): void 
     waiting,
     attempts: attempts.length,
     budget_usd: row.budget_usd,
-    cost_usd: row.cost_usd
+    cost_usd: row.cost_usd,
+    project_active: row.project_status === 'active'
   })
   if (step.kind === 'iniciar') return launchIfConfirmed(db, fx, row, target, step.task)
   if (step.kind === 'pausar') return pause(db, fx, row, step.pause_kind, step.reason)
@@ -824,7 +827,8 @@ export function resumeDelivery(
       pause_kind: row.pause_kind,
       cost_usd: row.cost_usd,
       budget_usd: budget,
-      missing: missingDirs(dirList(row.pending_dirs), confirmed, fx.resolveDir)
+      missing: missingDirs(dirList(row.pending_dirs), confirmed, fx.resolveDir),
+      project_active: row.project_status === 'active'
     },
     action
   )

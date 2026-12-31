@@ -1679,7 +1679,7 @@ export interface FeedCounts {
 export type ProjectDeliveryTarget = { kind: 'team' | 'workflow'; id: number }
 export type ProjectDeliveryStatus = 'ativa' | 'aguardando' | 'pausada' | 'concluida' | 'encerrada'
 export type ProjectDeliveryTaskResult = 'andando' | 'ok' | 'falhou' | 'cancelada' | 'pulada'
-export type ProjectDeliveryPauseKind = 'usuario' | 'falha' | 'teto' | 'limite' | 'pasta'
+export type ProjectDeliveryPauseKind = 'usuario' | 'falha' | 'teto' | 'limite' | 'pasta' | 'projeto'
 export type ProjectDeliveryResumeAction = 'continuar' | 'repetir' | 'pular'
 
 export interface StartProjectDeliveryInput {

@@ -10351,6 +10351,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     recusado: { label: 'Pausada: tentar de novo recusado', make: () => delivery13('pausada', DONE_TASKS.concat(dTask(698, 'falhou', 56)), 4, { pause_kind: 'falha', reason: 'A execução #56 falhou.', refused: 'A tarefa já foi finalizada: pule para seguir.' }) },
     teto: { label: 'Pausada: teto de gasto', make: () => delivery13('pausada', DONE_TASKS, 4, { pause_kind: 'teto', cost_usd: 10.12, reason: 'O gasto chegou no teto: US$ 10,12 de US$ 10,00.' }) },
     limite: { label: 'Pausada: 50 tarefas', make: () => delivery13('pausada', Array.from({ length: DELIVERY_MAX }, (_, i) => dTask(600 + i, i === 12 ? 'pulada' : 'ok', i === 12 ? null : 57, 'Migrar a tela ' + (i + 1) + ' para Ant Design')), 12, { pause_kind: 'limite', budget_usd: null, cost_usd: 38.4, reason: 'A entrega chegou no limite de 50 tarefas.' }) },
+    projeto: { label: 'Pausada: projeto fora de Ativo', make: () => delivery13('pausada', DONE_TASKS, 4, { pause_kind: 'projeto', inactive: true, reason: 'O projeto deixou de ser ativo. A entrega só continua com ele em Ativo.' }) },
     pasta: { label: 'Pausada: pasta não confirmada', make: () => delivery13('pausada', DONE_TASKS, 4, { target: { kind: 'team', id: 1, name: 'Jacto' }, pause_kind: 'pasta', reason: 'A pasta da tarefa #731 ainda não foi confirmada para acesso total.', pending_dirs: ['~/Code/pessoal/pamis/.claude/worktrees/731-corrigir-rolagem-do-terminal-ao-redimensionar'] }) },
     concluida: { label: 'Concluída', make: () => delivery13('concluida', DONE_TASKS.concat(dTask(731, 'ok', 57), dTask(698, 'pulada', 56), dTask(null, 'ok', 57, 'Rascunho das notas da versão')), 0, { cost_usd: 7.9, ended_at: '17/11 16:12' }) },
     encerrada: { label: 'Encerrada', make: () => delivery13('encerrada', DONE_TASKS.concat(dTask(731, 'cancelada', null)), 4, { ended_at: '17/11 15:20' }) },
@@ -10535,7 +10536,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const done = tasks.filter(t => t.result === 'ok').length;
     const sum = tasks.length + (d ? d.remaining : 0);
     const near = !!d && d.budget_usd != null && d.cost_usd >= d.budget_usd * 0.8;
-    const stuck = lowBudget ? 'Para ' + (pause === 'falha' ? 'tentar de novo' : 'continuar') + ', informe um teto maior que ' + usd(d.cost_usd) + ' ou deixe vazio para seguir sem teto.'
+    const stuck = pause && pause !== 'limite' && d.inactive ? 'Para ' + (pause === 'falha' ? 'tentar de novo' : 'continuar') + ', mude o status do projeto para Ativo.'
+      : lowBudget ? 'Para ' + (pause === 'falha' ? 'tentar de novo' : 'continuar') + ', informe um teto maior que ' + usd(d.cost_usd) + ' ou deixe vazio para seguir sem teto.'
       : pause === 'limite' ? 'Limite de 50 tarefas atingido. Para seguir, encerre e entregue de novo: as já entregues não rodam outra vez.'
       : pause === 'pasta' && !ack ? 'Para continuar, confirme o acesso total.'
       : pause === 'falha' && d.pending_dirs.length && !ack ? 'Para tentar de novo, confirme o acesso total.' : null;

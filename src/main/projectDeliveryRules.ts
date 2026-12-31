@@ -92,7 +92,7 @@ const WAIT_TEXT: Record<Waiting['reason'], string> = {
 
 export type NextStep =
   | { kind: 'iniciar'; task: DeliveryTask }
-  | { kind: 'pausar'; pause_kind: 'teto' | 'limite'; reason: string }
+  | { kind: 'pausar'; pause_kind: 'teto' | 'limite' | 'projeto'; reason: string }
   | { kind: 'aguardar'; reason: string }
   | { kind: 'concluir' }
 
@@ -102,10 +102,18 @@ export function nextStep(state: {
   attempts: number
   budget_usd: number | null
   cost_usd: number
+  project_active: boolean
 }): NextStep {
   const [task] = state.enter
+  if (!task && state.waiting.length === 0) return { kind: 'concluir' }
+  if (!state.project_active) {
+    return {
+      kind: 'pausar',
+      pause_kind: 'projeto',
+      reason: 'O projeto deixou de ser ativo. A entrega só continua com ele em Ativo.'
+    }
+  }
   if (!task) {
-    if (state.waiting.length === 0) return { kind: 'concluir' }
     const n = state.waiting.length
     const list = state.waiting.map((w) => `#${w.id} ${w.name} (${WAIT_TEXT[w.reason]})`).join(', ')
     return {
@@ -189,12 +197,16 @@ export function resumeRefusal(
     budget_usd: number | null
     /** Pastas pendentes que continuam sem confirmação. */
     missing: string[]
+    project_active: boolean
   },
   action: ProjectDeliveryResumeAction
 ): string | null {
   const failed = paused.pause_kind === 'falha'
   if (action !== 'continuar') {
     if (!failed) return 'Só dá para tentar de novo ou pular depois de uma falha.'
+    if (action === 'repetir' && !paused.project_active) {
+      return 'Para tentar de novo, mude o status do projeto para Ativo.'
+    }
     if (
       action === 'repetir' &&
       paused.budget_usd !== null &&
@@ -206,6 +218,7 @@ export function resumeRefusal(
   }
   if (failed) return 'A tarefa falhou: escolha tentar de novo ou pular.'
   if (paused.pause_kind === 'limite') return LIMIT_REACHED
+  if (!paused.project_active) return 'Para continuar, mude o status do projeto para Ativo.'
   if (
     paused.pause_kind === 'teto' &&
     paused.budget_usd !== null &&

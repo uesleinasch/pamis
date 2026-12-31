@@ -278,6 +278,8 @@ injetados (`DeliveryEffects`) e `projectDeliveryService.ts` liga ao Electron. Ta
   Erro ali vira aviso no Feed e nunca derruba o runner.
 - **A próxima tarefa só começa quando todo o recebimento da atual acabou** (`attemptOutcome` olha
   todas as execuções da tentativa, não só a raiz).
+- **Projeto fora de `active` pausa** com `pause_kind 'projeto'` antes de iniciar ou esperar tarefa
+  (`nextStep`), e `resumeRefusal` recusa `continuar` e `repetir` até ele voltar; `pular` segue livre.
 - **O acesso total da entrega é só o `auto_mode` da execução**: pasta nova pausa com `pause_kind
   'pasta'` e `pending_dirs`, comparada pelo caminho resolvido. `projectScope`, guarda de comando e
   pasta protegida seguem iguais.

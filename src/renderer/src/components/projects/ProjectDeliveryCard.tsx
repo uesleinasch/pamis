@@ -230,7 +230,7 @@ function DeliveryBody({
   blocked,
   onDeliver
 }: {
-  project: Pick<Project, 'id' | 'name'>
+  project: Pick<Project, 'id' | 'name' | 'status'>
   delivery: ProjectDelivery
   state: ProjectDeliveryState
   blocked: string | null
@@ -254,7 +254,12 @@ function DeliveryBody({
     setRefused(null)
   }, [delivery.id, delivery.status, delivery.pause_kind, dirsKey])
 
-  const view = cardView(delivery, state.runStatus, { budget: draft, ack })
+  const view = cardView(
+    delivery,
+    state.runStatus,
+    { budget: draft, ack },
+    project.status === 'active'
+  )
   const budget = draft === undefined ? delivery.budget_usd : draft
   const spend = spendView(delivery)
   const { current, tried } = view
@@ -570,7 +575,7 @@ export function ProjectDeliveryCard({
   blocked,
   onDeliver
 }: {
-  project: Pick<Project, 'id' | 'name'>
+  project: Pick<Project, 'id' | 'name' | 'status'>
   state: ProjectDeliveryState
   blocked: string | null
   onDeliver: () => void

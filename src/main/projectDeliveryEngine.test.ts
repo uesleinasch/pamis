@@ -469,6 +469,45 @@ describe('pausar e continuar', () => {
   })
 })
 
+describe('projeto que deixa de ser ativo', () => {
+  const setStatus = (id: number, status: string): void => {
+    db.prepare(
+      'UPDATE projects SET status = ? WHERE id = (SELECT project_id FROM project_deliveries WHERE id = ?)'
+    ).run(status, id)
+  }
+
+  it('a tarefa em curso termina, a próxima não começa e continuar exige o projeto ativo', () => {
+    const w = createWorkflow(db, { name: 'Fazer', graph }).id
+    const a = newTask('A')
+    const b = newTask('B')
+    const { id } = start({ kind: 'workflow', id: w })
+    setStatus(id, 'on_hold')
+    finish(activeRuns()[0].id)
+
+    expect(results(id)).toEqual([[a, 'ok']])
+    expect(getDelivery(db, id)).toMatchObject({ status: 'pausada', pause_kind: 'projeto' })
+    expect(activeRuns()).toEqual([])
+    expect(fx.notices).toHaveLength(1)
+    expect(sweepDeliveries(db, fx)).toBe(false)
+    expect(fx.notices).toHaveLength(1)
+
+    expect(() => resumeDelivery(db, fx, id, 'continuar')).toThrow(/para Ativo/)
+    setStatus(id, 'active')
+    expect(resumeDelivery(db, fx, id, 'continuar').status).toBe('ativa')
+    expect(activeRuns().map((r) => r.task_id)).toEqual([b])
+  })
+
+  it('depois de falha, tentar de novo não roda nada com o projeto parado', () => {
+    const w = createWorkflow(db, { name: 'Fazer', graph }).id
+    newTask('A')
+    const { id } = start({ kind: 'workflow', id: w })
+    finish(activeRuns()[0].id, 'falhou')
+    setStatus(id, 'completed')
+    expect(() => resumeDelivery(db, fx, id, 'repetir')).toThrow(/para Ativo/)
+    expect(activeRuns()).toEqual([])
+  })
+})
+
 describe('travas (critério 9)', () => {
   it('no teto de gasto pausa antes da tarefa seguinte; continuar exige teto maior ou nenhum', () => {
     const w = createWorkflow(db, { name: 'Fazer', graph }).id

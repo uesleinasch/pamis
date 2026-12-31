@@ -223,7 +223,8 @@ mostra a ordem nova e volta atrás se a gravação falhar.
   libera com a caixa marcada e envia `confirmed_dirs`, **Pular** e **Encerrar…** seguem livres, e
   "#N vai rodar de novo" só aparece se a entrega devolvida não está mais pausada), por falha com o gasto já no teto (o mesmo campo de teto aparece e **Tentar de novo** só libera com um teto maior ou vazio; o main recusa sem isso), pelo teto (campo de teto; **Continuar** só
   com valor maior que o gasto ou vazio), pelo limite de 50 tarefas (Continuar desabilitado com o
-  motivo) e por pasta (lista das pastas e a caixa de confirmação antes de **Continuar**). Execução
+  motivo), porque o projeto deixou de ser Ativo (`pause_kind` `projeto`; **Continuar** e **Tentar de
+  novo** ficam desabilitados, com o motivo, até o status voltar para Ativo) e por pasta (lista das pastas e a caixa de confirmação antes de **Continuar**). Execução
   que espera resposta mostra "A execução #id espera sua resposta" e **Responder** (abre a execução). **Pausar** e
   **Encerrar…** (`modal.confirm` com Cancelar em foco; `stopWarning` diz o que acontece com a tarefa
   da vez) ficam enquanto a entrega está aberta. Concluída ou encerrada: o resumo e **Entregar projeto**. Carregando: `Skeleton`; erro: "Não deu para carregar a entrega" com **Tentar de novo**.
