@@ -4,6 +4,7 @@ import { App, AutoComplete, Button, Flex, Space, Tooltip, Typography, theme } fr
 import { Plus, X } from 'lucide-react'
 import type { WorkflowAllowedTool } from '@shared/types'
 import { COMMON_TOOLS, allowedToolError } from '@shared/allowedTools'
+import { asToolRule } from '@shared/commandRules'
 import { useFeedItem } from '@renderer/hooks/useFeed'
 import { feedMoment } from '@renderer/lib/feedView'
 
@@ -67,7 +68,7 @@ export function WfAllowedTools({
 }): React.JSX.Element {
   const { message } = App.useApp()
   const [text, setText] = useState('')
-  const rule = text.trim()
+  const rule = asToolRule(text)
   const error = rule ? allowedToolError(tools, rule) : null
 
   if (total)
@@ -130,7 +131,7 @@ export function WfAllowedTools({
                 .includes(input.toLowerCase())
           }}
           status={error ? 'error' : undefined}
-          placeholder="Ex.: Bash(npm run lint:*)"
+          placeholder="Ex.: git log * ou WebFetch"
           aria-label="Nova regra"
           style={{ flex: 1, minWidth: 0 }}
           onKeyDown={(e) => {

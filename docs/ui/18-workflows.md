@@ -511,7 +511,9 @@ contadores, por quem a fila espera e o stream-json do Claude Code em linhas (`pa
   item `permissao` (título "<passo> quer usar <ferramenta>") no mesmo aviso: o bloco mono com a
   ferramenta e a entrada (o comando, a URL, o arquivo ou o JSON), "Sempre permitir <regra> neste
   workflow" e Permitir/Negar. "Sempre permitir" grava em `workflows.allowed_tools`, com a execução e o
-  item do Feed como origem; a regra aparece em Opções → Permissões → Ferramentas permitidas. Ver `docs/mcp-server.md`, "Pedido de permissão de ferramenta".
+  item do Feed como origem; a regra aparece em Opções → Permissões → Ferramentas permitidas. No Bash
+  composto, "Sempre permitir comandos assim" abre etiquetas editáveis, uma por parte (`cd *`,
+  `git log *`), e vale já no passo que está rodando. Nas Opções, `git log *` sem `Bash(…)` é aceito. Ver `docs/mcp-server.md`, "Pedido de permissão de ferramenta".
   Comando git ou rm destrutivo (`git push --force`, `git reset --hard`, `rm -rf`…) pede o mesmo
   item em qualquer passo, inclusive com permissão total, e cada vez de novo: o corpo diz qual
   comando é e o item vem sem "Sempre permitir" (nada é gravado no workflow). Ver
@@ -583,6 +585,10 @@ testado):
   permissão às HH:MM. O tempo esperando não conta no limite de N min do passo."; ao perguntar
   (`MessageCircleQuestion`): "<cargo ou passo> perguntou às HH:MM: “<pergunta>”. O tempo esperando…".
 - O log só recebe acréscimos: a linha do pedido fica e a da resposta vem abaixo dela.
+- No detalhe do passo e da delegação (`RunTime.tsx`): a linha de agora (Pensando, Rodando + comando,
+  Esperando o membro, Esperando você, com "há X") e **Onde foi o tempo**, barras por modelo, comandos,
+  equipe e você. Com mais de um passo, "Tempo da execução inteira" fica recolhido abaixo da lista. O
+  Modelo mostra o que rodou de fato e a origem ("padrão do seu Claude Code" quando ninguém escolheu).
 - Ao responder: "Você permitiu." (com "(sempre neste workflow)" no Sempre permitir) ou "Você
   respondeu Sim/Não/: “<texto>”." com `CircleCheck`; "Você negou." com `CircleSlash`, e "… sem a
   ferramenta" no fim; prazo vencido com `Hourglass` e o motivo. Segue "O passo seguiu." quando o

@@ -71,7 +71,8 @@ A mesma no painel, na lista e no detalhe da tela. Grava por `feed:answer`, que m
 - **Texto**: `TextArea` de 2 a 6 linhas, até 2.000 caracteres, "Ctrl+Enter envia" e Responder
   (`Send`, desligado vazio).
 - **Permissão de ferramenta**: a ferramenta e a entrada num bloco mono que quebra em qualquer ponto,
-  o `Checkbox` "Sempre permitir `<regra>` neste workflow" e Permitir (primário, `ShieldCheck`) e
+  o `Checkbox` "Sempre permitir `<regra>` neste workflow" (no Bash que dá para separar em partes, "Sempre
+  permitir comandos assim neste workflow", com um `Select` de etiquetas; lista vazia desliga o Permitir) e Permitir (primário, `ShieldCheck`) e
   Negar. Marcado, Permitir envia `sempre`. Item sem `permission_rule` (comando git ou rm
   destrutivo de um passo de workflow) não tem o `Checkbox`: cada vez pede de novo, e a dica do
   painel troca a frase do "Sempre permitir" por "Comando destrutivo pede a sua permissão a cada vez."

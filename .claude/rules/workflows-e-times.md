@@ -135,8 +135,12 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   esconde "Sempre permitir" e nada vai para `allowed_tools` nem para `resumeGrants`: pede toda vez.
   O mesmo guarda vai em `PreSkillShellCommand` (Claude Code 2.1.332+): o comando embutido no corpo de
   uma skill roda ao carregá-la sem passar pelo `PreToolUse`, e ali o `ask` bloqueia sem perguntar.
-  A regra do "Sempre permitir" de Bash é o comando exato (`permissionRule`: `Bash(<comando>)`,
-  nunca prefixo; `*` do comando fica na regra como o curinga do Claude Code).
+  O `permission_rule` do pedido de Bash é o comando exato (`Bash(<comando>)`); ao responder "Sempre permitir", o
+  Feed manda no lugar dele as regras por parte do comando composto que o usuário deixou (`feed:answer` com
+  `rules`; sugestão em `suggestedCommands`, `shared/commandRules.ts`, puro e testado). O processo vivo só conhece
+  as regras do lançamento: `askPermission` confere as de agora (`allowedSinceLaunch`) antes de publicar.
+  `commandAllowed` exige regra para toda parte e recusa o que uma regra por parte não descreve (`$()`, laço,
+  heredoc, `&`, escrita em arquivo); o destrutivo nem chega a ele.
 - **Poda de 7 dias.** `prune()` roda ao iniciar o runner e a cada 24 h: apaga execuções encerradas
   há mais de `RUN_RETENTION_DAYS` e os logs delas (`userData/workflow-runs/<run>/<passo>.jsonl`),
   com o plugin de skills de cada passo (`<run>/<passo>.plugin`, `skillPluginDir`, apagado também no

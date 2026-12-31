@@ -352,7 +352,7 @@ interface API {
   getFeedCounts: () => Promise<FeedCounts>
   markFeedRead: (ids: number[] | 'all', read: boolean) => Promise<number>
   deleteFeedItems: (ids: number[]) => Promise<number>
-  answerFeed: (id: number, answer: string) => Promise<FeedItem>
+  answerFeed: (id: number, answer: string, rules?: string[]) => Promise<FeedItem>
   onFeedRefresh: (callback: () => void) => () => void
   loadGraph: () => Promise<GraphView>
   listMemory: () => Promise<MemoryFactView[]>
