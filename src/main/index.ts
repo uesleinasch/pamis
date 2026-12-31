@@ -369,6 +369,7 @@ import * as memory from './memoryService'
 import { suggestFromTask } from './memorySuggestionService'
 import { registerNotebookIpc } from './notebookIpc'
 import { registerWorkflowIpc } from './workflowIpc'
+import { initProjectDeliveries, stopDeliveriesOfProject } from './projectDeliveryService'
 import { registerPackageIpc } from './packageIpc'
 import {
   assertTaskDirConfirmed,
@@ -602,6 +603,7 @@ function deleteTasksWithEffects(taskIds: number[]): Promise<number[]> {
 
 function deleteProjectWithEffects(id: number): void {
   const taskIds = listTaskIdsInProject(id)
+  stopDeliveriesOfProject(id)
   deleteProject(id)
   disposeTerminalsForProjects([id])
   sendToMain('tasks:refresh')
@@ -2127,6 +2129,7 @@ app.whenReady().then(async () => {
     ['Arquivos', registerFilesIpc],
     ['avisos de prazo', startNotificationScheduler],
     ['backup automático', startAutoBackupScheduler],
+    ['entregas de projeto', initProjectDeliveries],
     ['workflows', () => initWorkflowRunner(mcpSettled)],
     ['agenda de workflows', startWorkflowScheduler],
     ['limpeza do Feed', startFeedRetention],

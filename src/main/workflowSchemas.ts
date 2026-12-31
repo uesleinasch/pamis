@@ -261,6 +261,32 @@ export const RESUME_ACTION = z.discriminatedUnion('type', [
   z.object({ type: z.literal('encerrar') })
 ])
 
+const deliveryBudget = z.number().finite().positive().nullable()
+const deliveryDirs = z.array(z.string().trim().min(1).max(4096)).max(500)
+
+export const DELIVERY_TARGET = z.object({ kind: z.enum(['team', 'workflow']), id })
+
+export const START_DELIVERY = z.object({
+  project_id: id,
+  target: DELIVERY_TARGET,
+  plan_first: z.boolean(),
+  budget_usd: deliveryBudget,
+  confirmed_dirs: deliveryDirs
+})
+
+export const DELIVERY_FILTERS = z.object({
+  team_id: id.optional(),
+  workflow_id: id.optional(),
+  open: z.boolean().optional()
+})
+
+export const DELIVERY_RESUME = z.enum(['continuar', 'repetir', 'pular'])
+
+export const DELIVERY_RESUME_OPTIONS = z.object({
+  budget_usd: deliveryBudget.optional(),
+  confirmed_dirs: deliveryDirs.optional()
+})
+
 export const ID = id
 
 /** Valida a entrada vinda do renderer ou do MCP; o erro diz qual campo falhou. */
