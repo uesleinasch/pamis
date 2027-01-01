@@ -15,7 +15,8 @@ const WRAPPERS = new Map<string, string[]>([
   ['stdbuf', ['-i', '-o', '-e']],
   ['setsid', []],
   ['xargs', ['-a', '-d', '-E', '-I', '-L', '-n', '-P', '-s', '--arg-file', '--delimiter']],
-  ['rtk', []]
+  ['rtk', []],
+  ['pamis-check', []]
 ])
 const RTK_PASSTHROUGH = new Set(['proxy', 'bypass', 'err', 'test', 'summary'])
 const FIND_EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir'])

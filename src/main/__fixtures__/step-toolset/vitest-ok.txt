@@ -1,0 +1,13 @@
+
+> fixture@1.0.0 test
+> vitest run
+
+
+ RUN  v4.1.10 /work/proj
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  16:19:10
+   Duration  111ms (transform 25ms, setup 0ms, import 32ms, tests 5ms, environment 0ms)
+

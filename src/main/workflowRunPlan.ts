@@ -13,6 +13,7 @@ import type {
 import { MAX_CONCURRENT_RUNS } from '@shared/workflowGraph'
 import { effectiveWorkingDir } from '@shared/workingDir'
 import { protectedDirError } from './protectedPaths'
+import { TOOLSET_SKILL } from './stepToolset'
 import type { SqliteLike } from './tagQueries'
 import type { RunSettings } from './workflowQueries'
 import { runRoute } from './teamIntake'
@@ -240,15 +241,18 @@ export function slug(text: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-/** Arquivos do plugin que leva as skills locais ao Claude Code (`--plugin-dir`). */
-export function skillPluginFiles(skills: AgentSkill[]): { path: string; content: string }[] {
-  const files = [
+export type PluginFile = { path: string; content: string; mode?: number }
+
+/** Arquivos do plugin que leva as skills locais e o toolset ao Claude Code (`--plugin-dir`). */
+export function skillPluginFiles(skills: AgentSkill[], toolset: PluginFile[] = []): PluginFile[] {
+  const files: PluginFile[] = [
     {
       path: join('.claude-plugin', 'plugin.json'),
       content: JSON.stringify({ name: SKILL_PLUGIN_NAME, version: '1.0.0' }, null, 2)
-    }
+    },
+    ...toolset
   ]
-  const used = new Set<string>()
+  const used = new Set<string>(toolset.length ? [TOOLSET_SKILL] : [])
   for (const skill of skills.filter((s) => s.source === 'local')) {
     let name = slug(skill.name) || `skill-${skill.id}`
     if (used.has(name)) name = `${name}-${skill.id}`
