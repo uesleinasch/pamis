@@ -395,6 +395,12 @@ token e apaga o arquivo. Os tokens vivem só na memória do app: fechar o app in
   `delegate_to_member`, dentro dos limites abaixo) e em qualquer chamada com `confirm_token`: a
   confirmação é do usuário.
   A lista fica em `mcp/stepPolicy.ts`.
+- o status e o tempo da task são do runner: `timer` recebe `forbidden` e `work_session` só aceita
+  `finish` (o contexto da entrega de projeto manda concluir a tarefa da vez assim);
+- o `tools/list` do passo não traz as tools recusadas inteiras nem o `timer` (`STEP_HIDDEN_TOOLS`,
+  `hideStepTools`); chamada pelo nome continua recebendo `forbidden`. O `initialize` do passo manda
+  `STEP_INSTRUCTIONS` (`mcp/instructions.ts`, cerca de 1 KB, sem briefing, sessão nem checkpoint
+  obrigatórios) no lugar do `MCP_INSTRUCTIONS`.
 
 Pelo token do usuário, `write_workflow` e `manage_teams` (`create`/`update` de time) pedem
 `confirm_token` quando o resultado passa a ter `permission_mode` `total` (no workflow, também a

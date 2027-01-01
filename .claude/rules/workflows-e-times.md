@@ -87,7 +87,8 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   Com ele o MCP vê `caller.kind === 'step'`: libera `my_team`/`delegate_to_member`, limita
   `run_workflow` aos workflows do membro, esconde as tools de escrita do catálogo e recusa as
   destrutivas, a troca de time, `integrations`, marcar o Feed e qualquer `confirm_token`
-  (`mcp/stepPolicy.ts`). O passo só vê a árvore da execução raiz dele (`runTreeIds`): a run, as
+  (`mcp/stepPolicy.ts`); o `tools/list` do passo não traz as recusadas inteiras nem o `timer`, e as
+  instruções do `initialize` são as curtas (`STEP_INSTRUCTIONS`). O passo só vê a árvore da execução raiz dele (`runTreeIds`): a run, as
   sub-runs e os itens do Feed ligados a elas (`workflow_runs` list/get, `feed` list/get/wait);
   pergunta pelo `feed` (`confirmar`/`texto`) só no modo iterativo, como o `ask_user`.
 - **Permissão de ferramenta.** Passo restrito (e com o MCP ligado) roda com
