@@ -443,6 +443,36 @@ cada leitura.
 - O e2e encurta o limite com `PAMIS_E2E_DELEGATION_PARK_MS`, lida só fora do app empacotado
   (`e2eOverride.ts`).
 
+## Nó Comando: passo sem o Claude Code
+
+Decisão (2027-01-01, #1627): o nó `comando` roda um comando de shell (`/bin/sh -c`) na pasta da
+execução, sem modelo. Rodar testes, lint ou build num passo do Claude Code custava uma sessão
+inteira para ler uma saída que não pede julgamento; o comando direto não gasta tokens.
+
+- **Processo.** `stepCommand.ts` (testado com processos reais) lança o comando num grupo próprio,
+  com o PATH do passo (`stepPath`, com o `bin` do plugin do passo na frente: `pamis-check` e
+  `pamis-diff`, apagados no fim), `PAMIS_STEP=1` e a marca `PAMIS_COMMAND_STEP` no ambiente. A
+  marca existe porque o `sh` faz `exec` no último comando e a linha de comando muda: é pelo
+  `/proc/<pid>/environ` que `orphanStepGroups` reconhece o órfão. Cancelar e o tempo limite do nó
+  (`timeout_minutes`, 1 a 120, padrão 10; o do workflow não vale aqui) matam o grupo, e o fim do
+  comando também, para nada ficar em segundo plano.
+- **Saída.** stdout e stderr juntos, só o fim (`COMMAND_OUTPUT_MAX_CHARS`, 20 mil caracteres): é
+  onde ficam o resumo dos testes e o erro. Vira `{{anterior}}` e `{{no.<output_var>.saida}}`
+  (sem `output_var`, o id do nó). O comando não aceita variáveis: substituir nome de task ou
+  saída de modelo num comando de shell é injeção.
+- **Código de saída.** Gravado em `workflow_run_steps.exit_code`. 0 é deu certo. Outro código com
+  uma Condição logo depois (`commandFeedsCondition`) deixa a Condição decidir e o passo fica
+  Concluído, com o código em tom neutro na tela; sem Condição depois, o passo e a execução falham.
+  Tempo limite, negação e cancelamento não têm código: o passo fica Falhou (ou Cancelado), e uma
+  Condição depois ainda recebe a falha.
+- **Comando destrutivo.** O mesmo detector dos passos (`dangerousCommand.ts`, agora em
+  `src/shared` para o editor avisar) decide; o runner chama `askPermission` com `Bash`, que
+  publica o pedido no Feed sem "Sempre permitir" e respeita o auto mode da execução
+  (`staysInProject`). Negar falha o passo. Se o app fechar com o pedido aberto, a resposta falha
+  a execução: não há sessão para retomar e rodar de novo pediria outra vez.
+- **Pacotes.** Os campos são opcionais, então o formato do pacote não muda de versão; a prévia da
+  importação avisa o comando de cada workflow, porque ele roda sem perguntar.
+
 ## Fixtures
 
 `src/main/__fixtures__/claude-stream/`: `sucesso`, `tool-use` (ToolSearch + tool MCP), `resume`

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  COMMAND_TIMEOUT_MAX_MINUTES,
   MAX_LOOPS_LIMIT,
   MAX_OUTPUT_FIELDS,
   MAX_QUESTION_DEADLINE_MINUTES
@@ -57,7 +58,16 @@ const workflowAllowedTools = z
 
 export const node = z.object({
   id: z.string().min(1).max(100),
-  type: z.enum(['inicio', 'membro', 'agente', 'instrucao', 'condicao', 'pergunta', 'fim']),
+  type: z.enum([
+    'inicio',
+    'membro',
+    'agente',
+    'instrucao',
+    'condicao',
+    'pergunta',
+    'comando',
+    'fim'
+  ]),
   position: z.object({ x: z.number().finite(), y: z.number().finite() }),
   title: z.string().max(200).optional(),
   prompt: text.optional(),
@@ -103,7 +113,10 @@ export const node = z.object({
         .optional()
     })
     .nullable()
-    .optional()
+    .optional(),
+  command: z.string().max(4000).optional(),
+  timeout_minutes: z.number().int().min(1).max(COMMAND_TIMEOUT_MAX_MINUTES).optional(),
+  output_var: z.string().max(100).optional()
 })
 
 export const edge = z.object({

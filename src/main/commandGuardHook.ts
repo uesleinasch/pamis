@@ -1,4 +1,4 @@
-import { commandGuardOutput } from './dangerousCommand'
+import { commandGuardOutput } from '../shared/dangerousCommand'
 
 // Hook PreToolUse e PreSkillShellCommand do passo: entrada inválida sai com erro, e o onFailure "block" recusa o comando.
 let raw = ''

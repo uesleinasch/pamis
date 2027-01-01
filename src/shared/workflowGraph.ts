@@ -11,6 +11,7 @@ import type {
   WorkflowMemberSessionMode,
   WorkflowStepSessionMode
 } from './types'
+import { dangerousCommand } from './dangerousCommand'
 
 export const DEFAULT_MAX_LOOPS = 3
 export const MAX_LOOPS_LIMIT = 10
@@ -19,6 +20,9 @@ export const MAX_CONCURRENT_RUNS = 2
 export const MAX_QUESTION_DEADLINE_MINUTES = 30 * 24 * 60
 export const MAX_OUTPUT_FIELDS = 20
 export const OUTPUT_FIELD_NAME = /^[a-z_][a-z0-9_]*$/
+export const COMMAND_TIMEOUT_DEFAULT_MINUTES = 10
+export const COMMAND_TIMEOUT_MAX_MINUTES = 120
+export const OUTPUT_VAR_PATTERN = /^[a-z0-9-]+$/
 
 const STEP_TYPES: WorkflowNodeType[] = ['membro', 'agente', 'instrucao']
 
@@ -41,6 +45,11 @@ export type WorkflowIssueCode =
   | 'variavel_campo_inexistente'
   | 'condicao_campo_inexistente'
   | 'condicao_sem_campo'
+  | 'comando_vazio'
+  | 'comando_destrutivo'
+  | 'tempo_limite_invalido'
+  | 'saida_invalida'
+  | 'saida_repetida'
   | 'ciclo_sem_condicao'
   | 'laco_sem_limite'
   | 'variavel_no_inexistente'
@@ -252,7 +261,20 @@ const NODE_NAMES: Record<WorkflowNodeType, string> = {
   instrucao: 'Instrução',
   condicao: 'Condição',
   pergunta: 'Pergunta',
+  comando: 'Comando',
   fim: 'Fim'
+}
+
+/** Nome que o nó Comando dá à saída em {{no.<nome>.saida}}; sem nome, o id do nó. */
+export const outputKey = (node: Pick<WorkflowNode, 'id' | 'type' | 'output_var'>): string =>
+  (node.type === 'comando' && node.output_var?.trim()) || node.id
+
+/** Comando que sai com erro e segue para uma Condição deixa a Condição decidir o caminho. */
+export function commandFeedsCondition(graph: WorkflowGraph, nodeId: string): boolean {
+  const nodes = nodeMap(graph)
+  if (nodes.get(nodeId)?.type !== 'comando') return false
+  const edge = graph.edges.find((e) => e.source === nodeId && !e.output)
+  return edge !== undefined && nodes.get(edge.target)?.type === 'condicao'
 }
 
 function label(node: WorkflowNode): string {
@@ -357,7 +379,7 @@ export function validateWorkflowGraph(
   const adj = outgoing(valid)
 
   const fromStart = starts[0] ? reachable(adj, starts[0].id) : new Set<string>()
-  const ids = new Set(graph.nodes.map((n) => n.id))
+  const ids = new Set([...graph.nodes.map((n) => n.id), ...graph.nodes.map(outputKey)])
   for (const node of graph.nodes) {
     const at = { node_id: node.id }
     const name = label(node)
@@ -447,6 +469,38 @@ export function validateWorkflowGraph(
         )
       }
     }
+    if (node.type === 'comando') {
+      const command = node.command?.trim() ?? ''
+      if (!command) erro('comando_vazio', `${name}: escreva o comando.`, at)
+      else if (dangerousCommand(command)) {
+        aviso(
+          'comando_destrutivo',
+          `${name}: comando que apaga ou reescreve, a execução para aqui e pede sua confirmação.`,
+          at
+        )
+      }
+      if (node.timeout_minutes != null && !isCommandTimeout(node.timeout_minutes)) {
+        erro(
+          'tempo_limite_invalido',
+          `${name}: o tempo limite vai de 1 a ${COMMAND_TIMEOUT_MAX_MINUTES} minutos.`,
+          at
+        )
+      }
+      const key = outputKey(node)
+      if (!OUTPUT_VAR_PATTERN.test(key)) {
+        erro(
+          'saida_invalida',
+          `${name}: o nome da saída usa só letras minúsculas, números e hífen.`,
+          at
+        )
+      } else if (
+        graph.nodes.some((n) => n.id !== node.id && (n.id === key || outputKey(n) === key))
+      ) {
+        erro('saida_repetida', `${name}: outro nó já usa o nome de saída ${key}.`, at)
+      }
+      if (!adj.has(node.id))
+        aviso('saida_solta', `${name}: saída solta, a execução termina aqui.`, at)
+    }
     const texts = [node.prompt ?? '', node.condition?.type === 'ia' ? node.condition.criterion : '']
     for (const ref of new Set(texts.flatMap(referencedNodeIds))) {
       if (!ids.has(ref)) {
@@ -495,6 +549,10 @@ function isDeadline(n: number): boolean {
   return Number.isInteger(n) && n >= 1 && n <= MAX_QUESTION_DEADLINE_MINUTES
 }
 
+function isCommandTimeout(n: number): boolean {
+  return Number.isInteger(n) && n >= 1 && n <= COMMAND_TIMEOUT_MAX_MINUTES
+}
+
 function isLoopLimit(n: number): boolean {
   return Number.isInteger(n) && n >= 1 && n <= MAX_LOOPS_LIMIT
 }
@@ -530,7 +588,8 @@ export function nextStep(
     (e) => e.source === nodeId && (isCondition ? e.output === step.branch : !e.output)
   )
   const target = edge ? nodes.get(edge.target) : undefined
-  if (!step.ok && !isCondition && !acceptsFailure(target)) return { kind: 'fim', result: 'falhou' }
+  const decided = acceptsFailure(target) || commandFeedsCondition(graph, nodeId)
+  if (!step.ok && !isCondition && !decided) return { kind: 'fim', result: 'falhou' }
   if (!edge || !target) return { kind: 'fim', result: 'ok' }
 
   if (edge.max_loops !== undefined) {

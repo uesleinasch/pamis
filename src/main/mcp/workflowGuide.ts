@@ -26,6 +26,7 @@ Cada passo do workflow roda o Claude Code (claude -p) na máquina do usuário. O
 | membro | Chama um membro do time (o agente dele, com cargo e responsabilidade). Só em workflow de time. | member_id, prompt, can_delegate (false impede este passo de delegar aos subordinados), model, session, max_turns, effort, output |
 | condicao | Escolhe a saída sim ou nao olhando o passo anterior. | condition, model (só na condição por IA; vazio usa o Haiku 5.5). A condição por IA responde em um turno, sem ferramentas, MCP nem skills: só lê o critério e a saída anterior. |
 | pergunta | Para a execução e pergunta ao usuário pelo Feed, sem chamar o Claude Code. | prompt (a pergunta; aceita variáveis), ask ("confirmar", padrão, ou "texto"), deadline_minutes (opcional, 1 a 43200) |
+| comando | Roda um comando de shell (sh) na pasta da execução, sem o Claude Code: não gasta tokens. | command, timeout_minutes (1 a 120, padrão 10), output_var (nome da saída: letras minúsculas, números e hífen; padrão, o id do nó) |
 | fim | Encerra a execução. | result: "ok" (padrão) ou "falhou" |
 
 ## Membro: agente principal e agentes de apoio
@@ -44,6 +45,12 @@ Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganh
 - Use {{no.<id>.saida}} para levar a resposta adiante. A execução fica "aguardando" (sem processo) até a resposta, mesmo com o app fechado; o tempo esperando não conta no limite do passo.
 - Sem deadline_minutes, espera para sempre. Com prazo vencido, confirmar segue por "nao" e texto faz a execução falhar.
 - Quem responde é o usuário, no Feed (ou feed action=answer quando ele pedir). Num workflow rodado por run_workflow de um membro, a sub-execução também espera a resposta e o run_workflow só devolve quando ela termina; o passo que a rodou fica aguardando, sem contar o tempo.
+
+## Comando
+- Roda com o PATH do shell do usuário, mais pamis-check e pamis-diff (ex.: "pamis-check npm run typecheck" deixa só as linhas de erro). A saída (stdout e stderr juntos, só o fim, até 20 mil caracteres) vira {{anterior}} e {{no.<output_var>.saida}}; o comando não aceita variáveis.
+- Código 0 é deu certo. Outro código falha o passo e para a execução, a menos que a próxima ligação leve a uma Condição: aí o passo conta como concluído e a Condição decide (regra "deu_certo"/"falhou" lê o código; "contem", "regex" e IA leem a saída). Passou do tempo, o comando é interrompido e conta como falhou.
+- Comando que apaga ou reescreve (rm -r, git reset --hard, push forçado e parecidos) para a execução e pede permissão no Feed a cada vez; o auto mode da execução responde como nos outros passos.
+- workflow_runs get mostra exit_code e instruction (o comando) no passo.
 
 ## Ligação (edge)
 { "id": "e1", "source": "revisar", "target": "ok" }

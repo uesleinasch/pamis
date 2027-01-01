@@ -544,6 +544,24 @@ describe('orphanStepGroups', () => {
 
     expect(orphanStepGroups(steps, dir, (pid) => procs[pid] ?? null)).toEqual([101])
   })
+
+  it('reconhece o nó Comando pela marca no ambiente, mesmo depois do exec do sh', () => {
+    const dir = '/data/workflow-runs'
+    const env = (mark: string): string =>
+      ['HOME=/home/u', `PAMIS_COMMAND_STEP=${mark}`, ''].join('\0')
+    const procs: Record<number, string> = {
+      201: ['npx', 'vitest', 'run', ''].join('\0') + '\0' + env(join(dir, '7', '40.cmd')),
+      202: ['npx', 'vitest', 'run', ''].join('\0') + '\0' + env(join(dir, '7', '140.cmd')),
+      203: ['sleep', '9', ''].join('\0') + '\0' + 'HOME=/home/u\0'
+    }
+    const steps = [
+      { id: 40, run_id: 7, pid: 201 },
+      { id: 41, run_id: 7, pid: 202 },
+      { id: 42, run_id: 7, pid: 203 }
+    ]
+
+    expect(orphanStepGroups(steps, dir, (pid) => procs[pid] ?? null)).toEqual([201])
+  })
 })
 
 describe('guardLaunch', () => {
