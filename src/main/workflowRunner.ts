@@ -117,6 +117,7 @@ import {
   type ResumeAction
 } from './workflowEngine'
 import * as wq from './workflowQueries'
+import { MEMBER_RECAP_MAX_STEPS, takesMemberRecap, withMemberRecap } from './memberRecap'
 import { openStepLog, readStepLogTail } from './stepLog'
 import { askedNote, replyNote, stepNoteLine, type StepNote } from './stepNotes'
 import { askUserRefusal, askUserReply, type AskUserReply } from './askUser'
@@ -178,7 +179,6 @@ interface StepTree {
   budgetUsd: number | null
   runCostUsd: number
   childCostUsd: number
-  sessions: Record<number, MemberSession>
   touched: Record<number, MemberSession>
   holds: Map<number, () => () => void>
   /** Chamadas que cada passo espera: o membro delegado, ou null em sub-execução e pergunta. */
@@ -774,6 +774,13 @@ async function runStep(
     node.type === 'membro' ? (members.find((m) => m.id === node.member_id) ?? null) : null
   const agentId = member ? member.agent_id : node.agent_id
   const agent = agentId != null ? (wq.getAgent(db, agentId) ?? null) : null
+  const prompt =
+    member && req.resumeStepId == null && takesMemberRecap(node)
+      ? withMemberRecap(
+          req.prompt,
+          wq.memberDeliveries(db, run.id, member.id, MEMBER_RECAP_MAX_STEPS)
+        )
+      : req.prompt
   const step =
     req.resumeStepId != null
       ? reopenStep(req.resumeStepId)
@@ -801,7 +808,6 @@ async function runStep(
     budgetUsd: req.budgetUsd,
     runCostUsd: req.runCostUsd,
     childCostUsd: 0,
-    sessions: { ...req.memberSessions },
     touched: {},
     holds: new Map([[step.id, req.hold]]),
     waitingFor: new Map(),
@@ -818,7 +824,7 @@ async function runStep(
       member,
       agent,
       support: supportOf(member),
-      prompt: req.prompt,
+      prompt,
       session: req.session,
       budgetUsd: req.budgetUsd,
       depth: ctx.baseDepth,
@@ -1023,10 +1029,11 @@ export async function delegateToMember(
   }
   const target = findReport(ctx.members, caller.memberId as number, ref) as TeamMember
   const agent = target.agent_id != null ? (wq.getAgent(db, target.agent_id) ?? null) : null
-  const previous = tree.sessions[target.id]
-  const session: StepSession = previous
-    ? { mode: 'continuar', id: previous.id, previousIdentity: previous.identity }
-    : { mode: 'nova', id: null }
+  const session: StepSession = { mode: 'nova', id: null }
+  const prompt = withMemberRecap(
+    instruction,
+    wq.memberDeliveries(db, ctx.run.id, target.id, MEMBER_RECAP_MAX_STEPS)
+  )
   const node: WorkflowNode = {
     id: parent?.node_id ?? 'delegacao',
     type: 'membro',
@@ -1076,7 +1083,7 @@ export async function delegateToMember(
       member: target,
       agent,
       support: supportOf(target),
-      prompt: instruction,
+      prompt,
       session,
       budgetUsd: remainingUsd(tree),
       depth: caller.depth + 1,
@@ -1103,9 +1110,7 @@ export async function delegateToMember(
     }
     addChildCost(ctx, tree, result.costUsd)
     if (result.sessionId) {
-      const s = { id: result.sessionId, identity: result.identity }
-      tree.sessions[target.id] = s
-      tree.touched[target.id] = s
+      tree.touched[target.id] = { id: result.sessionId, identity: result.identity }
     }
     emit({ run_id: ctx.run.id, status: 'rodando', step_id: step.id })
     return {

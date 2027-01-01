@@ -10,6 +10,7 @@ import {
   closeWaitingSteps,
   countDelegations,
   runTreeIds,
+  memberDeliveries,
   runAutoMode,
   setRunAutoMode,
   recordRefusedDelegation,
@@ -619,6 +620,38 @@ describe('runs', () => {
         .sort((a, b) => a - b)
     ).toEqual(tree)
     expect(listRuns(db, { ids: [] })).toEqual([])
+  })
+
+  it('lista os últimos passos ok do membro na árvore inteira da execução raiz', () => {
+    const wf = createWorkflow(db, { name: 'W' })
+    const root = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    const step = (runId: number, member: number, status: string, output: string | null): number => {
+      const s = createRunStep(db, {
+        run_id: runId,
+        node_id: 'n1',
+        node_type: 'membro',
+        member_id: member
+      })
+      updateRunStep(db, s.id, { status: status as 'ok', output })
+      return s.id
+    }
+    const first = step(root.id, 7, 'ok', 'primeira')
+    step(root.id, 7, 'falhou', 'quebrou')
+    step(root.id, 7, 'ok', '   ')
+    step(root.id, 8, 'ok', 'de outro membro')
+    const sub = createRun(db, { workflow_id: wf.id, origin: 'membro', parent_step_id: first })
+    const inSub = step(sub.id, 7, 'ok', 'na sub-run')
+    const last = step(root.id, 7, 'ok', 'última')
+    const other = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    step(other.id, 7, 'ok', 'outra execução')
+
+    expect(memberDeliveries(db, sub.id, 7, 5)).toEqual([
+      { id: first, output: 'primeira' },
+      { id: inSub, output: 'na sub-run' },
+      { id: last, output: 'última' }
+    ])
+    expect(memberDeliveries(db, root.id, 7, 2).map((s) => s.id)).toEqual([inSub, last])
+    expect(memberDeliveries(db, root.id, 99, 5)).toEqual([])
   })
 
   it('guarda o auto mode na execução raiz e vale para toda a árvore', () => {

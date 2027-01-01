@@ -275,11 +275,15 @@ describe('driveRun', () => {
     expect(end.error).toContain('Fim')
   })
 
-  it('no laço, o nó Membro retoma a sessão do próprio membro', async () => {
+  it('no laço, o nó Membro com continuar retoma a sessão do próprio membro', async () => {
     const g: WorkflowGraph = {
       nodes: [
         node('ini', 'inicio'),
-        node('m', 'membro', { member_id: 10, prompt: 'como {{membro.cargo}}' }),
+        node('m', 'membro', {
+          member_id: 10,
+          prompt: 'como {{membro.cargo}}',
+          session: 'continuar'
+        }),
         agente('rev', { session: 'nova' }),
         node('cond', 'condicao', { condition: aprovado }),
         node('fim', 'fim')
@@ -312,6 +316,29 @@ describe('driveRun', () => {
       [2, 'continuar', 'membro-10']
     ])
     expect(member[0].prompt).toBe('como Engenheiro')
+  })
+
+  it('no padrão, o nó Membro começa sessão nova em toda volta e em todo nó', async () => {
+    const g: WorkflowGraph = {
+      nodes: [
+        node('ini', 'inicio'),
+        node('m', 'membro', { member_id: 10, prompt: 'faça' }),
+        node('m2', 'membro', { member_id: 10, prompt: 'de novo' }),
+        node('fim', 'fim')
+      ],
+      edges: [edge('ini', 'm'), edge('m', 'm2'), edge('m2', 'fim')]
+    }
+    const h = harness(() => ok('feito', { sessionId: 'membro-10', identity: 'id' }), {
+      sessionMode: 'unica'
+    })
+    const end = await driveRun(startRun(g), h.opts)
+
+    expect(end.status).toBe('ok')
+    expect(h.calls.map((c) => c.session)).toEqual([
+      { mode: 'nova', id: null, previousIdentity: null },
+      { mode: 'nova', id: null, previousIdentity: null }
+    ])
+    expect(h.calls[1].memberSessions[10]).toEqual({ id: 'membro-10', identity: 'id' })
   })
 
   it('cada passo recebe só o que sobra do teto e a run falha quando ele acaba', async () => {
@@ -368,7 +395,7 @@ describe('driveRun', () => {
       nodes: [
         node('ini', 'inicio'),
         node('chefe', 'membro', { member_id: 1, prompt: 'chefie' }),
-        node('sub', 'membro', { member_id: 2, prompt: 'continue' }),
+        node('sub', 'membro', { member_id: 2, prompt: 'continue', session: 'continuar' }),
         node('fim', 'fim')
       ],
       edges: [edge('ini', 'chefe'), edge('chefe', 'sub'), edge('sub', 'fim')]

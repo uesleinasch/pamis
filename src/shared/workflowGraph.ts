@@ -488,6 +488,6 @@ export function resolveSessionMode(
 ): ResolvedSession {
   if (node.type === 'condicao') return 'nova'
   if (node.session && node.session !== 'padrao') return node.session
-  if (node.type === 'membro') return 'continuar'
+  if (node.type === 'membro') return 'nova'
   return workflowMode === 'unica' ? 'continuar' : 'nova'
 }

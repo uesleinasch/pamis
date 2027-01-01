@@ -1150,6 +1150,26 @@ export function runTreeIds(db: SqliteLike, runId: number): number[] {
   ).map((r) => r.id)
 }
 
+/** Últimos passos `ok` do membro na árvore da execução raiz, do mais antigo ao mais novo. */
+export function memberDeliveries(
+  db: SqliteLike,
+  runId: number,
+  memberId: number,
+  limit: number
+): { id: number; output: string }[] {
+  return (
+    db
+      .prepare(
+        `${RUN_TREE}
+         SELECT id, output FROM workflow_run_steps
+         WHERE run_id IN (SELECT id FROM tree) AND member_id = ? AND status = 'ok'
+           AND TRIM(COALESCE(output, '')) != ''
+         ORDER BY id DESC LIMIT ?`
+      )
+      .all(runId, memberId, limit) as { id: number; output: string }[]
+  ).reverse()
+}
+
 /** Auto mode da árvore da execução: fica na execução raiz e vale para as sub-execuções. */
 export function runAutoMode(db: SqliteLike, runId: number): boolean {
   const row = db

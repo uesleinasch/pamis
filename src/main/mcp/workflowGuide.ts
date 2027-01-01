@@ -52,8 +52,8 @@ Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganh
 {{entrada}} (texto da execução), {{anterior}} (saída do passo anterior), {{no.<id>.saida}} (saída de um nó), {{task.nome}}, {{task.notas}} (rodando pela task), {{time.nome}}, {{membro.cargo}}.
 
 ## Sessão do Claude Code (session)
-- padrao: o nó Membro continua a sessão própria; Agente e Instrução seguem o workflow (session_mode "unica" continua a sessão do passo anterior, "nova" começa outra).
-- continuar, nova ou bifurcar (retoma a anterior numa cópia) forçam a escolha.
+- padrao: o nó Membro começa uma sessão nova e o prompt dele abre com "O que você já entregou nesta execução" (o fim da saída dos últimos passos ok desse membro na execução, com o id de cada um); Agente e Instrução seguem o workflow (session_mode "unica" continua a sessão do passo anterior, "nova" começa outra).
+- continuar, nova ou bifurcar (retoma a anterior numa cópia) forçam a escolha; no nó Membro, continuar e bifurcar partem da sessão do próprio membro, e nova vem sem o resumo.
 
 ## Workflow
 - team_id: o time dono (null = global, sem nó Membro). project_id e working_dir são opcionais; a pasta da execução é a da task, depois a do workflow, a do projeto, a do time e a pessoal.
