@@ -194,6 +194,12 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `CONDITION_ARGS` (sem ferramentas, skills, plugin nem config do usuário; `--max-turns 1`, `--effort low`) e
   o runner grava o `--mcp-config` dele vazio. `node.max_turns` (agente, instrução, membro) vira `--max-turns`;
   `error_max_turns` é `failure: 'turns'` em `claudeStream.ts`. Editor visual do campo: pendente de mockup.
+- **Passo enxuto.** `workflows.lean_steps` (padrão 1, também nos antigos; ADR 0003 "Passo enxuto") põe
+  `--setting-sources project,local` (`LEAN_SETTING_SOURCES`) no passo de trabalho: sem plugins, skills,
+  agentes, hooks e settings pessoais; ficam o projeto, os `CLAUDE.md` (o global também) e o que vem por flag
+  (`--plugin-dir`, `--agents`, `--settings`, `--permission-prompt-tool`). Agente de source `claude` (principal e
+  apoio) vai no `--agents`, lido do arquivo por `claudeAgentDefinitions` (`claudeDiscovery.ts`) no
+  `claudeAgents` do `ClaudeStepInput`. Vale o workflow do retrato da execução. Editor visual: pendente de mockup.
 - **Teto do time.** `agent_teams.run_budget_usd` = 0 é sem teto (campo vazio na tela); o runner passa
   `null` ao motor e o passo sai sem `--max-budget-usd`.
 - **Delegação em paralelo.** Até `MAX_PARALLEL_DELEGATIONS` (2) membros diferentes por passo (`tree.waitingFor`);
@@ -238,8 +244,9 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   os apoios viram subagentes nativos: os locais entram no mesmo JSON de `--agents` do principal,
   como `agentHandle` (`shared/claudeAgents.ts`: `crafytask-agent-<id>`, ou o `external_name` do
   Claude Code), com `disallowedTools` que tira `Agent`, `delegate_to_member`, `run_workflow` e
-  `ask_user` (só o principal pergunta ao usuário); os do Claude Code não entram no JSON e não há
-  como tirar uma tool só deles (`--disallowedTools` vale para o principal também). `memberIdentity` ganha o bloco "Seus agentes de apoio" e manda
+  `ask_user` (só o principal pergunta ao usuário); os do Claude Code só entram no JSON com o
+  passo enxuto (lidos do arquivo, com o mesmo `disallowedTools`); sem ele, não há como tirar uma tool só
+  deles (`--disallowedTools` vale para o principal também). `memberIdentity` ganha o bloco "Seus agentes de apoio" e manda
   chamar pela tool `Agent` com `run_in_background false`. **Lista fechada** (`closedAgentList`,
   `deniedAgents` em `claudeArgs.ts`): membro com apoio roda com
   `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1` no `env` do passo (tira os embutidos) mais
