@@ -202,6 +202,17 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   paralelo ferramenta MCP com essa marca. Os dois dividem a pasta, e o teto pode passar: cada um sai com a sobra inteira.
 - **Checagem pesada.** `memberIdentity` (`shared/teamTree.ts`) manda quem delega rodar suíte inteira, e2e e build uma vez,
   no fim da rodada, e o subordinado checar só a parte dele. É instrução, não trava.
+- **Toolset do passo.** Todo passo (menos Condição) recebe o plugin `<run>/<passo>.plugin` mesmo sem skill
+  local: `toolsetPluginFiles` (`stepToolset.ts`, puro e testado com saídas reais de tsc, vitest, eslint e
+  npm em `__fixtures__/step-toolset/`) põe nele `bin/pamis-check`, `bin/pamis-diff` e a skill
+  `pamis-ferramentas`; o runner põe `<plugin>/bin` na frente do `PATH` do passo. Os scripts são `sh` que
+  rodam `stepToolsetCli.ts` (`?modulePath`) com `ELECTRON_RUN_AS_NODE=1 <process.execPath>`, e o CLI tira
+  essa variável antes de rodar o comando (senão um e2e abriria o Electron como Node). `pamis-check`
+  roda o comando sem shell e devolve o código dele, a duração e só as linhas de erro (`relevantLines`;
+  sem padrão, o fim da saída). `pamis-diff [base]` resume `git diff --numstat` desde o merge-base, com
+  os não rastreados, por pasta. `pamis-check` está nos wrappers do `dangerousCommand.ts` e no
+  `EXACT_ONLY` do `commandRules.ts`: o guarda vê o comando de dentro e "Sempre permitir" nunca vira
+  curinga. `TOOLSET_INSTRUCTION` (`memberIdentity`) cita os dois.
 - **Modelo do time.** Todo time precisa de `default_model`: criar sem ele ou apagá-lo é recusado (`workflowService.ts`), e
   `createRun` recusa execução de time sem modelo (`teamModelRefusal`). Importação de pacote aceita vazio: o time entra
   parado e a tela avisa.
