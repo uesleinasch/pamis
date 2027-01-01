@@ -748,7 +748,7 @@ async function startStep(
     taskModel: ctx.taskMode?.model,
     taskTools: ctx.taskMode?.tools,
     projectContext: ctx.projectContext,
-    longOutputFile: condition ? null : longOutputFile(runsDir(), run.id, l.node.id),
+    longOutputFile: condition ? null : longOutputFile(runsDir(), run.id, l.node.id, l.step.id),
     permissionPrompt: mcpUp,
     commandGuard: commandGuardCommand(process.execPath, commandGuardHookPath),
     session: l.session,

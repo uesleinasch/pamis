@@ -204,9 +204,13 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
 - **Formato da saída.** `node.output` JSON vira `--json-schema` (`jsonOutputFields`/`outputJsonSchema` em
   `shared/workflowGraph.ts`); o `result` já é o JSON. `{{no.<id>.saida.<campo>}}` e `condition.field` (regra `contem`/`regex`,
   `evaluateRule`) leem um campo por `outputField`. Todo passo de trabalho recebe `longOutputFile`
-  (`workflowRunPlan.ts`: `<run>/passos/<nó>.md`), com `outputInstruction` no prompt de sistema, `--add-dir` da pasta e, no
-  restrito, `Write`/`Edit` dela no `--allowedTools`; `stepLeftovers` não apaga `passos/`. Campo da condição sem tela: só pelo
-  MCP (falta mockup).
+  (`workflowRunPlan.ts`: `<run>/passos/<nó>-<passo>.md`, um por passo: a delegação usa o nó do pai e o laço repete o nó), com
+  `outputInstruction` no prompt de sistema, `--add-dir` da pasta e, no restrito, `Write`/`Edit` dela no `--allowedTools`;
+  `stepLeftovers` não apaga `passos/`. A instrução mantém na resposta final o veredito e o formato que o prompt pede (a regra
+  da Condição lê a saída, não o arquivo); só o material de apoio vai para o arquivo. Campo da condição sem tela: só pelo MCP
+  (falta mockup). `validateWorkflowGraph` olha os passos antes da Condição por regra `contem`/`regex` (`conditionSources`,
+  atravessa outras Condições): `field` que o passo não declara é erro (`condicao_campo_inexistente`); passo com saída JSON e
+  regra sem `field` é aviso (`condicao_sem_campo`).
 - **Passo enxuto.** `workflows.lean_steps` (padrão 1, também nos antigos; ADR 0003 "Passo enxuto") põe
   `--setting-sources project,local` (`LEAN_SETTING_SOURCES`) no passo de trabalho: sem plugins, skills,
   agentes, hooks e settings pessoais; ficam o projeto, os `CLAUDE.md` (o global também) e o que vem por flag

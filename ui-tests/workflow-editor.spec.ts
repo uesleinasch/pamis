@@ -606,7 +606,7 @@ test('UI-WF-98 nó de trabalho: formato da saída em texto curto ou JSON com cam
   const format = props.getByRole('radiogroup', { name: 'Formato da saída' })
 
   await expect(props.getByText('Uma resposta curta para o próximo passo.')).toBeVisible()
-  await expect(props.getByText('passos/p1.md', { exact: true })).toBeVisible()
+  await expect(props.getByText('passos/p1-<passo>.md', { exact: true })).toBeVisible()
   await format.getByText('JSON', { exact: true }).click()
   await expect(props.getByText('O próximo passo recebe só estes campos.')).toBeVisible()
   await expect(props.getByRole('textbox', { name: 'Nome do campo 1' })).toHaveValue('resumo')

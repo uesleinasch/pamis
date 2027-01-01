@@ -14,7 +14,7 @@ Cada passo do workflow roda o Claude Code (claude -p) na máquina do usuário. O
 - id curto e único; position em pixels (colunas a cada 280 px, linhas a cada 160 px).
 - title é opcional (o canvas mostra o tipo quando falta).
 - max_turns (opcional, inteiro maior que zero) limita os turnos do Claude Code em agente, instrucao e membro; vazio não limita. O passo que chega ao limite falha com essa mensagem e pode ser retomado como qualquer falha.
-- output (opcional) é o formato da saída em agente, instrucao e membro: { "kind": "texto" } (padrão, resposta curta) ou { "kind": "json", "fields": [{ "name": "veredito", "type": "texto" }] }, com type "texto", "numero", "booleano" ou "lista" (de textos) e nome em letras minúsculas, números e _ (até 20 campos). No JSON, o Claude Code devolve exatamente esses campos (--json-schema) e os próximos passos leem cada um por {{no.<id>.saida.<campo>}}. Em todo passo, o material longo vai para um arquivo da pasta da execução e a resposta traz o caminho.
+- output (opcional) é o formato da saída em agente, instrucao e membro: { "kind": "texto" } (padrão, resposta curta) ou { "kind": "json", "fields": [{ "name": "veredito", "type": "texto" }] }, com type "texto", "numero", "booleano" ou "lista" (de textos) e nome em letras minúsculas, números e _ (até 20 campos). No JSON, o Claude Code devolve exatamente esses campos (--json-schema) e os próximos passos leem cada um por {{no.<id>.saida.<campo>}}. Em todo passo, a resposta final continua trazendo o resultado ou o veredito que o prompt pede (inclusive a primeira linha, quando o prompt a define); só o material longo de apoio vai para um arquivo próprio do passo (passos/<nó>-<passo>.md, na pasta da execução), e a resposta traz o caminho.
 - effort (opcional: "baixo", "medio" ou "alto") vira o --effort do Claude Code em agente, instrucao e membro; vazio usa o padrão do modelo. Baixo serve para coleta e resumo; alto, para plano, código e revisão.
 - model (opcional) troca o modelo só deste passo; vazio usa o do agente, da task, do workflow e do time, nesta ordem. Sempre com a versão: "Opus 5.6" ou "claude-opus-5-6"; apelido (opus) é recusado.
 
@@ -34,7 +34,7 @@ Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganh
 
 ## Condição
 - Por regra: { "type": "regra", "rule": "deu_certo" | "falhou" | "contem" | "regex", "value": "texto ou expressão" } (value em contem e regex).
-- field (opcional, com "contem" e "regex"): lê só esse campo da saída JSON do passo anterior, em vez da saída inteira. Ex.: { "type": "regra", "rule": "contem", "value": "APROVADO", "field": "veredito" }.
+- field (opcional, com "contem" e "regex"): lê só esse campo da saída JSON do passo anterior, em vez da saída inteira. Ex.: { "type": "regra", "rule": "contem", "value": "APROVADO", "field": "veredito" }. O passo anterior precisa declarar esse campo no output JSON (senão é erro do grafo); depois de um passo com saída JSON, regra sem field lê o JSON cru e gera aviso.
 - Por IA: { "type": "ia", "criterion": "A revisão aprovou o código?" }.
 - As duas saídas (sim e nao) precisam estar ligadas.
 

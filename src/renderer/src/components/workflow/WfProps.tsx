@@ -936,8 +936,9 @@ function NodeForm({
           <div className="ct-wf-longout">
             <FileText {...ICON} />
             <span>
-              O material longo vai para <span className="ct-wf-mono">passos/{node.id}.md</span>, na
-              pasta da execução.
+              O material longo vai para{' '}
+              <span className="ct-wf-mono">passos/{node.id}-&lt;passo&gt;.md</span>, na pasta da
+              execução.
             </span>
           </div>
         </Flex>

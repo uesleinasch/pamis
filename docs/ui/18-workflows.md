@@ -393,7 +393,7 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   textos, e "Tirar campo", desligado quando sobra um; nasce com `resumo`; nome fora de
   `OUTPUT_FIELD_NAME` ou repetido fica vermelho com a regra abaixo; nome até 64 letras; "Adicionar
   campo" usa o primeiro `campo_N` livre e desliga em 20 campos, `MAX_OUTPUT_FIELDS`) e a linha "O material
-  longo vai para `passos/<id>.md`, na pasta da execução"; no Membro, a Sessão do Claude Code explica que numa
+  longo vai para `passos/<id>-<passo>.md`, na pasta da execução"; no Membro, a Sessão do Claude Code explica que numa
   volta do laço ele começa uma sessão nova com o resumo do que já entregou; membro com o alerta "Membro, não Agente", o agente principal
   (abre a tela dele), os agentes de apoio ("Apoio", nomes com reticências e a lista na dica), chefe, quem está abaixo, os limites de delegação do time e as skills; Condição por regra
   ou por IA (critério e modelo, gravado em `node.model`; vazio usa o Haiku 5.5), com as saídas; Pergunta

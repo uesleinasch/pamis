@@ -138,8 +138,13 @@ export function runSettingsFor(saved: RunSettings | null, current: RunSettings):
 export const LONG_OUTPUT_DIR = 'passos'
 
 /** Material longo do passo; o id do nó vira nome de arquivo seguro. */
-export const longOutputFile = (runsDir: string, runId: number, nodeId: string): string =>
-  join(runsDir, String(runId), LONG_OUTPUT_DIR, `${nodeId.replace(/[^\w-]/g, '_')}.md`)
+export const longOutputFile = (
+  runsDir: string,
+  runId: number,
+  nodeId: string,
+  stepId: number
+): string =>
+  join(runsDir, String(runId), LONG_OUTPUT_DIR, `${nodeId.replace(/[^\w-]/g, '_')}-${stepId}.md`)
 
 /** Na pasta da execução, só os logs (`<passo>.jsonl`) e o material longo ficam depois que o passo acaba. */
 export const stepLeftovers = (names: string[]): string[] =>

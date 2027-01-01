@@ -559,7 +559,7 @@ UI com Playwright". Resumo do que estes cenários supõem:
 - **Passos:** selecionar o nó; trocar Formato da saída para JSON; adicionar um campo, escrever
   "Falhas" e depois "falhas"; escolher o tipo Número; tirar o campo "resumo"; voltar para Texto
   curto.
-- **Espera:** a dica muda com o formato; o caminho `passos/p1.md` aparece nos dois; o JSON nasce
+- **Espera:** a dica muda com o formato; o caminho `passos/p1-<passo>.md` aparece nos dois; o JSON nasce
   com o campo `resumo` (Texto), que não pode sair enquanto é o único; nome inválido mostra a regra
   do nome e some ao corrigir; o nó grava `output` com os campos e tipos; o cartão mostra "Saída
   JSON" só no JSON.

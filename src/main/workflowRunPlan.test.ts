@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { RunSettings } from './workflowQueries'
 import { describe, expect, it } from 'vitest'
@@ -156,12 +156,20 @@ describe('stepLeftovers', () => {
 })
 
 describe('longOutputFile', () => {
-  it('um arquivo por nó em passos/, dentro da pasta da execução', () => {
-    expect(longOutputFile('/d/workflow-runs', 7, 'rev')).toBe(
-      join('/d/workflow-runs', '7', 'passos', 'rev.md')
+  it('um arquivo por passo em passos/, dentro da pasta da execução', () => {
+    expect(longOutputFile('/d/workflow-runs', 7, 'rev', 12)).toBe(
+      join('/d/workflow-runs', '7', 'passos', 'rev-12.md')
     )
-    expect(longOutputFile('/d/workflow-runs', 7, '../x y')).toBe(
-      join('/d/workflow-runs', '7', 'passos', '___x_y.md')
+    expect(longOutputFile('/d/workflow-runs', 7, '../x y', 3)).toBe(
+      join('/d/workflow-runs', '7', 'passos', '___x_y-3.md')
+    )
+  })
+
+  it('passos do mesmo nó (delegação, volta do laço) não dividem o arquivo', () => {
+    const files = [12, 13, 14].map((step) => longOutputFile('/d/workflow-runs', 7, 'lider', step))
+    expect(new Set(files).size).toBe(3)
+    expect(files.map((f) => dirname(f))).toEqual(
+      Array(3).fill(join('/d/workflow-runs', '7', 'passos'))
     )
   })
 })

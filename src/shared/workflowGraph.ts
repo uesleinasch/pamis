@@ -39,6 +39,8 @@ export type WorkflowIssueCode =
   | 'max_turns_invalido'
   | 'saida_json_invalida'
   | 'variavel_campo_inexistente'
+  | 'condicao_campo_inexistente'
+  | 'condicao_sem_campo'
   | 'ciclo_sem_condicao'
   | 'laco_sem_limite'
   | 'variavel_no_inexistente'
@@ -276,6 +278,28 @@ function conditionProblem(node: WorkflowNode): string | null {
   return null
 }
 
+/** Passos cuja saída a Condição pode ler: os mais próximos antes dela, atravessando outras Condições. */
+function conditionSources(
+  nodes: Map<string, WorkflowNode>,
+  edges: WorkflowEdge[],
+  id: string
+): WorkflowNode[] {
+  const seen = new Set<string>()
+  const stack = [id]
+  const sources: WorkflowNode[] = []
+  while (stack.length > 0) {
+    const target = stack.pop() as string
+    for (const edge of edges.filter((e) => e.target === target)) {
+      const source = nodes.get(edge.source)
+      if (!source || seen.has(source.id)) continue
+      seen.add(source.id)
+      if (source.type === 'condicao') stack.push(source.id)
+      else if (STEP_TYPES.includes(source.type)) sources.push(source)
+    }
+  }
+  return sources
+}
+
 function hasSessionBefore(graph: WorkflowGraph, node: WorkflowNode): boolean {
   const reverse = new Map<string, string[]>()
   for (const e of graph.edges) reverse.set(e.target, [...(reverse.get(e.target) ?? []), e.source])
@@ -379,6 +403,25 @@ export function validateWorkflowGraph(
     if (node.type === 'condicao') {
       const problem = conditionProblem(node)
       if (problem) erro('condicao_sem_regra', `${name}: ${problem}`, at)
+      const c = node.condition
+      if (!problem && c?.type === 'regra' && (c.rule === 'contem' || c.rule === 'regex')) {
+        for (const source of conditionSources(nodes, valid, node.id)) {
+          const fields = jsonOutputFields(source)
+          if (c.field && !fields?.some((f) => f.name === c.field)) {
+            erro(
+              'condicao_campo_inexistente',
+              `${name}: lê o campo "${c.field}", que ${label(source)} não devolve em JSON. A saída "sim" nunca seria escolhida.`,
+              at
+            )
+          } else if (!c.field && fields) {
+            aviso(
+              'condicao_sem_campo',
+              `${name}: ${label(source)} devolve JSON e a regra lê o JSON inteiro. Escolha o campo que a Condição lê.`,
+              at
+            )
+          }
+        }
+      }
     }
     if (hasBranches(node)) {
       for (const branch of ['sim', 'nao'] as const) {

@@ -427,7 +427,7 @@ describe('buildClaudeArgs', () => {
   })
 
   it('material longo: instrução com o arquivo, --add-dir da pasta e escrita liberada só nela', () => {
-    const file = '/data/workflow-runs/7/passos/rev.md'
+    const file = '/data/workflow-runs/7/passos/rev-12.md'
     const args = buildClaudeArgs({
       ...base,
       longOutputFile: file,
@@ -437,6 +437,12 @@ describe('buildClaudeArgs', () => {
       `${HELPER_AGENTS_INSTRUCTION}\n\n${outputInstruction(file)}`
     )
     expect(outputInstruction(file)).toContain(file)
+    const [answer, longMaterial] = outputInstruction(file).split('Só o material longo de apoio')
+    expect(answer).toContain('o resultado ou o veredito que o pedido exige')
+    expect(answer).toContain('inclusive a primeira linha, quando o pedido a define')
+    expect(answer).toContain('um resumo curto do que foi feito')
+    expect(answer).not.toContain(file)
+    expect(longMaterial).toContain(`vai para o arquivo ${file}`)
     expect(flag(args, '--add-dir')).toBe('/data/workflow-runs/7/passos')
     const from = args.indexOf('--allowedTools') + 1
     expect(args.slice(from, from + 4)).toEqual([

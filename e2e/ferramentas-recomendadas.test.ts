@@ -76,7 +76,7 @@ it('o passo com tarefa recebe a lista no prompt de sistema; sem tarefa, nada mud
   const [helpers, output, ...rest] = plain!.split('\n\n')
   expect(helpers).toBe(HELPER_AGENTS_INSTRUCTION)
   expect(output).toMatch(
-    /^A sua resposta final[^]*\/workflow-runs\/\d+\/passos\/a\.md, e a resposta cita esse caminho\.$/
+    /^A sua resposta final[^]*\/workflow-runs\/\d+\/passos\/a-\d+\.md, e a resposta cita esse caminho\.$/
   )
   expect(rest).toEqual([])
 })

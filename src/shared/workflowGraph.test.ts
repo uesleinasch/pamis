@@ -23,6 +23,7 @@ import {
   validateWorkflowGraph,
   visibleAgentIds,
   type WorkflowGraphContext,
+  type WorkflowIssue,
   type WorkflowIssueCode
 } from './workflowGraph'
 
@@ -728,7 +729,7 @@ describe('formato da saída', () => {
     const g = (field: string): WorkflowGraph => ({
       nodes: [
         inicio,
-        agente('a'),
+        agente('a', { output: json(['veredito', 'texto']) }),
         condicao('c', { condition: { type: 'regra', rule: 'contem', value: 'x', field } }),
         fim('s'),
         fim('n')
@@ -742,5 +743,95 @@ describe('formato da saída', () => {
     })
     expect(codes(g('veredito'))).toEqual([])
     expect(codes(g('Veredito'))).toEqual(['condicao_sem_regra'])
+  })
+
+  describe('Condição por regra depois de passo com saída JSON', () => {
+    const veredito = json(['veredito', 'texto'])
+    const after = (
+      source: WorkflowNode,
+      condition: WorkflowNode['condition'],
+      between: WorkflowNode[] = []
+    ): WorkflowIssue[] => {
+      const chain = [source, ...between, condicao('c', { condition })]
+      return validateWorkflowGraph(
+        {
+          nodes: [inicio, ...chain, fim('s'), fim('n')],
+          edges: [
+            edge('ini', chain[0].id),
+            ...chain
+              .slice(1)
+              .map((n, i) => edge(chain[i].id, n.id, { output: i ? 'nao' : undefined })),
+            ...between.map((n) => edge(n.id, 's', { id: `${n.id}-s`, output: 'sim' })),
+            edge('c', 's', { output: 'sim' }),
+            edge('c', 'n', { output: 'nao' })
+          ]
+        },
+        GLOBAL
+      )
+    }
+    const rule = (rule: 'contem' | 'regex', field?: string): WorkflowNode['condition'] => ({
+      type: 'regra',
+      rule,
+      value: '^APROVADO',
+      field
+    })
+
+    it('campo que o passo declara passa, em contem e em regex', () => {
+      const rev = agente('rev', { output: veredito })
+      expect(after(rev, rule('contem', 'veredito'))).toEqual([])
+      expect(after(rev, rule('regex', 'veredito'))).toEqual([])
+    })
+
+    it('erro: campo que o passo de origem não declara, ou passo sem saída JSON', () => {
+      const issues = after(
+        agente('rev', { title: 'Revisão', output: veredito }),
+        rule('regex', 'nota')
+      )
+      expect(issues).toEqual([
+        {
+          level: 'erro',
+          code: 'condicao_campo_inexistente',
+          node_id: 'c',
+          message:
+            'Condição: lê o campo "nota", que Revisão não devolve em JSON. A saída "sim" nunca seria escolhida.'
+        }
+      ])
+      expect(after(agente('rev'), rule('contem', 'veredito')).map((i) => i.code)).toEqual([
+        'condicao_campo_inexistente'
+      ])
+    })
+
+    it('aviso: regra sem campo lendo o JSON inteiro', () => {
+      const issues = after(agente('rev', { title: 'Revisão', output: veredito }), rule('regex'))
+      expect(issues).toEqual([
+        {
+          level: 'aviso',
+          code: 'condicao_sem_campo',
+          node_id: 'c',
+          message:
+            'Condição: Revisão devolve JSON e a regra lê o JSON inteiro. Escolha o campo que a Condição lê.'
+        }
+      ])
+      expect(after(agente('rev', { output: veredito }), rule('contem')).map((i) => i.code)).toEqual(
+        ['condicao_sem_campo']
+      )
+    })
+
+    it('saída em texto sem campo e regras deu_certo/falhou não avisam', () => {
+      expect(after(agente('rev'), rule('regex'))).toEqual([])
+      const rev = agente('rev', { output: veredito })
+      expect(after(rev, { type: 'regra', rule: 'deu_certo' })).toEqual([])
+      expect(after(rev, { type: 'regra', rule: 'falhou' })).toEqual([])
+    })
+
+    it('atravessa outra Condição até o passo que gerou a saída', () => {
+      const first = condicao('c0', { condition: { type: 'regra', rule: 'deu_certo' } })
+      const rev = agente('rev', { output: veredito })
+      expect(after(rev, rule('regex', 'veredito'), [first])).toEqual([])
+      expect(after(rev, rule('regex', 'nota'), [first]).map((i) => i.code)).toEqual([
+        'condicao_campo_inexistente'
+      ])
+      expect(after(rev, rule('regex'), [first]).map((i) => i.code)).toEqual(['condicao_sem_campo'])
+    })
   })
 })
