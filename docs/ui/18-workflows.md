@@ -597,7 +597,7 @@ testado):
   Esperando o membro, Esperando você, com "há X") e **Onde foi o tempo**, barras por modelo, comandos,
   equipe e você. Logo abaixo, **Consumo do passo** (ou **Consumo da delegação**): tokens de entrada
   e de saída, cache lido e gravado, turnos ("N de M" quando o nó tem limite de turnos), o modelo que
-  rodou (`actual_model`), tempo em Bash e nas outras ferramentas e as três ferramentas mais usadas
+  rodou (`actual_model`, o id completo), tempo em Bash e nas outras ferramentas e as três ferramentas mais usadas
   (chip com o número; "+N" com o resto no tooltip). Números com separador de milhar do pt-BR
   (`formatCount`). Passo sem telemetria (antigo, Condição por regra, Pergunta, recusado) não mostra
   o bloco. Abaixo da lista ficam recolhidos "Tempo da execução inteira" (com mais de um passo) e

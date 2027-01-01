@@ -2,7 +2,6 @@ import { Collapse, Tooltip, Typography } from 'antd'
 import { Brain, Forward, Hourglass, Terminal } from 'lucide-react'
 import { sumTime, TIME_KINDS, type StepActivity, type TimeKind } from '@shared/stepTime'
 import type { WorkflowRunStep, WorkflowRunStepNode, WorkflowRunTimes } from '@shared/types'
-import { modelLabel } from '@shared/workMode'
 import { formatCount } from '@renderer/components/dashboard/dashboardFormat'
 import { plural } from '@renderer/lib/feedView'
 import { flattenSteps, formatSeconds, sumUsage, toolName, type StepUsage } from './runView'
@@ -71,7 +70,7 @@ function UsageBlock({
 }): React.JSX.Element {
   const top = usage.tools.slice(0, 3)
   const rest = usage.tools.slice(3)
-  const models = usage.models.map(modelLabel).join(', ')
+  const models = usage.models.join(', ')
   const cell = (dt: string, dd: string): React.JSX.Element => (
     <div>
       <dt title={dt}>{dt}</dt>
@@ -99,7 +98,10 @@ function UsageBlock({
             >
               <span className="ct-wf-chip" tabIndex={0} style={{ maxWidth: 200 }}>
                 <span className="ct-wf-chip-text">{toolName(name)}</span>
-                <span className="ct-wf-mono" style={{ flex: 'none' }}>
+                <span
+                  className="ct-wf-mono"
+                  style={{ flex: 'none', color: 'var(--ant-color-text)' }}
+                >
                   {formatCount(count)}
                 </span>
               </span>
