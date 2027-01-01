@@ -3,7 +3,7 @@ const KEYWORDS = new Set(
 )
 /** Comando que executa outro, código ou apaga: a sugestão é o texto exato, nunca com curinga. */
 const EXACT_ONLY = new Set(
-  'sudo doas env exec eval command builtin nohup time nice timeout xargs sh bash zsh dash ksh fish source . python python2 python3 node deno bun perl ruby php awk rm mv dd chmod chown kill pkill ssh rtk'.split(
+  'sudo doas env exec eval command builtin nohup time nice timeout xargs sh bash zsh dash ksh fish source . python python2 python3 node deno bun perl ruby php awk rm mv dd chmod chown kill pkill ssh rtk pamis-check'.split(
     ' '
   )
 )

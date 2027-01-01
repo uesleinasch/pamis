@@ -138,12 +138,13 @@ describe('Comando hook da ponte', () => {
     expect(silent(app.hook(subagent, { PAMIS_STEP: env.PAMIS_STEP }))).toEqual(SILENT)
   })
 
-  it('passo recebe o PATH do shell de login na frente do PATH do app', async () => {
+  it('passo recebe o toolset e o PATH do shell de login na frente do PATH do app', async () => {
     const wf = api(app.mcp, app.fail)
     const run = await wf.run(await wf.write('Passo com PATH', linear('eco')))
     await app.waitRun(run, 'ok')
-    const { env } = app.calls().find((call) => call.run === run)!
-    expect(env.PATH.split(':')[0]).toBe('/pasta/do/shell')
+    const { env, args } = app.calls().find((call) => call.run === run)!
+    const plugin = args[args.indexOf('--plugin-dir') + 1]
+    expect(env.PATH.split(':').slice(0, 2)).toEqual([join(plugin, 'bin'), '/pasta/do/shell'])
     expect(env.PATH).toContain('/usr/bin')
   })
 

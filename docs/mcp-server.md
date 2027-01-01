@@ -65,6 +65,12 @@ antigo (`mcp__crafytask`, `mcp__ticktask__*`) são regravadas como `mcp__pamis` 
 (`ensureWorkflowSchema`) e traduzidas de novo ao montar os argumentos do passo (`currentMcpTool`),
 o que cobre também o que chegar depois pelo MCP com o nome antigo.
 
+Além do servidor, todo passo (menos a Condição por IA) recebe por `--plugin-dir` os comandos
+`pamis-check <comando>` (roda o comando e devolve o código de saída dele, a duração e só as linhas de
+erro) e `pamis-diff [base]` (arquivos mudados contra a base, com +/− por pasta), mais a skill
+`pamis-ferramentas`, que diz quando usá-los. `pamis-check` não contorna o guarda de comando
+destrutivo: o guarda olha o comando que vem depois dele.
+
 ## Ponte stdio
 
 `src/mcp-bridge/index.ts` (com `connection.ts` e `protocol.ts`, empacotados no mesmo arquivo) é compilado para `out/main/mcp-bridge.js` (segundo entry do build do
@@ -507,7 +513,7 @@ com `?modulePath` e lido de dentro do `app.asar`) roda o detector puro `dangerou
 `git branch -D`, `git checkout -- .`/`-f`, `git restore .` amplo (fora só `--staged`),
 `git stash drop`/`clear` e `rm -r`/`-rf`/`-fr`/`--recursive`. O detector divide comandos compostos
 (`&&`, `||`, `;`, `|`, `&`, quebra de linha, `$(…)`, crases), ignora texto entre aspas e tira
-wrappers (`sudo`, `env`, `VAR=x`, `timeout`, `xargs`, `rtk`…), opções globais do git (`-C`, `-c`) e
+wrappers (`sudo`, `env`, `VAR=x`, `timeout`, `xargs`, `rtk`, `pamis-check`…), opções globais do git (`-C`, `-c`) e
 entra em `sh -c`/`eval`.
 
 - O `ask` vai ao `ask_permission` e vira item `permissao` no Feed, que só o usuário responde. Sem o

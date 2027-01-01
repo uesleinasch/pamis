@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { api, confirmed, linear, ofAgent, ofMember, tempDir } from './fixtures'
@@ -260,6 +268,8 @@ describe('skills', () => {
     expect(body).toContain('name: revisao-de-codigo')
     expect(body).toContain('description: "Revisa código."')
     expect(body).toContain('corpo v1')
+    expect(statSync(join(plugin, 'bin', 'pamis-check')).mode & 0o111).toBeTruthy()
+    expect(statSync(join(plugin, 'bin', 'pamis-diff')).mode & 0o111).toBeTruthy()
   })
 
   it('entram as skills do agente, do apoio e do nó que o time enxerga, só as locais', async () => {
@@ -292,11 +302,13 @@ describe('skills', () => {
     const id = await wf.run(w)
     const plugin = pluginDirOf(await callOf(id)) as string
 
-    expect(skillDirs(plugin)).toEqual(['do-t1', 'global-g', `global-g-${dup}`].sort())
+    expect(skillDirs(plugin)).toEqual(
+      ['do-t1', 'global-g', `global-g-${dup}`, 'pamis-ferramentas'].sort()
+    )
 
     const bare = await wf.write('Sem skill', linear('eco'))
     const done = await waitRun(await wf.run(bare), 'ok')
-    expect(pluginDirOf(callsOf(done.id)[0])).toBeUndefined()
+    expect(pluginDirOf(callsOf(done.id)[0])).toBeDefined()
     expect(app.runFiles(done.id).filter((f) => f.endsWith('.plugin'))).toEqual([])
   })
 

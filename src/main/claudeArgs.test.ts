@@ -1,4 +1,8 @@
-import { LEAD_CHECK_INSTRUCTION, REPORT_CHECK_INSTRUCTION } from '@shared/teamTree'
+import {
+  LEAD_CHECK_INSTRUCTION,
+  REPORT_CHECK_INSTRUCTION,
+  TOOLSET_INSTRUCTION
+} from '@shared/teamTree'
 import { describe, expect, it } from 'vitest'
 import type { Agent, TeamMember, WorkflowNode } from '@shared/types'
 import {
@@ -173,7 +177,7 @@ describe('buildClaudeArgs', () => {
       member: ctx({ member: engineer, boss: leader, reports: [] })
     })
     expect(flag(args, '--append-system-prompt')).toBe(
-      `Você é Engenheiro do time Produto.\nSua responsabilidade: Implementa\nVocê responde a CEO.\n${REPORT_CHECK_INSTRUCTION}`
+      `Você é Engenheiro do time Produto.\nSua responsabilidade: Implementa\nVocê responde a CEO.\n${REPORT_CHECK_INSTRUCTION}\n${TOOLSET_INSTRUCTION}`
     )
     expect(buildClaudeArgs(base)).not.toContain('--append-system-prompt')
   })
@@ -755,7 +759,8 @@ describe('memberIdentity', () => {
         'Abaixo de você:',
         '- Engenheiro (membro 2): Implementa',
         'Para passar trabalho a um deles use `delegate_to_member`. Se não precisar, entregue a resposta.',
-        LEAD_CHECK_INSTRUCTION
+        LEAD_CHECK_INSTRUCTION,
+        TOOLSET_INSTRUCTION
       ].join('\n')
     )
   })

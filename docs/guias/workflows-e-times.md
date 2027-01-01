@@ -38,6 +38,15 @@ times.
 Uma ligação que volta a um nó anterior passando por uma Condição vira **laço**, com limite de 1 a
 10 voltas. No limite, a execução pausa e pergunta o que fazer.
 
+Os passos de Agente, Instrução e Membro já vêm com dois comandos para o agente usar, que gastam
+menos contexto que a saída inteira:
+
+- `pamis-check <comando>`: roda a checagem (typecheck, testes, lint, build) e devolve só o código de
+  saída, a duração e as linhas de erro.
+- `pamis-diff [base]`: lista os arquivos mudados na branch, com linhas somadas e tiradas por pasta.
+
+Comando destrutivo dentro do `pamis-check` pede a sua permissão do mesmo jeito.
+
 ## Variáveis no prompt
 
 | Variável | Valor |

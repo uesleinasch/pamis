@@ -326,6 +326,10 @@ com `-`, para nenhum virar flag do Claude Code.
   com a execução na poda. Delegação usa as skills do agente do membro; Instrução, sem agente, não
   leva skill local. Skill com origem `claude` vinculada não muda nada: o Claude Code já enxerga
   todas as instaladas e o runner não as esconde.
+- **Toolset**: o mesmo plugin leva a todo passo (menos Condição) os scripts `pamis-check` e
+  `pamis-diff` em `bin/` e a skill `pamis-ferramentas`; o runner põe `bin/` no `PATH` do passo. Assim
+  o plugin existe mesmo sem skill local. Os scripts rodam o CLI embutido no app com o Electron como
+  Node, sem depender de `node` instalado.
 - **Organograma**: `createRun` grava `team_snapshot` (membros com cargo, chefe, "pode delegar",
   agente e instruções dele) em toda execução de time, inclusive sub-execução e recebimento. A tela
   da execução e o `workflow_runs` do MCP leem os cargos dessa cópia; execução antiga, sem cópia, cai

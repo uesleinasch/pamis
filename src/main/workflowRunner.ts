@@ -54,6 +54,8 @@ import {
   type StepSession
 } from './claudeArgs'
 import commandGuardHookPath from './commandGuardHook?modulePath'
+import stepToolsetCliPath from './stepToolsetCli?modulePath'
+import { toolsetPluginFiles } from './stepToolset'
 import { dangerousCommand } from './dangerousCommand'
 import { staysInProject } from './projectScope'
 import { resolveWorkMode } from '@shared/workMode'
@@ -379,20 +381,19 @@ function endGroup(child: ChildProcess): void {
   setTimeout(() => killGroup(child, 'SIGKILL'), KILL_GRACE_MS).unref()
 }
 
-function writeSkillPlugin(ctx: RunContext, l: StepLaunch): string | null {
+function writeSkillPlugin(ctx: RunContext, l: StepLaunch): string {
   const skills = stepSkills(
     wq.listSkills(workflowDb()),
     withSupportSkills(l.agent, l.support),
     l.node,
     ctx.team?.id ?? null
   )
-  const files = skillPluginFiles(skills)
-  if (files.length === 1) return null
+  const files = skillPluginFiles(skills, toolsetPluginFiles(process.execPath, stepToolsetCliPath))
   const dir = skillPluginDir(runsDir(), ctx.run.id, l.step.id)
   rmSync(dir, { recursive: true, force: true })
   for (const file of files) {
     mkdirSync(dirname(join(dir, file.path)), { recursive: true })
-    writeFileSync(join(dir, file.path), file.content)
+    writeFileSync(join(dir, file.path), file.content, { mode: file.mode })
   }
   return dir
 }
@@ -707,6 +708,8 @@ async function startStep(
       { mode: 0o600 }
     )
     await (loginShellProbe ??= probeLoginShell())
+    const pluginDir = condition ? null : writeSkillPlugin(ctx, l)
+    const path = stepPath(loginShellPathEnv, process.env.PATH ?? '')
     const result = await spawnClaude(
       ctx,
       entry,
@@ -714,14 +717,14 @@ async function startStep(
       buildClaudeArgs({
         ...input,
         agentsFile: agentsJson ? agentsPath : null,
-        pluginDir: condition ? null : writeSkillPlugin(ctx, l)
+        pluginDir
       }),
       l.prompt,
       logPath,
       l.signal,
       {
         ...process.env,
-        PATH: stepPath(loginShellPathEnv, process.env.PATH ?? ''),
+        PATH: pluginDir ? `${join(pluginDir, 'bin')}:${path}` : path,
         MCP_TOOL_TIMEOUT: String(toolTimeoutMs),
         PAMIS_STEP: '1',
         ...(ctx.taskMode?.max_subagents

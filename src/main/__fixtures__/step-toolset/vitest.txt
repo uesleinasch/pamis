@@ -1,0 +1,60 @@
+
+> fixture@1.0.0 test
+> vitest run
+
+
+ RUN  v4.1.10 /work/proj
+
+stdout | src/soma.test.ts > soma > lança com texto
+log de teste que não importa
+
+ ❯ src/soma.test.ts (3 tests | 2 failed) 6ms
+     × soma negativos 3ms
+     × lança com texto 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/soma.test.ts > soma > soma negativos
+AssertionError: expected -3 to be -4 // Object.is equality
+
+- Expected
++ Received
+
+- -4
++ -3
+
+ ❯ src/soma.test.ts:8:26
+      6|   })
+      7|   it('soma negativos', () => {
+      8|     expect(soma(-1, -2)).toBe(-4)
+       |                          ^
+      9|   })
+     10|   it('lança com texto', () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/soma.test.ts > soma > lança com texto
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ src/soma.test.ts:12:30
+     10|   it('lança com texto', () => {
+     11|     console.log('log de teste que não importa')
+     12|     expect(() => soma(1, 1)).toThrow('texto')
+       |                              ^
+     13|   })
+     14| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  16:19:00
+   Duration  119ms (transform 27ms, setup 0ms, import 34ms, tests 6ms, environment 0ms)
+
