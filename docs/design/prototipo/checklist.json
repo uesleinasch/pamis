@@ -4200,25 +4200,50 @@
     {
       "id": "P.5",
       "fase": "P",
-      "titulo": "Nó Comando na paleta, no canvas e no painel: comando, tempo limite, saída e código de saída (a checagem automática entra com a tela) · #1627",
+      "titulo": "Nó Comando na paleta, no canvas e no painel: comando, tempo limite, saída e código de saída · #1627",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/**/*.{ts,tsx}",
+        "padroes": [
+          "Roda um comando na pasta da execução, sem modelo",
+          "Roda sem modelo: não gasta tokens\\.",
+          "Roda na pasta da execução:",
+          "Comando que apaga pede confirmação",
+          "Este comando apaga ou reescreve",
+          "Passou do tempo, o comando é interrompido e conta como falhou\\.",
+          "Recebe o fim da saída do comando\\. Use nos próximos passos\\.",
+          "Código de saída",
+          "sem modelo"
+        ]
       }
     },
     {
       "id": "P.6",
       "fase": "P",
-      "titulo": "Nó Comando com ícone próprio (SquareTerminal) e tom neutro no minimapa (a checagem automática entra com a tela) · #1627",
+      "titulo": "Nó Comando com ícone próprio (SquareTerminal) e tom neutro no minimapa · #1627",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/**/*.{ts,tsx}",
+        "padroes": [
+          "comando: SquareTerminal",
+          "comando: 'muted'"
+        ]
       }
     },
     {
       "id": "P.7",
       "fase": "P",
-      "titulo": "Passo Comando na execução: comando, código de saída, duração e fim da saída (a checagem automática entra com a tela) · #1627",
+      "titulo": "Passo Comando na execução: comando, código de saída, duração e fim da saída · #1627",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/**/*.{ts,tsx}",
+        "padroes": [
+          "Fim da saída",
+          "Sem modelo, sem tokens",
+          "falhou e parou a execução",
+          "falhou; a Condição seguiu por",
+          "Sem modelo\\. Pasta da execução:"
+        ]
       }
     },
     {
