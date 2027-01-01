@@ -227,4 +227,3 @@ gh pr create --base main --head production --title "chore(release): leva $V para
 
 Prefixe comandos de shell com `rtk` (ex.: `rtk git status`), também dentro de cadeias com `&&`. Sem
 filtro próprio, ele repassa o comando igual.
-
