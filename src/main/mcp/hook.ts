@@ -33,6 +33,7 @@ import {
 } from './memoryDelivery'
 import { currentIn, openFindings } from './tools/findings'
 import { deliveryProject, factFolder, projectOf } from './tools/projectMemory'
+import { workModeSummary } from './workModeGuide'
 import {
   subagentCapsule,
   taskCapsule,
@@ -207,6 +208,7 @@ function startText(input: HookInput, agent: NoticeAgent, late: () => boolean): s
       given.push({ ids: facts, via: 'capsula', task_id: id, neighbors })
       return delivered(openFindings(task), capsule)
     },
+    workMode: (id) => workModeSummary(getTask(id)!),
     subagentCapsule: (id, limit) => subagentCapsule(contextOf(id), limit),
     memory: (tasks, max) => {
       const via = subagent ? 'subagente' : 'inicio'

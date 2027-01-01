@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { WorkflowEdge, WorkflowGraph, WorkflowNode } from './types'
 import {
   canConnect,
+  commandFeedsCondition,
   findLoopExit,
   hasBlockingIssues,
   nextStep,
+  outputKey,
   referencedNodeIds,
   effectiveRunSettings,
   resolveModel,
@@ -619,5 +621,96 @@ describe('nó Pergunta', () => {
       node_id: 'n'
     })
     expect(nextStep(confirmar(), 'q', { ok: true }, {})).toEqual({ kind: 'fim', result: 'falhou' })
+  })
+})
+
+describe('nó Comando', () => {
+  const comando = (id: string, extra: Partial<WorkflowNode> = {}): WorkflowNode => ({
+    id,
+    type: 'comando',
+    position: at,
+    command: 'npm test',
+    ...extra
+  })
+  const com = (node: WorkflowNode, extra: WorkflowNode[] = []): WorkflowGraph => ({
+    nodes: [inicio, node, fim('f'), ...extra],
+    edges: [edge('ini', node.id), edge(node.id, 'f')]
+  })
+  const issue = (g: WorkflowGraph, code: WorkflowIssueCode): string | undefined =>
+    validateWorkflowGraph(g, GLOBAL).find((i) => i.code === code)?.message
+
+  it('comando completo não tem problema', () => {
+    expect(validateWorkflowGraph(com(comando('t', { timeout_minutes: 120 })), GLOBAL)).toEqual([])
+  })
+
+  it('erro: comando vazio', () => {
+    expect(issue(com(comando('t', { command: '  ' })), 'comando_vazio')).toBe(
+      'Comando: escreva o comando.'
+    )
+  })
+
+  it('aviso: comando destrutivo para a execução e pede confirmação', () => {
+    const g = com(comando('t', { title: 'Limpar', command: 'rm -rf dist && npm run build' }))
+    expect(issue(g, 'comando_destrutivo')).toBe(
+      'Limpar: comando que apaga ou reescreve, a execução para aqui e pede sua confirmação.'
+    )
+    expect(hasBlockingIssues(validateWorkflowGraph(g, GLOBAL))).toBe(false)
+  })
+
+  it.each([0, 121, 1.5])('erro: tempo limite %s fora de 1 a 120 minutos', (timeout_minutes) => {
+    expect(codes(com(comando('t', { timeout_minutes })))).toContain('tempo_limite_invalido')
+  })
+
+  it('erro: nome da saída fora do padrão ou repetido', () => {
+    expect(codes(com(comando('t', { output_var: 'Saída Testes' })))).toContain('saida_invalida')
+    expect(codes(com(comando('t', { output_var: 'a' }), [agente('a')]))).toContain('saida_repetida')
+    expect(
+      codes(com(comando('t', { output_var: 'x' }), [comando('u', { output_var: 'x' })]))
+    ).toContain('saida_repetida')
+  })
+
+  it('a variável aceita o nome da saída do Comando', () => {
+    const g = com(comando('t', { output_var: 'suite' }), [
+      agente('a', { prompt: '{{no.suite.saida}}' })
+    ])
+    g.edges = [edge('ini', 't'), edge('t', 'a'), edge('a', 'f')]
+    expect(codes(g)).not.toContain('variavel_no_inexistente')
+    expect(outputKey(g.nodes[1])).toBe('suite')
+    expect(outputKey(comando('t'))).toBe('t')
+    expect(outputKey(agente('a', { output_var: 'x' }))).toBe('a')
+  })
+
+  it('aviso: saída solta', () => {
+    const g: WorkflowGraph = { nodes: [inicio, comando('t'), fim('f')], edges: [edge('ini', 't')] }
+    expect(codes(g)).toContain('saida_solta')
+  })
+
+  it('falha seguida de Condição (de qualquer tipo) segue para ela; sem Condição, encerra', () => {
+    const g: WorkflowGraph = {
+      nodes: [
+        inicio,
+        comando('t'),
+        condicao('c', { condition: { type: 'ia', criterion: 'ok?' } }),
+        fim('f')
+      ],
+      edges: [
+        edge('ini', 't'),
+        edge('t', 'c'),
+        edge('c', 'f', { output: 'sim' }),
+        edge('c', 't', { output: 'nao', max_loops: 2 })
+      ]
+    }
+    expect(commandFeedsCondition(g, 't')).toBe(true)
+    expect(nextStep(g, 't', { ok: false }, {})).toMatchObject({ kind: 'no', node_id: 'c' })
+    expect(commandFeedsCondition(com(comando('t')), 't')).toBe(false)
+    expect(nextStep(com(comando('t')), 't', { ok: false }, {})).toEqual({
+      kind: 'fim',
+      result: 'falhou'
+    })
+    const agent: WorkflowGraph = {
+      ...g,
+      nodes: g.nodes.map((n) => (n.id === 't' ? agente('t') : n))
+    }
+    expect(commandFeedsCondition(agent, 't')).toBe(false)
   })
 })

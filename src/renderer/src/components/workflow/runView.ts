@@ -27,6 +27,7 @@ export interface NodeRun {
   session?: { id: string; mode: WorkflowRunStepNode['session_mode'] }
   delegatedTo?: number[]
   refused?: number
+  exitCode?: number | null
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -179,6 +180,7 @@ export function nodeRuns(graph: WorkflowGraph, run: RunLike, now: Date): Map<str
       out.set(node.id, {
         state: paused?.from.id === node.id ? 'pausada' : last.status,
         model: last.model,
+        exitCode: last.exit_code,
         session: last.claude_session_id
           ? { id: last.claude_session_id, mode: last.session_mode }
           : undefined,

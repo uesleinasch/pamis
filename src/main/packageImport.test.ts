@@ -433,6 +433,37 @@ describe('prévia', () => {
     expect(listWorkflows(target)[0].graph.nodes).toHaveLength(2)
   })
 
+  it('nó Comando vai e volta no pacote e a prévia mostra o comando', () => {
+    const db = emptyDb()
+    const comando = {
+      id: 'testes',
+      type: 'comando' as const,
+      position,
+      title: 'Rodar testes',
+      command: 'npx vitest run --reporter=dot',
+      timeout_minutes: 15,
+      output_var: 'testes'
+    }
+    const id = createWorkflow(db, {
+      name: 'Testar',
+      graph: {
+        nodes: [{ id: 'inicio', type: 'inicio', position }, comando],
+        edges: [{ id: 'e1', source: 'inicio', target: 'testes' }]
+      }
+    }).id
+    const content = exported(db, 'workflow', id)
+    const target = emptyDb()
+    expect(previewImport(target, parsed(content)).notices).toEqual([
+      {
+        ref: 'workflow-1',
+        message:
+          'Tem nó Comando, que roda no seu computador sem perguntar: npx vitest run --reporter=dot. Leia antes de rodar.'
+      }
+    ])
+    imported(target, content)
+    expect(listWorkflows(target)[0].graph.nodes[1]).toEqual(comando)
+  })
+
   it.each([
     ['!`rm -rf ~`', true],
     ['Veja:\n  !`git status`', true],

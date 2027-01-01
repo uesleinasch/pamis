@@ -11,6 +11,7 @@ export interface BriefingInput {
   running: Task[]
   executando: Task[]
   checkpoints: Map<number, TaskHistoryItem>
+  workModes: Map<number, string>
   today: Task[]
   timeBlocks: TimeBlock[]
   overdue: { total: number; sample: Task[] }
@@ -25,6 +26,7 @@ interface Section<T> {
 }
 
 type InProgress = CompactTask & {
+  work_mode_summary?: string
   checkpoint?: { summary: string; remaining?: string; at: string }
 }
 type Waiting = CompactTask & { waiting_days?: number }
@@ -59,8 +61,13 @@ export function sqliteUtcMs(value: string | null | undefined): number | null {
   return Number.isNaN(ms) ? null : ms
 }
 
-function inProgress(task: Task, checkpoint: TaskHistoryItem | undefined): InProgress {
+function inProgress(
+  task: Task,
+  checkpoint: TaskHistoryItem | undefined,
+  workMode: string | undefined
+): InProgress {
   const view: InProgress = compactTask(task)
+  if (workMode) view.work_mode_summary = workMode
   if (checkpoint?.summary) {
     view.checkpoint = {
       summary: short(checkpoint.summary)!,
@@ -110,7 +117,7 @@ export function buildBriefing(input: BriefingInput): Briefing {
     date: input.date,
     running: section(input.running, compactTask),
     executando: section(input.executando, (task) =>
-      inProgress(task, input.checkpoints.get(task.id))
+      inProgress(task, input.checkpoints.get(task.id), input.workModes.get(task.id))
     ),
     today: {
       ...section(input.today, compactTask),

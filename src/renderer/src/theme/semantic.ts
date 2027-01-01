@@ -111,14 +111,15 @@ export const CHART_COLORS: ByMode<ChartColors> = {
   }
 }
 
-export const WORKFLOW_NODE_SLOT: Record<WorkflowNodeType, number> = {
+export const WORKFLOW_NODE_SLOT: Record<WorkflowNodeType, number | 'muted'> = {
   inicio: 0,
   agente: 1,
   membro: 2,
   instrucao: 3,
   condicao: 4,
   fim: 5,
-  pergunta: 6
+  pergunta: 6,
+  comando: 'muted'
 }
 
 export const HORIZON_COLORS: ByMode<readonly ChipColors[]> = {

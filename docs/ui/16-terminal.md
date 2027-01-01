@@ -4,7 +4,7 @@ Painel de terminal no rodapé da janela principal, por task ou por projeto, no e
 ter um **diretório de trabalho** (`tasks.working_dir`) e um **comando inicial**
 (`tasks.start_command`); o terminal abre nessa pasta e digita o comando. Pela tela, qualquer comando
 inicial é aceito; pelo MCP (`create_task`/`update_task`), um comando git ou rm destrutivo
-(`git push --force`, `git reset --hard`, `rm -rf`… — lista em `src/main/dangerousCommand.ts`) é
+(`git push --force`, `git reset --hard`, `rm -rf`… — lista em `src/shared/dangerousCommand.ts`) é
 recusado com "configure pela tela da task".
 
 O projeto também pode ter um diretório (`projects.working_dir`, editado no detalhe do projeto). A

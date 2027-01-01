@@ -23,7 +23,8 @@ const RESPONSE_FIELDS = [
   'previous_session',
   'needs_confirmation',
   'already_open',
-  'still_waiting'
+  'still_waiting',
+  'work_mode_summary'
 ]
 
 let tools: Tool[] = []

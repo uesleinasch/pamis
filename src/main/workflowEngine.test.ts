@@ -678,3 +678,139 @@ describe('passo que espera resposta (pergunta do Claude Code)', () => {
     expect(failed).not.toContain('Saída:')
   })
 })
+
+describe('nó Comando', () => {
+  const comando = (extra: Partial<WorkflowNode> = {}): WorkflowNode =>
+    node('testes', 'comando', { command: 'npm test', output_var: 'suite', ...extra })
+  const linear = (after: WorkflowNode[], edges: WorkflowEdge[]): WorkflowGraph => ({
+    nodes: [node('ini', 'inicio'), comando(), ...after],
+    edges: [edge('ini', 'testes'), ...edges]
+  })
+  const saiu = (code: number, output: string): EngineStepOutcome => ({
+    ok: code === 0,
+    output,
+    error: code === 0 ? null : `O comando saiu com o código ${code}.`,
+    costUsd: 0
+  })
+
+  it('roda sem sessão, com o tempo limite do nó, e a saída vai para a variável do nó', async () => {
+    const g = linear(
+      [
+        agente('rev', {
+          prompt: 'a: {{anterior}} | v: {{no.suite.saida}} | id: {{no.testes.saida}}'
+        })
+      ],
+      [edge('testes', 'rev')]
+    )
+    g.nodes[1] = comando({ timeout_minutes: 15 })
+    const h = harness((req) =>
+      req.kind === 'comando' ? saiu(0, 'Tests 42 passed') : ok('revisado')
+    )
+    const end = await driveRun(startRun(g), h.opts)
+
+    expect(end).toMatchObject({ status: 'ok', output: 'revisado' })
+    expect(h.calls[0]).toMatchObject({
+      kind: 'comando',
+      prompt: 'npm test',
+      timeoutSeconds: 900,
+      session: { mode: 'nova', id: null }
+    })
+    expect(h.calls[1].prompt).toBe('a: Tests 42 passed | v: Tests 42 passed | id: Tests 42 passed')
+    expect(h.calls[1].session).toMatchObject({ mode: 'nova', id: null })
+  })
+
+  it('sem tempo limite no nó, usa 10 minutos, não o do workflow', async () => {
+    const g = linear([], [])
+    g.nodes[1] = comando({ timeout_minutes: undefined })
+    const h = harness(() => saiu(0, 'ok'), { stepTimeoutSeconds: 3600 })
+    await driveRun(startRun(g), h.opts)
+    expect(h.calls[0].timeoutSeconds).toBe(600)
+  })
+
+  it('código diferente de zero sem Condição depois encerra a execução como falhou', async () => {
+    const g = linear(
+      [agente('rev'), node('fim', 'fim')],
+      [edge('testes', 'rev'), edge('rev', 'fim')]
+    )
+    const h = harness(() => saiu(1, 'FAIL src/a.test.ts'))
+    const end = await driveRun(startRun(g), h.opts)
+
+    expect(end).toMatchObject({ status: 'falhou', error: 'O comando saiu com o código 1.' })
+    expect(h.calls).toHaveLength(1)
+  })
+
+  it.each([
+    [{ type: 'regra', rule: 'deu_certo' } as const, 'nao', 'conserta'],
+    [{ type: 'regra', rule: 'falhou' } as const, 'sim', 'conserta'],
+    [{ type: 'regra', rule: 'contem', value: 'FAIL' } as const, 'sim', 'conserta']
+  ])(
+    'código diferente de zero seguido de Condição %j: a Condição decide (%s)',
+    async (condition, branch, next) => {
+      const g = linear(
+        [
+          node('cond', 'condicao', { condition }),
+          agente('conserta', { prompt: 'corrija: {{no.suite.saida}}' }),
+          node('fim', 'fim')
+        ],
+        [
+          edge('testes', 'cond'),
+          edge('cond', branch === 'sim' ? 'conserta' : 'fim', { output: 'sim' }),
+          edge('cond', branch === 'sim' ? 'fim' : 'conserta', { output: 'nao' }),
+          edge('conserta', 'fim')
+        ]
+      )
+      const recorded: unknown[] = []
+      const h = harness(
+        (req) => (req.kind === 'comando' ? saiu(1, 'FAIL src/a.test.ts') : ok('consertado')),
+        { recordCondition: (r) => recorded.push(r.branch) }
+      )
+      const end = await driveRun(startRun(g), h.opts)
+
+      expect(recorded).toEqual([branch])
+      expect(end).toMatchObject({ status: 'ok', output: 'consertado', error: null })
+      expect(h.visited()).toEqual(['testes#0', `${next}#0`])
+      expect(h.calls[1].prompt).toBe('corrija: FAIL src/a.test.ts')
+    }
+  )
+
+  it('passou do tempo limite do nó: o comando é abortado e conta como falhou', async () => {
+    const g = linear([node('fim', 'fim')], [edge('testes', 'fim')])
+    g.nodes[1] = comando({ timeout_minutes: 0.0002 })
+    const h = harness((req) => waitForAbort(req), { stepTimeoutSeconds: 3600 })
+    const end = await driveRun(startRun(g), h.opts)
+
+    expect(h.calls[0].signal.aborted).toBe(true)
+    expect(end.status).toBe('falhou')
+    expect(end.error).toContain('tempo limite')
+  })
+
+  it('cancelar a execução aborta o comando e encerra como cancelada', async () => {
+    const run = new AbortController()
+    const g = linear([node('fim', 'fim')], [edge('testes', 'fim')])
+    const h = harness(
+      (req) => {
+        queueMicrotask(() => run.abort())
+        return waitForAbort(req)
+      },
+      { signal: run.signal }
+    )
+    const end = await driveRun(startRun(g), h.opts)
+
+    expect(end).toMatchObject({ status: 'cancelada', error: null })
+    expect(h.calls[0].signal.aborted).toBe(true)
+  })
+
+  it('app fechado com o comando esperando permissão: a resposta falha a execução', async () => {
+    const g = linear([node('fim', 'fim')], [edge('testes', 'fim')])
+    const h = harness(() => ({ ok: false, waitingStepId: 7 }))
+    const waiting = await driveRun(startRun(g), h.opts)
+    expect(waiting).toMatchObject({ status: 'aguardando', waiting: { kind: 'passo', step_id: 7 } })
+
+    const end = await answerRun(waiting, { answer: 'permitir' }, h.opts)
+    expect(end).toMatchObject({
+      status: 'falhou',
+      error: 'O comando esperava a sua permissão quando o app fechou.'
+    })
+    expect(h.calls).toHaveLength(1)
+  })
+})

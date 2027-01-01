@@ -3,11 +3,13 @@ import { Alert, App, Button, Empty, Flex, Spin, Tabs, Tooltip, Typography } from
 import {
   ArrowUpRight,
   BotMessageSquare,
+  Braces,
   BotOff,
   ChevronDown,
   ChevronUp,
   CircleCheck,
   CircleSlash,
+  CircleX,
   Copy,
   CornerDownRight,
   Forward,
@@ -35,6 +37,7 @@ import type {
   WorkflowRunTimes
 } from '@shared/types'
 import { stepTime } from '@shared/stepTime'
+import { COMMAND_TIMEOUT_DEFAULT_MINUTES, outputKey } from '@shared/workflowGraph'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { useStepLog } from '@renderer/hooks/useWorkflowRun'
 import { RunStateChip } from './RunStateChip'
@@ -184,6 +187,12 @@ export function RunStepList({
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     {' '}
                     → {BRANCH_LABEL[branch]}
+                  </Typography.Text>
+                )}
+                {step.exit_code != null && (
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {' '}
+                    código <span className="ct-wf-mono">{step.exit_code}</span>
                   </Typography.Text>
                 )}
               </Typography.Text>
@@ -362,7 +371,8 @@ export function RunStepDetail({
   const { message } = App.useApp()
   const refused = step.status === 'recusada'
   const question = step.node_type === 'pergunta'
-  const raw = useStepLog(run.id, refused || question ? null : step.id)
+  const command = step.node_type === 'comando'
+  const raw = useStepLog(run.id, refused || question || command ? null : step.id)
   const node = graph.nodes.find((n) => n.id === step.node_id)
   const delegated = step.node_type === 'delegacao'
   const member = members.find((m) => m.id === step.member_id)
@@ -373,7 +383,8 @@ export function RunStepDetail({
   const Icon = step.node_type === 'delegacao' ? UserRound : NODE_ICONS[step.node_type]
   const byRule = step.node_type === 'condicao' && node?.condition?.type !== 'ia'
   const waiting = step.status === 'aguardando'
-  const noClaude = byRule || question || step.node_type === 'inicio' || step.node_type === 'fim'
+  const noClaude =
+    byRule || question || command || step.node_type === 'inicio' || step.node_type === 'fim'
   const running = step.status === 'rodando'
   const title = stepTitle(step, graph, members)
   const caps = [
@@ -441,45 +452,124 @@ export function RunStepDetail({
     </div>
   )
 
-  const log =
-    raw === undefined ? (
-      <Spin size="small" />
-    ) : question ? (
-      questionLog
-    ) : noClaude ? (
-      <Typography.Text type="secondary">Este nó não chama o Claude Code.</Typography.Text>
-    ) : refused ? (
-      <Typography.Text type="secondary">
-        Nenhum processo foi aberto: o motivo voltou a quem pediu como resultado da tool.
-      </Typography.Text>
-    ) : !lines.length && !running ? (
-      <Typography.Text type="secondary">
-        Sem log: o passo não chegou a chamar o Claude Code ou a transcrição já foi apagada.
-      </Typography.Text>
-    ) : (
-      <div className="ct-wf-log" role="log" aria-live={running ? 'polite' : 'off'}>
-        {lines.map((l, i) => {
-          if (l.kind === 'agent') return <SupportCallLine key={i} line={l} />
-          const LineIcon = l.note ? NOTE_ICONS[l.note] : LOG_ICONS[l.kind]
-          return (
-            <div key={i} className={l.kind}>
-              {LineIcon && <LineIcon size={12} strokeWidth={2} aria-hidden />}
-              <span>{l.text}</span>
-            </div>
-          )
-        })}
-        {running && (
-          <div className="sys">
-            <Spin size="small" /> <span>trabalhando…</span>
-          </div>
-        )}
+  const exit = step.exit_code
+  const next = run.steps[run.steps.findIndex((s) => s.id === step.id) + 1]
+  const decidedBy = next?.node_type === 'condicao' ? conditionBranch(next.output) : null
+  const exitText =
+    exit === 0
+      ? 'deu certo'
+      : step.status === 'falhou'
+        ? 'falhou e parou a execução'
+        : decidedBy
+          ? `falhou; a Condição seguiu por ${BRANCH_LABEL[decidedBy]}`
+          : 'falhou; a Condição decide o caminho'
+  const commandFields = command && (
+    <>
+      <Field label="Comando">
+        <Tooltip title={step.instruction}>
+          <span className="ct-wf-mono ct-wf-cmd-line" tabIndex={0}>
+            {step.instruction}
+          </span>
+        </Tooltip>
+      </Field>
+      {exit != null && (
+        <Field label="Código">
+          <Flex align="center" gap={6} wrap="wrap">
+            {exit === 0 ? (
+              <CircleCheck {...ICON} style={{ color: 'var(--ant-color-text-tertiary)' }} />
+            ) : (
+              <CircleX {...ICON} style={{ color: 'var(--ant-color-text-tertiary)' }} />
+            )}
+            <span className="ct-wf-mono">{exit}</span>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {exitText}
+            </Typography.Text>
+          </Flex>
+        </Field>
+      )}
+      <Field label="Duração">
+        <span className="ct-wf-mono">
+          {formatSeconds(elapsedSeconds(step.started_at, step.ended_at, now))}
+        </span>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {' '}
+          de até {node?.timeout_minutes ?? COMMAND_TIMEOUT_DEFAULT_MINUTES} min
+        </Typography.Text>
+      </Field>
+      <Field label="Custo">
+        <Typography.Text type="secondary">Sem modelo, sem tokens</Typography.Text>
+      </Field>
+    </>
+  )
+  const commandLog = (
+    <div className="ct-wf-log" role="log" aria-live={running ? 'polite' : 'off'}>
+      <div className="sys">
+        <SquareTerminal size={12} strokeWidth={2} aria-hidden />
+        <span>$ {step.instruction}</span>
       </div>
-    )
+      <div className="sys">
+        <Info size={12} strokeWidth={2} aria-hidden />
+        <span>Sem modelo. Pasta da execução: {workingDir ?? '~'}</span>
+      </div>
+      {step.output ? (
+        <div className={exit ? 'tool' : 'text'}>
+          <span>{step.output}</span>
+        </div>
+      ) : (
+        !running && (
+          <div className="text">
+            <span>Sem saída.</span>
+          </div>
+        )
+      )}
+      {running && (
+        <div className="sys">
+          <Spin size="small" /> <span>rodando…</span>
+        </div>
+      )}
+    </div>
+  )
+
+  const log = command ? (
+    commandLog
+  ) : raw === undefined ? (
+    <Spin size="small" />
+  ) : question ? (
+    questionLog
+  ) : noClaude ? (
+    <Typography.Text type="secondary">Este nó não chama o Claude Code.</Typography.Text>
+  ) : refused ? (
+    <Typography.Text type="secondary">
+      Nenhum processo foi aberto: o motivo voltou a quem pediu como resultado da tool.
+    </Typography.Text>
+  ) : !lines.length && !running ? (
+    <Typography.Text type="secondary">
+      Sem log: o passo não chegou a chamar o Claude Code ou a transcrição já foi apagada.
+    </Typography.Text>
+  ) : (
+    <div className="ct-wf-log" role="log" aria-live={running ? 'polite' : 'off'}>
+      {lines.map((l, i) => {
+        if (l.kind === 'agent') return <SupportCallLine key={i} line={l} />
+        const LineIcon = l.note ? NOTE_ICONS[l.note] : LOG_ICONS[l.kind]
+        return (
+          <div key={i} className={l.kind}>
+            {LineIcon && <LineIcon size={12} strokeWidth={2} aria-hidden />}
+            <span>{l.text}</span>
+          </div>
+        )
+      })}
+      {running && (
+        <div className="sys">
+          <Spin size="small" /> <span>trabalhando…</span>
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <Flex vertical gap={10}>
       <Flex align="center" gap={8} style={{ minWidth: 0 }}>
-        <span className="ct-wf-ico">
+        <span className={command ? 'ct-wf-ico cmd' : 'ct-wf-ico'}>
           <Icon size={16} strokeWidth={1.75} aria-hidden />
         </span>
         <Typography.Text
@@ -564,6 +654,7 @@ export function RunStepDetail({
             </Flex>
           </Field>
         )}
+        {commandFields}
         {!noClaude && !refused && (
           <Field label="Custo">
             <span className="ct-wf-mono">{step.cost_usd ? formatUsd(step.cost_usd) : '—'}</span>
@@ -599,50 +690,79 @@ export function RunStepDetail({
       )}
       <Tabs
         size="small"
-        activeKey={tab}
+        activeKey={command && tab === 'prompt' ? 'log' : tab}
         onChange={onTab}
-        items={[
-          {
-            key: 'log',
-            label: (
-              <Flex align="center" gap={4}>
-                {running ? (
-                  <span className="ct-wf-live ct-live" aria-hidden />
-                ) : (
-                  <ScrollText {...ICON} />
-                )}
-                {running ? 'Log ao vivo' : 'Log'}
-              </Flex>
-            ),
-            children: log
-          },
-          {
-            key: 'prompt',
-            label: (
-              <Flex align="center" gap={4}>
-                <MessageSquareText {...ICON} />
-                {delegated ? 'Instrução' : 'Prompt'}
-              </Flex>
-            ),
-            children: byRule
-              ? prose(`Regra: ${conditionText(node?.condition)}`)
-              : question
-                ? prose(step.instruction ?? 'A pergunta não foi guardada.')
-                : noClaude
-                  ? prose('Este nó não chama o Claude Code.')
-                  : prose(step.instruction ?? 'O prompt deste passo não foi guardado.')
-          },
-          {
-            key: 'saida',
-            label: (
-              <Flex align="center" gap={4}>
-                <CornerDownRight {...ICON} />
-                Saída
-              </Flex>
-            ),
-            children: prose(output)
-          }
-        ]}
+        items={
+          command
+            ? [
+                {
+                  key: 'log',
+                  label: (
+                    <Flex align="center" gap={4}>
+                      <ScrollText {...ICON} />
+                      Fim da saída
+                    </Flex>
+                  ),
+                  children: log
+                },
+                {
+                  key: 'saida',
+                  label: (
+                    <Flex align="center" gap={4}>
+                      <Braces {...ICON} />
+                      <span className="ct-wf-mono">{`{{no.${node ? outputKey(node) : step.node_id}.saida}}`}</span>
+                    </Flex>
+                  ),
+                  children: (
+                    <div className="ct-wf-log">
+                      {step.output ?? (running ? 'Ainda sem saída.' : 'Sem saída.')}
+                    </div>
+                  )
+                }
+              ]
+            : [
+                {
+                  key: 'log',
+                  label: (
+                    <Flex align="center" gap={4}>
+                      {running ? (
+                        <span className="ct-wf-live ct-live" aria-hidden />
+                      ) : (
+                        <ScrollText {...ICON} />
+                      )}
+                      {running ? 'Log ao vivo' : 'Log'}
+                    </Flex>
+                  ),
+                  children: log
+                },
+                {
+                  key: 'prompt',
+                  label: (
+                    <Flex align="center" gap={4}>
+                      <MessageSquareText {...ICON} />
+                      {delegated ? 'Instrução' : 'Prompt'}
+                    </Flex>
+                  ),
+                  children: byRule
+                    ? prose(`Regra: ${conditionText(node?.condition)}`)
+                    : question
+                      ? prose(step.instruction ?? 'A pergunta não foi guardada.')
+                      : noClaude
+                        ? prose('Este nó não chama o Claude Code.')
+                        : prose(step.instruction ?? 'O prompt deste passo não foi guardado.')
+                },
+                {
+                  key: 'saida',
+                  label: (
+                    <Flex align="center" gap={4}>
+                      <CornerDownRight {...ICON} />
+                      Saída
+                    </Flex>
+                  ),
+                  children: prose(output)
+                }
+              ]
+        }
       />
     </Flex>
   )

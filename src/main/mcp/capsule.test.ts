@@ -17,6 +17,7 @@ const NO_NOTES: CapsuleNotes = { markdown: '', headings: [], decisions: [] }
 function input(patch: Partial<CapsuleInput> = {}): CapsuleInput {
   return {
     task: { id: 12, name: 'Exportar CSV', status: 'executando' },
+    workMode: '',
     tools: 'mcp:pamis (alta)',
     parent: null,
     notes: NO_NOTES,
@@ -129,6 +130,16 @@ describe('buildCapsule', () => {
     expect(buildCapsule(input())).toBe(
       '# Cápsula da task #12: Exportar CSV\nStatus: executando\nFerramentas recomendadas: mcp:pamis (alta)\n\n## Falta\nNenhum checkpoint gravado.'
     )
+  })
+
+  it('o modo de trabalho vem logo depois do título, e não vai para o subagente', () => {
+    const withMode = { ...TYPICAL, workMode: 'Modelo: Fable 5.2.' }
+    expect(buildCapsule(withMode).split('\n').slice(0, 3)).toEqual([
+      '# Cápsula da task #12: Exportar CSV',
+      'Modo de trabalho: Modelo: Fable 5.2.',
+      'Status: aguardando, aguardando validação'
+    ])
+    expect(buildSubagentCapsule(withMode, 'x')).not.toContain('Fable')
   })
 
   const many = <T>(count: number, make: (index: number) => T): T[] =>

@@ -72,7 +72,7 @@ paths:
   `serializeWorkMode`, which stores the model as a full id (`claude-opus-5-6`) and refuses an alias.
   The MCP merges instead (`mergeWorkMode`: only the sent options change, `null` inherits) through
   `create_task`/`update_task` (`work_mode`) and `manage_structure` (`fields.work_mode`);
-  `work_session start` and `get_task` answer `work_mode` (`mcp/workModeGuide.ts`: settings with source
+  `work_session start` and `get_task` answer `work_mode_summary` and `work_mode` (`mcp/workModeGuide.ts`: one line; settings with source
   and instructions) only when something is set. `modelAgents.ts` keeps one agent per model in use in
   `~/.claude/agents/pamis-<model>.md` (on boot and on every `work_mode` write), touching only files
   with its marker; unpackaged runs do it only with `TICKTASK_USER_DATA` set. With `portal` on in any task or

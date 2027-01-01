@@ -98,9 +98,11 @@ function runView(
     iteration: step.iteration,
     status: step.status,
     model: step.model,
-    instruction: step.node_type === 'delegacao' ? step.instruction : undefined,
+    instruction:
+      step.node_type === 'delegacao' || step.node_type === 'comando' ? step.instruction : undefined,
     output: step.output,
     error: step.error,
+    ...(step.node_type === 'comando' ? { exit_code: step.exit_code } : {}),
     cost_usd: step.cost_usd,
     telemetry:
       step.num_turns === null

@@ -8,7 +8,7 @@ import type {
   UpdateTaskInput
 } from '@shared/types'
 import { mergeWorkMode } from '@shared/workMode'
-import { WORK_MODE_ARG, workModeView, type WorkModeView } from '../workModeGuide'
+import { WORK_MODE_ARG, workModeSummary, workModeView, type WorkModeView } from '../workModeGuide'
 import {
   TASK_TOOLS_ARG,
   TASK_TOOLS_TEXT,
@@ -81,7 +81,7 @@ import { describeElements } from './drawing'
 import { notesToMarkdown } from './notes'
 import { confirmRisky } from './workflows'
 import { protectedDirError } from '../../protectedPaths'
-import { startCommandError } from '../../dangerousCommand'
+import { startCommandError } from '@shared/dangerousCommand'
 
 const STATUS = z.enum(['inbox', 'aguardando', 'proximas', 'executando', 'finalizada', 'someday'])
 const CATEGORY = z.enum(['urgente', 'prioridade', 'normal', 'time_leak'])
@@ -260,13 +260,17 @@ function readingTask(task: Task): ReadingTask {
 
 const isOpen = (task: Task): boolean => task.status !== 'finalizada'
 
-export function taskReadingFor(
-  task: Task
-): TaskReading & { work_mode?: WorkModeView; recommended_tools: RecommendedToolsView } {
+export function taskReadingFor(task: Task): TaskReading & {
+  work_mode_summary?: string
+  work_mode?: WorkModeView
+  recommended_tools: RecommendedToolsView
+} {
   const subtasks = getSubtasks(task.id).map((subtask) => getTask(subtask.id) ?? subtask)
   const siblings = task.parent_task_id ? getSubtasks(task.parent_task_id) : []
-  const mode = workModeView(task, subtasks.filter(isOpen), siblings.filter(isOpen))
+  const open = subtasks.filter(isOpen)
+  const mode = workModeView(task, open, siblings.filter(isOpen))
   return {
+    ...(mode && { work_mode_summary: workModeSummary(task, open) }),
     ...taskReading(readingTask(task), subtasks.map(readingTask)),
     ...(mode && { work_mode: mode }),
     recommended_tools: recommendedToolsView(task)
@@ -358,7 +362,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Detalhe de uma task',
       description:
-        'Traz uma task completa: campos, notas em Markdown, subtarefas, dependências, registros de tempo, o workflow da tarefa e o time com o estado da fila do recebimento. Para trabalhar nela, reading traz as notas das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read), as regras de trabalho e, quando definido, o modo de trabalho (work_mode: subagentes, trabalho paralelo, método e modelo).',
+        'Traz uma task completa: campos, notas em Markdown, subtarefas, dependências, registros de tempo, o workflow da tarefa e o time com o estado da fila do recebimento. Para trabalhar nela, reading traz as notas das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read), as regras de trabalho e, quando definido, o modo de trabalho (work_mode: subagentes, trabalho paralelo, método e modelo), resumido no topo em work_mode_summary.',
       inputSchema: { id: z.number().int().positive() }
     },
     async ({ id }) => {
@@ -368,7 +372,9 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
       const notesMarkdown = task.notes ? notesToMarkdown(task.notes) : null
 
       const workflow = task.workflow_id ? getWorkflow(workflowDb(), task.workflow_id) : undefined
+      const { work_mode_summary, ...reading } = taskReadingFor(task)
       return ok({
+        ...(work_mode_summary && { work_mode_summary }),
         task: fullTask(task),
         team: taskTeamState(workflowDb(), id),
         workflow: workflow ? { id: workflow.id, name: workflow.name } : null,
@@ -380,7 +386,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         depends_on: getTaskDependencies(id),
         blocked_task_ids: getTaskDependents(id),
         time_entries: getTimeEntries(id),
-        reading: taskReadingFor(task)
+        reading
       })
     }
   )
