@@ -546,6 +546,23 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 .ct-wf-log-toggle.ct-wf-log-toggle { flex: none; height: auto; padding: 0; }
 .ct-wf-log-detail { margin: 4px 0 0 18px; color: var(--ct-text-2); font-weight: 400; }
 .ct-wf-log svg { vertical-align: -2px; }
+.ct-wf-ico.cmd { color: var(--ct-text-2); background: var(--ct-bg); box-shadow: inset 0 0 0 1px var(--ct-border-strong); }
+.ct-wf-cmd { font-family: var(--ct-mono); color: var(--ct-text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ct-wf-usage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; }
+.ct-wf-usage > div { min-width: 0; }
+.ct-wf-usage dt { font-size: 12px; color: var(--ct-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-wf-usage dd { margin: 0; font-family: var(--ct-mono); font-variant-numeric: tabular-nums; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-wf-usage .wide { grid-column: 1 / -1; }
+.ct-wf-usage .wide dd { white-space: normal; display: flex; flex-wrap: wrap; gap: 4px; }
+.ct-wf-sug { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 6px; font-size: 12px; color: var(--ct-text-2); }
+.ct-wf-sug > svg { flex: none; color: var(--ct-text-3); }
+.ct-wf-sug > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-wf-schema { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ct-wf-schema-row { display: grid; grid-template-columns: minmax(0, 1fr) 124px 24px; gap: 6px; align-items: center; }
+.ct-wf-longout { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--ct-text-2); min-width: 0; }
+.ct-wf-longout > svg { flex: none; margin-top: 2px; color: var(--ct-text-3); }
+.ct-wf-longout > span { min-width: 0; overflow-wrap: anywhere; }
+.ct-wf-lean-list { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; padding-inline-start: 26px; }
 .ct-wf-step { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ct-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .ct-wf-step:hover { background: var(--ct-bg); }
 .ct-wf-step.on { background: var(--ct-primary-soft); }
@@ -998,7 +1015,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
 
   let LEAVE_GUARD = null;
   function useRoute() {
-    const get = () => { const h0 = (location.hash || '').replace('#', ''); if (h0 === 'ferramentas-permitidas') NAV_INTENT = { route: 'workflow', wf: 1, opts: 'permissoes' }; if (h0 === 'git' || h0 === 'arquivos') NAV_INTENT = { route: 'tarefa', tab: h0 }; const pkg = /^(exportar|importar)-pacote(?:-(\w+))?$/.exec(h0); if (pkg) NAV_INTENT = { route: 'times', pkg: { mode: pkg[1], sample: pkg[2] } }; if (h0 === 'sequencia') NAV_INTENT = { route: 'projeto', view: 'sequencia' }; const ent = /^(entrega|entregar)(?:-([\w-]+))?$/.exec(h0); const inTeam = h0 === 'entregas-do-time', inRun = h0 === 'entrega-na-execucao'; if (inTeam) NAV_INTENT = { route: 'time', team: 1, tab: 'fila' }; else if (inRun) NAV_INTENT = { route: 'execucao', run: 62 }; else if (ent) NAV_INTENT = { route: 'projeto', project: 13, ...(ent[1] === 'entregar' ? { deliver: ent[2] || 'normal' } : { delivery: ent[2] || 'ativa', focusDelivery: true }) }; if (h0 === 'servidor-mcp') { try { localStorage.setItem('ct:settings', 'mcp'); } catch (e) {} } const h = pkg ? 'times' : inTeam ? 'time' : inRun ? 'execucao' : ent ? 'projeto' : h0 === 'notificacoes' ? 'feed' : h0 === 'servidor-mcp' ? 'ajustes' : h0 === 'ferramentas-permitidas' ? 'workflow' : h0 === 'sequencia' ? 'projeto' : h0 === 'git' || h0 === 'arquivos' || h0 === 'ferramentas-recomendadas' ? 'tarefa' : h0; return BUILT.concat(['calendario', 'revisao', 'horizontes', 'rotulos', 'cadernos', 'dashboard', 'arquivo', 'ajustes']).includes(h) ? h : 'tarefas'; };
+    const get = () => { const h0 = (location.hash || '').replace('#', ''); if (h0 === 'ferramentas-permitidas') NAV_INTENT = { route: 'workflow', wf: 1, opts: 'permissoes' }; if (h0 === 'git' || h0 === 'arquivos') NAV_INTENT = { route: 'tarefa', tab: h0 }; const pkg = /^(exportar|importar)-pacote(?:-(\w+))?$/.exec(h0); if (pkg) NAV_INTENT = { route: 'times', pkg: { mode: pkg[1], sample: pkg[2] } }; if (h0 === 'sequencia') NAV_INTENT = { route: 'projeto', view: 'sequencia' }; const ent = /^(entrega|entregar)(?:-([\w-]+))?$/.exec(h0); const inTeam = h0 === 'entregas-do-time', inRun = h0 === 'entrega-na-execucao'; if (inTeam) NAV_INTENT = { route: 'time', team: 1, tab: 'fila' }; else if (inRun) NAV_INTENT = { route: 'execucao', run: 62 }; else if (ent) NAV_INTENT = { route: 'projeto', project: 13, ...(ent[1] === 'entregar' ? { deliver: ent[2] || 'normal' } : { delivery: ent[2] || 'ativa', focusDelivery: true }) }; if (h0 === 'servidor-mcp') { try { localStorage.setItem('ct:settings', 'mcp'); } catch (e) {} } const ef = { 'telemetria-do-passo': { route: 'execucao', run: 68, step: 's5' }, 'passo-comando': { route: 'execucao', run: 68, step: 's3' }, 'no-de-trabalho': { route: 'workflow', wf: 10, node: 'fix' }, 'no-comando': { route: 'workflow', wf: 10, node: 'testes' }, 'opcoes-de-eficiencia': { route: 'workflow', wf: 10, opts: 'execucao' } }[h0]; if (ef) NAV_INTENT = ef; const h = ef ? ef.route : pkg ? 'times' : inTeam ? 'time' : inRun ? 'execucao' : ent ? 'projeto' : h0 === 'notificacoes' ? 'feed' : h0 === 'servidor-mcp' ? 'ajustes' : h0 === 'ferramentas-permitidas' ? 'workflow' : h0 === 'sequencia' ? 'projeto' : h0 === 'git' || h0 === 'arquivos' || h0 === 'ferramentas-recomendadas' ? 'tarefa' : h0; return BUILT.concat(['calendario', 'revisao', 'horizontes', 'rotulos', 'cadernos', 'dashboard', 'arquivo', 'ajustes']).includes(h) ? h : 'tarefas'; };
     const [route, setRoute] = useState(get);
     useEffect(() => { const h = () => setRoute(get()); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
     const go = r => { const to = () => { try { location.hash = r; } catch (e) {} setRoute(r); }; if (LEAVE_GUARD && LEAVE_GUARD(to)) return; to(); };
@@ -7011,7 +7028,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const OriginCell = ({ item }) => html`<div style=${{ minWidth: 0, maxWidth: 112 }}><${SourceTag} source=${item.source} />${item.project ? html`<${ProjectOrigin} project=${item.project} />` : null}</div>`;
 
   const WF_AGENTS = [
-    { id: 1, name: 'Executor', team: null, source: 'local', model: 'Sonnet 5.6', description: 'Implementa a task no repositório seguindo o CLAUDE.md e as notas da task.', tools: ['Read', 'Grep', 'Edit', 'Write', 'Bash', 'mcp__pamis'], skills: [1], usedIn: [1, 5] },
+    { id: 1, name: 'Executor', team: null, source: 'local', model: 'Sonnet 5.6', description: 'Implementa a task no repositório seguindo o CLAUDE.md e as notas da task.', tools: ['Read', 'Grep', 'Edit', 'Write', 'Bash', 'mcp__pamis'], skills: [1], usedIn: [1, 5, 10] },
     { id: 2, name: 'Revisor', team: null, source: 'local', model: 'Opus 5.6', description: 'Confere o diff contra as notas e termina com APROVADO ou REPROVADO.', tools: ['Read', 'Grep', 'Bash(git diff:*)'], skills: [3], usedIn: [1] },
     { id: 3, name: 'Organizador GTD', team: null, source: 'local', model: 'Haiku 5.5', description: 'Processa o Inbox: sugere próxima ação, contexto e projeto de cada item.', tools: ['mcp__pamis'], skills: [4], usedIn: [2] },
     { id: 4, name: 'Escritor', team: 2, source: 'local', model: 'Sonnet 5.6', description: 'Escreve o resumo da semana no caderno Diário.', tools: ['mcp__pamis'], skills: [6], usedIn: [3] },
@@ -7100,6 +7117,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     agente: { label: 'Agente', icon: 'Bot', desc: 'Roda um agente com um prompt, sem cargo; não delega' },
     membro: { label: 'Membro', icon: 'UserRound', desc: 'Chama um membro do time: o agente dele, com cargo e chefe; pode delegar' },
     instrucao: { label: 'Instrução', icon: 'MessageSquareText', desc: 'Claude Code sem agente: use uma skill, um subagente ou uma ferramenta' },
+    comando: { label: 'Comando', icon: 'SquareTerminal', desc: 'Roda um comando na pasta da execução, sem modelo' },
     condicao: { label: 'Condição', icon: 'Split', desc: 'Escolhe Sim ou Não pela saída anterior' },
     pergunta: { label: 'Pergunta', icon: 'MessageCircleQuestion', desc: 'Para e pergunta a você: confirmar ou negar, ou resposta em texto' },
     fim: { label: 'Fim', icon: 'FlagTriangleRight', desc: 'Encerra a execução como ok ou falhou' }
@@ -7142,7 +7160,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     { id: 6, name: 'Planejar a task', description: 'O Tech Lead lê a task e escreve o plano nas notas: partes, quem faz e critério de pronto.', team: 1, project: 4, task: false, schedule: null, model: null, session: 'unica', permission: null, budget: 1, timeout: 20, dir: '', runs7: 6, cost7: 1.32 },
     { id: 7, name: 'Implementar com o time', description: 'O Tech Lead delega aos engenheiros, o revisor confere e o laço volta até aprovar.', team: 1, project: 4, task: false, schedule: null, model: null, session: 'unica', permission: null, budget: 2, timeout: 40, dir: '', runs7: 5, cost7: 7.9 },
     { id: 8, name: 'Organizar a task', description: 'O Secretário esclarece a task: próxima ação, contexto e prazo.', team: 2, project: null, task: false, schedule: null, model: null, session: 'unica', permission: null, budget: 0.5, timeout: 10, dir: '', runs7: 0, cost7: 0 },
-    { id: 9, name: 'Publicar release', description: 'Escreve as notas da versão, pergunta se pode publicar e só então cria a tag.', team: null, project: 13, task: false, schedule: null, model: 'Sonnet 5.6', session: 'unica', permission: 'restrita', budget: 1, timeout: 20, dir: '', runs7: 2, cost7: 0.64 }
+    { id: 9, name: 'Publicar release', description: 'Escreve as notas da versão, pergunta se pode publicar e só então cria a tag.', team: null, project: 13, task: false, schedule: null, model: 'Sonnet 5.6', session: 'unica', permission: 'restrita', budget: 1, timeout: 20, dir: '', runs7: 2, cost7: 0.64 },
+    { id: 10, name: 'Corrigir e testar', description: 'O executor corrige, um comando roda os testes e o laço volta até passarem.', team: 1, project: 4, task: true, schedule: null, model: null, session: 'nova', memberSession: 'resumo', lean: true, permission: null, budget: 1, timeout: 20, dir: '~/Code/squad/erp-sync', runs7: 3, cost7: 0.94 }
   ];
   const wfOf = id => WF_LIST.find(w => w.id === id);
   const lin = steps => {
@@ -7194,7 +7213,24 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       { id: 'e5', from: 'ok', out: 'nao', to: 'fix', loop: true, max: 3 }
     ]
   });
+  const G_CMD = () => ({
+    nodes: [
+      { id: 'inicio', type: 'inicio', x: 32, y: 160, title: 'Início' },
+      { id: 'fix', type: 'agente', x: 304, y: 160, title: 'Executor', agent: 1, prompt: 'Corrija o bug de {{task.nome}}. Se os testes falharam, o fim da saída está aqui:\n{{no.testes.saida}}', model: null, session: 'padrao', skills: [], effort: 'medio', maxTurns: 40, output: { kind: 'json', fields: [{ name: 'resumo', type: 'texto' }, { name: 'arquivos', type: 'lista' }, { name: 'testes_novos', type: 'numero' }] } },
+      { id: 'testes', type: 'comando', x: 592, y: 160, title: 'Rodar testes', cmd: 'npx vitest run --reporter=dot', timeout: 10, var: 'testes' },
+      { id: 'ok', type: 'condicao', x: 880, y: 160, title: 'Testes passaram?', cond: { kind: 'regra', rule: 'deu_certo', value: '', criterio: '', model: 'Haiku 5.5' } },
+      { id: 'fim', type: 'fim', x: 1168, y: 64, title: 'Corrigido', result: 'ok' }
+    ],
+    edges: [
+      { id: 'e1', from: 'inicio', out: 'main', to: 'fix' },
+      { id: 'e2', from: 'fix', out: 'main', to: 'testes' },
+      { id: 'e3', from: 'testes', out: 'main', to: 'ok' },
+      { id: 'e4', from: 'ok', out: 'sim', to: 'fim' },
+      { id: 'e5', from: 'ok', out: 'nao', to: 'fix', loop: true, max: 3 }
+    ]
+  });
   const WF_GRAPHS = {
+    10: G_CMD,
     1: G_REVISAR,
     2: () => lin([
       { id: 'org', type: 'agente', title: 'Organizador GTD', agent: 3, prompt: 'Para cada task do Inbox, sugira próxima ação, contexto e projeto. Use as tools da Pamis.' },
@@ -7265,6 +7301,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     { id: 58, wf: 5, status: 'pausada', origin: 'task', task: 711, start: '17/11 15:40', dur: 1310, cost: 1.42 },
     { id: 57, delivery: 13, wf: 1, status: 'ok', origin: 'task', task: 698, start: '17/11 11:05', dur: 744, cost: 1.12 },
     { id: 56, delivery: 13, wf: 1, status: 'falhou', origin: 'task', task: 698, start: '17/11 10:51', dur: 161, cost: 0.31, error: 'O login do Claude Code expirou às 10:53. Rode claude /login (ou claude setup-token, para rotinas) e rode de novo.' },
+    { id: 68, wf: 10, status: 'ok', origin: 'task', task: 711, start: '17/11 14:02', dur: 402, cost: 0.58 },
     { id: 55, wf: 2, status: 'ok', origin: 'agenda', start: '17/11 06:00', dur: 205, cost: 0.05 },
     { id: 54, wf: 9, status: 'ok', origin: 'manual', input: 'v3.16.0', answer: 'Confirmado', start: '14/11 09:04', dur: 310, cost: 0.46 },
     { id: 50, wf: 4, status: 'ok', origin: 'agenda', start: '14/11 08:30', dur: 388, cost: 0.35 },
@@ -7285,6 +7322,45 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   }
 
   const isExec = n => n.type === 'agente' || n.type === 'instrucao' || n.type === 'membro';
+  const varKey = n => (n.type === 'comando' && n.var) || n.id;
+  const DESTRUCTIVE = /\brm\s+-\w*[rf]|git\s+reset\s+--hard|git\s+push\b.*(--force\b|\s-f\b)|git\s+clean\s+-\w*f|\bmkfs\b|\bdd\s+if=/;
+  const EFFORT = [{ value: 'baixo', label: 'Baixo' }, { value: 'medio', label: 'Médio' }, { value: 'alto', label: 'Alto' }, { value: 'padrao', label: 'Padrão' }];
+  const EFFORT_HINT = { baixo: 'Pensa pouco e responde rápido. Bom para coleta e resumo.', medio: 'Equilíbrio entre custo e cuidado.', alto: 'Pensa mais antes de agir e custa mais. Para plano, código e revisão.', padrao: 'Usa o esforço padrão do modelo.' };
+  const SCHEMA_TYPES = [{ value: 'texto', label: 'Texto' }, { value: 'numero', label: 'Número' }, { value: 'booleano', label: 'Sim ou não' }, { value: 'lista', label: 'Lista de textos' }];
+  const effText = n => {
+    if (!isExec(n)) return '';
+    const e = n.effort && n.effort !== 'padrao' ? 'Esforço ' + EFFORT.find(x => x.value === n.effort).label.toLowerCase() : null;
+    const t = n.maxTurns ? 'até ' + n.maxTurns + ' turnos' : null;
+    const o = n.output && n.output.kind === 'json' ? 'saída JSON' : null;
+    const parts = [e, t, o].filter(Boolean);
+    return parts.length ? parts.join(' · ').replace(/^./, c => c.toUpperCase()) : '';
+  };
+  function suggestModel(n) {
+    const txt = ((n.title || '') + ' ' + (n.prompt || '')).toLowerCase();
+    if (/resum|colet|listar|liste|registr|inbox|triag/.test(txt)) return { model: 'Haiku 5.5', kind: 'coleta e resumo' };
+    if (/notas da release|document|escreva o resumo/.test(txt)) return { model: 'Sonnet 5.6', kind: 'documentação' };
+    if (/implement|corrij|corrig|revis|plano|diff/.test(txt)) return { model: 'Opus 5.6', kind: 'código, plano e revisão' };
+    return null;
+  }
+  const modelId = m => !m || m === 'padrão' ? 'claude-opus-5-6' : 'claude-' + m.toLowerCase().replace(/\s+/g, '-').replace('.', '-');
+  function stepTel(st, k) {
+    const seed = k * 37 + (st.iter || 1) * 11;
+    const tools = st.n.id === 'rev' ? [['Read', 7], ['Bash', 4], ['Grep', 3], ['mcp__pamis__read_notes', 1]]
+      : st.n.type === 'membro' ? [['mcp__pamis__delegate_to_member', 3], ['Read', 6], ['Agent', 2], ['Bash', 2], ['mcp__pamis__read_notes', 1]]
+      : [['Read', 5 + seed % 4], ['Bash', 3 + seed % 4], ['Edit', 2 + seed % 3], ['Grep', 1 + seed % 3], ['mcp__pamis__read_notes', 1]];
+    const secs = timeParts(st, st.dur).tools;
+    const bash = Math.round(secs * (tools.some(t => t[0] === 'Bash') ? 0.78 : 0));
+    return {
+      in: 8000 + (seed * 613) % 9000, out: 1200 + (seed * 197) % 3500, cacheRead: 90000 + (seed * 7919) % 140000, cacheWrite: 8000 + (seed * 1237) % 22000,
+      turns: 6 + seed % 19, max: st.n.maxTurns || null, tools: tools.slice().sort((a, b) => b[1] - a[1]), bash, other: secs - bash, models: [modelId(st.model)]
+    };
+  }
+  function sumTel(list) {
+    const tools = {};
+    list.forEach(t => t.tools.forEach(([n, c]) => { tools[n] = (tools[n] || 0) + c; }));
+    return list.reduce((a, t) => ({ ...a, in: a.in + t.in, out: a.out + t.out, cacheRead: a.cacheRead + t.cacheRead, cacheWrite: a.cacheWrite + t.cacheWrite, turns: a.turns + t.turns, bash: a.bash + t.bash, other: a.other + t.other, models: a.models.concat(t.models.filter(m => !a.models.includes(m))) }),
+      { in: 0, out: 0, cacheRead: 0, cacheWrite: 0, turns: 0, max: null, bash: 0, other: 0, models: [], tools: Object.entries(tools).sort((a, b) => b[1] - a[1]) });
+  }
   function wfReach(edges, a) {
     const seen = new Set([a]); const q = [a];
     while (q.length) { const id = q.shift(); edges.filter(e => e.from === id).forEach(e => { if (!seen.has(e.to)) { seen.add(e.to); q.push(e.to); } }); }
@@ -7369,8 +7445,16 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ['sim', 'nao'].forEach(o => { if (!edges.some(e => e.from === n.id && e.out === o)) add('erro', 'A saída ' + (o === 'sim' ? 'Sim' : 'Não') + ' não leva a nenhum nó.'); });
       }
       if (isExec(n) && !edges.some(e => e.from === n.id)) add('aviso', 'Saída solta: a execução termina aqui.');
+      if (isExec(n) && n.output && n.output.kind === 'json' && (n.output.fields || []).some(f => !/^[a-z_][a-z0-9_]*$/.test(f.name))) add('erro', 'Um campo do JSON da saída tem nome inválido.');
+      if (n.type === 'comando') {
+        if (!(n.cmd || '').trim()) add('erro', 'Escreva o comando.');
+        if (!/^[a-z0-9-]+$/.test(varKey(n))) add('erro', 'O nome da saída usa só letras minúsculas, números e hífen.');
+        else if (nodes.some(x => x.id !== n.id && varKey(x) === varKey(n))) add('erro', 'Outro nó já usa o nome de saída ' + varKey(n) + '.');
+        if (DESTRUCTIVE.test(n.cmd || '')) add('aviso', 'Comando que apaga ou reescreve: a execução para aqui e pede sua confirmação.');
+        if (!edges.some(e => e.from === n.id)) add('aviso', 'Saída solta: a execução termina aqui.');
+      }
       if (sess[n.id] && sess[n.id].badPrev) add('aviso', (n.session === 'continuar' ? 'Continuar' : 'Bifurcar') + ' sem passo anterior: este passo abre uma sessão nova.');
-      ((n.prompt || '').match(/\{\{no\.[\w-]+\.saida\}\}/g) || []).forEach(r => { const id = r.slice(5, -8); if (!byId[id]) add('erro', 'A variável ' + r + ' aponta para um nó que não existe.'); });
+      ((n.prompt || '').match(/\{\{no\.[\w-]+\.saida\}\}/g) || []).forEach(r => { const id = r.slice(5, -8); if (!byId[id] && !nodes.some(x => varKey(x) === id)) add('erro', 'A variável ' + r + ' aponta para um nó que não existe.'); });
     });
     if (nodes.some(isExec) && !nodes.some(n => n.type === 'fim')) out.push({ level: 'aviso', node: null, text: 'Sem nó Fim: a execução termina no último passo, como ok.' });
     return out;
@@ -7436,6 +7520,13 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           st.decision = cur.ask === 'texto' ? null : st.answer === 'Negado' ? 'nao' : 'sim';
           if (base === 'aguardando') resumed = true;
         }
+      } else if (cur.type === 'comando') {
+        const oe = edges.find(x => x.from === cur.id); const cn = oe ? byId[oe.to] : null;
+        const lc = cn && cn.type === 'condicao' ? edges.find(x => x.from === cn.id && x.loop) : null;
+        const fail = lc ? ((loops[lc.id] || 0) < target ? lc.out === 'nao' : lc.out === 'sim') : false;
+        st.exit = fail ? 1 : 0;
+        st.dur = fail ? 41 : 38;
+        if (fail && !(cn && cn.type === 'condicao')) st.state = 'falhou';
       } else if (cur.type === 'condicao') {
         st.dur = cur.cond.kind === 'ia' ? 3 : 0;
         st.cost = cur.cond.kind === 'ia' ? 0.01 : 0;
@@ -7464,7 +7555,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       edgeState[e.id] = { taken: true, loops: e.loop ? loops[e.id] : 0, max: e.loop ? e.max + (run.extra || 0) : 0 };
       cur = byId[e.to];
     }
-    steps.forEach(s => { nodeState[s.node] = { state: s.state, step: s }; });
+    steps.forEach((s, i) => { nodeState[s.node] = { state: s.state, step: s }; if (isExec(s.n) && s.dur) s.tel = stepTel(s, i + 1); });
+    steps.forEach((s, i) => flatDeleg(s.deleg).forEach((d, j) => { if (d.dur && d.state !== 'recusada') { const ag = agentOf(memberOf(d.member).agent); d.tel = stepTel({ n: { id: 'deleg', type: 'membro' }, iter: 1, dur: d.dur, model: (ag && ag.model) || (teamOf(wf.team) || {}).model, children: d.children, depth: d.depth, state: d.state }, i + j + 3); } }));
     nodes.forEach(n => { if (!nodeState[n.id]) nodeState[n.id] = { state: 'pendente' }; });
     return { steps, nodeState, edgeState, cost: steps.reduce((a, s) => a + s.cost + delegCost(s.deleg), 0), sessions: new Set(steps.filter(s => s.session).map(s => s.session.id).concat(steps.reduce((o, s) => o.concat(flatDeleg(s.deleg).filter(d => d.sid).map(d => d.sid)), []))).size };
   }
@@ -7478,10 +7570,14 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const next = steps.slice(i + 1).find(s => s.n.type === 'condicao');
     const rejected = next && next.decision === 'nao';
     if (n.type === 'inicio') return run.task ? 'Entrada: task #' + run.task + ' · ' + ((TASKS.find(t => t.id === run.task) || {}).name || '') : 'Entrada: ' + (run.input || 'sem texto');
+    if (n.type === 'comando') return st.exit ? 'FAIL  src/sync/retry.test.ts > reenvia depois de erro 503\n  esperado 3 tentativas, recebido 2\n Test Files  1 failed | 41 passed (42)\n      Tests  1 failed | 217 passed (218)' : ' Test Files  42 passed (42)\n      Tests  219 passed (219)\n   Duration  31.4s';
+    const prevSt = steps[i - 1];
+    if (n.type === 'condicao' && n.cond.kind !== 'ia' && prevSt && prevSt.n.type === 'comando') return (st.decision === 'sim' ? 'Sim' : 'Não') + '. ' + prevSt.n.title + ' saiu com o código ' + prevSt.exit + '.';
     if (n.type === 'condicao') return (st.decision === 'sim' ? 'Sim' : 'Não') + (n.cond.kind === 'ia' ? '. A IA leu a saída do Revisor: ' + (st.decision === 'sim' ? 'aprovado, sem pedido de mudança.' : 'ele pediu mudanças.') : '. Regra: ' + condText(n.cond) + '.');
     if (n.type === 'fim') return n.result === 'falhou' ? 'Execução marcada como falhou.' : 'Execução concluída.';
     if (n.id === 'rev') return rejected ? 'REPROVADO: falta tratar lista vazia em groupTasks e o teste que cobre esse caso.' : 'APROVADO: o diff segue as notas e os testes cobrem os casos novos.';
     if (n.id === 'test') return rejected ? 'FALHOU: taskGrouping.test.ts › agrupa por Pai Jira (esperado 3, recebido 2).' : 'TESTES OK: 214 passaram.';
+    if (n.id === 'fix' && n.output && n.output.kind === 'json') return JSON.stringify(st.iter > 1 ? { resumo: 'Reenvio conta a tentativa antes de esperar.', arquivos: ['src/sync/retry.ts'], testes_novos: 0 } : { resumo: 'Reenvio depois de erro 503 com espera crescente.', arquivos: ['src/sync/retry.ts', 'src/sync/retry.test.ts'], testes_novos: 1 }, null, 2) + '\n\nMaterial longo em passos/fix.md';
     if (n.id === 'exec' || n.id === 'fix') return st.iter > 1 ? 'Corrigi o que foi apontado na volta anterior. 2 arquivos (+18 −4).' : 'Alterei 3 arquivos (+42 −9). npx vitest run: 214 testes passando.';
     if (n.id === 'pr') return 'PR #165 aberto: feat(tasks): agrupa por Pai Jira.';
     if (n.id === 'org') return 'Processei 6 itens do Inbox: 4 com próxima ação e contexto, 2 viraram someday.';
@@ -7508,6 +7604,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   function stepLog(st, steps, wf, run) {
     const n = st.n;
     if (n.type === 'pergunta') return [{ k: 'sys', t: 'Pergunta enviada ao Feed às 16:18, sem chamar o Claude Code.' }, { k: 'text', t: stepOutput(st, steps, run) || 'Esperando sua resposta. O app pode fechar: a pergunta fica guardada e a execução segue quando você responder.' }];
+    if (n.type === 'comando' && st.state === 'rodando') return [{ k: 'sys', t: '$ ' + n.cmd }, { k: 'sys', t: 'Sem modelo. Pasta da execução: ' + wfDir(wf).dir }, { k: 'text', t: ' RUN  v3.2.4 ~/Code/squad/erp-sync' }];
+    if (n.type === 'comando') return [{ k: 'sys', t: '$ ' + n.cmd }, { k: 'sys', t: 'Sem modelo. Pasta da execução: ' + wfDir(wf).dir }].concat((stepOutput(st, steps, run) || '').split('\n').map(t => ({ k: st.exit ? 'tool' : 'text', t }))).concat([{ k: st.exit ? 'err' : 'sys', t: 'Código de saída ' + st.exit + ' · ' + fmtSecs(st.dur) }]);
     if (!isExec(n)) return [{ k: 'sys', t: n.type === 'condicao' ? (n.cond.kind === 'ia' ? 'claude -p --model ' + n.cond.model + ' (pergunta curta: “' + n.cond.criterio + '”)' : 'Regra conferida na Pamis, sem chamar o Claude Code.') : 'Sem chamada ao Claude Code.' }, { k: 'text', t: stepOutput(st, steps, run) || '' }];
     const sess = wfSessions(WF_GRAPHS[wf.id] ? WF_GRAPHS[wf.id]().nodes : [], WF_GRAPHS[wf.id] ? WF_GRAPHS[wf.id]().edges : [], wf.session)[n.id];
     const lines = [{ k: 'sys', t: '$ ' + stepCommand(st, wf) }];
@@ -7531,7 +7629,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   }
 
   const NODE_W = 232;
-  const nodeH = n => n.type === 'pergunta' ? (n.ask === 'texto' ? 128 : 172) : n.type === 'condicao' ? 140 : n.type === 'agente' ? 150 : n.type === 'membro' ? 172 : n.type === 'org' ? ((n.support || []).length ? 172 : 150) + (n.iterative ? 22 : 0) : n.type === 'instrucao' ? 128 : 96;
+  const nodeH = n => (effText(n) ? 22 : 0) + (n.type === 'pergunta' ? (n.ask === 'texto' ? 128 : 172) : n.type === 'condicao' ? 140 : n.type === 'agente' ? 150 : n.type === 'membro' ? 172 : n.type === 'org' ? ((n.support || []).length ? 172 : 150) + (n.iterative ? 22 : 0) : n.type === 'instrucao' || n.type === 'comando' ? 128 : 96);
   const TIME_PARTS = {
     model: { label: 'Modelo pensando e escrevendo', icon: 'Brain' },
     tools: { label: 'Comandos e ferramentas', icon: 'Terminal' },
@@ -7558,6 +7656,24 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         <span className="ct-wf-time-b" aria-hidden="true"><span style=${{ width: Math.max(pct, 1) + '%' }}></span></span>
       </li>`;
     })}</ul>`;
+  }
+  function UsageBlock({ t, label }) {
+    const top = t.tools.slice(0, 3); const rest = t.tools.slice(3);
+    const cell = (dt, dd, tip) => html`<div><dt title=${dt}>${dt}</dt><dd title=${tip || dd}>${dd}</dd></div>`;
+    return html`<dl className="ct-wf-usage" aria-label=${label}>
+      ${cell('Tokens de entrada', fmtN(t.in))}
+      ${cell('Tokens de saída', fmtN(t.out))}
+      ${cell('Cache lido', fmtN(t.cacheRead))}
+      ${cell('Cache gravado', fmtN(t.cacheWrite))}
+      ${cell('Turnos', fmtN(t.turns) + (t.max ? ' de ' + fmtN(t.max) : ''))}
+      ${cell(t.models.length > 1 ? 'Modelos que rodaram' : 'Modelo que rodou', t.models.join(', '))}
+      ${cell('Em Bash', fmtSecs(t.bash))}
+      ${cell('Em outras ferramentas', fmtSecs(t.other))}
+      <div className="wide"><dt>Ferramentas mais usadas</dt><dd>
+        ${top.map(([n, c]) => html`<${Tooltip} key=${n} title=${n + ': ' + plural(c, 'chamada', 'chamadas')}><span className="ct-wf-chip" tabIndex=${0} style=${{ maxWidth: 200 }}><span className="ct-ellipsis">${n}</span><span className="ct-mono" style=${{ color: 'var(--ct-text)', flex: 'none' }}>${fmtN(c)}</span></span><//>`)}
+        ${rest.length ? html`<${Tooltip} title=${rest.map(([n, c]) => n + ' ' + c).join(' · ')}><span className="ct-wf-chip" tabIndex=${0}>+${rest.length}</span><//>` : null}
+      </dd></div>
+    </dl>`;
   }
   function nowOf(x, tick) {
     const at = tick % 24;
@@ -7595,8 +7711,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const dx = Math.max(48, (b.x - a.x) / 2);
     return { d: `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
   }
-  const NODE_TINT = { inicio: 0, agente: 1, membro: 2, instrucao: 3, condicao: 4, fim: 5, pergunta: 6 };
-  const nodeTint = (type, mode) => type in NODE_TINT ? CHART[mode].cat[NODE_TINT[type]] : null;
+  const NODE_TINT = { inicio: 0, agente: 1, membro: 2, instrucao: 3, condicao: 4, fim: 5, pergunta: 6, comando: 'muted' };
+  const nodeTint = (type, mode) => !(type in NODE_TINT) ? null : NODE_TINT[type] === 'muted' ? CHART[mode].muted : CHART[mode].cat[NODE_TINT[type]];
   function relinkRefusal(g, e, to) {
     const tn = g.nodes.find(x => x.id === to);
     if (!tn || to === e.to) return null;
@@ -7649,6 +7765,13 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       if (skills.length) rows.push(html`<div key="sk" style=${{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 2 }}>${skills.map(s => { const sk = skillOf(s.id); return sk ? html`<${Tooltip} key=${s.id} title=${s.extra ? 'Skill só neste passo' : s.from ? 'Skill do agente de apoio ' + s.from : 'Skill do agente'}><span className=${'ct-wf-chip' + (s.extra ? ' extra' : '')}><${Lu} n="Puzzle" />${sk.name}</span><//>` : null; })}</div>`);
     }
     if (n.type === 'instrucao' && !step) rows.push(html`<div key="pr" className="ct-wf-prompt">${n.prompt || 'Sem prompt'}</div>`);
+    if (isExec(n) && effText(n)) rows.push(row('Gauge', effText(n), { key: 'ef' }));
+    if (n.type === 'comando') {
+      if (!step) rows.push(html`<div key="cm" className="ct-wf-cmd">${n.cmd || 'Sem comando'}</div>`);
+      if (!step) rows.push(row('Timer', 'Até ' + (n.timeout || 10) + ' min · sem modelo', { key: 'to' }));
+      rows.push(row('Braces', '{{no.' + varKey(n) + '.saida}}', { key: 'va' }));
+      if (step && step.exit !== undefined) rows.push(row(step.exit === 0 ? 'CircleCheck' : 'CircleX', 'Código ' + step.exit + (step.exit === 0 ? ' · deu certo' : ' · falhou'), { key: 'ex' }));
+    }
     if (n.type === 'condicao') rows.push(row(n.cond.kind === 'ia' ? 'Sparkles' : 'ListFilter', condText(n.cond), { key: 'cd' }));
     if (n.type === 'pergunta') {
       rows.push(row(n.ask === 'texto' ? 'TextCursorInput' : 'SquareCheck', n.ask === 'texto' ? 'Resposta em texto' : 'Confirmar ou negar', { key: 'ak' }));
@@ -7665,7 +7788,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         onPointerDown=${e => onDown(e, n)} onKeyDown=${e => onKey(e, n)}>
       ${n.type !== 'inicio' ? html`<span className="ct-wf-handle in" data-in=${n.id} style=${{ left: 0, top: 24 }}></span>` : null}
       <div className="ct-wf-node-head">
-        <span className="ct-wf-ico"><${Lu} n=${t.icon} /></span>
+        <span className=${'ct-wf-ico' + (n.type === 'comando' ? ' cmd' : '')}><${Lu} n=${t.icon} /></span>
         <div style=${{ minWidth: 0, flex: 1 }}>
           <div className="ct-eyebrow">${t.label}</div>
           <div className="ct-wf-node-title">${n.title}</div>
@@ -7982,16 +8105,16 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const needle = q.trim().toLowerCase();
     const match = s => !needle || s.toLowerCase().includes(needle);
     const start = (e, it) => { WF_DRAG = it; try { e.dataTransfer.setData('text/plain', it.label); e.dataTransfer.effectAllowed = 'copy'; } catch (x) {} };
-    const item = (it, icon, title, sub, muted) => html`<button key=${it.key} type="button" className="ct-wf-pal-item" draggable="true"
+    const item = (it, icon, title, sub, muted, cls) => html`<button key=${it.key} type="button" className="ct-wf-pal-item" draggable="true"
         onDragStart=${e => start(e, it)} onDragEnd=${() => { WF_DRAG = null; }} onDoubleClick=${() => onAdd(it)} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); onAdd(it); } }}
         title=${it.kind === 'skill' ? title + ': arraste para cima de um nó Agente ou Membro (Enter adiciona no nó selecionado)' : title + ': arraste para o canvas ou dê duplo clique'}>
-      <span className=${'ct-wf-ico' + (muted ? ' muted' : '')}><${Lu} n=${icon} /></span>
+      <span className=${'ct-wf-ico' + (muted ? ' muted' : '') + (cls ? ' ' + cls : '')}><${Lu} n=${icon} /></span>
       <span style=${{ minWidth: 0, flex: 1 }}>
         <span className="ct-ellipsis" style=${{ display: 'block', fontWeight: 500 }}>${title}</span>
         ${sub ? html`<span className="ct-ellipsis" style=${{ display: 'block', fontSize: 12, color: 'var(--ct-text-3)' }}>${sub}</span>` : null}
       </span>
     </button>`;
-    const nodes = (wf.team ? ['agente', 'membro', 'instrucao', 'condicao', 'pergunta', 'fim'] : ['agente', 'instrucao', 'condicao', 'pergunta', 'fim']).filter(k => match(NODE_TYPES[k].label));
+    const nodes = (wf.team ? ['agente', 'membro', 'instrucao', 'comando', 'condicao', 'pergunta', 'fim'] : ['agente', 'instrucao', 'comando', 'condicao', 'pergunta', 'fim']).filter(k => match(NODE_TYPES[k].label));
     const members = wf.team ? WF_MEMBERS.filter(m => m.team === wf.team && match(m.role)) : [];
     const agents = WF_AGENTS.filter(a => visibleTo(a, wf.team) && match(a.name));
     const skills = WF_SKILLS.filter(s => visibleTo(s, wf.team) && match(s.name));
@@ -8002,7 +8125,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     return html`<div className="ct-wf-panel-head">Adicionar</div>
       <div className="ct-wf-panel-body" style=${{ paddingInline: 8 }}>
         <${Input} allowClear placeholder="Buscar nó, agente ou skill" prefix=${lu('Search', { size: 16 })} value=${q} onChange=${e => setQ(e.target.value)} aria-label="Buscar na paleta" style=${{ marginBottom: 12 }} />
-        ${group('Nós', nodes.length, nodes.map(k => item({ key: k, kind: 'node', type: k, label: NODE_TYPES[k].label }, NODE_TYPES[k].icon, NODE_TYPES[k].label, NODE_TYPES[k].desc)))}
+        ${group('Nós', nodes.length, nodes.map(k => item({ key: k, kind: 'node', type: k, label: NODE_TYPES[k].label }, NODE_TYPES[k].icon, NODE_TYPES[k].label, NODE_TYPES[k].desc, false, k === 'comando' ? 'cmd' : null)))}
         ${group('Membros · ' + (teamOf(wf.team) ? teamOf(wf.team).name : ''), members.length, members.map(m => item({ key: 'm' + m.id, kind: 'member', id: m.id, label: m.role }, m.parent ? 'UserRound' : 'Crown', m.role, (agentOf(m.agent) || {}).name + (m.canDelegate && WF_MEMBERS.some(x => x.parent === m.id) ? ' · delega' : ''))))}
         ${group('Agentes', agents.length, agents.map(a => item({ key: 'a' + a.id, kind: 'agent', id: a.id, label: a.name }, a.source === 'claude' ? 'Lock' : 'Bot', a.name, a.source === 'claude' ? 'Claude Code · só leitura' : (teamOf(a.team) ? teamOf(a.team).name : 'Global') + ' · ' + (a.model || 'modelo herdado'), a.source === 'claude')))}
         ${group('Skills', skills.length, skills.map(s => item({ key: 's' + s.id, kind: 'skill', id: s.id, label: s.name }, 'Puzzle', s.name, s.source === 'claude' ? 'Claude Code' : 'Solte sobre um agente', true)))}
@@ -8027,6 +8150,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             <${Field} label="Pasta"><${Tooltip} title=${d.dir}><span className="ct-mono ct-ellipsis" style=${{ fontSize: 12, display: 'block' }}>${d.dir}${d.from ? html` <${Text} type="secondary" style=${{ fontFamily: 'var(--ct-font)', fontSize: 12 }}>${d.from}<//>` : null}</span><//><//>
             <${Field} label="Modelo"><span className="ct-mono" style=${{ fontSize: 13 }}>${em}</span><//>
             <${Field} label="Sessão">${wf.session === 'nova' ? 'Nova sessão por passo' : 'Sessão única'}<//>
+            ${wf.team ? html`<${Field} label="Membros"><span className="ct-ellipsis" style=${{ display: 'block' }}>${wf.memberSession === 'resumo' ? 'Sessão nova, com resumo' : 'Continuam a própria sessão'}</span><//>` : null}
+            <${Field} label="Passo">${wf.lean ? html`<span><${Lu} n="Feather" /> Enxuto</span>` : 'Com a sua configuração'}<//>
             <${Field} label="Permissão"><${PermLabel} p=${wfPerm(wf)} /><//>
             <${Field} label="Gatilho">${[wf.schedule && wf.schedule.on ? schedLabel(wf.schedule) : null, wf.task ? 'Pela task' : null, 'Manual'].filter(Boolean).join(' · ')}<//>
             <${Field} label="Limites"><span className="ct-mono" style=${{ fontSize: 13 }}>${wf.budget ? usd(wf.budget) + ' · ' : ''}${wf.timeout} min por passo</span><//>
@@ -8088,14 +8213,40 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const set = (patch, noCk) => updateNode(n.id, patch, noCk);
     const a = n.type === 'agente' ? agentOf(n.agent) : null;
     const title = n.type === 'inicio' ? null : F('Título', html`<${Input} value=${n.title} onFocus=${checkpoint} onChange=${e => set({ title: e.target.value }, true)} />`);
-    const vars = ['{{anterior}}', '{{entrada}}', '{{task.nome}}', '{{task.notas}}'].concat(graph.nodes.filter(x => (isExec(x) || x.type === 'pergunta') && x.id !== n.id).map(x => '{{no.' + x.id + '.saida}}'));
+    const vars = ['{{anterior}}', '{{entrada}}', '{{task.nome}}', '{{task.notas}}'].concat(graph.nodes.filter(x => (isExec(x) || x.type === 'pergunta' || x.type === 'comando') && x.id !== n.id).map(x => '{{no.' + varKey(x) + '.saida}}'));
     const prompt = isExec(n) ? F('Prompt', html`<div>
       <${Input.TextArea} autoSize=${{ minRows: 4, maxRows: 10 }} value=${n.prompt} status=${(n.prompt || '').trim() ? '' : 'error'} placeholder="O que este passo deve fazer" onFocus=${checkpoint} onChange=${e => set({ prompt: e.target.value }, true)} />
-      <${Flex} gap=${4} wrap="wrap" style=${{ marginTop: 6 }}>${vars.map(v => { const ref = v.startsWith('{{no.') ? graph.nodes.find(x => '{{no.' + x.id + '.saida}}' === v) : null; return html`<${Tooltip} key=${v} title=${ref ? 'Saída de ' + ref.title : 'Inserir variável'}><${Tag} bordered=${false} className="ct-wf-var" style=${{ margin: 0 }} onClick=${() => { checkpoint(); set({ prompt: (n.prompt || '') + ((n.prompt || '').endsWith(' ') || !n.prompt ? '' : ' ') + v }, true); }}>${v}<//><//>`; })}<//>
+      <${Flex} gap=${4} wrap="wrap" style=${{ marginTop: 6 }}>${vars.map(v => { const ref = v.startsWith('{{no.') ? graph.nodes.find(x => '{{no.' + varKey(x) + '.saida}}' === v) : null; return html`<${Tooltip} key=${v} title=${ref ? 'Saída de ' + ref.title : 'Inserir variável'}><${Tag} bordered=${false} className="ct-wf-var" style=${{ margin: 0 }} onClick=${() => { checkpoint(); set({ prompt: (n.prompt || '') + ((n.prompt || '').endsWith(' ') || !n.prompt ? '' : ' ') + v }, true); }}>${v}<//><//>`; })}<//>
     </div>`) : null;
     const inh = isExec(n) ? effModel({ ...n, model: null }, wf) : null;
-    const model = isExec(n) ? F('Modelo', html`<${ModelField} key=${n.id + (n.model || '')} value=${n.model || ''} placeholder=${'Herdar: ' + inh.model + ' ' + inh.from} onCommit=${v => { checkpoint(); set({ model: v || null }, true); }} />`,
-      modelHint(n.model, 'Vazio herda na ordem: agente, tarefa, workflow, time.')) : null;
+    const sug = isExec(n) ? suggestModel(n) : null;
+    const showSug = !!sug && sug.model !== (n.model || inh.model);
+    const model = isExec(n) ? F('Modelo', html`<div>
+        <${ModelField} key=${n.id + (n.model || '')} value=${n.model || ''} placeholder=${'Herdar: ' + inh.model + ' ' + inh.from} onCommit=${v => { checkpoint(); set({ model: v || null }, true); }} />
+        ${showSug ? html`<div className="ct-wf-sug"><${Lu} n="WandSparkles" /><span title=${'Para ' + sug.kind + ', sugerimos ' + sug.model}>Para ${sug.kind}, sugerimos ${sug.model}</span><${Button} size="small" type="link" style=${{ padding: 0, height: 'auto', flex: 'none' }} onClick=${() => { checkpoint(); set({ model: sug.model }, true); message.success('Modelo do passo: ' + sug.model); }}>Usar<//></div>` : null}
+      </div>`, modelHint(n.model, 'Vazio herda na ordem: agente, tarefa, workflow, time.')) : null;
+    const out = n.output || { kind: 'texto', fields: [] };
+    const setOut = patch => set({ output: { ...out, ...patch } });
+    const fields = out.fields && out.fields.length ? out.fields : [{ name: 'resumo', type: 'texto' }];
+    const setField = (i, patch) => setOut({ fields: fields.map((f, j) => j === i ? { ...f, ...patch } : f) });
+    const tuning = isExec(n) ? html`<div>
+      ${F('Esforço', html`<${Segmented} block value=${n.effort || 'padrao'} onChange=${v => set({ effort: v })} options=${EFFORT} />`, EFFORT_HINT[n.effort || 'padrao'])}
+      ${F('Limite de turnos', html`<${InputNumber} min=${1} max=${500} precision=${0} value=${n.maxTurns || null} placeholder="Sem limite" onFocus=${checkpoint} onChange=${v => set({ maxTurns: v || null }, true)} addonAfter="turnos" style=${{ width: 180 }} />`,
+        n.maxTurns ? 'No limite, o passo para e conta como falhou.' : 'Vazio, sem limite.')}
+      ${F('Formato da saída', html`<${Flex} vertical gap=${8} style=${{ minWidth: 0 }}>
+          <${Segmented} block value=${out.kind} onChange=${v => setOut({ kind: v, fields })} options=${[{ value: 'texto', icon: lu('AlignLeft'), label: 'Texto curto' }, { value: 'json', icon: lu('Braces'), label: 'JSON' }]} />
+          ${out.kind === 'json' ? html`<div className="ct-wf-schema" role="group" aria-label="Campos do JSON">
+            ${fields.map((f, i) => html`<div key=${i} className="ct-wf-schema-row">
+              <${Input} size="small" className="ct-mono" value=${f.name} placeholder="campo" status=${/^[a-z_][a-z0-9_]*$/.test(f.name) ? '' : 'error'} aria-label=${'Nome do campo ' + (i + 1)} onFocus=${checkpoint} onChange=${e => setField(i, { name: e.target.value })} />
+              <${Select} size="small" value=${f.type} options=${SCHEMA_TYPES} aria-label=${'Tipo do campo ' + (f.name || i + 1)} onChange=${v => setField(i, { type: v })} popupMatchSelectWidth=${false} />
+              <${Tooltip} title=${fields.length === 1 ? 'O JSON precisa de um campo' : 'Tirar campo'}><${Button} size="small" type="text" aria-label=${'Tirar o campo ' + (f.name || i + 1)} icon=${lu('X')} disabled=${fields.length === 1} onClick=${() => setOut({ fields: fields.filter((x, j) => j !== i) })} /><//>
+            </div>`)}
+            ${fields.some(f => !/^[a-z_][a-z0-9_]*$/.test(f.name)) ? html`<${Text} type="danger" style=${{ fontSize: 12 }}>Nome de campo: letras minúsculas, números e _, sem começar por número.<//>` : null}
+            <${Button} size="small" type="dashed" icon=${lu('Plus')} style=${{ alignSelf: 'start' }} onClick=${() => setOut({ fields: fields.concat([{ name: 'campo_' + (fields.length + 1), type: 'texto' }]) })}>Adicionar campo<//>
+          </div>` : null}
+          <div className="ct-wf-longout"><${Lu} n="FileText" /><span>O material longo vai para <span className="ct-mono">passos/${n.id}.md</span>, na pasta da execução.</span></div>
+        <//>`, out.kind === 'json' ? 'O próximo passo recebe só estes campos.' : 'Uma resposta curta para o próximo passo.')}
+    </div>` : null;
     const sessText = !sess ? null : sess.opens ? 'Primeiro passo: abre a sessão.' : sess.mode === 'continuar' ? 'Continua a sessão aberta por ' + sess.ownerTitle + ' (--resume).' : sess.mode === 'bifurcar' ? 'Parte da conversa de ' + sess.ownerTitle + ' sem alterá-la (--fork-session).' : 'Começa uma conversa limpa; a saída anterior chega por {{anterior}}.';
     const session = isExec(n) ? F('Sessão do Claude Code', html`<${Select} value=${n.session || 'padrao'} style=${{ width: '100%' }} onChange=${v => set({ session: v })}
         options=${[{ value: 'padrao', label: 'Padrão do workflow · ' + (wf.session === 'nova' ? 'nova sessão' : 'sessão única') }, { value: 'continuar', label: 'Continuar a sessão anterior' }, { value: 'nova', label: 'Nova sessão' }, { value: 'bifurcar', label: 'Bifurcar a sessão anterior' }]} />`, sessText) : null;
@@ -8147,7 +8298,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ${F('Agente', html`<div><${Select} showSearch optionFilterProp="label" placeholder="Escolha o agente" value=${n.agent || undefined} status=${a ? '' : 'error'} options=${agOpts} style=${{ width: '100%' }}
             onChange=${v => set({ agent: v, title: !n.title || n.title === 'Agente' || (a && n.title === a.name) ? agentOf(v).name : n.title })} />
           ${a ? html`<a style=${{ fontSize: 12, display: 'inline-block', marginTop: 6 }} onClick=${() => goWith(go, 'agente', { id: a.id })}><${Lu} n="ExternalLink" /> Abrir agente${a.source === 'claude' ? ' (só leitura)' : ''}</a>` : null}</div>`)}
-        ${prompt}${model}${session}${agentNote}
+        ${prompt}${model}${tuning}${session}${agentNote}
         ${skillsField(a)}
       <//>`;
     } else if (n.type === 'membro') {
@@ -8168,24 +8319,45 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${Field} label="Delega">${mb.canDelegate && subs.length ? html`<span>Só a ${subs.map(s => s.role).join(', ')}</span>` : html`<${Text} type="secondary">Não delega<//>`}<//>
           ${mb.canDelegate && subs.length && team ? html`<${Text} type="secondary" style=${{ fontSize: 12 }}>Limites do time: até ${team.maxDepth} níveis, ${team.maxDeleg} delegações e ${teamCap(team)}.<//>` : null}
         </div>` : null}
-        ${title}${prompt}${model}
-        ${F('Sessão do Claude Code', html`<${Text} type="secondary" style=${{ fontSize: 13 }}><${Lu} n="MessagesSquare" /> Cada membro tem a própria sessão na execução. Numa volta do laço, ele continua a dele; o contexto entre membros passa pelo texto.<//>`)}
+        ${title}${prompt}${model}${tuning}
+        ${F('Sessão do Claude Code', html`<${Text} type="secondary" style=${{ fontSize: 13 }}><${Lu} n="MessagesSquare" /> Cada membro tem a própria sessão na execução. ${wf.memberSession === 'resumo' ? 'Numa volta do laço, ele começa uma sessão nova e recebe um resumo do que veio antes.' : 'Numa volta do laço, ele continua a dele.'} O contexto entre membros passa pelo texto.<//>`, html`<a onClick=${openOptions}>Mudar nas opções do workflow</a>`)}
         ${skillsField(mb ? agentOf(mb.agent) : null, mb)}
       <//>`;
     } else if (n.type === 'instrucao') {
       body = html`<${Form} layout="vertical" component="div">
         ${title}
         <${Alert} type="info" showIcon icon=${lu('Info')} style=${{ marginBottom: 14 }} message="Sem agente da Pamis" description="Use para pedir uma skill ou um subagente que já existem no Claude Code, ou uma ferramenta: “Use a skill ship…”, “Use o subagente code-reviewer…”." />
-        ${prompt}${model}${session}
+        ${prompt}${model}${tuning}${session}
+      <//>`;
+    } else if (n.type === 'comando') {
+      const d = wfDir(wf);
+      const key = varKey(n);
+      const badKey = !/^[a-z0-9-]+$/.test(key) ? 'Use só letras minúsculas, números e hífen.' : graph.nodes.some(x => x.id !== n.id && varKey(x) === key) ? 'Outro nó já usa este nome.' : null;
+      const danger = DESTRUCTIVE.test(n.cmd || '');
+      body = html`<${Form} layout="vertical" component="div">
+        ${title}
+        <${Text} type="secondary" style=${{ display: 'block', fontSize: 13, marginBottom: 14 }}>Roda sem modelo: não gasta tokens.<//>
+        ${F('Comando', html`<${Input.TextArea} className="ct-mono" autoSize=${{ minRows: 2, maxRows: 6 }} value=${n.cmd} status=${!(n.cmd || '').trim() ? 'error' : danger ? 'warning' : ''} placeholder="npm run test" onFocus=${checkpoint} onChange=${e => set({ cmd: e.target.value }, true)} aria-label="Comando" />`,
+          html`<span className="ct-wf-longout"><${Lu} n="Folder" /><span>Roda na pasta da execução: <span className="ct-mono">${d.dir}</span></span></span>`)}
+        <${Alert} type=${danger ? 'warning' : 'info'} showIcon icon=${lu(danger ? 'TriangleAlert' : 'ShieldCheck')} style=${{ marginBottom: 14, overflowWrap: 'anywhere' }}
+          message=${danger ? 'Este comando apaga ou reescreve' : 'Comando que apaga pede confirmação'}
+          description=${danger ? 'A execução para neste passo e pede sua confirmação no Feed, a cada vez, mesmo com acesso total.' : 'rm -rf, git reset --hard, push forçado e parecidos param a execução e pedem sua confirmação no Feed.'} />
+        ${F('Tempo limite', html`<${InputNumber} min=${1} max=${120} precision=${0} value=${n.timeout || 10} onFocus=${checkpoint} onChange=${v => set({ timeout: v || 10 }, true)} addonAfter="min" style=${{ width: 150 }} />`, 'Passou do tempo, o comando é interrompido e conta como falhou.')}
+        ${F('Saída', html`<${Input} className="ct-mono" addonBefore="{{no." addonAfter=".saida}}" value=${key} status=${badKey ? 'error' : ''} onFocus=${checkpoint} onChange=${e => set({ var: e.target.value.trim() }, true)} aria-label="Nome da variável que recebe a saída" />`,
+          badKey || 'Recebe o fim da saída do comando. Use nos próximos passos.')}
+        ${F('Código de saída', html`<${Flex} vertical gap=${4}><span><${Lu} n="CircleCheck" /> 0: deu certo</span><span><${Lu} n="CircleX" /> Outro: falhou</span><//>`,
+          'Ligue a uma Condição por regra, “O passo anterior deu certo”, para seguir por Sim ou Não.')}
       <//>`;
     } else if (n.type === 'condicao') {
       const c = n.cond;
       const setC = (patch, noCk) => set({ cond: { ...c, ...patch } }, noCk);
+      const inEdge = graph.edges.find(e => e.to === n.id && !e.loop);
+      const prevCmd = inEdge ? graph.nodes.find(x => x.id === inEdge.from && x.type === 'comando') : null;
       body = html`<${Form} layout="vertical" component="div">
         ${title}
         ${F('Tipo', html`<${Segmented} block value=${c.kind} onChange=${v => setC({ kind: v })} options=${[{ value: 'regra', icon: lu('ListFilter'), label: 'Regra pronta' }, { value: 'ia', icon: lu('Sparkles'), label: 'Por IA' }]} />`)}
         ${c.kind === 'regra' ? html`<div>
-          ${F('Regra', html`<${Select} value=${c.rule} onChange=${v => setC({ rule: v })} options=${COND_RULES} style=${{ width: '100%' }} />`)}
+          ${F('Regra', html`<${Select} value=${c.rule} onChange=${v => setC({ rule: v })} options=${COND_RULES} style=${{ width: '100%' }} />`, prevCmd && (c.rule === 'deu_certo' || c.rule === 'falhou') ? 'Pelo código de saída de ' + prevCmd.title + ': 0 é deu certo, outro é falhou.' : null)}
           ${c.rule === 'contem' || c.rule === 'regex' ? F(c.rule === 'regex' ? 'Regex' : 'Texto', html`<${Input} className=${c.rule === 'regex' ? 'ct-mono' : ''} value=${c.value} status=${(c.value || '').trim() ? '' : 'error'} onFocus=${checkpoint} onChange=${e => setC({ value: e.target.value }, true)} placeholder=${c.rule === 'regex' ? '^APROVADO' : 'APROVADO'} />`, 'Olha a saída do passo anterior. Maiúsculas e minúsculas contam.') : null}
         </div>` : html`<div>
           ${F('Critério', html`<${Input.TextArea} autoSize=${{ minRows: 2, maxRows: 6 }} value=${c.criterio} status=${(c.criterio || '').trim() ? '' : 'error'} placeholder="Ex.: O revisor aprovou o diff sem pedir mudanças?" onFocus=${checkpoint} onChange=${e => setC({ criterio: e.target.value }, true)} />`,
@@ -8283,13 +8455,21 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     </div>`;
   }
 
-  function WfOptions({ open, onClose, wf, setWf, go, focus }) {
+  function WfOptions({ open, onClose, wf, setWf, go, focus, graph }) {
     const { modal } = AntApp.useApp();
     const s = wf.schedule || { on: false, kind: 'diario', time: '09:00', days: [1, 2, 3, 4, 5], every: 2 };
     const setS = patch => setWf({ schedule: { ...s, ...patch } });
     const d = wfDir({ ...wf, dir: '' });
     const team = teamOf(wf.team);
     const F = (label, child, extra) => html`<${Form.Item} label=${label} extra=${extra} style=${{ marginBottom: 14 }}>${child}<//>`;
+    const leanList = (() => {
+      const ns = graph ? graph.nodes : [];
+      const ags = [...new Set(ns.map(n => n.type === 'agente' ? n.agent : n.type === 'membro' && memberOf(n.member) ? memberOf(n.member).agent : null).filter(Boolean))].map(agentOf).filter(Boolean);
+      const sks = [...new Set(ags.reduce((o, a) => o.concat(a.skills), []).concat(ns.reduce((o, n) => o.concat(n.skills || []), [])))].map(skillOf).filter(Boolean);
+      return [{ key: 'mcp', icon: 'Cable', name: 'MCP da Pamis', tip: 'Tarefas, notas e o Feed' }]
+        .concat(ags.map(a => ({ key: 'a' + a.id, icon: 'Bot', name: a.name, tip: 'Agente ' + a.name })))
+        .concat(sks.map(k => ({ key: 's' + k.id, icon: 'Puzzle', name: k.name, tip: 'Skill ' + k.name })));
+    })();
     const askTotal = () => modal.confirm({
       title: 'Dar acesso total a este workflow?', icon: lu('ShieldAlert', { style: { color: 'var(--ct-warning)', fontSize: 22, marginInlineEnd: 12 } }),
       content: 'O Claude Code passa a rodar com --dangerously-skip-permissions: pode ler, alterar e apagar qualquer arquivo e rodar qualquer comando, sem perguntar. A primeira execução ainda pede sua confirmação.',
@@ -8297,7 +8477,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     });
     useEffect(() => {
       if (!open || !focus) return;
-      const t = setTimeout(() => { const el = document.getElementById('wf-ferramentas'); if (el) el.scrollIntoView({ block: 'center' }); }, 400);
+      const t = setTimeout(() => { const el = document.getElementById(focus === 'execucao' ? 'wf-lean' : 'wf-ferramentas'); if (el) el.scrollIntoView({ block: 'center' }); }, 400);
       return () => clearTimeout(t);
     }, [open, focus]);
     return html`<${Drawer} open=${open} onClose=${onClose} width=${460} title="Opções do workflow" styles=${{ body: { paddingTop: 12 } }}>
@@ -8325,9 +8505,21 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
                 <${OptCard} on=${wf.session !== 'nova'} icon="MessagesSquare" title="Sessão única" desc="Cada passo continua a conversa do anterior. Bom para executor e revisor que precisam do mesmo contexto." onClick=${() => setWf({ session: 'unica' })} />
                 <${OptCard} on=${wf.session === 'nova'} icon="SquarePlus" title="Nova sessão por passo" desc="Cada passo começa limpo; a saída anterior chega por {{anterior}}." onClick=${() => setWf({ session: 'nova' })} />
               <//>`, 'Cada nó pode trocar para Continuar, Nova sessão ou Bifurcar.')}
+              ${wf.team ? F('Sessão dos membros', html`<${Flex} vertical gap=${8} role="radiogroup" aria-label="Sessão dos membros">
+                <${OptCard} on=${wf.memberSession === 'resumo'} icon="ScrollText" title="Nova, com resumo do que veio antes" desc="Cada vez que o membro roda, começa limpo e recebe um resumo curto dos passos anteriores. Gasta menos por volta." onClick=${() => setWf({ memberSession: 'resumo' })} />
+                <${OptCard} on=${wf.memberSession !== 'resumo'} icon="CornerDownRight" title="Continuar" desc="Numa volta do laço, o membro continua a própria conversa. Lembra tudo, mas cada volta custa mais." onClick=${() => setWf({ memberSession: 'continuar' })} />
+              <//>`, 'Vale para todos os nós Membro deste workflow.') : null}
               <${Flex} gap=${12} wrap="wrap">
                 ${F('Tempo limite por passo', html`<${InputNumber} min=${1} max=${240} value=${wf.timeout} onChange=${v => setWf({ timeout: v || 30 })} addonAfter="min" style=${{ width: 150 }} />`)}
                 ${F('Teto de gasto por passo', html`<${InputNumber} min=${0.1} max=${50} step=${0.5} precision=${2} decimalSeparator="," value=${wf.budget} placeholder="Sem teto" onChange=${v => setWf({ budget: v || null })} addonBefore="US$" style=${{ width: 160 }} />`, '--max-budget-usd: o passo para ao chegar no teto. Vazio, sem teto por passo.')}
+              <//>
+              <${Flex} vertical gap=${8} style=${{ minWidth: 0 }}>
+                <${Flex} gap=${10} align="start" justify="space-between">
+                  <${Flex} gap=${10} align="start" style=${{ minWidth: 0 }}><${Lu} n="Feather" style=${{ color: 'var(--ct-text-3)', marginTop: 3, flex: 'none' }} /><div style=${{ minWidth: 0 }}><label htmlFor="wf-lean">Passo enxuto</label><${Text} type="secondary" style=${{ fontSize: 12, display: 'block' }}>O passo não carrega seus plugins, skills e hooks pessoais. Só entra o que este workflow liga.<//></div><//>
+                  <${Switch} id="wf-lean" size="small" checked=${!!wf.lean} onChange=${v => setWf({ lean: v })} />
+                <//>
+                ${wf.lean ? html`<div className="ct-wf-lean-list" aria-label="O que este workflow liga">${leanList.map(x => html`<${Tooltip} key=${x.key} title=${x.tip}><${Tag} bordered=${false} style=${{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%' }}><${Lu} n=${x.icon} /><span className="ct-ellipsis">${x.name}</span><//><//>`)}</div>`
+                  : html`<${Text} type="secondary" style=${{ fontSize: 12, paddingInlineStart: 26 }}>Desligado, o passo carrega tudo o que o seu Claude Code tem.<//>`}
               <//>
             </div>
           <//>
@@ -8488,7 +8680,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const [save, setSave] = useState(first === 'mudou' ? 'dirty' : 'saved');
     const [conflict, setConflict] = useState(first === 'mudou');
     useLeaveGuard(conflict, 'Este workflow');
-    const [selected, setSelected] = useState(null);
+    const [selected, setSelected] = useState(intent && intent.node ? { kind: 'node', id: intent.node } : null);
     const [fitKey, setFitKey] = useState(0);
     const [optsOpen, setOptsOpen] = useState(!!(intent && intent.opts));
     const [locked, setLocked] = useState(false);
@@ -8530,6 +8722,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         : it.type === 'membro' ? { ...b, type: 'membro', title: 'Membro', member: null, prompt: '' }
         : it.type === 'agente' ? { ...b, type: 'agente', title: 'Agente', agent: null, prompt: '' }
         : it.type === 'instrucao' ? { ...b, type: 'instrucao', title: 'Instrução', prompt: '' }
+        : it.type === 'comando' ? { id: b.id, x: b.x, y: b.y, type: 'comando', title: 'Comando', cmd: '', timeout: 10, var: b.id }
         : it.type === 'condicao' ? { ...b, type: 'condicao', title: 'Condição', cond: { kind: 'regra', rule: 'deu_certo', value: '', criterio: '', model: 'Haiku 5.5' } }
         : it.type === 'pergunta' ? { ...b, type: 'pergunta', title: 'Pergunta', ask: 'confirmar', deadline: null, prompt: '' }
         : { ...b, type: 'fim', title: 'Fim', result: 'ok' };
@@ -8657,7 +8850,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const palette = html`<${WfPalette} wf=${wf} onAdd=${addCenter} />`;
     const runTip = errs.length ? 'Corrija ' + errs.length + (errs.length === 1 ? ' erro' : ' erros') + ' para rodar' : act ? 'Já há uma execução em andamento: esta entra na fila (Ctrl+Enter)' : 'Rodar (Ctrl+Enter)';
 
-    const WF_SAMPLES = [{ value: 'revisar', label: 'Revisar PR' }, { value: 'bug', label: 'Laço com regra' }, { value: 'time', label: 'Com membros' }, { value: 'wf9', label: 'Com pergunta' }, { value: 'erros', label: 'Com erros' }, { value: 'novo', label: 'Novo' }, { value: 'mudou', label: 'Mudou fora' }, { value: 'sumiu', label: 'Não existe mais' }, { value: 'falha', label: 'Erro ao carregar' }];
+    const WF_SAMPLES = [{ value: 'revisar', label: 'Revisar PR' }, { value: 'bug', label: 'Laço com regra' }, { value: 'time', label: 'Com membros' }, { value: 'wf9', label: 'Com pergunta' }, { value: 'wf10', label: 'Com comando' }, { value: 'erros', label: 'Com erros' }, { value: 'novo', label: 'Novo' }, { value: 'mudou', label: 'Mudou fora' }, { value: 'sumiu', label: 'Não existe mais' }, { value: 'falha', label: 'Erro ao carregar' }];
     const head = html`<div className="ct-wf-head">
       <div className="ct-wf-row">
         <${Button} size="small" type="text" icon=${lu('ArrowLeft')} onClick=${() => go('workflows')}>Workflows<//>
@@ -8717,7 +8910,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <//>`}
       ${!wide ? html`<${Drawer} open=${palOpen} onClose=${() => setPalOpen(false)} placement="left" width=${280} title=${null} closable=${false} styles=${{ body: { padding: 0, display: 'flex', flexDirection: 'column' } }}>${palette}<//>
         <${Drawer} open=${propsOpen} onClose=${() => setPropsOpen(false)} width=${Math.min(380, window.innerWidth)} title=${null} closable=${false} styles=${{ body: { padding: 0, display: 'flex', flexDirection: 'column' } }}>${props}<//>` : null}
-      <${WfOptions} open=${optsOpen} onClose=${() => setOptsOpen(false)} wf=${wf} setWf=${setWf} go=${go} focus=${intent && intent.opts} />
+      <${WfOptions} open=${optsOpen} onClose=${() => setOptsOpen(false)} wf=${wf} setWf=${setWf} go=${go} focus=${intent && intent.opts} graph=${graph} />
       <${RunWorkflowModal} open=${runOpen} wf=${wf} onClose=${() => setRunOpen(false)} onRun=${onRun} />
       ${pk.node}
     </div>`;
@@ -8743,7 +8936,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const graph = useMemo(() => WF_GRAPHS[wf.id](), [wf.id]);
     const sim = useMemo(() => wfSimulate(graph, run, wf), [graph, run.id, run.status, run.after, run.extra, run.answer]);
     const sess = useMemo(() => wfSessions(graph.nodes, graph.edges, wf.session), [graph]);
-    useEffect(() => { setTick(0); setSelStep(null); setSelPending(null); }, [runId]);
+    useEffect(() => { setTick(0); setSelStep(intent && intent.step && intent.run === runId ? intent.step : null); setSelPending(null); }, [runId]);
     useEffect(() => { if (run.status !== 'rodando') return; const t = setInterval(() => setTick(x => x + 1), 1000); return () => clearInterval(t); }, [run.status, runId]);
     const setOv = patch => setOver(o => ({ ...o, [run0.id]: { ...(o[run0.id] || {}), ...patch } }));
     const focusStep = sim.steps.slice().reverse().find(s => s.state !== 'ok') || sim.steps[sim.steps.length - 1] || null;
@@ -8765,11 +8958,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const pendingAsk = askN && isPending(askN) ? askN : allDeleg.map(dAsk).find(x => x && isPending(x)) || null;
     const selChild = selStep ? allDeleg.find(d => d.id === selStep) : null;
     const usedDeleg = allDeleg.filter(d => d.state !== 'recusada').length;
+    const tels = sim.steps.filter(s => s.tel).map(s => s.tel).concat(allDeleg.filter(d => d.tel).map(d => d.tel));
     const depthMax = allDeleg.filter(d => d.state !== 'recusada').reduce((a, d) => Math.max(a, d.depth), 0);
     const capPct = team && team.budgetRun ? sim.cost / team.budgetRun : 0;
     const nextRun = run.recv ? WF_RUNS.find(x => x.task === run.task && x.team === run.team && x.recv && x.recv.pos === run.recv.pos + 1 && !x.sampleOnly) : null;
 
-    const outOf = id => { const s = sim.steps.slice().reverse().find(x => x.node === id && x.state === 'ok'); return s ? stepOutput(s, sim.steps, run) : '(sem saída ainda)'; };
+    const outOf = key => { const nd = graph.nodes.find(x => varKey(x) === key); const id = nd ? nd.id : key; const s = sim.steps.slice().reverse().find(x => x.node === id && x.state === 'ok'); return s ? stepOutput(s, sim.steps, run) : '(sem saída ainda)'; };
     const resolve = st => {
       const i = sim.steps.indexOf(st);
       const prev = sim.steps.slice(0, i).reverse().find(s => isExec(s.n) || s.n.type === 'inicio');
@@ -8796,7 +8990,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       const rs = RUN_STATE[s.state];
       return html`<button key=${s.id} type="button" className=${'ct-wf-step' + (sel && sel.id === s.id ? ' on' : '')} onClick=${() => { setSelStep(s.id); setSelPending(null); }} aria-label=${s.n.title + (s.iter > 1 ? ', volta ' + s.iter : '') + ': ' + rs.label}>
         <span style=${{ color: rs[mode][0], display: 'inline-flex', width: 16, justifyContent: 'center' }}>${s.state === 'rodando' ? html`<span className="ct-live"></span>` : html`<${Lu} n=${rs.icon} />`}</span>
-        <span className="ct-ellipsis" style=${{ flex: 1 }}>${s.n.title}${s.iter > 1 ? html` <${Text} type="secondary" style=${{ fontSize: 12 }}>volta ${s.iter}<//>` : null}${s.decision ? html` <${Text} type="secondary" style=${{ fontSize: 12 }}>→ ${s.decision === 'sim' ? 'Sim' : 'Não'}<//>` : null}</span>
+        <span className="ct-ellipsis" style=${{ flex: 1 }}>${s.n.title}${s.iter > 1 ? html` <${Text} type="secondary" style=${{ fontSize: 12 }}>volta ${s.iter}<//>` : null}${s.decision ? html` <${Text} type="secondary" style=${{ fontSize: 12 }}>→ ${s.decision === 'sim' ? 'Sim' : 'Não'}<//>` : null}${s.exit !== undefined ? html` <${Text} type="secondary" style=${{ fontSize: 12 }}>código <span className="ct-mono">${s.exit}</span><//>` : null}</span>
         <span className="ct-mono" style=${{ fontSize: 12, color: 'var(--ct-text-2)' }}>${s.state === 'rodando' ? fmtSecs(Math.min(s.dur, 20 + tick)) : s.dur ? fmtSecs(s.dur) : '—'}</span>
         <span className="ct-mono" style=${{ fontSize: 12, color: 'var(--ct-text-2)', width: 64, textAlign: 'right' }}>${s.cost ? usd(s.cost) : '—'}</span>
       </button>`;
@@ -8850,6 +9044,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         ${d.dur && d.state !== 'recusada' ? html`<div>
           <div style=${{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Onde foi o tempo</div>
           <${TimeBreakdown} parts=${timeParts(d, d.dur)} />
+          ${d.tel ? html`<div style=${{ fontSize: 13, fontWeight: 600, margin: '12px 0 8px' }}>Consumo da delegação</div><${UsageBlock} t=${d.tel} label="Consumo da delegação" />` : null}
         </div>` : null}
         ${d.state === 'aguardando' && dAsk(d) ? html`<${Alert} type="warning" showIcon icon=${lu('MessageCircleQuestion')} message=${m.role + ' pergunta a você (modo iterativo)'}
           description=${html`<${Flex} vertical gap=${8}><span style=${{ overflowWrap: 'anywhere' }}>${dAsk(d).body}</span><${NotifAnswer} n=${dAsk(d)} size="small" /><//>`} />` : null}
@@ -8880,11 +9075,24 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${Field} label="Custo"><span className="ct-mono" style=${{ fontSize: 13 }}>${sel.cost ? usd(sel.cost) : '—'} <${Text} type="secondary" style=${{ fontSize: 12, fontFamily: 'var(--ct-font)' }}>${wf.budget ? 'teto ' + usd(wf.budget) + ' por passo' : ''}<//></span><//>
         </div>` : null}
         ${isExec(sel.n) && (sel.state === 'rodando' || sel.state === 'aguardando') ? html`<${StepNow} x=${sel} tick=${tick} />` : null}
+        ${sel.n.type === 'comando' ? html`<div style=${{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <${Field} label="Comando"><${Tooltip} title=${sel.n.cmd}><span className="ct-mono ct-ellipsis" style=${{ fontSize: 13, display: 'block' }} tabIndex=${0}>${sel.n.cmd}</span><//><//>
+          <${Field} label="Código"><span style=${{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}><${Lu} n=${sel.exit ? 'CircleX' : 'CircleCheck'} style=${{ color: 'var(--ct-text-3)' }} /><span className="ct-mono">${sel.exit}</span><${Text} type="secondary" style=${{ fontSize: 12 }}>${sel.exit ? (sel.state === 'falhou' ? 'falhou e parou a execução' : 'falhou; a Condição seguiu por Não') : 'deu certo'}<//></span><//>
+          <${Field} label="Duração"><span className="ct-mono" style=${{ fontSize: 13 }}>${fmtSecs(sel.dur)}</span> <${Text} type="secondary" style=${{ fontSize: 12 }}>de até ${sel.n.timeout || 10} min<//><//>
+          <${Field} label="Custo"><${Text} type="secondary" style=${{ fontSize: 13 }}>Sem modelo, sem tokens<//><//>
+        </div>` : null}
         ${isExec(sel.n) && sel.dur ? html`<div>
           <div style=${{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Onde foi o tempo</div>
           <${TimeBreakdown} parts=${timeParts(sel, sel.dur)} />
         </div>` : null}
-        <${Tabs} size="small" activeKey=${tab} onChange=${setTab} items=${[
+        ${sel.tel ? html`<div>
+          <div style=${{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Consumo do passo</div>
+          <${UsageBlock} t=${sel.tel} label="Consumo do passo" />
+        </div>` : null}
+        <${Tabs} size="small" activeKey=${sel.n.type === 'comando' && tab === 'prompt' ? 'log' : tab} onChange=${setTab} items=${sel.n.type === 'comando' ? [
+          { key: 'log', label: html`<${Space} size=${4}>${lu('ScrollText')}Fim da saída<//>`, children: html`<div className="ct-wf-log" role="log">${shown.map((l, i) => html`<${LogLine} key=${i} l=${l} />`)}</div>` },
+          { key: 'saida', label: html`<${Space} size=${4}>${lu('Braces')}<span className="ct-mono">{{no.${varKey(sel.n)}.saida}}</span><//>`, children: html`<div className="ct-wf-log">${stepOutput(sel, sim.steps, run) || 'Ainda sem saída.'}</div>` }
+        ] : [
           { key: 'log', label: html`<${Space} size=${4}>${sel.state === 'rodando' ? html`<span className="ct-live"></span>` : lu('ScrollText')}${sel.state === 'rodando' ? 'Log ao vivo' : 'Log'}<//>`,
             children: html`<div className="ct-wf-log" role="log" aria-live=${sel.state === 'rodando' ? 'polite' : 'off'}>${shown.map((l, i) => html`<${LogLine} key=${i} l=${l} />`)}${sel.state === 'rodando' ? html`<div className="sys"><${Lu} n="LoaderCircle" spin /> trabalhando…</div>` : null}</div>` },
           { key: 'prompt', label: html`<${Space} size=${4}>${lu('MessageSquareText')}Prompt<//>`, children: sel.n.type === 'inicio' || sel.n.type === 'fim' ? html`<${Text} type="secondary">Este nó não chama o Claude Code.<//>` : html`<div className="ct-wf-log" style=${{ fontFamily: 'var(--ct-font)', fontSize: 13 }}>${resolve(sel)}</div>` },
@@ -8926,7 +9134,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     if (run.status === 'cancelada') alerts.push(html`<${Alert} key="c" type="info" showIcon icon=${lu('Ban')} message="Execução cancelada" description="Os passos que já rodaram e as transcrições ficam guardados por 7 dias." />`);
 
     const origin = ORIGIN[run.origin];
-    const RUN_SAMPLES = [{ value: 59, label: 'Rodando' }, { value: 58, label: 'Pausada no limite' }, { value: 66, label: 'Pergunta' }, { value: 67, label: 'Permissão' }, { value: 56, label: 'Falhou' }, { value: 57, label: 'Concluída' }, { value: 60, label: 'Na fila' }, { value: 62, label: 'Time: delegação' }, { value: 64, label: 'Time: pausada' }, { value: 63, label: 'Time: na fila' }, { value: 'sumiu', label: 'Não existe mais' }, { value: 'falha', label: 'Erro ao carregar' }];
+    const RUN_SAMPLES = [{ value: 59, label: 'Rodando' }, { value: 58, label: 'Pausada no limite' }, { value: 66, label: 'Pergunta' }, { value: 67, label: 'Permissão' }, { value: 56, label: 'Falhou' }, { value: 57, label: 'Concluída' }, { value: 68, label: 'Com comando' }, { value: 60, label: 'Na fila' }, { value: 62, label: 'Time: delegação' }, { value: 64, label: 'Time: pausada' }, { value: 63, label: 'Time: na fila' }, { value: 'sumiu', label: 'Não existe mais' }, { value: 'falha', label: 'Erro ao carregar' }];
     const head = html`<div className="ct-wf-head">
       <div className="ct-wf-row">
         <${Button} size="small" type="text" icon=${lu('ArrowLeft')} onClick=${() => goWith(go, 'workflows', { tab: 'runs' })}>Execuções<//>
@@ -8947,6 +9155,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <${Tooltip} title=${team ? 'Custo da execução · time ' + (team.budgetRun ? 'com teto de ' : '') + teamCap(team) : wf.budget ? 'Custo da execução · teto de ' + usd(wf.budget) + ' por passo' : 'Custo da execução'}><span className="ct-mono" style=${capPct >= 0.8 ? { color: 'var(--ct-warning)' } : undefined}><${Lu} n="Coins" /> ${usd(sim.cost)}${team && team.budgetRun ? ' de ' + usd(team.budgetRun) : ''}</span><//>
           ${team && run.status !== 'fila' ? html`<${Tooltip} title=${'Delegações nesta execução, somando níveis e voltas · limite do time ' + team.maxDeleg}><span style=${usedDeleg >= team.maxDeleg ? { color: 'var(--ct-warning)' } : undefined}><${Lu} n="Forward" /> <span className="ct-mono">${usedDeleg}</span> de <span className="ct-mono">${team.maxDeleg}</span> delegações</span><//>
             <${Tooltip} title=${'Nível mais fundo alcançado · limite do time ' + team.maxDepth}><span><${Lu} n="Network" /> nível <span className="ct-mono">${depthMax}</span> de <span className="ct-mono">${team.maxDepth}</span></span><//>` : null}
+          ${tels.length ? (() => { const tt = sumTel(tels); return html`<${Tooltip} title=${'Tokens da execução, com as delegações: ' + fmtN(tt.in) + ' de entrada e ' + fmtN(tt.out) + ' de saída, fora o cache. O detalhe fica abaixo dos passos.'}><span className="ct-mono"><${Lu} n="Hash" /> ${fmtN(tt.in + tt.out)} tokens</span><//>`; })() : null}
           <${Tooltip} title="Sessões do Claude Code usadas"><span><${Lu} n="MessagesSquare" /> ${sim.sessions} ${sim.sessions === 1 ? 'sessão' : 'sessões'}</span><//>
         <//>
         <span style=${{ flex: 1 }}></span>
@@ -8972,7 +9181,10 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
       <div className="ct-wf-panel-head"><${Lu} n="ListOrdered" style=${{ color: 'var(--ct-text-3)' }} /><span style=${{ flex: 1 }}>Passos</span><${Text} type="secondary" className="ct-mono" style=${{ fontSize: 12, fontWeight: 400 }}>${sim.steps.length}<//></div>
       <div className="ct-wf-panel-body" style=${{ paddingInline: 8 }}>
         ${sim.steps.length ? html`<div style=${{ display: 'flex', flexDirection: 'column', gap: 2 }}>${sim.steps.map(s => s.deleg && s.deleg.length ? html`<div key=${s.id}>${stepRow(s)}${s.deleg.map(d => delegRow(d, 1))}</div>` : stepRow(s))}</div>` : html`<${Empty} image=${Empty.PRESENTED_IMAGE_SIMPLE} description="Nenhum passo ainda." />`}
-        ${sim.steps.filter(s => isExec(s.n) && s.dur).length > 1 ? html`<${Collapse} ghost size="small" style=${{ marginTop: 4 }} items=${[{ key: 't', label: 'Tempo da execução inteira', children: html`<${TimeBreakdown} parts=${sumParts(sim.steps.filter(s => isExec(s.n) && s.dur).map(s => timeParts(s, s.dur)))} />` }]} />` : null}
+        ${tels.length ? html`<${Collapse} ghost size="small" style=${{ marginTop: 4 }} items=${[
+          sim.steps.filter(s => isExec(s.n) && s.dur).length > 1 ? { key: 't', label: 'Tempo da execução inteira', children: html`<${TimeBreakdown} parts=${sumParts(sim.steps.filter(s => isExec(s.n) && s.dur).map(s => timeParts(s, s.dur)))} />` } : null,
+          { key: 'c', label: 'Consumo da execução inteira', children: html`<${UsageBlock} t=${sumTel(tels)} label="Consumo da execução inteira" />` }
+        ].filter(Boolean)} />` : null}
         <${Divider} style=${{ margin: '12px 0' }} />
         <div style=${{ padding: '0 8px' }}>${detail}</div>
         <${Text} type="secondary" style=${{ fontSize: 12, display: 'block', padding: '12px 8px 0' }}>Guardada até 24/11, com a transcrição de cada passo. Depois de 7 dias é apagada.<//>
@@ -11372,10 +11584,10 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     ['Central', 'Rodar', 'Play'], ['Central', 'Mais ações', 'Ellipsis'], ['Central', 'Abrir workflow', 'Waypoints'], ['Central', 'Duplicar', 'CopyPlus'], ['Central', 'Pausar agenda', 'CirclePause'],
     ['Central', 'Retomar agenda', 'CalendarClock'], ['Central', 'Excluir', 'Trash2'], ['Central', 'Procurar no Claude Code', 'RefreshCw'], ['Central', 'Origem Claude Code, só leitura', 'Lock'],
     ['Central', 'Editar', 'Pencil'], ['Central', 'Ver (só leitura)', 'Eye'],
-    ['Nós', 'Início', 'Rocket'], ['Nós', 'Agente', 'Bot'], ['Nós', 'Membro', 'UserRound'], ['Nó', 'Sessão própria do membro', 'MessagesSquare'], ['Painel', 'Abrir no organograma', 'Network'], ['Nós', 'Instrução', 'MessageSquareText'], ['Nós', 'Condição', 'Split'], ['Nós', 'Fim', 'FlagTriangleRight'],
+    ['Nós', 'Início', 'Rocket'], ['Nós', 'Agente', 'Bot'], ['Nós', 'Membro', 'UserRound'], ['Nó', 'Sessão própria do membro', 'MessagesSquare'], ['Painel', 'Abrir no organograma', 'Network'], ['Nós', 'Instrução', 'MessageSquareText'], ['Nós', 'Comando', 'SquareTerminal'], ['Nós', 'Condição', 'Split'], ['Nós', 'Fim', 'FlagTriangleRight'],
     ['Nó', 'Modelo', 'Cpu'], ['Nó', 'Abre a sessão', 'MessagesSquare'], ['Nó', 'Continua a sessão', 'CornerDownRight'], ['Nó', 'Nova sessão', 'SquarePlus'], ['Nó', 'Bifurca a sessão', 'GitFork'],
     ['Nó', 'Agente muda na sessão', 'Info'], ['Nó', 'Skill (etiqueta)', 'Puzzle'], ['Nó', 'Condição por IA', 'Sparkles'], ['Nó', 'Regra pronta', 'ListFilter'], ['Nó', 'Saída Sim', 'Check'], ['Nó', 'Saída Não', 'X'],
-    ['Nó', 'Laço', 'Repeat'], ['Nó', 'Erro', 'CircleX'], ['Nó', 'Aviso', 'TriangleAlert'], ['Nó', 'Tempo e custo do passo', 'Timer'], ['Nó', 'Entrada do Início', 'ArrowRight'],
+    ['Nó', 'Laço', 'Repeat'], ['Nó', 'Erro', 'CircleX'], ['Nó', 'Aviso', 'TriangleAlert'], ['Nó', 'Tempo e custo do passo', 'Timer'], ['Nó', 'Entrada do Início', 'ArrowRight'], ['Nó', 'Esforço, turnos e formato da saída', 'Gauge'], ['Nó', 'Variável da saída do Comando', 'Braces'], ['Painel', 'Sugestão de modelo', 'WandSparkles'], ['Painel', 'Material longo em arquivo', 'FileText'], ['Opções', 'Passo enxuto', 'Feather'], ['Opções', 'Sessão nova com resumo', 'ScrollText'], ['Execução', 'Tokens da execução', 'Hash'],
     ['Gatilho', 'Tarefa recebida pelo time', 'ArrowDownToLine'], ['Gatilho', 'Manual', 'MousePointerClick'], ['Gatilho', 'Agenda', 'CalendarClock'], ['Gatilho', 'Pela task', 'ListTodo'], ['Gatilho', 'MCP', 'Cable'],
     ['Editor', 'Voltar', 'ArrowLeft'], ['Editor', 'Desfazer', 'Undo2'], ['Editor', 'Refazer', 'Redo2'], ['Editor', 'Salvar', 'Save'], ['Editor', 'Salvo', 'CircleCheck'], ['Editor', 'Salvando', 'LoaderCircle'],
     ['Editor', 'Opções', 'Settings2'], ['Editor', 'Problemas: erro', 'CircleX'], ['Editor', 'Problemas: aviso', 'TriangleAlert'], ['Editor', 'Rodar', 'Play'], ['Editor', 'Acesso total', 'ShieldAlert'],

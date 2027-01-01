@@ -20,7 +20,8 @@
     "K": "Memória do projeto",
     "T": "Ferramentas recomendadas",
     "E": "Entrega de projeto",
-    "X": "Teto e transparência das execuções"
+    "X": "Teto e transparência das execuções",
+    "P": "Eficiência dos workflows"
   },
   "itens": [
     {
@@ -4160,6 +4161,181 @@
       "fase": "X",
       "titulo": "Modelo obrigatório no time conferido no app, claro e escuro, de 400px a monitor largo · #1592",
       "validado": "2027-01-01",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.1",
+      "fase": "P",
+      "titulo": "Passo mostra tokens, cache, turnos, ferramentas, tempo em Bash e o modelo que rodou · #1622",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/*.tsx",
+          "src/renderer/src/pages/Workflow*.tsx"
+        ],
+        "padroes": [
+          "Consumo do passo",
+          "Tokens de entrada",
+          "Cache gravado",
+          "Ferramentas mais usadas",
+          "Em Bash",
+          "Modelo que rodou"
+        ]
+      }
+    },
+    {
+      "id": "P.2",
+      "fase": "P",
+      "titulo": "Execução soma o consumo de todos os passos · #1622",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/*.tsx",
+          "src/renderer/src/pages/Workflow*.tsx"
+        ],
+        "padroes": [
+          "Consumo da execução inteira"
+        ]
+      }
+    },
+    {
+      "id": "P.3",
+      "fase": "P",
+      "titulo": "Nó de trabalho tem limite de turnos opcional · #1624",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/*.tsx",
+          "src/renderer/src/pages/Workflow*.tsx"
+        ],
+        "padroes": [
+          "Limite de turnos"
+        ]
+      }
+    },
+    {
+      "id": "P.4",
+      "fase": "P",
+      "titulo": "Opções do workflow ligam o passo enxuto e mostram o que ele liga · #1625",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/*.tsx",
+          "src/renderer/src/pages/Workflow*.tsx"
+        ],
+        "padroes": [
+          "Passo enxuto",
+          "Só entra o que este workflow liga"
+        ]
+      }
+    },
+    {
+      "id": "P.5",
+      "fase": "P",
+      "titulo": "Nó Comando na paleta, no canvas e no painel: comando, tempo limite, saída e código de saída · #1627",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/*.tsx",
+          "src/renderer/src/pages/Workflow*.tsx"
+        ],
+        "padroes": [
+          "Roda um comando na pasta da execução",
+          "min · sem modelo",
+          "Roda na pasta da execução",
+          "Código de saída",
+          "Comando que apaga pede confirmação"
+        ]
+      }
+    },
+    {
+      "id": "P.6",
+      "fase": "P",
+      "titulo": "Nó Comando com ícone próprio (SquareTerminal) e tom neutro no minimapa · #1627",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/workflowIcons.ts",
+          "src/renderer/src/theme/semantic.ts"
+        ],
+        "padroes": [
+          "comando: SquareTerminal",
+          "comando: 'muted'|comando: -1|comando: null"
+        ]
+      }
+    },
+    {
+      "id": "P.7",
+      "fase": "P",
+      "titulo": "Passo Comando na execução: comando, código de saída, duração e fim da saída · #1627",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/*.tsx",
+          "src/renderer/src/pages/Workflow*.tsx"
+        ],
+        "padroes": [
+          "Fim da saída",
+          "Sem modelo, sem tokens"
+        ]
+      }
+    },
+    {
+      "id": "P.8",
+      "fase": "P",
+      "titulo": "Sessão dos membros: nova com resumo ou continuar · #1628",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/*.tsx",
+          "src/renderer/src/pages/Workflow*.tsx"
+        ],
+        "padroes": [
+          "Sessão dos membros",
+          "Nova, com resumo do que veio antes"
+        ]
+      }
+    },
+    {
+      "id": "P.9",
+      "fase": "P",
+      "titulo": "Formato da saída: texto curto ou JSON com esquema; material longo em arquivo · #1629",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/*.tsx",
+          "src/renderer/src/pages/Workflow*.tsx"
+        ],
+        "padroes": [
+          "Formato da saída",
+          "Adicionar campo",
+          "O material longo vai para"
+        ]
+      }
+    },
+    {
+      "id": "P.10",
+      "fase": "P",
+      "titulo": "Esforço do passo e sugestão de modelo pelo tipo de trabalho · #1630",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/*.tsx",
+          "src/renderer/src/pages/Workflow*.tsx"
+        ],
+        "padroes": [
+          "Esforço",
+          "sugerimos",
+          "Pensa mais antes de agir"
+        ]
+      }
+    },
+    {
+      "id": "P.11",
+      "fase": "P",
+      "titulo": "Telemetria, nó Comando e opções de eficiência conferidos no app, claro e escuro, de 400px a monitor largo: números, comando e nomes longos não vazam · #1622 #1624 #1625 #1627 #1628 #1629 #1630",
       "check": {
         "tipo": "manual"
       }

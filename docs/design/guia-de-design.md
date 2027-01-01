@@ -315,7 +315,7 @@ só porque roda de CDN; os nomes lucide de cada lugar estão nas tabelas acima e
 | Dashboard             | Agora `Gauge` · tarefas abertas `ListTodo` · No período `CalendarRange` · Exportar PDF `FileDown` · alternar gráfico e tabela `ChartColumn`/`Table2` · Tempo focado `Timer` · concluídas `CircleCheck` · sessões `Zap` · média por sessão `History` · para onde foi o tempo `FolderOpen` (área `TrendingUp`) · tarefas com mais tempo `ListOrdered` · categoria `Flag` · energia `Zap` · quando você foca `Clock` · constância `CalendarDays` · diferença `ArrowUp`/`ArrowDown`/`Minus` |
 | Aparência             | Seguir o sistema `Monitor` · Claro `Sun` · Escuro `Moon` · densidade `Rows4` (ir para compacta) / `Rows3` (ir para confortável) |
 | Nova tarefa           | Inbox `Inbox` · Limite de tempo `Timer` · Propriedade `Plus` · Link externo `Link` · as demais pílulas usam os ícones do detalhe |
-| Workflows e Times     | o mapa completo (lugar, item, ícone) está no protótipo `#wf-icones`. Nós: Início `Rocket` · Agente `Bot` · Membro `UserRound` · Instrução `MessageSquareText` · Condição `Split` (Sim `Check`, Não `X`, por IA `Sparkles`, regra `ListFilter`) · Pergunta `MessageCircleQuestion` (confirmar ou negar `SquareCheck`, texto `TextCursorInput`, prazo `Bell`, aviso do painel `BellRing`) · Fim `FlagTriangleRight` · laço `Repeat`. Execução: Aguardando você `MessageCircleQuestion` · pedido de permissão `ShieldQuestion` · Abrir no Feed `Bell`. Central: Workflows `Waypoints` · Agentes `Bot` · Skills `Puzzle` · Execuções `History` · Claude Code só leitura `Lock`. Times: líder `Crown` · Organograma `Network` · Entrada `ArrowDownToLine` · Fila `ListOrdered` · Configuração `Settings2` · Tarefas `ListTodo` · delega `Forward` · não delega `CircleSlash` · agente de apoio `BotMessageSquare` (recusado `BotOff`) · Modo iterativo `MessageCircleQuestion`. Tarefa: Rodar workflow `Play` · Enviar ao time `SendHorizontal` · selo do time `UsersRound`. Pacotes: Exportar… e Salvar arquivo… `Download` · Importar `Upload` · Escolher arquivo… `FolderOpen` · pede permissões `ShieldAlert` · nomes repetidos `Copy` · agenda desligada `CalendarClock` · aviso ao exportar `TriangleAlert`, ao importar `Info` |
+| Workflows e Times     | o mapa completo (lugar, item, ícone) está no protótipo `#wf-icones`. Nós: Início `Rocket` · Agente `Bot` · Membro `UserRound` · Instrução `MessageSquareText` · Comando `SquareTerminal` (variável da saída `Braces`) · Condição `Split` (Sim `Check`, Não `X`, por IA `Sparkles`, regra `ListFilter`) · Pergunta `MessageCircleQuestion` (confirmar ou negar `SquareCheck`, texto `TextCursorInput`, prazo `Bell`, aviso do painel `BellRing`) · Fim `FlagTriangleRight` · laço `Repeat` · esforço, turnos e formato `Gauge` · sugestão de modelo `WandSparkles` · material longo `FileText`. Opções: passo enxuto `Feather` · sessão nova com resumo `ScrollText`. Execução: tokens `Hash` · Aguardando você `MessageCircleQuestion` · pedido de permissão `ShieldQuestion` · Abrir no Feed `Bell`. Central: Workflows `Waypoints` · Agentes `Bot` · Skills `Puzzle` · Execuções `History` · Claude Code só leitura `Lock`. Times: líder `Crown` · Organograma `Network` · Entrada `ArrowDownToLine` · Fila `ListOrdered` · Configuração `Settings2` · Tarefas `ListTodo` · delega `Forward` · não delega `CircleSlash` · agente de apoio `BotMessageSquare` (recusado `BotOff`) · Modo iterativo `MessageCircleQuestion`. Tarefa: Rodar workflow `Play` · Enviar ao time `SendHorizontal` · selo do time `UsersRound`. Pacotes: Exportar… e Salvar arquivo… `Download` · Importar `Upload` · Escolher arquivo… `FolderOpen` · pede permissões `ShieldAlert` · nomes repetidos `Copy` · agenda desligada `CalendarClock` · aviso ao exportar `TriangleAlert`, ao importar `Info` |
 | Arquivos e Git da task | Arquivos: novo arquivo `FilePlus` · nova pasta `FolderPlus` · atualizar `RefreshCw` · pasta `Folder`/`FolderOpen` · Markdown `FileText` · Mermaid `Workflow` · texto `FileCode` · binário `File` · mais `Ellipsis` · renomear `Pencil` · mostrar na pasta `FolderOpen` · excluir `Trash2` · salvar `Save` · voltar à lista `ArrowLeft` · diagrama `ArrowRight` entre colunas. Git: branch `GitBranch` · a enviar `ArrowUp` · a receber `ArrowDown` · Fetch `RefreshCw` · Pull `ArrowDown` · Push `ArrowUp` · Publish Branch `Upload` · Commit `Check` · Stage e Stage All `Plus` · Unstage e Unstage All `Minus` · Abrir terminal `SquareTerminal` · Escolher pasta `FolderOpen` · arquivo em conflito `TriangleAlert` (14px, `warning`) · aviso de lista cortada `TriangleAlert` · Tentar de novo `RotateCcw` |
 | Terminal (cabeçalho)  | Ir para a task `ListTodo` · Ir para o projeto `FolderKanban` (os mesmos da sidebar) · Abrir o diretório de trabalho `FolderOpen` · Reiniciar `RotateCcw` (só o ícone abaixo de 576px) |
 | Feed                  | sino `Bell` · origens: Workflow `Waypoints`, Time `UsersRound`, Prazo `CalendarClock`, Integrações `RefreshCw`, MCP `Cable`, Sistema `Monitor` · pergunta `MessageCircleQuestion` · permissão `ShieldQuestion` · estados: não lido `Mail`, lido `MailOpen`, respondida `CircleCheck`, expirada `Hourglass` · marcar como lido `MailOpen` / não lido `Mail` · marcar todas `CheckCheck` · apagar `Trash2` · configurar `Settings2` · Abrir o Feed `ArrowRight` · Confirmar `Check` · Negar `X` · Permitir `ShieldCheck` · Responder `Send` · grupo por dia `CalendarDays` · contexto `Link` |
@@ -1486,7 +1486,7 @@ Concluída e Só marcada.
   e minimapa (168×104) no inferior direito, ambos em `elevated`. No editor, o minimapa pinta cada nó
   com a cor do tipo, tirada da paleta categórica do §3.2 na ordem fixa: Início, Agente, Membro,
   Instrução, Condição e Fim nos seis primeiros slots e Pergunta no sétimo (o vermelho do oitavo fica
-  de fora). No claro,
+  de fora); o Comando, que roda sem modelo, fica no tom neutro da paleta (`muted`). No claro,
   três dessas cores ficam abaixo de 3:1 sobre `elevated`, então cada nó leva contorno de 1px em
   `borderStrong` (1px na tela; 3,5:1 no claro, 3,2:1 no escuro), e a cor nunca é a única pista: o minimapa é
   focável e abre ao passar o mouse ou focar um `Popover` "Tipos de nó" com amostra, ícone e nome de
@@ -1634,6 +1634,56 @@ Concluída e Só marcada.
   Problemas: "Escreva a pergunta." e saída Sim ou Não solta são erro. A Pergunta aparece em
   `{{no.<id>.saida}}` nos prompts dos passos seguintes. Exemplo no editor: "Com pergunta"
   (workflow Publicar release).
+  **Eficiência dos workflows** (épico #1614, protótipo `#no-de-trabalho`, `#no-comando`,
+  `#opcoes-de-eficiencia`, `#telemetria-do-passo` e `#passo-comando`; exemplo "Com comando", workflow
+  Corrigir e testar, execução #68). Estes recursos não citam flag do Claude Code.
+  *Nó de trabalho* (Agente, Membro, Instrução), logo abaixo do Modelo: a sugestão de modelo pelo tipo
+  de trabalho (`WandSparkles`, não `Lightbulb`, que é o Someday; "Para coleta e resumo, sugerimos Haiku 5.5" com o botão de texto Usar; só
+  aparece quando difere do modelo que vale; código, plano e revisão sugerem Opus 5.6, documentação
+  Sonnet 5.6); **Esforço** em `Segmented` (Baixo, Médio, Alto, Padrão), com a ajuda que muda com a
+  escolha; **Limite de turnos** (`InputNumber` inteiro, `placeholder` "Sem limite"; vazio, sem limite;
+  no limite, o passo conta como falhou); **Formato da saída** em `Segmented` (Texto curto, JSON), e
+  no JSON um editor de esquema simples, uma linha por campo (nome em mono, tipo em `Select`: Texto,
+  Número, Sim ou não, Lista de textos, e `X` para tirar, desligado no último) com "Adicionar
+  campo" (nasce `campo_N`; nome só com minúsculas, números e `_`, sem começar por número, e o inválido
+  fica vermelho com a regra abaixo da lista e vira erro em Problemas); abaixo, sempre, `FileText` "O material longo vai para passos/<nó>.md, na pasta da
+  execução". No cartão, uma linha `Gauge` junta o que não é padrão ("Esforço médio · até 40 turnos ·
+  saída JSON"), também na execução, e o cartão cresce 22px.
+  *Nó Comando* (`SquareTerminal`): roda um comando de shell sem modelo. Na paleta e no cartão o
+  ícone fica no tom neutro (`textSecondary` sobre `bg`, contorno `borderStrong`), a mesma leitura de
+  "sem IA" do minimapa. Cartão de 128px: o comando em mono em até 2 linhas, `Timer` "Até 10 min · sem
+  modelo" e `Braces` com a variável `{{no.<nome>.saida}}`; na execução, o código (`CircleCheck`
+  "Código 0 · deu certo" ou `CircleX` "Código 1 · falhou"). Painel: "Roda sem modelo: não gasta
+  tokens.", Comando (`TextArea` mono; a ajuda mostra a pasta da execução), o aviso do guarda de
+  comando destrutivo (`Alert` info "Comando que apaga pede confirmação"; vira `warning` "Este comando
+  apaga ou reescreve" quando o texto casa com rm -rf, git reset --hard, push forçado e parecidos, e
+  Problemas ganha o aviso), Tempo limite (min), Saída (nome da variável entre `{{no.` e `.saida}}`,
+  só minúsculas, números e hífen, sem repetir) e Código de saída (0 deu certo, outro falhou), com a
+  dica de ligar a uma Condição por regra "O passo anterior deu certo"; a Condição depois de um
+  Comando diz na ajuda da Regra que olha o código de saída. Na execução, o passo mostra Comando (mono
+  com reticências e dica), Código (chip de estado com o número), Duração e "Sem modelo, sem tokens";
+  as abas viram Fim da saída (o log) e a variável. A lista de passos mostra "código N". **Estado do
+  passo:** o comando que rodou até o fim fica Concluída, com o código em tom neutro (`CircleCheck` ou
+  `CircleX` em `textTertiary`, "falhou; a Condição seguiu por Não"): o código não é falha da execução
+  quando uma Condição decide por ele. Código diferente de 0 sem Condição logo depois, ou o tempo
+  limite estourado ("Passou de N min: o comando foi interrompido." no log), põem o passo em Falhou
+  e a execução para, como nos outros nós. Rodando, o passo mostra o log ao vivo, sem código. O
+  comando destrutivo para o passo em Aguardando você com o mesmo pedido de comando destrutivo do Feed
+  (corpo com o comando, sem "Sempre permitir"); ainda sem amostra no protótipo.
+  *Consumo do passo* (execução, abaixo de "Onde foi o tempo"): grade de duas colunas, rótulo 12px
+  `textSecondary` e valor em Geist Mono tabular com separador de milhar pt-BR, tudo com reticências:
+  tokens de entrada e de saída, cache lido e gravado, turnos ("23 de 40" com limite), modelo que
+  rodou (o id completo), tempo em Bash e em outras ferramentas e, na linha inteira, as três
+  ferramentas mais usadas em chips focáveis com a contagem (nome inteiro na dica), mais "+N" com as
+  outras na dica. A delegação mostra o mesmo bloco ("Consumo da delegação"). O total, que soma passos
+  e delegações, fica recolhido em "Consumo da execução inteira", ao lado de "Tempo da execução inteira", e o cabeçalho
+  ganha `Hash` "N tokens" (entrada + saída; a dica separa e diz que o cache fica de fora).
+  *Opções → Execução*: **Sessão dos membros** (só em workflow de time), dois cartões de opção, "Nova,
+  com resumo do que veio antes" (`ScrollText`) e "Continuar" (`CornerDownRight`); o painel do nó
+  Membro repete a escolha com "Mudar nas opções do workflow". **Passo enxuto** (`Feather`, `Switch`):
+  o passo não carrega plugins, skills e hooks pessoais; ligado, lista em `Tag` o que o workflow liga
+  (MCP da Pamis, os agentes e as skills dos nós), desligado diz que o passo carrega tudo o que o
+  Claude Code do usuário tem. O resumo do workflow mostra Membros e Passo.
 - **Execução `/workflows/runs/:id`:** o canvas só leitura com o estado em cada nó e, ao lado, os
   passos (lista com estado, duração e custo; delegações em árvore sob o nó Membro, com "Delegado
   por" e a recusa com o motivo) e o passo aberto: log ao vivo em mono, prompt com as variáveis
