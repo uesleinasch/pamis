@@ -160,7 +160,31 @@ const SCHEMA = [
     FOREIGN KEY (run_id) REFERENCES workflow_runs(id) ON DELETE CASCADE,
     FOREIGN KEY (parent_step_id) REFERENCES workflow_run_steps(id) ON DELETE CASCADE
   )`,
-  `CREATE INDEX IF NOT EXISTS idx_workflow_run_steps_run ON workflow_run_steps(run_id, id)`
+  `CREATE INDEX IF NOT EXISTS idx_workflow_run_steps_run ON workflow_run_steps(run_id, id)`,
+  // Sem chave estrangeira de propósito: a poda de 7 dias apaga a execução e o passo, e esta linha fica.
+  `CREATE TABLE IF NOT EXISTS workflow_step_telemetry (
+    step_id INTEGER PRIMARY KEY,
+    run_id INTEGER NOT NULL,
+    workflow_id INTEGER NOT NULL,
+    team_id INTEGER,
+    node_id TEXT,
+    node_type TEXT NOT NULL,
+    member_role TEXT,
+    iteration INTEGER NOT NULL DEFAULT 0,
+    recorded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    cost_usd REAL NOT NULL DEFAULT 0,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
+    num_turns INTEGER NOT NULL DEFAULT 0,
+    bash_seconds REAL NOT NULL DEFAULT 0,
+    other_tool_seconds REAL NOT NULL DEFAULT 0,
+    agent_calls INTEGER NOT NULL DEFAULT 0,
+    actual_model TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_workflow_step_telemetry_workflow
+     ON workflow_step_telemetry(workflow_id, recorded_at)`
 ]
 
 const TELEMETRY_COLUMNS = [
@@ -1255,6 +1279,104 @@ export function setStepTelemetry(db: SqliteLike, id: number, t: StepTelemetry): 
     t.actual_model,
     id
   )
+}
+
+/**
+ * Cópia durável da telemetria que `setStepTelemetry` acabou de gravar. Tokens e turnos são do log
+ * inteiro e trocam; `costUsd` é só o deste lançamento e soma, como o `cost_usd` do passo.
+ */
+export function recordStepTelemetry(db: SqliteLike, stepId: number, costUsd: number): void {
+  db.prepare(
+    `INSERT INTO workflow_step_telemetry (step_id, run_id, workflow_id, team_id, node_id, node_type,
+       member_role, iteration, cost_usd, input_tokens, output_tokens, cache_read_tokens,
+       cache_creation_tokens, num_turns, bash_seconds, other_tool_seconds, agent_calls, actual_model)
+     SELECT s.id, s.run_id, r.workflow_id, r.team_id, s.node_id, s.node_type, m.role, s.iteration, ?,
+       s.input_tokens, s.output_tokens, s.cache_read_tokens, s.cache_creation_tokens, s.num_turns,
+       s.bash_seconds, s.other_tool_seconds,
+       COALESCE(json_extract(s.tool_calls, '$.Agent'), 0), s.actual_model
+     FROM workflow_run_steps s
+     JOIN workflow_runs r ON r.id = s.run_id
+     LEFT JOIN team_members m ON m.id = s.member_id
+     WHERE s.id = ? AND s.input_tokens IS NOT NULL
+     ON CONFLICT(step_id) DO UPDATE SET
+       cost_usd = cost_usd + excluded.cost_usd,
+       input_tokens = excluded.input_tokens,
+       output_tokens = excluded.output_tokens,
+       cache_read_tokens = excluded.cache_read_tokens,
+       cache_creation_tokens = excluded.cache_creation_tokens,
+       num_turns = excluded.num_turns,
+       bash_seconds = excluded.bash_seconds,
+       other_tool_seconds = excluded.other_tool_seconds,
+       agent_calls = excluded.agent_calls,
+       actual_model = excluded.actual_model,
+       recorded_at = CURRENT_TIMESTAMP`
+  ).run(costUsd, stepId)
+}
+
+export interface StepTelemetryFilter {
+  workflow_id?: number
+  team_id?: number
+  /** Dias em UTC, `AAAA-MM-DD`, os dois inclusive. */
+  from?: string
+  to?: string
+}
+
+export interface StepTelemetryTotals {
+  workflow_id: number
+  runs: number
+  steps: number
+  cost_usd: number
+  input_tokens: number
+  output_tokens: number
+  cache_read_tokens: number
+  cache_creation_tokens: number
+  num_turns: number
+  bash_seconds: number
+  other_tool_seconds: number
+  agent_calls: number
+}
+
+export interface StepTelemetryGroup extends StepTelemetryTotals {
+  node_id: string | null
+  node_type: string
+  member_role: string | null
+  actual_model: string | null
+}
+
+const TELEMETRY_SUMS = `COUNT(DISTINCT run_id) AS runs, COUNT(*) AS steps, SUM(cost_usd) AS cost_usd,
+  SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens,
+  SUM(cache_read_tokens) AS cache_read_tokens, SUM(cache_creation_tokens) AS cache_creation_tokens,
+  SUM(num_turns) AS num_turns, SUM(bash_seconds) AS bash_seconds,
+  SUM(other_tool_seconds) AS other_tool_seconds, SUM(agent_calls) AS agent_calls`
+
+/** Telemetria durável somada por workflow e, dentro dele, por nó, membro e modelo. */
+export function stepTelemetryReport(
+  db: SqliteLike,
+  filter: StepTelemetryFilter = {}
+): { workflows: StepTelemetryTotals[]; steps: StepTelemetryGroup[] } {
+  const where: string[] = []
+  const params: (string | number)[] = []
+  const add = (sql: string, value: string | number | undefined): void => {
+    if (value === undefined) return
+    where.push(sql)
+    params.push(value)
+  }
+  add('workflow_id = ?', filter.workflow_id)
+  add('team_id = ?', filter.team_id)
+  add('recorded_at >= ?', filter.from)
+  add("recorded_at < date(?, '+1 day')", filter.to)
+  const from = `FROM workflow_step_telemetry ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`
+  const group = 'workflow_id, node_id, node_type, member_role, actual_model'
+  return {
+    workflows: db
+      .prepare(
+        `SELECT workflow_id, ${TELEMETRY_SUMS} ${from} GROUP BY workflow_id ORDER BY workflow_id`
+      )
+      .all(...params) as StepTelemetryTotals[],
+    steps: db
+      .prepare(`SELECT ${group}, ${TELEMETRY_SUMS} ${from} GROUP BY ${group} ORDER BY ${group}`)
+      .all(...params) as StepTelemetryGroup[]
+  }
 }
 
 /** Quanto a sessão do Claude Code já tinha gasto. Passo de antes da coluna guardava o acumulado em cost_usd. */

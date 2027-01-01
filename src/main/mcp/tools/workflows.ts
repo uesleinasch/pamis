@@ -5,7 +5,7 @@ import type { WorkflowRunDetail, WorkflowRunStepNode, WorkflowRunTimes } from '@
 import { effectiveRunSettings, MAX_LOOPS_LIMIT } from '@shared/workflowGraph'
 import { workflowDb } from '../../database'
 import { listMembers } from '../../teamQueries'
-import { runTreeIds } from '../../workflowQueries'
+import { runTreeIds, stepTelemetryReport } from '../../workflowQueries'
 import { RUN_STATUS } from '../../workflowSchemas'
 import { fail, ok } from '../reply'
 import { OUTSIDE_RUN_TREE } from '../stepPolicy'
@@ -15,6 +15,7 @@ import { childCallOptions, errorText, runner } from './teams'
 const LIST_DEFAULT_LIMIT = 20
 const LOG_DEFAULT_CHARS = 10_000
 const LOG_MAX_CHARS = 100_000
+const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use AAAA-MM-DD.')
 
 /** O fim do log em linhas inteiras; uma linha maior que o limite vem cortada no começo. */
 export function logTail(raw: string, max: number): { log: string; truncated: boolean } {
@@ -206,9 +207,9 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
     'workflow_runs',
     {
       title: 'Execuções de workflows',
-      description: `Execuções (runs) de workflows. action=list lista as mais recentes primeiro, com filtros opcionais. action=get lê uma execução: estado, saída, erro, custo e a árvore de passos (nó, membro, volta do laço, saída de cada um). Com times=true, get traz também onde foi o tempo, em segundos: time em cada passo (model, tools, team = esperando delegação ou sub-execução, user = esperando o usuário; now = o que o passo vivo faz agora, com ferramenta e comando) e time da execução, que soma só os passos do grafo; null em passo sem log (os logs somem em 7 dias). action=log lê o fim do log de um passo (run_id e step_id, do get): o stream-json do Claude Code, uma linha por evento, até max_chars (padrão ${LOG_DEFAULT_CHARS}, máximo ${LOG_MAX_CHARS}); truncated diz se faltou o começo. action=cancel cancela uma execução na fila, rodando, pausada ou aguardando (as perguntas dela no Feed expiram). Status aguardando: a execução espera a resposta do usuário a uma Pergunta no Feed (tool feed, state aguardando) e segue sozinha quando ele responde. action=resume responde à pausa do laço (status pausada, pause_reason): resume=continuar dá mais "loops" voltas (1 a ${MAX_LOOPS_LIMIT}), resume=sair segue pela saída do laço, resume=encerrar cancela. action=auto_mode com on=true liga o auto mode da execução (vale para ela e as sub-execuções): os pedidos de permissão são permitidos e as perguntas Confirmar respondidas Sim sozinhos, os abertos na hora; comando destrutivo ou edição de arquivo fora da pasta da execução, git push forçado e pergunta de texto continuam esperando o usuário. on=false desliga.`,
+      description: `Execuções (runs) de workflows. action=list lista as mais recentes primeiro, com filtros opcionais. action=get lê uma execução: estado, saída, erro, custo e a árvore de passos (nó, membro, volta do laço, saída de cada um). Com times=true, get traz também onde foi o tempo, em segundos: time em cada passo (model, tools, team = esperando delegação ou sub-execução, user = esperando o usuário; now = o que o passo vivo faz agora, com ferramenta e comando) e time da execução, que soma só os passos do grafo; null em passo sem log (os logs somem em 7 dias). action=log lê o fim do log de um passo (run_id e step_id, do get): o stream-json do Claude Code, uma linha por evento, até max_chars (padrão ${LOG_DEFAULT_CHARS}, máximo ${LOG_MAX_CHARS}); truncated diz se faltou o começo. action=telemetry soma a telemetria guardada de cada passo terminado, que não some na poda de 7 dias: workflows (uma linha por workflow) e steps (por nó, cargo do membro e modelo real), com runs, steps, cost_usd (custo próprio do passo), tokens, num_turns, bash_seconds, other_tool_seconds e agent_calls (chamadas de Agent, os agentes de apoio); filtros workflow_id, team_id, from e to (AAAA-MM-DD em UTC, inclusive). Para comparar antes e depois, chame uma vez por período. action=cancel cancela uma execução na fila, rodando, pausada ou aguardando (as perguntas dela no Feed expiram). Status aguardando: a execução espera a resposta do usuário a uma Pergunta no Feed (tool feed, state aguardando) e segue sozinha quando ele responde. action=resume responde à pausa do laço (status pausada, pause_reason): resume=continuar dá mais "loops" voltas (1 a ${MAX_LOOPS_LIMIT}), resume=sair segue pela saída do laço, resume=encerrar cancela. action=auto_mode com on=true liga o auto mode da execução (vale para ela e as sub-execuções): os pedidos de permissão são permitidos e as perguntas Confirmar respondidas Sim sozinhos, os abertos na hora; comando destrutivo ou edição de arquivo fora da pasta da execução, git push forçado e pergunta de texto continuam esperando o usuário. on=false desliga.`,
       inputSchema: {
-        action: z.enum(['list', 'get', 'log', 'cancel', 'resume', 'auto_mode']),
+        action: z.enum(['list', 'get', 'log', 'telemetry', 'cancel', 'resume', 'auto_mode']),
         run_id: z.number().int().positive().optional(),
         workflow_id: z.number().int().positive().optional(),
         team_id: z.number().int().positive().optional(),
@@ -221,10 +222,24 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
         on: z.boolean().optional(),
         times: z.boolean().optional(),
         step_id: z.number().int().positive().optional(),
-        max_chars: z.number().int().min(1000).max(LOG_MAX_CHARS).optional()
+        max_chars: z.number().int().min(1000).max(LOG_MAX_CHARS).optional(),
+        from: DAY.optional(),
+        to: DAY.optional()
       }
     },
-    async ({ action, run_id, resume, loops, on, times, step_id, max_chars, ...filters }) => {
+    async ({
+      action,
+      run_id,
+      resume,
+      loops,
+      on,
+      times,
+      step_id,
+      max_chars,
+      from,
+      to,
+      ...filters
+    }) => {
       try {
         const {
           cancelWorkflowRun,
@@ -241,6 +256,15 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
           const limit = filters.limit ?? LIST_DEFAULT_LIMIT
           const runs = listRuns({ ...filters, limit, ...(tree ? { ids: tree } : {}) })
           return ok({ runs, limit, offset: filters.offset ?? 0 })
+        }
+        if (action === 'telemetry') {
+          if (tree) return fail('forbidden', OUTSIDE_RUN_TREE)
+          const { workflow_id, team_id } = filters
+          return ok({
+            from: from ?? null,
+            to: to ?? null,
+            ...stepTelemetryReport(workflowDb(), { workflow_id, team_id, from, to })
+          })
         }
         if (run_id === undefined) return fail('validation', `action=${action} exige run_id.`)
         if (action === 'get') {

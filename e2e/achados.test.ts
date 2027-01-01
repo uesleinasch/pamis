@@ -86,7 +86,7 @@ describe('Achados da task pai', () => {
       summary: `Achado #${id}: ${saved.text} (src/csv.ts)`
     })
     const [{ user_version }] = app.query('PRAGMA user_version')
-    expect(user_version).toBe(22)
+    expect(user_version).toBe(24)
   })
 
   it('cada worktree vê a situação pela própria pasta, e conferir de novo recupera', async () => {
