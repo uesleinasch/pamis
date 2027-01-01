@@ -20,7 +20,9 @@ import { registerProjectMemoryTools } from './tools/projectMemory'
 import { registerNotesTools } from './tools/notes'
 import { registerPermissionTools } from './tools/permission'
 import { registerPlanningTools } from './tools/planning'
+import { registerPackageTools } from './tools/packages'
 import { registerProjectDeliveryTools } from './tools/projectDelivery'
+import { registerTeamQueueTools } from './tools/teamQueue'
 import { registerSearchTools } from './tools/search'
 import { registerStructureTools } from './tools/structure'
 import { registerTaskTools } from './tools/tasks'
@@ -77,6 +79,8 @@ export function createMcpServer(
   registerWorkflowTools(server, ctx)
   registerWorkflowCatalogTools(server, ctx)
   registerProjectDeliveryTools(server, ctx)
+  registerTeamQueueTools(server, ctx)
+  registerPackageTools(server, ctx)
   registerTeamTools(server, ctx)
   registerPermissionTools(server, ctx)
   registerPrompts(server)

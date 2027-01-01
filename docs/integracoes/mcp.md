@@ -119,7 +119,7 @@ claude mcp add pamis --scope user --transport http http://127.0.0.1:<porta>/mcp/
 
 ## O que o assistente pode fazer
 
-São 51 ferramentas. Além de `server_info` (confirma que o app está respondendo), as principais se
+São 54 ferramentas. Além de `server_info` (confirma que o app está respondendo), as principais se
 agrupam em: tarefas (`search_tasks`, `get_task`, `create_task`, `update_task`,
 `bulk_update_tasks`, `delete_tasks`, `task_graph`), organização (`organize_overview`, `list_structure`,
 `manage_structure`), tempo (`timer`, `time_report`), notas e desenho (`read_notes`, `write_notes`,

@@ -87,6 +87,8 @@ Guia do recurso em [Workflows e times](../guias/workflows-e-times.md).
 | `run_workflow` | põe um workflow na fila (com tarefa e entrada opcionais) e devolve o `run_id` na hora |
 | `workflow_runs` | lista, detalha, cancela e retoma execuções (resposta à pausa do laço) |
 | `project_delivery` | entrega um projeto a um time ou workflow, tarefa por tarefa: prévia, começar, acompanhar, pausar, retomar e encerrar — pasta com acesso total pede **confirmação** |
+| `team_queue` | mostra a fila de um time, tira o que espera a vez (**confirmação**) e manda a tarefa de novo |
+| `workflow_packages` | exporta e importa pacotes de time, workflow, agente ou skill; importar pede **confirmação** |
 | `list_workflows` | catálogo: times, membros, agentes, skills, workflows (com erros do grafo) e o que está instalado no Claude Code |
 | `workflow_guide` | como montar o grafo de `write_workflow`: nós, ligações, condição, laço, variáveis, agenda |
 | `write_workflow` | cria ou altera um workflow (dados, grafo, agenda, "Pela task"); grafo inválido não é gravado |

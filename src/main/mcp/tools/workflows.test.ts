@@ -25,6 +25,7 @@ vi.mock('../../workflowService', () => ({
   listRuns: vi.fn(),
   getRunDetail: vi.fn(),
   getRunTimes: vi.fn(),
+  readStepLog: vi.fn(),
   cancelWorkflowRun: vi.fn(),
   resumeWorkflowRun: vi.fn(),
   setRunAutoMode: vi.fn(),
@@ -290,6 +291,23 @@ describe('workflow_runs', () => {
     expect((root.children as Record<string, unknown>[])[0].time).toBeNull()
 
     expect(body(await handler({ action: 'get', run_id: 1 }))).not.toHaveProperty('time')
+  })
+
+  it('log devolve o fim em linhas inteiras e recusa passo sem id ou sem log', async () => {
+    const handler = tools().get('workflow_runs')!
+    const read = (args: Record<string, unknown>): Promise<CallToolResult> =>
+      handler({ action: 'log', run_id: 1, ...args })
+    expect(body(await read({})).code).toBe('validation')
+
+    vi.mocked(service.readStepLog).mockResolvedValue(`${'a'.repeat(900)}\n${'b'.repeat(600)}\n`)
+    expect(body(await read({ step_id: 10, max_chars: 1000 }))).toMatchObject({
+      log: 'b'.repeat(600),
+      truncated: true
+    })
+    expect(body(await read({ step_id: 10 })).truncated).toBe(false)
+
+    vi.mocked(service.readStepLog).mockResolvedValue(null)
+    expect(body(await read({ step_id: 10 })).code).toBe('not_found')
   })
 
   it('mostra o projeto da entrega que criou a execução', async () => {
