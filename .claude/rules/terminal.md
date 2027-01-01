@@ -1,7 +1,8 @@
 ---
 paths:
   - "src/main/terminal*.ts"
-  - "src/main/{protectedPaths,dangerousCommand}.ts"
+  - "src/main/protectedPaths.ts"
+  - "src/shared/dangerousCommand.ts"
   - "src/shared/{terminalTab,workingDir}.ts"
   - "src/renderer/src/components/terminal/**/*"
   - "src/renderer/src/lib/terminalPrefs.ts"

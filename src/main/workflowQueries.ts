@@ -155,6 +155,7 @@ const SCHEMA = [
     bash_seconds REAL,
     other_tool_seconds REAL,
     actual_model TEXT,
+    exit_code INTEGER,
     started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     ended_at DATETIME,
     FOREIGN KEY (run_id) REFERENCES workflow_runs(id) ON DELETE CASCADE,
@@ -236,6 +237,9 @@ export function ensureWorkflowSchema(db: SqliteLike): void {
     if (!stepColumns.some((c) => c.name === name)) {
       db.prepare(`ALTER TABLE workflow_run_steps ADD COLUMN ${name} ${type}`).run()
     }
+  }
+  if (!stepColumns.some((c) => c.name === 'exit_code')) {
+    db.prepare('ALTER TABLE workflow_run_steps ADD COLUMN exit_code INTEGER').run()
   }
   renameLegacyMcpTools(db)
 }
@@ -1297,7 +1301,8 @@ export function updateRunStep(db: SqliteLike, id: number, input: UpdateWorkflowR
     claude_session_id: input.claude_session_id,
     output: input.output,
     error: input.error,
-    cost_usd: input.cost_usd
+    cost_usd: input.cost_usd,
+    exit_code: input.exit_code
   }
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined) continue

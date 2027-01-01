@@ -47,8 +47,8 @@ export function WfPalette({
   const teamId = team?.id ?? null
 
   const nodeTypes: AddableNodeType[] = team
-    ? ['agente', 'membro', 'instrucao', 'condicao', 'pergunta', 'fim']
-    : ['agente', 'instrucao', 'condicao', 'pergunta', 'fim']
+    ? ['agente', 'membro', 'instrucao', 'comando', 'condicao', 'pergunta', 'fim']
+    : ['agente', 'instrucao', 'comando', 'condicao', 'pergunta', 'fim']
   const groups: [string, Entry[]][] = [
     [
       'Nós',
@@ -145,7 +145,9 @@ export function WfPalette({
         }
       }}
     >
-      <span className={`ct-wf-ico${e.muted ? ' muted' : ''}`}>
+      <span
+        className={`ct-wf-ico${e.muted ? ' muted' : ''}${e.item.kind === 'node' && e.item.type === 'comando' ? ' cmd' : ''}`}
+      >
         <e.icon size={14} strokeWidth={1.75} aria-hidden />
       </span>
       <span style={{ minWidth: 0, flex: 1 }}>

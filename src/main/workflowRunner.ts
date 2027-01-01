@@ -35,6 +35,7 @@ import { toolRules, withTool } from '@shared/allowedTools'
 import { commandAllowed } from '@shared/commandRules'
 import { directReports, teamModelRefusal } from '@shared/teamTree'
 import {
+  commandFeedsCondition,
   effectiveRunSettings,
   resolveModel,
   validateWorkflowGraph,
@@ -56,7 +57,7 @@ import {
 import commandGuardHookPath from './commandGuardHook?modulePath'
 import stepToolsetCliPath from './stepToolsetCli?modulePath'
 import { toolsetPluginFiles } from './stepToolset'
-import { dangerousCommand } from './dangerousCommand'
+import { dangerousCommand } from '@shared/dangerousCommand'
 import { staysInProject } from './projectScope'
 import { resolveWorkMode } from '@shared/workMode'
 import { stepToolsPrompt } from './mcp/recommendedToolsGuide'
@@ -121,6 +122,7 @@ import {
 import * as wq from './workflowQueries'
 import { MEMBER_RECAP_MAX_STEPS, takesMemberRecap, withMemberRecap } from './memberRecap'
 import { openStepLog, readStepLogTail } from './stepLog'
+import { runCommand } from './stepCommand'
 import { askedNote, replyNote, stepNoteLine, type StepNote } from './stepNotes'
 import { askUserRefusal, askUserReply, type AskUserReply } from './askUser'
 import {
@@ -139,6 +141,10 @@ import {
   loginShellPath,
   loginShellPathCommand,
   stepPath,
+  toolsetPath,
+  type PluginFile,
+  COMMAND_STEP_ENV,
+  commandStepMark,
   orphanStepGroups,
   questionFeedText,
   readRunDirs,
@@ -399,6 +405,18 @@ function endGroup(child: ChildProcess): void {
   setTimeout(() => killGroup(child, 'SIGKILL'), KILL_GRACE_MS).unref()
 }
 
+function writePlugin(runId: number, stepId: number, files: PluginFile[]): string {
+  const dir = skillPluginDir(runsDir(), runId, stepId)
+  rmSync(dir, { recursive: true, force: true })
+  for (const file of files) {
+    mkdirSync(dirname(join(dir, file.path)), { recursive: true })
+    writeFileSync(join(dir, file.path), file.content, { mode: file.mode })
+  }
+  return dir
+}
+
+const toolsetFiles = (): PluginFile[] => toolsetPluginFiles(process.execPath, stepToolsetCliPath)
+
 function writeSkillPlugin(ctx: RunContext, l: StepLaunch): string {
   const skills = stepSkills(
     wq.listSkills(workflowDb()),
@@ -406,14 +424,7 @@ function writeSkillPlugin(ctx: RunContext, l: StepLaunch): string {
     l.node,
     ctx.team?.id ?? null
   )
-  const files = skillPluginFiles(skills, toolsetPluginFiles(process.execPath, stepToolsetCliPath))
-  const dir = skillPluginDir(runsDir(), ctx.run.id, l.step.id)
-  rmSync(dir, { recursive: true, force: true })
-  for (const file of files) {
-    mkdirSync(dirname(join(dir, file.path)), { recursive: true })
-    writeFileSync(join(dir, file.path), file.content, { mode: file.mode })
-  }
-  return dir
+  return writePlugin(ctx.run.id, l.step.id, skillPluginFiles(skills, toolsetFiles()))
 }
 
 export function workflowGraphError(
@@ -790,7 +801,7 @@ async function startStep(
       l.signal,
       {
         ...process.env,
-        PATH: pluginDir ? `${join(pluginDir, 'bin')}:${path}` : path,
+        PATH: pluginDir ? toolsetPath(pluginDir, path) : path,
         MCP_TOOL_TIMEOUT: String(toolTimeoutMs),
         PAMIS_STEP: '1',
         ...(ctx.taskMode?.max_subagents
@@ -839,6 +850,7 @@ async function runStep(
   entry: LiveRun,
   req: EngineStepRequest
 ): Promise<EngineStepOutcome> {
+  if (req.kind === 'comando') return runCommandStep(ctx, entry, req)
   const db = workflowDb()
   const { run, workflow, team, members } = ctx
   const { node } = req
@@ -947,6 +959,105 @@ async function runStep(
     return { ...result, error, costUsd, memberSessions: tree.touched }
   } finally {
     entry.tree = null
+  }
+}
+
+/** Nó Comando: roda na pasta da execução sem o Claude Code; destrutivo pede permissão no Feed. */
+async function runCommandStep(
+  ctx: RunContext,
+  entry: LiveRun,
+  req: EngineStepRequest
+): Promise<EngineStepOutcome> {
+  const db = workflowDb()
+  const { run } = ctx
+  const command = req.prompt
+  const step = wq.createRunStep(db, {
+    run_id: run.id,
+    node_id: req.node.id,
+    node_type: 'comando',
+    depth: ctx.baseDepth,
+    instruction: command,
+    iteration: req.iteration
+  })
+  emit({ run_id: run.id, status: 'rodando', step_id: step.id })
+  const tree: StepTree = {
+    budgetUsd: req.budgetUsd,
+    runCostUsd: req.runCostUsd,
+    childCostUsd: 0,
+    touched: {},
+    holds: new Map([[step.id, req.hold]]),
+    waitingFor: new Map(),
+    waits: new Map(),
+    parked: new Map(),
+    delegates: new Set(),
+    signal: req.signal,
+    root: { stepId: step.id, state: req.state, nodeId: req.node.id, iteration: req.iteration }
+  }
+  entry.tree = tree
+  const end = (
+    ok: boolean,
+    output: string | null,
+    error: string | null,
+    exitCode: number | null
+  ): EngineStepOutcome => {
+    if (stopping) return { ok, output, error }
+    const cancelled = entry.controller.signal.aborted
+    const reason = cancelled ? 'Execução cancelada.' : error
+    const decided = exitCode !== null && commandFeedsCondition(req.state.graph, req.node.id)
+    wq.updateRunStep(db, step.id, {
+      status: ok || decided ? 'ok' : cancelled ? 'cancelada' : 'falhou',
+      output,
+      error: ok ? null : reason,
+      exit_code: exitCode
+    })
+    emit({ run_id: run.id, status: 'rodando', step_id: step.id })
+    return { ok, output, error: ok ? null : reason, costUsd: 0 }
+  }
+  try {
+    if (dangerousCommand(command)) {
+      const caller: StepIdentity = {
+        runId: run.id,
+        stepId: step.id,
+        memberId: null,
+        teamId: ctx.team?.id ?? null,
+        depth: ctx.baseDepth
+      }
+      const decision = await askPermission(
+        caller,
+        'Bash',
+        { command },
+        { signal: req.signal, onProgress: () => {} }
+      )
+      if (decision.behavior !== 'allow') {
+        return end(false, null, 'Você negou o comando.', null)
+      }
+    }
+    await (loginShellProbe ??= probeLoginShell())
+    mkdirSync(join(runsDir(), String(run.id)), { recursive: true })
+    const pluginDir = writePlugin(
+      run.id,
+      step.id,
+      toolsetFiles().filter((f) => f.path.startsWith('bin/'))
+    )
+    const result = await runCommand({
+      command,
+      cwd: ctx.cwd,
+      env: {
+        ...process.env,
+        PATH: toolsetPath(pluginDir, stepPath(loginShellPathEnv, process.env.PATH ?? '')),
+        PAMIS_STEP: '1',
+        [COMMAND_STEP_ENV]: commandStepMark(runsDir(), run.id, step.id)
+      },
+      signal: req.signal,
+      onSpawn: (pid) => wq.setStepPid(db, step.id, pid)
+    })
+    const error = req.signal.aborted ? timeoutText(req.timeoutSeconds) : result.error
+    return end(result.exitCode === 0, result.output, error, result.exitCode)
+  } catch (err) {
+    return end(false, null, message(err), null)
+  } finally {
+    entry.tree = null
+    rmSync(skillPluginDir(runsDir(), run.id, step.id), { recursive: true, force: true })
   }
 }
 
@@ -2160,16 +2271,17 @@ export function resumeLoop(runId: number, action: ResumeAction): void {
   )
 }
 
-function readCmdline(pid: number): string | null {
+function readProcess(pid: number): string | null {
   try {
-    return readFileSync(`/proc/${pid}/cmdline`, 'utf8')
+    const environ = readFileSync(`/proc/${pid}/environ`, 'utf8')
+    return `${readFileSync(`/proc/${pid}/cmdline`, 'utf8')}\0${environ}`
   } catch {
     return null
   }
 }
 
 function killOrphanSteps(): void {
-  const groups = orphanStepGroups(wq.liveStepProcesses(workflowDb()), runsDir(), readCmdline)
+  const groups = orphanStepGroups(wq.liveStepProcesses(workflowDb()), runsDir(), readProcess)
   for (const pgid of groups) {
     try {
       process.kill(-pgid, 'SIGKILL')

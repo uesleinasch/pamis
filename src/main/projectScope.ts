@@ -11,7 +11,7 @@ import {
   splitCommands,
   unwrap,
   type Vars
-} from './dangerousCommand'
+} from '@shared/dangerousCommand'
 import { protectedDirError, realpathOrNull } from './protectedPaths'
 
 export interface ScopeSystem {

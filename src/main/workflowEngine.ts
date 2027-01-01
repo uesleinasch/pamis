@@ -11,9 +11,11 @@ import type {
   WorkflowStepSessionMode
 } from '@shared/types'
 import {
+  COMMAND_TIMEOUT_DEFAULT_MINUTES,
   findLoopExit,
   hasBranches,
   nextStep,
+  outputKey,
   resolveSessionMode,
   substituteVariables,
   type StepResult
@@ -25,7 +27,7 @@ const REGEX_TIMEOUT_MS = 200
 export type EngineStatus = Exclude<WorkflowRunStatus, 'fila'>
 
 export interface EngineStepRequest {
-  kind: 'passo' | 'condicao'
+  kind: 'passo' | 'condicao' | 'comando'
   node: WorkflowNode
   iteration: number
   prompt: string
@@ -194,6 +196,9 @@ export async function answerRun(
   if (w.kind === 'passo') {
     if (expired !== null || !('answer' in reply))
       return finish(base, 'falhou', expired ?? NO_ANSWER)
+    if (node.type === 'comando') {
+      return finish(base, 'falhou', 'O comando esperava a sua permissão quando o app fechou.')
+    }
     if (!w.session_id) {
       return finish(base, 'falhou', 'O passo parou antes de abrir a sessão do Claude Code.')
     }
@@ -381,6 +386,8 @@ async function runNode(s: EngineState, nodeId: string, opts: EngineOptions): Pro
     }
   }
 
+  if (node.type === 'comando') return runCommandNode(s, node, iteration, opts)
+
   const budget = remainingBudget(s, opts)
   if (budget !== null && budget <= 0) {
     return finish(s, 'falhou', 'O teto de gasto da run acabou.')
@@ -470,6 +477,52 @@ async function runStepNode(
     last: { ok: outcome.ok, output },
     at: { node_id: nodeId, step: { ok: outcome.ok } },
     error: outcome.ok ? null : (outcome.error ?? 'O passo falhou.')
+  }
+}
+
+async function runCommandNode(
+  s: EngineState,
+  node: WorkflowNode,
+  iteration: number,
+  opts: EngineOptions
+): Promise<EngineState> {
+  const outcome = await callStep(
+    opts,
+    {
+      kind: 'comando',
+      node,
+      iteration,
+      prompt: node.command ?? '',
+      session: { mode: 'nova', id: null, previousIdentity: null },
+      budgetUsd: remainingBudget(s, opts),
+      runCostUsd: s.costUsd,
+      memberSessions: memberSessions(s),
+      state: s
+    },
+    (node.timeout_minutes ?? COMMAND_TIMEOUT_DEFAULT_MINUTES) * 60
+  )
+  if (opts.signal?.aborted) return finish(s, 'cancelada')
+  if (outcome.waitingStepId != null) {
+    return {
+      ...s,
+      status: 'aguardando',
+      waiting: {
+        kind: 'passo',
+        node_id: node.id,
+        iteration,
+        step_id: outcome.waitingStepId,
+        question: null,
+        session_id: null
+      }
+    }
+  }
+  const output = outcome.output ?? outcome.error ?? ''
+  return {
+    ...s,
+    outputs: { ...s.outputs, [node.id]: output, [outputKey(node)]: output },
+    last: { ok: outcome.ok, output },
+    at: { node_id: node.id, step: { ok: outcome.ok } },
+    error: outcome.ok ? null : (outcome.error ?? 'O comando falhou.')
   }
 }
 
@@ -575,11 +628,12 @@ export function createStepClock(ms: number, onExpire: () => void): StepClock {
 
 async function callStep(
   opts: EngineOptions,
-  req: Omit<EngineStepRequest, 'signal' | 'timeoutSeconds' | 'hold'>
+  req: Omit<EngineStepRequest, 'signal' | 'timeoutSeconds' | 'hold'>,
+  timeoutSeconds = opts.stepTimeoutSeconds
 ): Promise<EngineStepOutcome> {
   const ctrl = new AbortController()
   let timedOut = false
-  const clock = createStepClock(opts.stepTimeoutSeconds * 1000, () => {
+  const clock = createStepClock(timeoutSeconds * 1000, () => {
     timedOut = true
     ctrl.abort()
   })
@@ -589,7 +643,7 @@ async function callStep(
   try {
     outcome = await opts.runStep({
       ...req,
-      timeoutSeconds: opts.stepTimeoutSeconds,
+      timeoutSeconds,
       signal: ctrl.signal,
       hold: clock.hold
     })
@@ -600,6 +654,6 @@ async function callStep(
     opts.signal?.removeEventListener('abort', cancel)
   }
   if (!timedOut) return outcome
-  const minutes = Math.round(opts.stepTimeoutSeconds / 60)
+  const minutes = Math.round(timeoutSeconds / 60)
   return { ...outcome, ok: false, error: `O passo passou do tempo limite de ${minutes} min.` }
 }

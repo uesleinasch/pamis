@@ -6,10 +6,10 @@ paths:
   - "src/main/claude*.ts"
   - "src/main/package{Export,File,Import,Ipc}.ts"
   - "src/main/step*.ts"
-  - "src/main/{askUser,commandGuardHook,dangerousCommand,delegationRules,permissionPrompt,runWorktree}.ts"
+  - "src/main/{askUser,commandGuardHook,delegationRules,permissionPrompt,runWorktree}.ts"
   - "src/main/mcp/{stepPolicy,workflowGuide}.ts"
   - "src/main/mcp/tools/{permission,teams,workflowCatalog,workflows}.ts"
-  - "src/shared/{allowedTools,claudeAgents,claudeStream,packageTypes,teamTree,workflowGraph}.ts"
+  - "src/shared/{allowedTools,claudeAgents,claudeStream,dangerousCommand,packageTypes,teamTree,workflowGraph}.ts"
   - "src/renderer/src/components/{workflow,teams,packages}/**/*"
   - "src/renderer/src/pages/{Agent,Catalog,Skill,Team,Teams,WorkflowEditor,WorkflowRun,Workflows}Page.tsx"
   - "src/renderer/src/hooks/use{Agents,ClaudeAgents,Packages,Skills,Teams,WorkflowRun,Workflows}.ts*"
@@ -194,6 +194,18 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
 - **Condição leve e limite de turnos.** O passo de Condição por IA sai de `buildClaudeArgs` só com
   `CONDITION_ARGS` (sem ferramentas, skills, plugin nem config do usuário; `--max-turns 1`, `--effort low`) e
   o runner grava o `--mcp-config` dele vazio. `node.max_turns` (agente, instrução, membro) vira `--max-turns`;
+  `error_max_turns` é `failure: 'turns'` em `claudeStream.ts`. Editor visual do campo: pendente de mockup.
+- **Nó Comando.** `type: 'comando'` (`command`, `timeout_minutes` 1–120, padrão 10, `output_var`; ADR 0003
+  "Nó Comando") roda sem o Claude Code: `runNode` → `runCommandNode` (motor, tempo limite do nó) → `runCommandStep`
+  (runner) → `runCommand` (`stepCommand.ts`, testado com processos reais: `/bin/sh -c` em grupo próprio, PATH do
+  passo com o `bin` do plugin na frente (`toolsetPath`: `pamis-check` e `pamis-diff`, como nos passos Claude; o
+  runner grava só o `bin/` em `<run>/<passo>.plugin` e apaga no fim), `PAMIS_COMMAND_STEP` no ambiente para `orphanStepGroups`, que lê também `/proc/<pid>/environ`; fim do
+  stdout+stderr em `COMMAND_OUTPUT_MAX_CHARS`). Destrutivo (`dangerousCommand`, agora em `src/shared`) passa por
+  `askPermission` com `Bash` antes de rodar: Feed sem "Sempre permitir", auto mode como nos passos. Saída vira
+  `{{anterior}}` e `{{no.<outputKey>.saida}}`; o comando não leva variáveis. `exit_code` em `workflow_run_steps`;
+  código ≠ 0 com Condição logo depois (`commandFeedsCondition`, também em `nextStep`) deixa o passo `ok` e a Condição
+  decide; sem Condição, falha. App fechado com o pedido aberto: a resposta falha a execução. A prévia do pacote
+  avisa cada comando. e2e em `e2e/workflows-comando.test.ts`.
   `error_max_turns` é `failure: 'turns'` em `claudeStream.ts`. `node.effort` (`baixo`/`medio`/`alto`) vira
   `--effort low|medium|high`. No painel: Esforço, Limite de turnos e a sugestão de modelo (`suggestModel`,
   `workflowEditor.ts`); no cartão, `tuningText`.

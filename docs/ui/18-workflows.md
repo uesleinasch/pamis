@@ -335,7 +335,7 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   à tela, Organizar e Travar edição no canto inferior esquerdo e minimapa no direito (some com o
   canvas abaixo de 560 px). No editor, o minimapa pinta cada nó com a cor do tipo (paleta
   categórica, `WORKFLOW_NODE_SLOT` em `theme/semantic.ts`: Início, Agente, Membro, Instrução,
-  Condição, Pergunta e Fim), com contorno em `colorBorder` e o selecionado com contorno de 2 px em
+  Condição, Pergunta e Fim; o Comando fica no tom neutro `muted`, fora da paleta categórica), com contorno em `colorBorder` e o selecionado com contorno de 2 px em
   `colorText`; cada nó tem a dica "Tipo · título". O minimapa é focável e, no hover ou no foco, abre
   o `Popover` "Tipos de nó" com amostra, ícone e nome. Na execução e no organograma (sem
   `typeColors`) o selecionado segue na cor primária; no organograma os demais nós ficam em
@@ -374,6 +374,10 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   e de onde vem, sessão (abre, continua, nova, bifurca; "· no nó" quando o nó troca o padrão), aviso
   "Agente muda: instruções no prompt", chips de skill, prompt da Instrução em 2 linhas, regra da
   Condição, tipo de resposta, pergunta ("Sem pergunta" quando vazia) e prazo da Pergunta (`Bell`,
+  "Expira em …" ou "Sem prazo: espera você", `deadlineText`), o Comando (ícone `SquareTerminal` em
+  caixa neutra `ct-wf-ico cmd`, a mesma da paleta e do passo na execução; o comando em mono, 2 linhas com reticências e o texto inteiro na
+  dica, "Sem comando" quando vazio; "Até N min · sem modelo"; `{{no.<saída>.saida}}`; na execução,
+  "Código N · deu certo/falhou") e resultado do Fim. Erro: borda vermelha e `CircleX` com a lista na dica; aviso:
   "Expira em …" ou "Sem prazo: espera você", `deadlineText`), esforço e limite de turnos dos nós de
   trabalho (`Gauge`, "Esforço baixo · até 12 turnos", `tuningText`; some quando os dois estão
   vazios) e resultado do Fim. Erro: borda vermelha e `CircleX` com a lista na dica; aviso:
@@ -396,7 +400,13 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   trocar para Texto apaga a saída Não e a Sim vira a saída única, e o caminho inverso põe as saídas
   em Sim: `setQuestionAsk` em `workflowEditor.ts`), Pergunta com as variáveis, Prazo (Sem prazo, 1
   hora, 4 horas, 1 dia; a dica diz o que acontece sem resposta), Saída `{{no.<id>.saida}}` e, no
-  confirmar, as saídas; Fim ok ou falhou), o campo **Ligar a** (nó com ramos: "Sim: ligar a" e "Não:
+  confirmar, as saídas; Comando com "Roda sem modelo: não gasta tokens.", o campo Comando (mono,
+  erro quando vazio, aviso quando destrutivo) com "Roda na pasta da execução: <pasta>" (a mesma do
+  resumo), o alerta "Comando que apaga pede confirmação" (info) ou "Este comando apaga ou reescreve"
+  (aviso, pelo `dangerousCommand` de `src/shared`), Tempo limite (1 a 120 min, padrão 10), Saída
+  `{{no.` + nome + `.saida}}` (letras minúsculas, números e hífen; vazio volta ao id do nó; nome
+  repetido é erro) e Código de saída (0: deu certo, outro: falhou; a Condição por regra lê o código,
+  e a dica da Regra diz "Pelo código de saída de …" quando o nó anterior é um Comando); Fim ok ou falhou), o campo **Ligar a** (nó com ramos: "Sim: ligar a" e "Não:
   ligar a"), que é o caminho por teclado para criar ou trocar a ligação de cada saída (opções e
   recusas como no Destino, travado junto com o canvas; `NodeLinks`), e Apagar nó. A saída da Pergunta entra nas variáveis dos
   outros nós. O campo Skills (`SkillsField`) é o mesmo no Agente e no Membro: as do
@@ -565,6 +575,13 @@ contadores, por quem a fila espera e o stream-json do Claude Code em linhas (`pa
   chamar o Claude Code." e, enquanto espera, "Esperando sua resposta. O app pode fechar: a pergunta
   fica guardada e a execução segue quando você responder."; depois, a resposta. A aba Prompt traz
   o texto que chegou ao Feed.
+- O passo do **Comando** também não abre o Claude Code: na lista leva "código N" ao lado do título; o
+  passo aberto mostra Comando (mono, reticências e o texto inteiro na dica, que abre também pelo foco do teclado), Código (`CircleCheck` ou
+  `CircleX` em `colorTextTertiary`, o número e "deu certo", "falhou e parou a execução" ou "falhou; a
+  Condição seguiu por Sim/Não"), Duração ("de até N min") e Custo "Sem modelo, sem tokens". Código
+  diferente de zero com Condição depois fica Concluído e sem alerta de erro: o tom é neutro. As abas
+  são Fim da saída (`$ <comando>`, "Sem modelo. Pasta da execução: <pasta>" e o fim da saída) e
+  `{{no.<saída>.saida}}`; não há aba Prompt. Com código diferente de zero, a saída fica no tom secundário.
 
 O aviso de teto tem **Configurar**, que abre o time na aba Configuração (`/teams/:id?tab=config`),
 e o nome do time no cabeçalho abre a aba Fila do time. "Copiar comando" no aviso de falha copia
