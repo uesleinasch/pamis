@@ -155,7 +155,18 @@ import {
 } from './workflowRunPlan'
 import { readClaudeBinaryPref } from './workflowPrefsStore'
 import { deliveryContext } from './projectDeliveryEngine'
-import { holdWait, parksAtEnd, QUESTION_EXPIRED, releaseWait, replyOf } from './stepWaiting'
+import {
+  DELEGATION_PARK_MS,
+  delegationParkedMessage,
+  delegationReplyPrompt,
+  holdWait,
+  parksAtEnd,
+  QUESTION_EXPIRED,
+  releaseWait,
+  replyOf,
+  resumesAfterDelegations
+} from './stepWaiting'
+import { e2eDelegationParkMs } from './e2eOverride'
 
 const KILL_GRACE_MS = 5000
 const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000
@@ -187,10 +198,17 @@ interface StepTree {
   waitingFor: Map<number, (number | null)[]>
   /** Esperas abertas por passo: o passo só sai de aguardando quando a última acaba. */
   waits: Map<number, Set<string>>
+  /** Delegações cuja chamada já voltou (estacionadas): o passo retoma quando todas acabam. */
+  parked: Map<number, ParkedDelegation[]>
   delegates: Set<number>
   signal: AbortSignal
   /** O passo do grafo e o estado do motor ao começá-lo: base para retomar por --resume. */
   root: { stepId: number; state: EngineState; nodeId: string; iteration: number }
+}
+
+interface ParkedDelegation {
+  result: Promise<DelegationResult>
+  cancel: () => void
 }
 
 interface LiveRun {
@@ -623,6 +641,54 @@ const launchStep = (
   l: StepLaunch
 ): Promise<SpawnResult & { identity: string }> => guardLaunch(() => startStep(ctx, entry, l))
 
+/**
+ * Lança o passo e, enquanto o processo termina bem com delegações estacionadas, espera todas e o
+ * relança na mesma sessão (--resume) com o resultado delas. O custo devolvido soma as rodadas.
+ */
+async function launchSettled(
+  ctx: RunContext,
+  entry: LiveRun,
+  tree: StepTree,
+  l: StepLaunch
+): Promise<SpawnResult & { identity: string }> {
+  let result = await launchStep(ctx, entry, l)
+  let costUsd = result.costUsd
+  for (;;) {
+    const open = tree.parked.get(l.step.id) ?? []
+    tree.parked.delete(l.step.id)
+    if (!open.length || stopping) break
+    const resumes = resumesAfterDelegations({
+      ok: result.ok,
+      aborted: l.signal.aborted,
+      parked: open.length
+    })
+    if (!resumes) for (const d of open) d.cancel()
+    const replies = await Promise.all(open.map((d) => d.result))
+    if (!resumes) break
+    if (stopping || l.signal.aborted) {
+      result = { ...result, ok: false, output: null, error: 'Execução cancelada.' }
+      break
+    }
+    if (!result.sessionId) {
+      result = {
+        ...result,
+        ok: false,
+        error: 'O passo estacionou sem sessão do Claude Code para retomar.'
+      }
+      break
+    }
+    const left = remainingUsd(tree)
+    result = await launchStep(ctx, entry, {
+      ...l,
+      prompt: delegationReplyPrompt(replies),
+      session: { mode: 'continuar', id: result.sessionId, previousIdentity: result.identity },
+      budgetUsd: left === null ? null : left - costUsd
+    })
+    costUsd += result.costUsd
+  }
+  return { ...result, costUsd }
+}
+
 async function startStep(
   ctx: RunContext,
   entry: LiveRun,
@@ -818,13 +884,14 @@ async function runStep(
     holds: new Map([[step.id, req.hold]]),
     waitingFor: new Map(),
     waits: new Map(),
+    parked: new Map(),
     delegates: new Set(),
     signal: req.signal,
     root: { stepId: step.id, state: req.state, nodeId: node.id, iteration: req.iteration }
   }
   entry.tree = tree
   try {
-    const result = await launchStep(ctx, entry, {
+    const result = await launchSettled(ctx, entry, tree, {
       step,
       node,
       member,
@@ -992,9 +1059,17 @@ export interface DelegationResult {
   output: string | null
   error: string | null
   cost_usd: number
+  /** A chamada voltou antes do fim: o passo do delegador retoma com o resultado (launchSettled). */
+  parked?: true
+  message?: string
 }
 
-/** Roda o subordinado direto como passo filho e devolve a saída final dele. */
+const parkDelayMs = (): number => e2eDelegationParkMs() ?? DELEGATION_PARK_MS
+
+/**
+ * Roda o subordinado direto como passo filho e devolve a saída final dele. Passado o limite de
+ * espera, a chamada volta sem o resultado e o filho segue: o passo do delegador estaciona.
+ */
 export async function delegateToMember(
   caller: StepIdentity,
   ref: number | string,
@@ -1075,63 +1150,108 @@ export async function delegateToMember(
     own.abort()
   })
   tree.holds.set(step.id, clock.hold)
+  let parked = false
+  // Depois de estacionar, a chamada que cai não leva mais o filho junto.
+  const dropped = new AbortController()
+  const stopCall = onAbort(opts.signal, () => {
+    if (!parked) dropped.abort()
+  })
   const done = waitForChild(
     tree,
     caller.stepId,
-    opts,
+    {
+      signal: dropped.signal,
+      onProgress: (text) => {
+        if (!parked) opts.onProgress(text)
+      }
+    },
     `${target.role} está trabalhando.`,
     target.id
   )
-  try {
-    const result = await launchStep(ctx, entry, {
-      step,
-      node,
-      member: target,
-      agent,
-      support: supportOf(target),
-      prompt,
-      session,
-      budgetUsd: remainingUsd(tree),
-      depth: caller.depth + 1,
-      timeoutSeconds,
-      signal: AbortSignal.any([own.signal, tree.signal, opts.signal])
-    })
-    const cancelled = !result.ok && (tree.signal.aborted || opts.signal.aborted)
-    const error = result.ok
-      ? null
-      : cancelled
-        ? 'Delegação cancelada.'
-        : timedOut
-          ? timeoutText(timeoutSeconds)
-          : result.error
-    if (!stopping) {
-      expireStepQuestion(step.id)
-      wq.updateRunStep(db, step.id, {
-        status: result.ok ? 'ok' : cancelled ? 'cancelada' : 'falhou',
-        claude_session_id: result.sessionId,
+  const work = (async (): Promise<DelegationResult> => {
+    try {
+      const result = await launchSettled(ctx, entry, tree, {
+        step,
+        node,
+        member: target,
+        agent,
+        support: supportOf(target),
+        prompt,
+        session,
+        budgetUsd: remainingUsd(tree),
+        depth: caller.depth + 1,
+        timeoutSeconds,
+        signal: AbortSignal.any([own.signal, tree.signal, dropped.signal])
+      })
+      const cancelled = !result.ok && (tree.signal.aborted || dropped.signal.aborted)
+      const error = result.ok
+        ? null
+        : cancelled
+          ? 'Delegação cancelada.'
+          : timedOut
+            ? timeoutText(timeoutSeconds)
+            : result.error
+      if (!stopping) {
+        expireStepQuestion(step.id)
+        wq.updateRunStep(db, step.id, {
+          status: result.ok ? 'ok' : cancelled ? 'cancelada' : 'falhou',
+          claude_session_id: result.sessionId,
+          output: result.output,
+          error,
+          cost_usd: result.costUsd
+        })
+      }
+      addChildCost(ctx, tree, result.costUsd)
+      if (result.sessionId) {
+        tree.touched[target.id] = { id: result.sessionId, identity: result.identity }
+      }
+      emit({ run_id: ctx.run.id, status: 'rodando', step_id: step.id })
+      return {
+        step_id: step.id,
+        member_id: target.id,
+        role: target.role,
+        ok: result.ok,
         output: result.output,
         error,
         cost_usd: result.costUsd
-      })
+      }
+    } finally {
+      clock.stop()
+      tree.holds.delete(step.id)
+      stopCall()
+      done()
     }
-    addChildCost(ctx, tree, result.costUsd)
-    if (result.sessionId) {
-      tree.touched[target.id] = { id: result.sessionId, identity: result.identity }
-    }
-    emit({ run_id: ctx.run.id, status: 'rodando', step_id: step.id })
-    return {
-      step_id: step.id,
-      member_id: target.id,
-      role: target.role,
-      ok: result.ok,
-      output: result.output,
-      error,
-      cost_usd: result.costUsd
-    }
-  } finally {
-    clock.stop()
-    tree.holds.delete(step.id)
-    done()
+  })()
+  let parkTimer: ReturnType<typeof setTimeout> | undefined
+  const park = new Promise<null>((resolve) => {
+    parkTimer = setTimeout(() => resolve(null), parkDelayMs())
+  })
+  const first = await Promise.race([work, park]).finally(() => clearTimeout(parkTimer))
+  if (first) return first
+  parked = true
+  const failed = (err: unknown): DelegationResult => ({
+    step_id: step.id,
+    member_id: target.id,
+    role: target.role,
+    ok: false,
+    output: null,
+    error: message(err),
+    cost_usd: 0
+  })
+  tree.parked.set(caller.stepId, [
+    ...(tree.parked.get(caller.stepId) ?? []),
+    { result: work.catch(failed), cancel: () => dropped.abort() }
+  ])
+  return {
+    step_id: step.id,
+    member_id: target.id,
+    role: target.role,
+    ok: true,
+    output: null,
+    error: null,
+    cost_usd: 0,
+    parked: true,
+    message: delegationParkedMessage(target.role)
   }
 }
 

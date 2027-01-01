@@ -364,6 +364,50 @@ caracteres, porque o relatório fica no fim (`memberRecap.ts`, `memberDeliveries
 - O resumo entra só no prompt enviado ao Claude Code; `workflow_run_steps.instruction` guarda a
   instrução original.
 
+## Delegação longa: o delegador estaciona e volta com o resultado
+
+Decisão (2027-01-01): quando a espera de uma `delegate_to_member` passa de `DELEGATION_PARK_MS`
+(50 min, `stepWaiting.ts`), a chamada volta ao delegador sem o resultado (`parked: true` e um
+aviso para encerrar a vez) e o subordinado segue trabalhando. O processo do delegador termina
+normalmente; quando ele acaba e **todas** as delegações estacionadas dele terminam, o mesmo passo é
+relançado com `--resume <claude_session_id>` e `delegationReplyPrompt` (cargo, passo, saída ou erro
+de cada uma) como prompt. Antes, o processo ficava vivo e bloqueado na chamada até a resposta.
+
+Medido na execução 6 (análise da task #1614): quem delegou ficou 7.617 s com o processo parado na
+chamada (o teto era o `MCP_TOOL_TIMEOUT` de 6 h), e a volta depois de 1 h regravou o contexto inteiro
+no cache (358 mil tokens de `cache_creation` no passo 35). O cache do prompt dura 1 h e é renovado a
+cada leitura.
+
+- **Regra de disparo: limite de tempo, não "sempre".** Delegação curta (a maioria) continua igual:
+  o delegador usa o resultado na mesma vez, sem processo novo nem chamada a mais. Estacionar sempre
+  custaria, em toda delegação, uma chamada extra que relê o contexto do cache (o fim da vez) mais o
+  relançamento. Aos 50 min o cache ainda está quente, então o fim da vez o lê barato e o renova:
+  a volta antes de 110 min do começo ainda acha o cache; depois disso a regravação acontece nos dois
+  jeitos, mas sem processo preso nem o teto de 6 h da chamada.
+- **Sem sair da memória.** A delegação é um passo filho dentro da execução viva (`LiveRun`): o
+  membro chama o MCP com o token dele (`liveTree`), e o cancelamento chega pelo sinal da árvore.
+  Por isso o passo estacionado não usa o `aguardando` com estado no banco (`waitingStepId`,
+  `continueRun`), que tira a execução da memória: o relançamento acontece dentro do próprio
+  lançamento (`launchSettled`, no runner), como o `parksAtEnd` faz com a resposta que chegou com o
+  processo vivo. O passo e a execução ficam `rodando`; as delegações estacionadas ficam em
+  `tree.parked` e continuam em `tree.waitingFor` (o limite de 2 em paralelo vale até elas acabarem).
+- **Vale em qualquer nível**: o nó Membro e o membro que delegou para baixo usam o mesmo
+  `launchSettled`.
+- **Relógio**: o tempo limite do delegador fica parado enquanto o filho roda, como antes. No tempo do
+  passo (`stepTime`), o intervalo entre o `result` de um lançamento e o `init` do seguinte conta como
+  equipe (ou usuário, se havia pergunta aberta), o mesmo que a chamada aberta contava.
+- **Custo e telemetria**: cada rodada passa por `ownCostUsd` (o `--resume` conta a sessão inteira),
+  e o custo do passo soma as rodadas; o log do passo é o mesmo arquivo, então a telemetria relida
+  no fim soma os `result` de todas.
+- **Processo que falha** (ou execução parada) com delegação estacionada: as delegações são canceladas
+  e o passo fecha como antes, sem retomar. Cancelar a execução aborta a árvore: filhos e passo
+  estacionado viram `cancelada`.
+- **App fechado ou crash**: o passo estacionado vive só na memória, como o passo vivo. A saída limpa
+  mata os processos e fecha a execução como `cancelada`; a abertura depois de um crash a fecha como
+  `falhou` (`closeInterruptedRuns`), e os processos órfãos dos filhos são mortos pelo PID gravado.
+- O e2e encurta o limite com `PAMIS_E2E_DELEGATION_PARK_MS`, lida só fora do app empacotado
+  (`e2eOverride.ts`).
+
 ## Fixtures
 
 `src/main/__fixtures__/claude-stream/`: `sucesso`, `tool-use` (ToolSearch + tool MCP), `resume`

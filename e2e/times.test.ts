@@ -4,7 +4,9 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { api, asking, confirmed, failing, linear, ofMember, tempDir, toolReplies } from './fixtures'
 import { e2eApp, isAlive, stepOf, until, type Json } from './harness'
 
-const app = e2eApp()
+// A delegação estaciona depois de 8 s aqui (50 min no app); as outras delegações do arquivo acabam antes.
+const PARK_MS = 8_000
+const app = e2eApp({ env: { PAMIS_E2E_DELEGATION_PARK_MS: String(PARK_MS) } })
 const { dir, mcp, fail, calls, getRun, waitRun, question, restart, waitTask } = app
 const wf = api(mcp, fail)
 const RESTART_WAIT = 40_000
@@ -407,6 +409,86 @@ describe('delegação', () => {
     expect(
       (items as Json[]).filter((i) => i.title.includes('passou de 80% do teto de gasto'))
     ).toHaveLength(1)
+  })
+
+  it('delegação longa estaciona o líder: o processo dele acaba e volta na mesma sessão com os dois resultados', async () => {
+    const t = await wf.team(teamName())
+    const l = await member(t, 'L')
+    for (const role of ['Ana', 'Bia']) await member(t, role, { reports_to_member_id: l })
+    const to = (role: string): [string, Json] => [
+      'delegate_to_member',
+      { member: role, instruction: `${role}\nDORMIR 14` }
+    ]
+    const prompt = `CHAMAR_JUNTOS ${JSON.stringify(['Ana', 'Bia'].map(to))}`
+    const w = await wf.write('Delega e estaciona', ofMember(l, prompt), { team_id: t })
+    const id = await wf.run(w)
+    const leader = await callOf(id)
+
+    await until('o líder encerrar o processo', async () => !isAlive(leader.pid), PARK_MS + 10_000)
+    const parked = await getRun(id)
+    const waiting = stepOf(parked, 'membro')
+    expect(parked.status).toBe('rodando')
+    expect(waiting.status).toBe('rodando')
+    expect((waiting.children as Json[]).map((c) => c.status)).toEqual(['rodando', 'rodando'])
+
+    const done = await waitRun(id, 'ok')
+    const step = stepOf(done, 'membro')
+    const children = step.children as Json[]
+    expect(children.map((c) => c.status)).toEqual(['ok', 'ok'])
+    const launches = callsOf(done.id).filter((c) => c.step === step.id)
+    expect(launches).toHaveLength(2)
+    expect(launches[0].resumed).toBeNull()
+    expect(launches[1].resumed).toEqual(expect.any(String))
+    expect(children.map((c) => c.member_role).sort()).toEqual(['Ana', 'Bia'])
+    // as duas estacionam na ordem em que começaram, a mesma dos passos filhos
+    const reply = [
+      'Você delegou, encerrou a sua vez enquanto esperava e as delegações terminaram.',
+      ...children.map(
+        (c) =>
+          `### ${c.member_role} (passo ${c.id}): concluiu\nSaída:\nECO: ${c.member_role}\nDORMIR 14`
+      ),
+      'Continue o trabalho a partir destes resultados.'
+    ].join('\n\n')
+    expect(launches[1].prompt).toBe(reply)
+    expect(step.output).toBe(`RETOMADA: ${reply}`)
+    // o --resume conta a sessão inteira (0,02): o passo guarda só o próprio gasto das duas rodadas
+    expect(step.cost_usd).toBeCloseTo(0.02)
+    expect(done.cost_usd).toBeCloseTo(0.04)
+    expect(step.telemetry.num_turns).toBe(2)
+  })
+
+  it('cancelar com o líder estacionado cancela a delegação e o passo dele', async () => {
+    const t = await wf.team(teamName())
+    const l = await member(t, 'L')
+    await member(t, 'Lento', { reports_to_member_id: l })
+    const w = await wf.write(
+      'Estaciona e cancela',
+      ofMember(l, chamar('delegate_to_member', { member: 'Lento', instruction: 'DORMIR' })),
+      { team_id: t }
+    )
+    const id = await wf.run(w)
+    const [leader, child] = await until('os dois processos', async () => {
+      const both = callsOf(id)
+      return both.length === 2 && both
+    })
+    await until('o líder encerrar o processo', async () => !isAlive(leader.pid), PARK_MS + 10_000)
+    expect(isAlive(child.pid)).toBe(true)
+
+    await wf.cancel(id)
+
+    const run = await waitRun(id, 'cancelada')
+    const step = await until('o passo do líder encerrado', async () => {
+      const s = stepOf(await getRun(id), 'membro')
+      const [c] = s.children as Json[]
+      return !['rodando', 'aguardando'].includes(c.status) && s
+    })
+    expect(step).toMatchObject({ status: 'cancelada', error: 'Execução cancelada.' })
+    expect((step.children as Json[])[0]).toMatchObject({
+      status: 'cancelada',
+      error: 'Delegação cancelada.'
+    })
+    await until(`o fim do processo ${child.pid}`, async () => !isAlive(child.pid))
+    expect(callsOf(run.id)).toHaveLength(2)
   })
 
   it('cancelar a run com delegação em curso mata os dois processos', async () => {
