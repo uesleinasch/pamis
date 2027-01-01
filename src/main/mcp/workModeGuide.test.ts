@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { WORK_MODE_ARG, workModeView } from './workModeGuide'
+import { WORK_MODE_ARG, workModeSummary, workModeView } from './workModeGuide'
 
 const task = (
   work_mode: object | null,
@@ -70,6 +70,46 @@ describe('workModeView', () => {
     expect(view?.subtask_models).toEqual([
       { id: 3, model: 'claude-sonnet-5-6', agent: 'pamis-sonnet-5-6' }
     ])
+  })
+})
+
+describe('workModeSummary', () => {
+  const MODEL =
+    'Modelo: Fable 5.2. Se a sessão principal não roda nele, ela delega a execução ao agente pamis-fable-5-2 (subagent_type pamis-fable-5-2), sem o parâmetro model.'
+  const LIMIT = 'No máximo 2 subagentes ao mesmo tempo. Commit, push e merge na sessão principal.'
+  const mode = { model: 'claude-fable-5-2', subagents: true, max_subagents: 2 }
+
+  it('modelo primeiro, depois o limite de subagentes', () => {
+    expect(workModeSummary(task(mode))).toBe(`${MODEL} ${LIMIT}`)
+  })
+
+  it.each(['parent_work_mode', 'project_work_mode'])('vale igual herdado de %s', (field) => {
+    expect(workModeSummary(task(null, { [field]: JSON.stringify(mode) }))).toBe(`${MODEL} ${LIMIT}`)
+  })
+
+  it('subagentes desligados na task não citam o limite herdado', () => {
+    const own = task({ subagents: false }, { parent_work_mode: JSON.stringify(mode) })
+    expect(workModeSummary(own)).toBe(MODEL)
+  })
+
+  it('sem modelo só traz as outras opções; sem modo, fica vazio', () => {
+    expect(workModeSummary(task({ subagents: true, max_subagents: 1, method: 'tdd' }))).toBe(
+      'No máximo 1 subagente ao mesmo tempo. Commit, push e merge na sessão principal. Método TDD.'
+    )
+    expect(workModeSummary(task(null))).toBe('')
+    expect(workModeSummary(task({ subagents: false }))).toBe('')
+  })
+
+  it('cita a subtarefa com modelo próprio', () => {
+    const subtask = { ...task({ model: 'claude-opus-5-6' }), id: 3 }
+    expect(workModeSummary(task(mode), [subtask])).toBe(
+      `${MODEL} ${LIMIT} Subtarefas com modelo próprio: #3 no agente pamis-opus-5-6.`
+    )
+  })
+
+  it('a instrução do modelo é a primeira de todas', () => {
+    const all = { ...mode, portal: true, parallel: true, method: 'tdd' }
+    expect(workModeView(task(all), [])!.instructions[0]).toMatch(/^Modelo: Fable 5\.2/)
   })
 })
 

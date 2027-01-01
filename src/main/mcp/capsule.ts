@@ -8,6 +8,7 @@ export const SUBAGENT_CAPSULE_LIMIT = 2500
 
 const FIELD_LIMIT = 200
 const TOOLS_LIMIT = 400
+const WORK_MODE_LIMIT = 600
 const FILE_LIMIT = 20
 const FINDINGS_LIMIT = 700
 export const CAPSULE_MEMORY_LIMIT = 500
@@ -33,6 +34,8 @@ export interface CapsuleInput {
     worktree_dir?: string | null
     pr_url?: string | null
   }
+  /** Vazio sem modo de trabalho. */
+  workMode: string
   tools: string
   parent: CapsuleTask | null
   notes: CapsuleNotes
@@ -134,12 +137,13 @@ function withoutSaved(markdown: string, saved: string[]): string {
   return lines.filter((line) => !saved.includes(bare(line))).join('\n')
 }
 
-function header({ task, parent, tools }: CapsuleInput): string {
+function header({ task, parent, workMode, tools }: CapsuleInput): string {
   const changed = [task, ...(parent ? [parent] : [])]
     .filter((item) => item.notes_changed_at)
     .map((item) => `#${item.id} em ${item.notes_changed_at} UTC`)
   return [
     `# Cápsula da task #${task.id}: ${field(task.name)}`,
+    workMode && `Modo de trabalho: ${field(workMode, WORK_MODE_LIMIT)}`,
     `Status: ${task.status}${task.waiting_for ? `, aguardando ${field(task.waiting_for)}` : ''}`,
     parent && `Task pai: ${label(parent)}`,
     task.git_branch && `Branch: ${field(task.git_branch)}`,

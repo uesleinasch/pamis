@@ -141,8 +141,10 @@ export function taskContext(task: Task, sessionId?: string): TaskContext {
     ...citedFiles([checkpoint?.remaining ?? '', checkpoint?.summary ?? '', notes.markdown])
   ]
   const objective = objectiveOf(task)
+  const reading = taskReadingFor(task)
   const input: CapsuleInput = {
     task,
+    workMode: reading.work_mode_summary ?? '',
     tools: recommendedToolsLine(task),
     parent,
     notes,
@@ -157,7 +159,7 @@ export function taskContext(task: Task, sessionId?: string): TaskContext {
       .filter((item) => task.blocked_by?.includes(item.depends_on_task_id))
       .map((item) => ({ id: item.depends_on_task_id, name: item.depends_on_task_name ?? '' })),
     openSubtasks,
-    mustRead: taskReadingFor(task).must_read,
+    mustRead: reading.must_read,
     readFirst: readFirst(
       task,
       parent,
@@ -218,7 +220,7 @@ export function registerWorkSessionTools(server: McpServer): void {
     {
       title: 'Cápsula de contexto da task',
       description:
-        'Resumo de até 6.000 caracteres para retomar uma task já lida, depois de compactar a conversa ou num subagente: status, task pai, branch, worktree, PR, último checkpoint, decisões, bloqueios, subtarefas abertas, arquivos (com aviso do que sumiu ou mudou) e o que dá para abrir depois. Não muda status, timer nem histórico. Passe session_id (o id da sua sessão): read_first lista o que ler antes de agir, a leitura completa (work_session start) se a sessão ainda não abriu a task, ou read_notes das notas que mudaram desde a abertura. Vazio com session_id: a cápsula basta. Sem session_id, não há como saber: confira no texto quando as notas mudaram.',
+        'Resumo de até 6.000 caracteres para retomar uma task já lida, depois de compactar a conversa ou num subagente: modo de trabalho, status, task pai, branch, worktree, PR, último checkpoint, decisões, bloqueios, subtarefas abertas, arquivos (com aviso do que sumiu ou mudou) e o que dá para abrir depois. Não muda status, timer nem histórico. Passe session_id (o id da sua sessão): read_first lista o que ler antes de agir, a leitura completa (work_session start) se a sessão ainda não abriu a task, ou read_notes das notas que mudaram desde a abertura. Vazio com session_id: a cápsula basta. Sem session_id, não há como saber: confira no texto quando as notas mudaram.',
       inputSchema: {
         task_id: z.number().int().positive(),
         session_id: SESSION_ID.optional()
@@ -246,7 +248,7 @@ export function registerWorkSessionTools(server: McpServer): void {
     {
       title: 'Sessão de trabalho numa task',
       description:
-        'Mantém a Pamis igual ao que está sendo feito de verdade. action=start ao começar ou retomar: põe a task (e a task pai) em executando, liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, as notas da task e das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read), as regras de trabalho (rules) e, quando definido, o modo de trabalho (work_mode). action=pause ao parar sem concluir: para o timer, grava um checkpoint (summary obrigatório) e move para aguardando se waiting_for for informado, senão para proximas. action=finish ao concluir: para o timer, grava o checkpoint final e move para finalizada, junto com as subtarefas abertas; suggestions_to_review diz quantas sugestões de memória esperam o usuário, e without_words traz fatos à espera de sinônimos. action=status lista o que está em executando e os timers ligados. Sem saber o id, passe directory (a pasta em que você está trabalhando) no lugar de task_id: start abre a task em executando daquela pasta, ou devolve as candidatas; status lista só o que é daquela pasta. Passe session_id (o id da sua sessão) e git_branch (a branch atual) em start, pause e finish: a branch fica na task e a sessão no histórico, e start devolve previous_session com o comando para retomar a conversa anterior. Numa task com subtarefas, abra a sessão na subtarefa em andamento.',
+        'Mantém a Pamis igual ao que está sendo feito de verdade. action=start ao começar ou retomar: põe a task (e a task pai) em executando, liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, as notas da task e das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read), as regras de trabalho (rules) e, quando definido, o modo de trabalho (work_mode, resumido no topo em work_mode_summary). action=pause ao parar sem concluir: para o timer, grava um checkpoint (summary obrigatório) e move para aguardando se waiting_for for informado, senão para proximas. action=finish ao concluir: para o timer, grava o checkpoint final e move para finalizada, junto com as subtarefas abertas; suggestions_to_review diz quantas sugestões de memória esperam o usuário, e without_words traz fatos à espera de sinônimos. action=status lista o que está em executando e os timers ligados. Sem saber o id, passe directory (a pasta em que você está trabalhando) no lugar de task_id: start abre a task em executando daquela pasta, ou devolve as candidatas; status lista só o que é daquela pasta. Passe session_id (o id da sua sessão) e git_branch (a branch atual) em start, pause e finish: a branch fica na task e a sessão no histórico, e start devolve previous_session com o comando para retomar a conversa anterior. Numa task com subtarefas, abra a sessão na subtarefa em andamento.',
       inputSchema: {
         action: z.enum(['start', 'pause', 'finish', 'status']),
         task_id: z.number().int().positive().optional(),
@@ -377,7 +379,9 @@ export function registerWorkSessionTools(server: McpServer): void {
           return []
         })
 
+        const { work_mode_summary, ...reading } = taskReadingFor(current)
         return ok({
+          ...(work_mode_summary && { work_mode_summary }),
           task: brief(getTask(task_id)!),
           ...(givenTaskId === undefined && { matched_by: 'directory' }),
           parent: parent ? brief(getTask(parent.id)!) : null,
@@ -405,7 +409,7 @@ export function registerWorkSessionTools(server: McpServer): void {
             ...brief(subtask)
           })),
           notes_markdown: current.notes ? notesToMarkdown(current.notes) : null,
-          ...taskReadingFor(current),
+          ...reading,
           ...(neighbors.length > 0 && {
             same_repo_tasks: { tasks: neighbors, hint: SAME_REPO_HINT }
           }),
