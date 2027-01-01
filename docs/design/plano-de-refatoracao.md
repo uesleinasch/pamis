@@ -457,7 +457,10 @@ Task #1587. Regras em §8 do guia ("Teto de gasto do time" e "O que o passo est�
 
 Épico #1614. Regras em §8 do guia ("Eficiência dos workflows"). Protótipo: `#no-de-trabalho`,
 `#no-comando`, `#opcoes-de-eficiencia`, `#telemetria-do-passo` e `#passo-comando` (workflow
-"Corrigir e testar", execução #68).
+"Corrigir e testar", execução #68). P.1 a P.10 ficam manuais até a tela entrar: cada subtarefa troca o
+seu item por `contem-todos` com os textos do protótipo (ex.: "Consumo do passo", "Limite de turnos",
+"Passo enxuto", "Fim da saída", `comando: SquareTerminal` em `workflowIcons.ts`). P.11 é a conferência
+visual no app.
 
 | Subtarefa | Entrega | Depende de | Fecha |
 | --------- | ------- | ---------- | ----- |

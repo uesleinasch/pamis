@@ -4168,168 +4168,81 @@
     {
       "id": "P.1",
       "fase": "P",
-      "titulo": "Passo mostra tokens, cache, turnos, ferramentas, tempo em Bash e o modelo que rodou · #1622",
+      "titulo": "Passo mostra tokens, cache, turnos, ferramentas, tempo em Bash e o modelo que rodou (a checagem automática entra com a tela) · #1622",
       "check": {
-        "tipo": "contem-todos",
-        "arquivos": [
-          "src/renderer/src/components/workflow/*.tsx",
-          "src/renderer/src/pages/Workflow*.tsx"
-        ],
-        "padroes": [
-          "Consumo do passo",
-          "Tokens de entrada",
-          "Cache gravado",
-          "Ferramentas mais usadas",
-          "Em Bash",
-          "Modelo que rodou"
-        ]
+        "tipo": "manual"
       }
     },
     {
       "id": "P.2",
       "fase": "P",
-      "titulo": "Execução soma o consumo de todos os passos · #1622",
+      "titulo": "Execução soma o consumo de todos os passos (a checagem automática entra com a tela) · #1622",
       "check": {
-        "tipo": "contem-todos",
-        "arquivos": [
-          "src/renderer/src/components/workflow/*.tsx",
-          "src/renderer/src/pages/Workflow*.tsx"
-        ],
-        "padroes": [
-          "Consumo da execução inteira"
-        ]
+        "tipo": "manual"
       }
     },
     {
       "id": "P.3",
       "fase": "P",
-      "titulo": "Nó de trabalho tem limite de turnos opcional · #1624",
+      "titulo": "Nó de trabalho tem limite de turnos opcional (a checagem automática entra com a tela) · #1624",
       "check": {
-        "tipo": "contem-todos",
-        "arquivos": [
-          "src/renderer/src/components/workflow/*.tsx",
-          "src/renderer/src/pages/Workflow*.tsx"
-        ],
-        "padroes": [
-          "Limite de turnos"
-        ]
+        "tipo": "manual"
       }
     },
     {
       "id": "P.4",
       "fase": "P",
-      "titulo": "Opções do workflow ligam o passo enxuto e mostram o que ele liga · #1625",
+      "titulo": "Opções do workflow ligam o passo enxuto e mostram o que ele liga (a checagem automática entra com a tela) · #1625",
       "check": {
-        "tipo": "contem-todos",
-        "arquivos": [
-          "src/renderer/src/components/workflow/*.tsx",
-          "src/renderer/src/pages/Workflow*.tsx"
-        ],
-        "padroes": [
-          "Passo enxuto",
-          "Só entra o que este workflow liga"
-        ]
+        "tipo": "manual"
       }
     },
     {
       "id": "P.5",
       "fase": "P",
-      "titulo": "Nó Comando na paleta, no canvas e no painel: comando, tempo limite, saída e código de saída · #1627",
+      "titulo": "Nó Comando na paleta, no canvas e no painel: comando, tempo limite, saída e código de saída (a checagem automática entra com a tela) · #1627",
       "check": {
-        "tipo": "contem-todos",
-        "arquivos": [
-          "src/renderer/src/components/workflow/*.tsx",
-          "src/renderer/src/pages/Workflow*.tsx"
-        ],
-        "padroes": [
-          "Roda um comando na pasta da execução",
-          "min · sem modelo",
-          "Roda na pasta da execução",
-          "Código de saída",
-          "Comando que apaga pede confirmação"
-        ]
+        "tipo": "manual"
       }
     },
     {
       "id": "P.6",
       "fase": "P",
-      "titulo": "Nó Comando com ícone próprio (SquareTerminal) e tom neutro no minimapa · #1627",
+      "titulo": "Nó Comando com ícone próprio (SquareTerminal) e tom neutro no minimapa (a checagem automática entra com a tela) · #1627",
       "check": {
-        "tipo": "contem-todos",
-        "arquivos": [
-          "src/renderer/src/components/workflow/workflowIcons.ts",
-          "src/renderer/src/theme/semantic.ts"
-        ],
-        "padroes": [
-          "comando: SquareTerminal",
-          "comando: 'muted'|comando: -1|comando: null"
-        ]
+        "tipo": "manual"
       }
     },
     {
       "id": "P.7",
       "fase": "P",
-      "titulo": "Passo Comando na execução: comando, código de saída, duração e fim da saída · #1627",
+      "titulo": "Passo Comando na execução: comando, código de saída, duração e fim da saída (a checagem automática entra com a tela) · #1627",
       "check": {
-        "tipo": "contem-todos",
-        "arquivos": [
-          "src/renderer/src/components/workflow/*.tsx",
-          "src/renderer/src/pages/Workflow*.tsx"
-        ],
-        "padroes": [
-          "Fim da saída",
-          "Sem modelo, sem tokens"
-        ]
+        "tipo": "manual"
       }
     },
     {
       "id": "P.8",
       "fase": "P",
-      "titulo": "Sessão dos membros: nova com resumo ou continuar · #1628",
+      "titulo": "Sessão dos membros: nova com resumo ou continuar (a checagem automática entra com a tela) · #1628",
       "check": {
-        "tipo": "contem-todos",
-        "arquivos": [
-          "src/renderer/src/components/workflow/*.tsx",
-          "src/renderer/src/pages/Workflow*.tsx"
-        ],
-        "padroes": [
-          "Sessão dos membros",
-          "Nova, com resumo do que veio antes"
-        ]
+        "tipo": "manual"
       }
     },
     {
       "id": "P.9",
       "fase": "P",
-      "titulo": "Formato da saída: texto curto ou JSON com esquema; material longo em arquivo · #1629",
+      "titulo": "Formato da saída: texto curto ou JSON com esquema; material longo em arquivo (a checagem automática entra com a tela) · #1629",
       "check": {
-        "tipo": "contem-todos",
-        "arquivos": [
-          "src/renderer/src/components/workflow/*.tsx",
-          "src/renderer/src/pages/Workflow*.tsx"
-        ],
-        "padroes": [
-          "Formato da saída",
-          "Adicionar campo",
-          "O material longo vai para"
-        ]
+        "tipo": "manual"
       }
     },
     {
       "id": "P.10",
       "fase": "P",
-      "titulo": "Esforço do passo e sugestão de modelo pelo tipo de trabalho · #1630",
+      "titulo": "Esforço do passo e sugestão de modelo pelo tipo de trabalho (a checagem automática entra com a tela) · #1630",
       "check": {
-        "tipo": "contem-todos",
-        "arquivos": [
-          "src/renderer/src/components/workflow/*.tsx",
-          "src/renderer/src/pages/Workflow*.tsx"
-        ],
-        "padroes": [
-          "Esforço",
-          "sugerimos",
-          "Pensa mais antes de agir"
-        ]
+        "tipo": "manual"
       }
     },
     {
