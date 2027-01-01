@@ -155,6 +155,14 @@ descobertos no Claude Code, não só os já guardados.
   recebe em `--max-budget-usd` o menor entre ele e o que sobra do teto do time; vazio, só vale o
   do time.
 - **Modelo da Condição por IA**: `node.model` do nó Condição, no JSON do grafo; vazio usa haiku.
+- **Condição por IA leve**: o passo de condição roda com `--setting-sources ""` (sem plugins,
+  hooks e skills do usuário), `--tools ""`, `--disable-slash-commands`, `--max-turns 1`,
+  `--effort low` e um `--mcp-config` sem servidores com `--strict-mcp-config` (o caminho fica só
+  para `orphanStepGroups` achar o processo). `--bare` foi descartado: ele só aceita
+  `ANTHROPIC_API_KEY` e ignora o login OAuth. Conferido no 2.1.358: contexto de ~4 mil tokens.
+- **Limite de turnos**: `node.max_turns` (opcional) em agente, instrução e membro vira
+  `--max-turns`. Ao chegar nele o Claude Code sai com `subtype: "error_max_turns"`,
+  `terminal_reason: "max_turns"` e sem `result`; o passo falha (`failure: 'turns'`) como os outros.
 
 ## Agenda
 

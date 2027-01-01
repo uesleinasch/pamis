@@ -190,6 +190,10 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`; o modelo segue `resolveModel`: nó, agente, task, workflow, time.
   As ferramentas recomendadas da task (`tools`, de `stepToolsPrompt`) vão no `--append-system-prompt`, junto da identidade do
   membro; só o texto muda, nunca permissão ou `--mcp-config`, e ficam fora do `stepIdentity`.
+- **Condição leve e limite de turnos.** O passo de Condição por IA sai de `buildClaudeArgs` só com
+  `CONDITION_ARGS` (sem ferramentas, skills, plugin nem config do usuário; `--max-turns 1`, `--effort low`) e
+  o runner grava o `--mcp-config` dele vazio. `node.max_turns` (agente, instrução, membro) vira `--max-turns`;
+  `error_max_turns` é `failure: 'turns'` em `claudeStream.ts`. Editor visual do campo: pendente de mockup.
 - **Teto do time.** `agent_teams.run_budget_usd` = 0 é sem teto (campo vazio na tela); o runner passa
   `null` ao motor e o passo sai sem `--max-budget-usd`.
 - **Delegação em paralelo.** Até `MAX_PARALLEL_DELEGATIONS` (2) membros diferentes por passo (`tree.waitingFor`);
