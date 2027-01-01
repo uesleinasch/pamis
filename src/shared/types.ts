@@ -1175,6 +1175,7 @@ export interface Workflow {
   schedule_enabled: boolean
   last_scheduled_at: string | null
   by_task: boolean
+  lean_steps: boolean
   allowed_tools: WorkflowAllowedTool[]
   created_at: string
   updated_at: string
@@ -1195,6 +1196,7 @@ export interface CreateWorkflowInput {
   schedule?: WorkflowSchedule | null
   schedule_enabled?: boolean
   by_task?: boolean
+  lean_steps?: boolean
   allowed_tools?: WorkflowAllowedTool[]
 }
 

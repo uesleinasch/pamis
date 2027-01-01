@@ -141,6 +141,7 @@ export const CREATE_WORKFLOW = z.object({
   schedule: schedule.optional(),
   schedule_enabled: z.boolean().optional(),
   by_task: z.boolean().optional(),
+  lean_steps: z.boolean().optional(),
   allowed_tools: workflowAllowedTools.optional()
 })
 

@@ -66,6 +66,7 @@ export interface PackageWorkflow {
   schedule: WorkflowSchedule | null
   schedule_enabled: boolean
   by_task: boolean
+  lean_steps?: boolean
   allowed_tools: string[]
 }
 

@@ -89,6 +89,7 @@ const SCHEMA = [
     schedule_enabled INTEGER NOT NULL DEFAULT 0,
     last_scheduled_at DATETIME,
     by_task INTEGER NOT NULL DEFAULT 0,
+    lean_steps INTEGER NOT NULL DEFAULT 1,
     allowed_tools TEXT NOT NULL DEFAULT '[]',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -171,6 +172,9 @@ export function ensureWorkflowSchema(db: SqliteLike): void {
   }
   if (!wfColumns.some((c) => c.name === 'allowed_tools')) {
     db.prepare("ALTER TABLE workflows ADD COLUMN allowed_tools TEXT NOT NULL DEFAULT '[]'").run()
+  }
+  if (!wfColumns.some((c) => c.name === 'lean_steps')) {
+    db.prepare('ALTER TABLE workflows ADD COLUMN lean_steps INTEGER NOT NULL DEFAULT 1').run()
   }
   const runColumns = db.prepare("PRAGMA table_info('workflow_runs')").all() as { name: string }[]
   if (!runColumns.some((c) => c.name === 'working_dir')) {
@@ -509,13 +513,14 @@ export function emptyWorkflowGraph(): WorkflowGraph {
 
 type WorkflowRow = Omit<
   Workflow,
-  'graph' | 'schedule' | 'schedule_enabled' | 'by_task' | 'allowed_tools'
+  'graph' | 'schedule' | 'schedule_enabled' | 'by_task' | 'lean_steps' | 'allowed_tools'
 > & {
   graph: string
   allowed_tools: string
   schedule: string | null
   schedule_enabled: number
   by_task: number
+  lean_steps: number
 }
 
 function toWorkflow(row: WorkflowRow): Workflow {
@@ -525,6 +530,7 @@ function toWorkflow(row: WorkflowRow): Workflow {
     schedule: row.schedule ? JSON.parse(row.schedule) : null,
     schedule_enabled: row.schedule_enabled === 1,
     by_task: row.by_task === 1,
+    lean_steps: row.lean_steps === 1,
     allowed_tools: normalizeAllowedTools(JSON.parse(row.allowed_tools))
   }
 }
@@ -546,8 +552,8 @@ export function createWorkflow(db: SqliteLike, input: CreateWorkflowInput): Work
       .prepare(
         `INSERT INTO workflows (team_id, project_id, name, description, graph, default_model,
            session_mode, working_dir, permission_mode, step_timeout_seconds, step_budget_usd,
-           schedule, schedule_enabled, by_task, allowed_tools)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           schedule, schedule_enabled, by_task, lean_steps, allowed_tools)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         input.team_id ?? null,
@@ -564,6 +570,7 @@ export function createWorkflow(db: SqliteLike, input: CreateWorkflowInput): Work
         json(input.schedule ?? null) as string | null,
         input.schedule_enabled ? 1 : 0,
         input.by_task ? 1 : 0,
+        input.lean_steps === false ? 0 : 1,
         JSON.stringify(input.allowed_tools ?? [])
       )
   )
@@ -590,6 +597,7 @@ export function updateWorkflow(db: SqliteLike, id: number, input: UpdateWorkflow
     schedule_enabled:
       input.schedule_enabled === undefined ? undefined : input.schedule_enabled ? 1 : 0,
     by_task: input.by_task === undefined ? undefined : input.by_task ? 1 : 0,
+    lean_steps: input.lean_steps === undefined ? undefined : input.lean_steps ? 1 : 0,
     allowed_tools: json(allowedTools),
     last_scheduled_at: input.last_scheduled_at
   })

@@ -122,6 +122,16 @@ describe('ensureWorkflowSchema', () => {
     expect(getWorkflow(db, wf.id)?.allowed_tools).toEqual([])
   })
 
+  it('banco antigo ganha workflows.lean_steps ligado em todo workflow', () => {
+    const wf = createWorkflow(db, { name: 'Antigo', lean_steps: false })
+    raw.prepare('ALTER TABLE workflows DROP COLUMN lean_steps').run()
+    ensureWorkflowSchema(db)
+    ensureWorkflowSchema(db)
+    const columns = raw.prepare("PRAGMA table_info('workflows')").all() as { name: string }[]
+    expect(columns.filter((c) => c.name === 'lean_steps')).toHaveLength(1)
+    expect(getWorkflow(db, wf.id)?.lean_steps).toBe(true)
+  })
+
   it('banco antigo ganha workflows.by_task ligado em quem usa {{task.*}}', () => {
     const plain = createWorkflow(db, { name: 'Sem task' })
     const graph = {
@@ -330,6 +340,7 @@ describe('workflows', () => {
     })
     expect(wf.step_budget_usd).toBeNull()
     expect(wf.by_task).toBe(false)
+    expect(wf.lean_steps).toBe(true)
     expect(wf.allowed_tools).toEqual([])
     const origin = { run_id: 57, feed_item_id: 18, at: '2026-12-10 14:10:00' }
     updateWorkflow(db, wf.id, {
@@ -337,6 +348,7 @@ describe('workflows', () => {
       schedule_enabled: false,
       step_budget_usd: 1.5,
       by_task: true,
+      lean_steps: false,
       allowed_tools: [{ rule: 'WebSearch', origin }]
     })
     expect(getWorkflow(db, wf.id)).toMatchObject({
@@ -344,6 +356,7 @@ describe('workflows', () => {
       schedule_enabled: false,
       step_budget_usd: 1.5,
       by_task: true,
+      lean_steps: false,
       allowed_tools: [{ rule: 'WebSearch', origin }]
     })
   })
