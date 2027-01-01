@@ -61,6 +61,8 @@ const GRAPH_NOTICE = 'O desenho tem erro: o workflow só roda depois de corrigir
 const COMMAND_NOTICE =
   'Tem comando no texto que roda sozinho quando um agente usa a skill. Leia o texto antes de usar.'
 const INJECTED_COMMAND = /(^|\s)!`|```!/
+const commandNodeNotice = (commands: string[]): string =>
+  `Tem nó Comando, que roda no seu computador sem perguntar: ${commands.join('; ')}. Leia antes de rodar.`
 
 // ===================== NOMES REPETIDOS =====================
 
@@ -169,6 +171,12 @@ function importNotices(file: PackageFile): PackageNotice[] {
   )
   return [
     ...broken.map(({ ref }) => ({ ref, message: GRAPH_NOTICE })),
+    ...file.workflows.flatMap(({ ref, graph }) => {
+      const commands = graph.nodes.flatMap((n) =>
+        n.type === 'comando' && n.command ? [n.command] : []
+      )
+      return commands.length ? [{ ref, message: commandNodeNotice(commands) }] : []
+    }),
     ...file.skills
       .filter((s) => INJECTED_COMMAND.test(s.body))
       .map(({ ref }) => ({ ref, message: COMMAND_NOTICE })),
