@@ -2213,11 +2213,20 @@ button.ct-teamchip:focus-visible {
   gap: 6px;
   min-width: 0;
   font-size: 12px;
+  color: var(--ant-color-text-secondary);
 }
 
 .ct-wf-longout > svg {
   flex: none;
   margin-top: 2px;
+  color: var(--ant-color-text-tertiary);
+}
+
+.ct-wf-cmd-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ct-wf-longout > span {

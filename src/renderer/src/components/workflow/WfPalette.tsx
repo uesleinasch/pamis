@@ -145,7 +145,9 @@ export function WfPalette({
         }
       }}
     >
-      <span className={`ct-wf-ico${e.muted ? ' muted' : ''}`}>
+      <span
+        className={`ct-wf-ico${e.muted ? ' muted' : ''}${e.item.kind === 'node' && e.item.type === 'comando' ? ' cmd' : ''}`}
+      >
         <e.icon size={14} strokeWidth={1.75} aria-hidden />
       </span>
       <span style={{ minWidth: 0, flex: 1 }}>

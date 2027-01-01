@@ -375,7 +375,7 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   "Agente muda: instruções no prompt", chips de skill, prompt da Instrução em 2 linhas, regra da
   Condição, tipo de resposta, pergunta ("Sem pergunta" quando vazia) e prazo da Pergunta (`Bell`,
   "Expira em …" ou "Sem prazo: espera você", `deadlineText`), o Comando (ícone `SquareTerminal` em
-  caixa neutra `ct-wf-ico cmd`; o comando em mono, 2 linhas com reticências e o texto inteiro na
+  caixa neutra `ct-wf-ico cmd`, a mesma da paleta e do passo na execução; o comando em mono, 2 linhas com reticências e o texto inteiro na
   dica, "Sem comando" quando vazio; "Até N min · sem modelo"; `{{no.<saída>.saida}}`; na execução,
   "Código N · deu certo/falhou") e resultado do Fim. Erro: borda vermelha e `CircleX` com a lista na dica; aviso:
   `TriangleAlert`.
@@ -558,12 +558,12 @@ contadores, por quem a fila espera e o stream-json do Claude Code em linhas (`pa
   fica guardada e a execução segue quando você responder."; depois, a resposta. A aba Prompt traz
   o texto que chegou ao Feed.
 - O passo do **Comando** também não abre o Claude Code: na lista leva "código N" ao lado do título; o
-  passo aberto mostra Comando (mono, reticências e o texto inteiro na dica), Código (`CircleCheck` ou
+  passo aberto mostra Comando (mono, reticências e o texto inteiro na dica, que abre também pelo foco do teclado), Código (`CircleCheck` ou
   `CircleX` em `colorTextTertiary`, o número e "deu certo", "falhou e parou a execução" ou "falhou; a
   Condição seguiu por Sim/Não"), Duração ("de até N min") e Custo "Sem modelo, sem tokens". Código
   diferente de zero com Condição depois fica Concluído e sem alerta de erro: o tom é neutro. As abas
   são Fim da saída (`$ <comando>`, "Sem modelo. Pasta da execução: <pasta>" e o fim da saída) e
-  `{{no.<saída>.saida}}`; não há aba Prompt.
+  `{{no.<saída>.saida}}`; não há aba Prompt. Com código diferente de zero, a saída fica no tom secundário.
 
 O aviso de teto tem **Configurar**, que abre o time na aba Configuração (`/teams/:id?tab=config`),
 e o nome do time no cabeçalho abre a aba Fila do time. "Copiar comando" no aviso de falha copia

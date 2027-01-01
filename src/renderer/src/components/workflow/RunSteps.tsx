@@ -466,13 +466,11 @@ export function RunStepDetail({
   const commandFields = command && (
     <>
       <Field label="Comando">
-        <Typography.Text
-          className="ct-wf-mono"
-          ellipsis={{ tooltip: step.instruction }}
-          style={{ display: 'block' }}
-        >
-          {step.instruction}
-        </Typography.Text>
+        <Tooltip title={step.instruction}>
+          <span className="ct-wf-mono ct-wf-cmd-line" tabIndex={0}>
+            {step.instruction}
+          </span>
+        </Tooltip>
       </Field>
       {exit != null && (
         <Field label="Código">
@@ -514,7 +512,7 @@ export function RunStepDetail({
         <span>Sem modelo. Pasta da execução: {workingDir ?? '~'}</span>
       </div>
       {step.output ? (
-        <div className="text">
+        <div className={exit ? 'tool' : 'text'}>
           <span>{step.output}</span>
         </div>
       ) : (
