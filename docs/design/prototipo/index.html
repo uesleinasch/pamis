@@ -6516,10 +6516,12 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   function NameColorModal({ value, onCancel, onSave }) {
     const [draft, setDraft] = useState(value ? value.draft : null);
     useEffect(() => { setDraft(value ? value.draft : null); }, [value]);
-    const ok = () => { if (draft && draft.name.trim()) onSave({ ...draft, name: draft.name.trim() }); };
-    return html`<${Modal} open=${!!value} title=${value ? value.title : ''} okText="Salvar" cancelText="Cancelar" onCancel=${onCancel} onOk=${ok} okButtonProps=${{ disabled: !draft || !draft.name.trim() }} width=${420}>
+    const ready = !!draft && !!draft.name.trim() && draft.model !== null;
+    const ok = () => { if (ready) onSave({ ...draft, name: draft.name.trim() }); };
+    return html`<${Modal} open=${!!value} title=${value ? value.title : ''} okText="Salvar" cancelText="Cancelar" onCancel=${onCancel} onOk=${ok} okButtonProps=${{ disabled: !ready }} width=${420}>
       ${draft ? html`<${Form} layout="vertical" requiredMark=${false}>
         <${Form.Item} label="Nome" required><${Input} autoFocus value=${draft.name} placeholder=${value.placeholder} onChange=${e => setDraft({ ...draft, name: e.target.value })} onPressEnter=${ok} /><//>
+        ${draft.model !== undefined ? html`<${Form.Item} label="Modelo padrão" required extra="Vale para todo membro sem modelo próprio."><${ModelField} key=${draft.model || ''} value=${draft.model || ''} placeholder="Escolha o modelo" onCommit=${v => setDraft(d => ({ ...d, model: v || null }))} /><//>` : null}
         <${Form.Item} label="Cor" style=${{ marginBottom: 0 }}><${Flex} gap=${8} wrap="wrap" role="radiogroup" aria-label="Cor">${NB_COLORS.map(c => html`<button key=${c} type="button" role="radio" aria-checked=${draft.color === c} aria-label=${'Cor ' + NB_COLOR_NAMES[c]} title=${NB_COLOR_NAMES[c]} onClick=${() => setDraft({ ...draft, color: c })}
           style=${{ width: 26, height: 26, borderRadius: '50%', background: c, border: 'none', cursor: 'pointer', boxShadow: draft.color === c ? '0 0 0 2px var(--ct-surface), 0 0 0 4px var(--ct-text)' : 'none' }}></button>`)}<//><//>
       <//>` : null}
@@ -6989,7 +6991,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const WF_TEAMS = [
     { id: 1, name: 'Jacto', color: '#2A62D6', dir: '~/Code/jacto', model: 'Sonnet 5.6', permission: 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: 5, leader: 1, used: true, cost7: 11.46,
       entry: [{ wf: 6, mode: 'cadeia', on: true }, { wf: 7, mode: 'cadeia', on: true }, { wf: 4, mode: 'isolado', on: true }] },
-    { id: 2, name: 'Vida pessoal', color: '#0B7A50', dir: '~/Documentos', model: 'Haiku 5.5', permission: 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: null, leader: 7, used: false, cost7: 0.21,
+    { id: 2, name: 'Vida pessoal', color: '#0B7A50', dir: '~/Documentos', model: null, permission: 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: null, leader: 7, used: false, cost7: 0.21,
       entry: [{ wf: 8, mode: 'cadeia', on: true }] }
   ];
   const teamOf = id => WF_TEAMS.find(t => t.id === id);
@@ -7059,6 +7061,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   const TEAM_Q = {
     andando: { label: 'Trabalhando', icon: 'CirclePlay', light: STATUS.executando.light, dark: STATUS.executando.dark },
     parada: { label: 'Fila parada', icon: 'CirclePause', light: STATUS.aguardando.light, dark: STATUS.aguardando.dark },
+    semmodelo: { label: 'Sem modelo', icon: 'CircleAlert', light: STATUS.aguardando.light, dark: STATUS.aguardando.dark },
     vazia: { label: 'Sem fila', icon: 'CircleDashed', light: STATUS.inbox.light, dark: STATUS.inbox.dark }
   };
   const ENTRY_MODE = {
@@ -10126,7 +10129,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const id = team.id === 1 && st !== 'novo' ? [61, st === 'parada' ? 64 : 62, 63][i] : null;
     return { pos: i + 1, of: team.entry.filter(x => x.on).length, wf: e.wf, mode: e.mode, state, id, cost: state === 'ok' ? [0.38, 2.41, 0.35][i] || 0.2 : state === 'rodando' ? 1.07 : state === 'pausada' ? 4.17 : 0 };
   });
-  const teamQueue = t => t.id === 1 ? 'andando' : 'vazia';
+  const teamQueue = t => t.id === 1 ? 'andando' : t.model ? 'vazia' : 'semmodelo';
   const TASK_TQ = {
     andando: { label: 'Trabalhando', icon: 'CirclePlay', light: STATUS.executando.light, dark: STATUS.executando.dark },
     espera: { label: 'Na fila', icon: 'Clock', light: STATUS.inbox.light, dark: STATUS.inbox.dark },
@@ -10647,10 +10650,10 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
     const teams = sample === 'vazio' ? [] : WF_TEAMS;
     const effectiveView = isMobile ? 'cards' : view;
     const open = (id, tab) => goWith(go, 'time', { team: id, tab });
-    const create = () => setCreating({ title: 'Novo time', placeholder: 'Ex.: Squad do app', draft: { name: '', color: '#5B47EB' } });
+    const create = () => setCreating({ title: 'Novo time', placeholder: 'Ex.: Squad do app', draft: { name: '', color: '#5B47EB', model: null } });
     const save = d => {
       const id = Math.max.apply(null, WF_TEAMS.map(t => t.id)) + 1;
-      WF_TEAMS.push({ id, name: d.name, color: d.color, dir: '', model: null, permission: 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: 5, leader: null, entry: [], used: false, cost7: 0 });
+      WF_TEAMS.push({ id, name: d.name, color: d.color, dir: '', model: d.model, permission: 'restrita', maxDepth: 3, maxDeleg: 10, budgetRun: 5, leader: null, entry: [], used: false, cost7: 0 });
       setCreating(null); message.success('Time criado: ' + d.name + '. Monte o organograma.'); goWith(go, 'time', { team: id });
     };
     const info = t => {
@@ -11086,7 +11089,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         if (key === 'fit' && api.current) api.current.fit();
       }
     };
-    const q = team.id === 1 ? 'andando' : 'vazia';
+    const q = teamQueue(team);
     const recv = RECV[team.id] || { current: null, waiting: [], done: [] };
     const tabs = [
       { key: 'org', icon: 'Network', label: 'Organograma', n: graph.nodes.length },
@@ -11152,7 +11155,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
         : html`<${TeamConfigTab} team=${team} setTeam=${setTeam} onDelete=${delTeam} />`;
       body = html`<div style=${{ flex: 1, minHeight: 0, overflow: 'auto' }}>${inner}</div>`;
     }
-    return html`<div className=${(screens.md ? 'ct-wf' : 'ct-wf ct-wf-narrow') + (tab === 'org' ? '' : ' ct-page')} style=${wide && tab === 'org' ? undefined : { height: 'auto' }}>${head}${conflict ? html`<${ExternalChangeAlert} subject="Este time" onKeep=${() => { setConflict(false); setSave('saving'); }} onReload=${() => { setConflict(false); setSave('saved'); }} />` : null}${body}${pk.node}</div>`;
+    return html`<div className=${(screens.md ? 'ct-wf' : 'ct-wf ct-wf-narrow') + (tab === 'org' ? '' : ' ct-page')} style=${wide && tab === 'org' ? undefined : { height: 'auto' }}>${head}${!team.model && tab !== 'config' ? html`<${Alert} type="warning" showIcon icon=${lu('CircleAlert')} style=${{ margin: '12px 0' }} message="Este time está sem modelo" description="Nenhuma execução nova começa até você escolher." action=${html`<${Button} size="small" onClick=${() => setTab('config')}>Escolher modelo<//>`} />` : null}${conflict ? html`<${ExternalChangeAlert} subject="Este time" onKeep=${() => { setConflict(false); setSave('saving'); }} onReload=${() => { setConflict(false); setSave('saved'); }} />` : null}${body}${pk.node}</div>`;
   }
 
   function TeamTasksTab({ mode, go, screens, team }) {
@@ -11313,7 +11316,8 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
   }
 
   function TeamConfigTab({ team, setTeam, onDelete }) {
-    const { modal } = AntApp.useApp();
+    const { modal, message } = AntApp.useApp();
+    const [modelTry, setModelTry] = useState(0);
     const F = (label, child, extra) => html`<${Form.Item} label=${label} extra=${extra} style=${{ marginBottom: 14 }}>${child}<//>`;
     const askTotal = () => modal.confirm({
       title: 'Dar acesso total ao time?', icon: lu('ShieldAlert', { style: { color: 'var(--ct-warning)', fontSize: 22, marginInlineEnd: 12 } }),
@@ -11328,7 +11332,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             style=${{ width: 26, height: 26, borderRadius: '50%', background: col, border: 'none', cursor: 'pointer', boxShadow: team.color === col ? '0 0 0 2px var(--ct-surface), 0 0 0 4px var(--ct-text)' : 'none' }}></button>`)}<//>`)}
         ${F('Pasta de trabalho', html`<${Space.Compact} style=${{ width: '100%', maxWidth: 480 }}><${Input} className="ct-mono" value=${team.dir} placeholder="~/Code/…" onChange=${e => setTeam({ dir: e.target.value })} /><${Tooltip} title="Escolher pasta"><${Button} aria-label="Escolher pasta" icon=${lu('FolderOpen')} /><//><//>`,
           'Vale para os workflows do time sem pasta nem projeto. Rodando por uma tarefa, vale a pasta da tarefa.')}
-        ${F('Modelo padrão', html`<${ModelField} key=${team.model || ''} value=${team.model || ''} width=${240} placeholder="Padrão do Claude Code" onCommit=${v => setTeam({ model: v || null })} />`, modelHint(team.model, 'O workflow, a tarefa, o agente e o nó podem trocar.'))}
+        ${F('Modelo padrão', html`<${ModelField} key=${(team.model || '') + modelTry} value=${team.model || ''} width=${240} placeholder="Escolha o modelo" onCommit=${v => { if (v) setTeam({ model: v }); else { setModelTry(n => n + 1); message.error('O time precisa de um modelo. Escolha outro no lugar.'); } }} />`, team.model ? modelHint(team.model, 'Vale para todo membro sem modelo próprio. O workflow, a tarefa, o agente e o nó podem trocar.') : html`<span style=${{ color: 'var(--ct-warning)' }}>Sem modelo, o time não começa execução nova.</span>`)}
       <//>
       <${Card} size="small" title=${html`<span><${Lu} n="Shield" style=${{ color: 'var(--ct-text-3)' }} /> Permissões</span>`}>
         <${Flex} vertical gap=${8} role="radiogroup" aria-label="Permissões" style=${{ maxWidth: 560 }}>
