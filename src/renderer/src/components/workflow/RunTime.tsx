@@ -1,8 +1,11 @@
 import { Collapse, Tooltip, Typography } from 'antd'
 import { Brain, Forward, Hourglass, Terminal } from 'lucide-react'
 import { sumTime, TIME_KINDS, type StepActivity, type TimeKind } from '@shared/stepTime'
-import type { WorkflowRunStep, WorkflowRunTimes } from '@shared/types'
-import { formatSeconds, toolName } from './runView'
+import type { WorkflowRunStep, WorkflowRunStepNode, WorkflowRunTimes } from '@shared/types'
+import { modelLabel } from '@shared/workMode'
+import { formatCount } from '@renderer/components/dashboard/dashboardFormat'
+import { plural } from '@renderer/lib/feedView'
+import { flattenSteps, formatSeconds, sumUsage, toolName, type StepUsage } from './runView'
 
 const PARTS: Record<TimeKind, { label: string; icon: typeof Brain }> = {
   model: { label: 'Modelo pensando e escrevendo', icon: Brain },
@@ -57,29 +60,107 @@ export function StepTimeBlock({
   )
 }
 
-export function RunTimeTotal({
+function UsageBlock({
+  usage,
+  label,
+  maxTurns
+}: {
+  usage: StepUsage
+  label: string
+  maxTurns?: number | null
+}): React.JSX.Element {
+  const top = usage.tools.slice(0, 3)
+  const rest = usage.tools.slice(3)
+  const models = usage.models.map(modelLabel).join(', ')
+  const cell = (dt: string, dd: string): React.JSX.Element => (
+    <div>
+      <dt title={dt}>{dt}</dt>
+      <dd title={dd}>{dd}</dd>
+    </div>
+  )
+  return (
+    <dl className="ct-wf-usage" aria-label={label}>
+      {cell('Tokens de entrada', formatCount(usage.input))}
+      {cell('Tokens de saída', formatCount(usage.output))}
+      {cell('Cache lido', formatCount(usage.cacheRead))}
+      {cell('Cache gravado', formatCount(usage.cacheWrite))}
+      {cell('Turnos', formatCount(usage.turns) + (maxTurns ? ` de ${formatCount(maxTurns)}` : ''))}
+      {cell(usage.models.length > 1 ? 'Modelos que rodaram' : 'Modelo que rodou', models || '—')}
+      {cell('Em Bash', formatSeconds(Math.round(usage.bashSeconds)))}
+      {cell('Em outras ferramentas', formatSeconds(Math.round(usage.otherSeconds)))}
+      <div className="wide">
+        <dt>Ferramentas mais usadas</dt>
+        <dd>
+          {top.length === 0 && '—'}
+          {top.map(([name, count]) => (
+            <Tooltip
+              key={name}
+              title={`${toolName(name)}: ${plural(count, 'chamada', 'chamadas')}`}
+            >
+              <span className="ct-wf-chip" tabIndex={0} style={{ maxWidth: 200 }}>
+                <span className="ct-wf-chip-text">{toolName(name)}</span>
+                <span className="ct-wf-mono" style={{ flex: 'none' }}>
+                  {formatCount(count)}
+                </span>
+              </span>
+            </Tooltip>
+          ))}
+          {rest.length > 0 && (
+            <Tooltip title={rest.map(([name, count]) => `${toolName(name)} ${count}`).join(' · ')}>
+              <span className="ct-wf-chip" tabIndex={0}>
+                +{rest.length}
+              </span>
+            </Tooltip>
+          )}
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+export function StepUsageBlock({
+  step,
+  maxTurns
+}: {
+  step: WorkflowRunStep
+  maxTurns?: number | null
+}): React.JSX.Element | null {
+  const usage = sumUsage([step])
+  if (!usage) return null
+  const label = step.node_type === 'delegacao' ? 'Consumo da delegação' : 'Consumo do passo'
+  return (
+    <div>
+      <Typography.Text strong style={{ display: 'block', fontSize: 13, marginBottom: 8 }}>
+        {label}
+      </Typography.Text>
+      <UsageBlock usage={usage} label={label} maxTurns={maxTurns} />
+    </div>
+  )
+}
+
+export function RunTotals({
   steps,
   times
 }: {
-  steps: WorkflowRunStep[]
+  steps: WorkflowRunStepNode[]
   times: WorkflowRunTimes
 }): React.JSX.Element | null {
   const timed = steps.flatMap((s) => (times[s.id] ? [times[s.id].parts] : [])).filter(hasTime)
-  if (timed.length < 2) return null
-  return (
-    <Collapse
-      ghost
-      size="small"
-      style={{ marginTop: 4 }}
-      items={[
-        {
-          key: 'time',
-          label: 'Tempo da execução inteira',
-          children: <TimeBars parts={sumTime(timed)} />
-        }
-      ]}
-    />
-  )
+  const usage = sumUsage(flattenSteps(steps))
+  const items = [
+    timed.length >= 2 && {
+      key: 'time',
+      label: 'Tempo da execução inteira',
+      children: <TimeBars parts={sumTime(timed)} />
+    },
+    usage && {
+      key: 'usage',
+      label: 'Consumo da execução inteira',
+      children: <UsageBlock usage={usage} label="Consumo da execução inteira" />
+    }
+  ].filter((item) => !!item)
+  if (!items.length) return null
+  return <Collapse ghost size="small" style={{ marginTop: 4 }} items={items} />
 }
 
 export function StepNow({

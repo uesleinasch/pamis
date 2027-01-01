@@ -142,6 +142,31 @@ test('UI-WF-60 acompanhar uma execução simples até Concluída', async () => {
   await expect(page.getByRole('button', { name: 'Abrir workflow' })).toBeVisible()
 })
 
+test('UI-WF-96 consumo do passo e da execução inteira, com milhar', async () => {
+  const wf = name('Consumo')
+  const id = await runWorkflow(
+    pamis,
+    await seedWorkflow(pamis, wf, graphWithPrompt('{{entrada}}')),
+    'olá'
+  )
+  await waitRun(id, 'ok')
+  const page = await openRun(id)
+  await expect(page.getByText('1.540 tokens', { exact: true })).toBeVisible()
+
+  await stepButton(page, 'Revisar').click()
+  const usage = page.getByLabel('Consumo do passo', { exact: true })
+  await expect(usage).toContainText('Tokens de entrada1.200')
+  await expect(usage).toContainText('Tokens de saída340')
+  await expect(usage).toContainText('Cache lido15.000')
+  await expect(usage).toContainText('Cache gravado2.000')
+  await expect(usage).toContainText('Turnos1')
+
+  await steps(page).getByRole('button', { name: 'Consumo da execução inteira' }).click()
+  await expect(page.getByLabel('Consumo da execução inteira', { exact: true })).toContainText(
+    'Tokens de entrada1.200'
+  )
+})
+
 test('UI-WF-61 cancelar uma execução rodando', async () => {
   const id = await runWorkflow(
     pamis,

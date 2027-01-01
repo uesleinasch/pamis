@@ -28,6 +28,7 @@ import {
   Copy,
   CirclePause,
   Forward,
+  Hash,
   Gauge,
   ListOrdered,
   MessageCircleQuestion,
@@ -68,7 +69,7 @@ import { WfNodeCard, type WfView } from '@renderer/components/workflow/WfNode'
 import { RunStateChip } from '@renderer/components/workflow/RunStateChip'
 import { RUN_ORIGINS } from '@renderer/components/workflow/runStateMeta'
 import { RunStepDetail, RunStepList, type RunPick } from '@renderer/components/workflow/RunSteps'
-import { RunTimeTotal } from '@renderer/components/workflow/RunTime'
+import { RunTotals } from '@renderer/components/workflow/RunTime'
 import {
   ACTIVE_RUN,
   clockOf,
@@ -86,8 +87,10 @@ import {
   runMembers,
   runResumeDir,
   stepTitle,
+  sumUsage,
   takenEdges
 } from '@renderer/components/workflow/runView'
+import { formatCount } from '@renderer/components/dashboard/dashboardFormat'
 import { formatUsd, runTimeLabel } from '@renderer/components/workflow/workflowCentral'
 import {
   nodeTitle,
@@ -216,6 +219,7 @@ function RunScreen({
   const paused = useMemo(() => pausedLoop(graph, run), [graph, run])
   const taken = useMemo(() => takenEdges(graph, runs, run.steps), [graph, runs, run.steps])
   const counters = runCounters(run.steps)
+  const usage = sumUsage(all)
   const { items: asks } = useFeed(
     ACTIVE_RUN.includes(run.status) ? { run_id: run.id, state: 'aguardando' } : null
   )
@@ -717,6 +721,16 @@ function RunScreen({
           </Tooltip>
         </>
       )}
+      {usage && (
+        <Tooltip
+          title={`Tokens da execução, com as delegações: ${formatCount(usage.input)} de entrada e ${formatCount(usage.output)} de saída, fora o cache. O detalhe fica abaixo dos passos.`}
+        >
+          <span className="ct-wf-step-meta ct-wf-mono">
+            <Hash {...ICON} />
+            {formatCount(usage.input + usage.output)} tokens
+          </span>
+        </Tooltip>
+      )}
       <Tooltip title="Sessões do Claude Code usadas">
         <span className="ct-wf-step-meta">
           <MessagesSquare {...ICON} />
@@ -863,7 +877,7 @@ function RunScreen({
             onOpenRun={openRun}
             now={now}
           />
-          <RunTimeTotal steps={run.steps} times={times} />
+          <RunTotals steps={run.steps} times={times} />
           <Divider style={{ margin: '12px 0' }} />
           <div style={{ padding: '0 8px' }}>
             {step ? (
