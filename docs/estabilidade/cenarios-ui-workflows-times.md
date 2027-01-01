@@ -1091,9 +1091,9 @@ UI com Playwright". Resumo do que estes cenários supõem:
 - **Regra:** doc 19, "Lista" (vazio, `NewTeamModal`).
 - **Dados:** banco novo.
 - **Passos:** abrir `/teams`; "Novo time"; tentar Salvar sem nome; digitar "Squad do app",
-  escolher uma cor; Salvar.
+  escolher o modelo padrão e uma cor; Salvar.
 - **Espera:** vazio "Nenhum time ainda." com a explicação dos cargos; modal "Novo time" com Nome
-  (placeholder "Ex.: Squad do app") e Cor; sem nome não cria; depois: "Time criado: Squad do app.
+  (placeholder "Ex.: Squad do app"), Modelo padrão e Cor; sem nome ou sem modelo não cria; depois: "Time criado: Squad do app.
   Monte o organograma." e a rota `/teams/<id>` na aba Organograma. As amostras de cor têm nome
   acessível (cada opção é anunciada pelo nome da cor).
 - **Prioridade:** P0.
@@ -1336,6 +1336,15 @@ UI com Playwright". Resumo do que estes cenários supõem:
   resto.
 - **Prioridade:** P1.
 
+### UI-TIME-30 — Time sem modelo
+
+- **Regra:** doc 19, "Time sem modelo".
+- **Dados:** time com workflow e `default_model` vazio no banco (time antigo).
+- **Passos:** rodar o workflow; abrir a aba Entrada; "Escolher modelo"; escolher "Haiku 5.5"; limpar o campo.
+- **Espera:** a execução é recusada com "está sem modelo"; o aviso leva à Configuração; o modelo grava; limpar é
+  recusado e o campo volta ao valor gravado.
+- **Prioridade:** P1.
+
 ### UI-TIME-22 — Configuração: acesso total, limites e pasta
 
 - **Regra:** doc 19, "Aba Configuração"; CLAUDE.md, "Pasta protegida"; guia §11.
@@ -1549,7 +1558,7 @@ UI com Playwright". Resumo do que estes cenários supõem:
 
 ### UI-WF-90 — Tema escuro e densidade não quebram estado nem texto
 
-- **Regra:** guia §9 e §14 ("status só com cor" proibido); skill `design-crafytask`, item 8.
+- **Regra:** guia §9 e §14 ("status só com cor" proibido); skill `design-pamis`, item 8.
 - **Dados:** uma execução em cada estado; S-TIME com fila parada; pergunta no Feed.
 - **Passos:** pelo menu de aparência do header, escolher Escuro e depois a densidade compacta;
   passar por `/workflows`, a aba Execuções, uma execução, `/teams`, um time, `/catalog` e `/feed`.

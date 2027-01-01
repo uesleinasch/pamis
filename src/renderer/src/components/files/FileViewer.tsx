@@ -1,14 +1,19 @@
-import type { ReactNode } from 'react'
+import { Suspense, lazy, useMemo, type ReactNode } from 'react'
 import { Alert, Button, Empty, Flex, Input, Segmented, Spin, Tag, Tooltip, theme } from 'antd'
 import { FolderOpen, Save } from 'lucide-react'
 import type { FileReadResult } from '@shared/filesTypes'
 import { GitPath } from '@renderer/components/git/GitPath'
 import { splitPath } from '@renderer/components/git/gitView'
+import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
 import { ExternalChangeAlert } from '@renderer/components/workflow/CatalogEditor'
 import { FileMarkdownView } from './FileMarkdownView'
 import { MermaidDiagram } from './MermaidView'
 import { useMermaid } from './useMermaid'
-import { defaultView, fileKind, type FileDraft, type FileView } from './filesView'
+import { defaultView, fileKind, parseDrawingFile, type FileDraft, type FileView } from './filesView'
+
+const FileDrawingView = lazy(() =>
+  import('./FileDrawingView').then((m) => ({ default: m.FileDrawingView }))
+)
 
 const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const
 
@@ -54,6 +59,7 @@ export function FileViewer({
   const text = draft?.text ?? textResult?.text ?? ''
   const shown = view ?? defaultView(kind, draft?.orig ?? textResult?.text ?? '')
   const mermaid = useMermaid(text, editing)
+  const drawing = useMemo(() => (kind === 'draw' ? parseDrawingFile(text) : null), [kind, text])
 
   const head = (
     <div className="ct-git-panebar">
@@ -68,6 +74,17 @@ export function FileViewer({
           onChange={(value) => onView(value as FileView)}
           options={[
             { value: 'fmt', label: 'Formatado' },
+            { value: 'raw', label: 'Raw' }
+          ]}
+        />
+      )}
+      {kind === 'draw' && textResult && (
+        <Segmented
+          size="small"
+          value={shown}
+          onChange={(value) => onView(value as FileView)}
+          options={[
+            { value: 'draw', label: 'Desenho' },
             { value: 'raw', label: 'Raw' }
           ]}
         />
@@ -239,6 +256,38 @@ export function FileViewer({
         >
           {showButton}
         </Empty>
+      </Centered>
+    )
+  } else if (kind === 'draw' && shown === 'draw' && textResult) {
+    body = drawing?.elements.length ? (
+      <RegionBoundary region="desenho do arquivo" resetKeys={[path, textResult.mtimeMs]}>
+        <Suspense
+          fallback={
+            <Centered>
+              <Spin />
+            </Centered>
+          }
+        >
+          <FileDrawingView key={textResult.mtimeMs} drawing={drawing} name={name} />
+        </Suspense>
+      </RegionBoundary>
+    ) : (
+      <Centered>
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={
+            drawing ? (
+              'Desenho vazio.'
+            ) : (
+              <Flex vertical gap={4} align="center">
+                <span>Não dá para mostrar este desenho.</span>
+                <span style={secondary}>
+                  O arquivo não é um desenho válido do Excalidraw. Veja o conteúdo em Raw.
+                </span>
+              </Flex>
+            )
+          }
+        />
       </Centered>
     )
   } else if (kind === 'md' && shown === 'fmt') {

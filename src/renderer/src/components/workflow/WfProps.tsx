@@ -279,7 +279,11 @@ function Summary({
         : ['~', 'padrão']
   const model =
     modelText(wf.default_model) ??
-    (team?.default_model ? `${modelLabel(team.default_model)} · do time` : 'padrão do Claude Code')
+    (team?.default_model
+      ? `${modelLabel(team.default_model)} · do time`
+      : team
+        ? 'o time está sem modelo'
+        : 'padrão do Claude Code')
   const total = effectiveRunSettings(wf, team).fullAccess
   return (
     <>
@@ -962,8 +966,10 @@ function NodeForm({
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 Limites do time: até {team.max_delegation_depth} níveis,{' '}
                 {team.max_delegations_per_run} delegações e{' '}
-                {team.run_budget_usd > 0 ? formatUsd(team.run_budget_usd) : 'sem teto'} por
-                execução.
+                {team.run_budget_usd > 0
+                  ? `${formatUsd(team.run_budget_usd)} por execução`
+                  : 'sem teto de gasto'}
+                .
               </Typography.Text>
             )}
           </div>

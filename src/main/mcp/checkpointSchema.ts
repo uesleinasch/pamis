@@ -16,3 +16,10 @@ export const CHECKPOINT_DECISIONS = z
   .array(z.string().max(TASK_HISTORY_DECISION_LIMITS.text))
   .max(TASK_HISTORY_DECISION_LIMITS.count)
   .describe('Decisões tomadas, uma por item.')
+
+export const CHECKPOINT_CORRECTIONS = z
+  .array(z.string().max(TASK_HISTORY_DECISION_LIMITS.text))
+  .max(TASK_HISTORY_DECISION_LIMITS.count)
+  .describe(
+    'O que o usuário corrigiu no seu trabalho e vale para as próximas tasks, uma correção por item.'
+  )

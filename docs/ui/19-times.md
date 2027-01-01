@@ -23,12 +23,12 @@ Os dados vêm de `useTeams` (`team:list`, relido em `workflows:refresh` e nos ev
   [18-workflows.md](18-workflows.md#exportar-e-importar-pacotes-componentspackages). O time leva
   organograma, agentes, skills, entrada e workflows; a descrição dele na prévia é um resumo, como
   "8 membros e 1 workflow de entrada".
-- **Novo time** (`NewTeamModal`): nome e cor (`ColorSwatches`, que lê o nome da cor ao leitor de
+- **Novo time** (`NewTeamModal`): nome, modelo padrão (obrigatório) e cor (`ColorSwatches`, que lê o nome da cor ao leitor de
   tela). Salvar cria e abre o time.
 
 O estado da fila sai das execuções de topo do time (`teamQueueState` em `teamMeta.ts`): alguma
 pausada é "Fila parada"; alguma na fila ou rodando, "Trabalhando" (com ponto ao vivo); senão, "Sem
-fila". O custo de 7 dias soma só as execuções de topo, que já incluem as sub-execuções dos membros
+modelo" (sem modelo padrão) ou "Sem fila". O custo de 7 dias soma só as execuções de topo, que já incluem as sub-execuções dos membros
 (`listTeamSummaries` em `teamQueries.ts`).
 
 ## Tela do time (`/teams/:id`)
@@ -158,25 +158,37 @@ Paleta à esquerda e painel à direita a partir de `xl`; abaixo, "Adicionar memb
 - **Agora**: a tarefa, o status dela, o membro atual ("delegado pelo <cargo> · nível N" numa
   delegação, `current_depth`; "Ninguém: a execução espera você" na pausa) e
   as execuções do recebimento (posição, cadeia ou isolado, estado, custo, `#id`; clique abre).
+  Recebimento que veio de uma entrega de projeto mostra **Origem**: "Projeto <nome>" com link para o
+  projeto (`delivery_project` da execução na fila).
 - **Esperando a vez**: os outros recebimentos, com hora e **Tirar da fila** (confirmação;
-  `team:cancelQueue` só cancela o que espera).
+  `team:cancelQueue` só cancela o que espera). O que veio de entrega mostra o projeto de origem.
+- **Projetos entregues** (`TeamDeliveriesCard`, antes de Recebimentos recentes): as entregas abertas
+  do time (`projectDelivery:list` com `team_id` e `open: true`), com o projeto em link, o
+  estado e "N de M tarefas"; some sem entrega aberta. Erro: "Não deu para carregar os projetos
+  entregues" com **Tentar de novo**.
 - **Recebimentos recentes**: os cinco últimos terminados, com o resultado (Falhou se algum falhou),
   hora, execuções e custo; com a cadeia interrompida, uma nota diz onde ela parou, quem foi
   cancelado e se os isolados rodaram (`chainNote`).
 - Vazio: "Nada na fila."
 
+## Time sem modelo
+
+Time antigo ou importado sem modelo padrão ganha o chip "Sem modelo" no lugar de "Sem fila" e o aviso
+"Este time está sem modelo", com "Escolher modelo", em toda aba menos a Configuração. Nenhuma execução
+nova dele começa até escolher (`teamModelRefusal`, em `createRun`); a agenda pula a vez e avisa no Feed.
+
 ## Aba Configuração (`TeamConfigTab`)
 
 - **Geral**: Nome, Cor (`ColorSwatches`), Pasta de trabalho (campo + "Escolher pasta", o mesmo
-  seletor do workflow), Modelo padrão (com a versão exata, como Opus 5.6; vazio = padrão do
-  Claude Code; ver "Modelo e versão" em `18-workflows.md`).
+  seletor do workflow), Modelo padrão (com a versão exata, como Opus 5.6; obrigatório, não aceita
+  ficar vazio; ver "Modelo e versão" em `18-workflows.md`).
 - **Permissões**: Restrita (padrão) ou Acesso total. Acesso total pede confirmação ("Dar acesso
   total ao time?") e deixa um aviso fixo na aba.
 - **Limites por execução**: profundidade (1–5 níveis), delegações (1–50) e teto de gasto (US$ 0,50 a
-  100). Nos de fábrica (3, 10, US$ 5) o cartão diz "Valores de fábrica"; fora deles aparece **Voltar
+  100; vazio, sem teto). Nos de fábrica (3, 10, US$ 5) o cartão diz "Valores de fábrica"; fora deles aparece **Voltar
   aos de fábrica**.
 - **Excluir**: recusa com "Não dá para excluir o time …" quando há tarefas com o time ou workflows
-  dele (`teamDeleteBlockers`, contados na hora do clique, não pelo resumo já carregado na tela); o
+  dele ou entrega de projeto aberta (`teamDeleteBlockers`, contados na hora do clique, não pelo resumo já carregado na tela); o
   main também recusa time usado em nó Membro ou com execução ativa, e o motivo aparece no mesmo
   aviso.
 

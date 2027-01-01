@@ -7,6 +7,7 @@ import {
   checkSupportAgents,
   directReports,
   memberDepth,
+  LEAD_CHECK_INSTRUCTION,
   memberIdentity,
   newMemberPosition,
   normalizeWhenToUse,
@@ -183,6 +184,7 @@ describe('memberIdentity com agentes de apoio', () => {
         'Abaixo de você:',
         '- QA (membro 3)',
         'Para passar trabalho a um deles use `delegate_to_member`. Se não precisar, entregue a resposta.',
+        LEAD_CHECK_INSTRUCTION,
         ...supportLines
       ].join('\n')
     )

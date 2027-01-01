@@ -10,9 +10,11 @@ import {
 
 describe('teamMeta', () => {
   it('fila parada vence trabalhando, que vence sem fila', () => {
-    expect(teamQueueState({ running_runs: 1, paused_runs: 1 })).toBe('parada')
-    expect(teamQueueState({ running_runs: 2, paused_runs: 0 })).toBe('andando')
-    expect(teamQueueState({ running_runs: 0, paused_runs: 0 })).toBe('vazia')
+    expect(teamQueueState({ running_runs: 1, paused_runs: 1, default_model: null })).toBe('parada')
+    expect(teamQueueState({ running_runs: 2, paused_runs: 0, default_model: null })).toBe('andando')
+    const idle = { running_runs: 0, paused_runs: 0 }
+    expect(teamQueueState({ ...idle, default_model: null })).toBe('sem_modelo')
+    expect(teamQueueState({ ...idle, default_model: 'claude-sonnet-5-6' })).toBe('vazia')
   })
 
   it('reconhece os limites de fábrica', () => {
@@ -26,6 +28,12 @@ describe('teamMeta', () => {
     expect(teamDeleteBlockers(1, 0)).toBe('1 tarefa está com este time (tire o time delas).')
     expect(teamDeleteBlockers(2, 3)).toBe(
       '2 tarefas estão com este time (tire o time delas); 3 workflows são do time (mova para outro time ou para Global).'
+    )
+    expect(teamDeleteBlockers(0, 0, 1)).toBe(
+      '1 entrega de projeto está aberta (encerre no projeto).'
+    )
+    expect(teamDeleteBlockers(1, 0, 2)).toBe(
+      '2 entregas de projeto estão abertas (encerre no projeto); 1 tarefa está com este time (tire o time delas).'
     )
   })
 

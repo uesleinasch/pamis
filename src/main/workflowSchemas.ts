@@ -179,7 +179,7 @@ export const CREATE_TEAM = z.object({
   permission_mode: PERMISSION_MODE.optional(),
   max_delegation_depth: z.number().int().min(1).max(5).optional(),
   max_delegations_per_run: z.number().int().min(1).max(50).optional(),
-  run_budget_usd: z.number().min(0.5).max(100).optional()
+  run_budget_usd: z.union([z.literal(0), z.number().min(0.5).max(100)]).optional()
 })
 
 export const UPDATE_TEAM = CREATE_TEAM.partial()
@@ -260,6 +260,34 @@ export const RESUME_ACTION = z.discriminatedUnion('type', [
   z.object({ type: z.literal('sair') }),
   z.object({ type: z.literal('encerrar') })
 ])
+
+const deliveryBudget = z.number().finite().positive().nullable()
+const deliveryDirs = z.array(z.string().trim().min(1).max(4096)).max(500)
+
+export const DELIVERY_TARGET = z.object({ kind: z.enum(['team', 'workflow']), id })
+
+export const START_DELIVERY = z.object({
+  project_id: id,
+  target: DELIVERY_TARGET,
+  plan_first: z.boolean(),
+  budget_usd: deliveryBudget,
+  confirmed_dirs: deliveryDirs
+})
+
+export const DELIVERY_FILTERS = z.object({
+  team_id: id.optional(),
+  workflow_id: id.optional(),
+  open: z.boolean().optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  offset: z.number().int().min(0).optional()
+})
+
+export const DELIVERY_RESUME = z.enum(['continuar', 'repetir', 'pular'])
+
+export const DELIVERY_RESUME_OPTIONS = z.object({
+  budget_usd: deliveryBudget.optional(),
+  confirmed_dirs: deliveryDirs.optional()
+})
 
 export const ID = id
 

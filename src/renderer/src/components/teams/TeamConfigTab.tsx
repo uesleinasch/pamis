@@ -131,16 +131,28 @@ export function TeamConfigTab({
           </F>
           <F
             label="Modelo padrão"
-            extra={modelHint(
-              team.default_model,
-              'O workflow, a tarefa, o agente e o nó podem trocar.'
-            )}
+            extra={
+              team.default_model ? (
+                modelHint(
+                  team.default_model,
+                  'Vale para todo membro sem modelo próprio. O workflow, a tarefa, o agente e o nó podem trocar.'
+                )
+              ) : (
+                <Typography.Text type="warning" style={{ fontSize: 'inherit' }}>
+                  Sem modelo, o time não começa execução nova.
+                </Typography.Text>
+              )
+            }
           >
             <ModelField
               value={team.default_model}
-              placeholder="Padrão do Claude Code"
+              placeholder="Escolha o modelo"
               width={240}
-              onCommit={(default_model) => onChange({ default_model })}
+              onCommit={(default_model) =>
+                default_model
+                  ? onChange({ default_model })
+                  : message.error('O time precisa de um modelo. Escolha outro no lugar.')
+              }
             />
           </F>
         </Card>
@@ -232,7 +244,11 @@ export function TeamConfigTab({
             </F>
             <F
               label="Teto de gasto"
-              extra="Cada passo recebe em --max-budget-usd só o que sobra. Aviso a partir de 80%."
+              extra={
+                team.run_budget_usd > 0
+                  ? 'Aviso a partir de 80%. Vazio, sem teto.'
+                  : 'Sem teto, a execução não para por gasto. O tempo limite do passo e os limites de delegação continuam valendo.'
+              }
             >
               <InputNumber
                 min={0.5}
@@ -240,11 +256,12 @@ export function TeamConfigTab({
                 step={0.5}
                 precision={2}
                 decimalSeparator=","
-                value={team.run_budget_usd}
+                value={team.run_budget_usd || null}
+                placeholder="Sem teto"
                 prefix="US$"
                 suffix="por execução"
-                style={{ width: 240 }}
-                onChange={(v) => onChange({ run_budget_usd: Number(v) || 1 })}
+                style={{ width: 260 }}
+                onChange={(v) => onChange({ run_budget_usd: Number(v) || 0 })}
               />
             </F>
           </Flex>

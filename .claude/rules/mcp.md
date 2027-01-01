@@ -26,26 +26,40 @@ which moves the status by `applyStatusChange` and never opens a second session. 
 `mcp/instructions.ts` is the
 text sent to the client on `initialize` with the task movement rules. `task_capsule`
 (`mcp/capsule.ts`, pure) is the read-only summary, at most 6,000 characters, for resuming a task already
-read; `read_first` asks for the full reading only when the session never opened it or notes changed. Checkpoint `files` and
-`decisions` have their limits in `checkpointSchema.ts`; `filesToSave` refuses a bad path before any effect, and
+read; `read_first` asks for the full reading only when the session never opened it or notes changed. Checkpoint `files`,
+`decisions` and `corrections` (what the user corrected, told by the agent) have their limits in `checkpointSchema.ts`; `filesToSave` refuses a bad path before any effect, and
 the capsule marks files that are gone or changed. `task_findings` (`tools/findings.ts`) shares what agents of
 the same parent task found; its index goes into the capsule and the subagent context, both with a ceiling.
 `task_graph` (`tools/graph.ts` over the pure `taskGraphQueries.ts`) derives task links on read, with no table of its
-own; a file links tasks only inside the same project or work folder. `project_memory` (`tools/projectMemory.ts`
-over the pure `projectMemory.ts`) keeps project-wide facts in a notebook page; reading and writing it stay in
-one synchronous step, and the capsule gets only the facts linked to the task. See
-`docs/mcp-server.md` for the tool list and known limitations. Every tool refuses an unknown parameter at one point
+own; a file links tasks only inside the same project or work folder. `@` mentions in task and page notes become citations
+(`citationQueries.ts`, `TaskGraph.citations` and `pages`), read only from notes the SQL finds with a mention. The Grafo screen reads the same graph plus the facts through `graphView.ts` (IPC `graph:load`); a
+same-project, same-milestone or sibling link never becomes a line there. `project_memory` (`tools/projectMemory.ts`
+over `memoryService.ts`) keeps project-wide facts in `memory_facts`; it never writes source `usuario` nor changes a
+fact that is valid for all projects (`ownOnly`), and the capsule gets the pinned facts and the ones linked to the task. Finishing a task suggests facts by itself: `work_session
+finish` writes the status and the checkpoint in one `atomically`, so the suggestion already sees the checkpoint.
+`action=words` (`fillWords`) only fills empty synonyms and must not touch `updated_at`: it is not an edit. `finish` asks for the
+missing ones in `without_words`. See
+`docs/mcp-server.md` for the tool list and known limitations. `recommendedToolsGuide.ts` (pure, tested) turns the resolved list
+into `recommended_tools` (`work_session start`, `get_task`), the capsule line and the step text; `mcp:pamis` is in every answer. Every tool refuses an unknown parameter at one point
 (`unknownParams.ts`, before any handler), so a new tool needs nothing for it. A list that can grow goes through
 `capList` with `ctx.listMaxChars` (unset in code mode) and says the total and how to get the rest.
 
 `mcp-bridge.js hook` (`mcp-bridge/hook.ts`) é o comando dos hooks `SessionStart`, `SubagentStart` e `PostToolUse` do Claude
 Code: faz `POST /hook` (`mcp/hook.ts`, escolha da task e textos em `mcp/hookContext.ts`, puro) e imprime
-o contexto. Só leitura; toda falha é silêncio com exit 0 em até 1,8 s, e ele nunca abre a Pamis.
+o contexto. Só grava a contagem dos fatos entregues; toda falha é silêncio com exit 0 em até 1,8 s, e ele nunca abre a Pamis.
 Token de passo recebe 403, e com `PAMIS_STEP` no ambiente a ponte sai na hora.
 No `PostToolUse` (Read, Edit, Write, NotebookEdit) o prazo é 500 ms desde o início do processo e só o caminho do
 arquivo é enviado, nunca o conteúdo. `mcp/agentNotices.ts` (puro, relógio injetado) guarda em memória quem
 edita cada arquivo (vence em 10 min) e que achados cada agente (`session_id` + `agent_id`) já recebeu: cada
 aviso sai uma vez, e resposta depois do prazo (`expires_at`) não conta como entregue. Compactar zera a principal.
+Os fatos da memória saem pelos mesmos hooks e pela cápsula (`mcp/memoryDelivery.ts`, puro: escolha, texto e tetos por
+canal), uma vez por agente em qualquer canal. Fato de origem `agente` nunca sai sozinho (`deliverableFacts`). O hash dos
+arquivos só é calculado para o fato que está entrando no texto. A contagem (`countDelivery`) roda depois da
+resposta e sem `broadcastRefresh`. `task_capsule` só filtra o já entregue quando `notices.knows` a sessão: sem hook
+ninguém avisa que a conversa foi compactada.
+O esquecido (`isIdle`) vai para o fim, marcado "a conferir". O que não cabe inteiro sai numa linha curta e depois só como id; nenhum dos dois conta como entrega.
+Fato de task vizinha (dependência ou menção) sai de `neighborTasks` (`citationQueries.ts`), nunca do grafo inteiro, que é caro.
+`PAMIS_MEMORY_OFF` no ambiente da Pamis (`arquivo`, `inicio`, `subagente`, `capsula`, `vizinha`, por vírgula) desliga partes para a medição.
 `mcp-bridge.js finding` (`mcp-bridge/finding.ts`) grava um achado pela rota `/mcp`; nele a falha aparece
 (stderr e exit 1, também com `PAMIS_STEP`).
 O Switch **Contexto automático** (`McpSection.tsx`, IPC `mcp:setContextHooks`, `McpStatus.contextHooks`)
@@ -63,12 +77,19 @@ módulo (puro, executor injetado) também detecta os registros antigos `crafytas
 `BrandNoticeModal` compartilham o estado em `stores/mcpRegistrationStore.ts`.
 
 Workflows pelo MCP: `tools/workflows.ts` (rodar e acompanhar), `tools/teams.ts` (só com token de
-passo) e `tools/workflowCatalog.ts` (`list_workflows`, `workflow_guide` em `mcp/workflowGuide.ts`,
+passo), `tools/teamQueue.ts` (`team_queue`), `tools/packages.ts` (`workflow_packages`; as duas recusadas ao passo) e `tools/workflowCatalog.ts` (`list_workflows`, `workflow_guide` em `mcp/workflowGuide.ts`,
 `manage_agents`, `manage_teams`, `write_workflow`). Todas chamam `workflowService.ts` por import
 dinâmico (ele importa electron e o runner) e ele emite `workflows:refresh`. `write_workflow` valida o
 grafo com `validateWorkflowGraph` antes de gravar e recusa com erro; membro passa por
 `checkReportsTo`/`checkMemberRemoval` nas queries. As tools de escrita não aparecem para o token de
 um passo.
+
+Entrega de projeto pelo MCP: `tools/projectDelivery.ts` (`project_delivery`), sobre
+`projectDeliveryService.ts` por import dinâmico. O token de um passo é recusado na tool inteira,
+também na leitura (`STEP_BLOCKED_TOOLS`). **O cliente nunca informa `confirmed_dirs`**: com acesso
+total, `start` e `resume` com pasta pendente devolvem `needs_confirmation` (`confirmRisky`, com as
+pastas em `preview.dirs`), e as pastas confirmadas são as da prévia refeita na chamada com o token;
+elas entram no hash da operação, então pasta que muda entre as duas chamadas invalida o token.
 
 Modo código (épico #1221, decisões em `docs/adr/0005-code-mode-mcp.md`): a rota
 `/mcp/code` do mesmo servidor (mesmo Bearer, `confirmStore` e `X-Pamis-Client`) expõe

@@ -19,15 +19,15 @@ const WRAPPERS = new Map<string, string[]>([
 ])
 const RTK_PASSTHROUGH = new Set(['proxy', 'bypass', 'err', 'test', 'summary'])
 const FIND_EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir'])
-const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'])
+export const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'])
 const GIT_OPTIONS_WITH_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace'])
 const BROAD_PATH = /^(\.|\.\/|\.\.|\.\.\/|\*|:\/.*|:\(top\).*)$/
 const ASSIGNMENT = /^([A-Za-z_]\w*)=(.*)$/s
 
 type Command = { words: string[]; piped: boolean }
-type Vars = Map<string, string>
+export type Vars = Map<string, string>
 
-function splitCommands(text: string): Command[] {
+export function splitCommands(text: string): Command[] {
   const commands: Command[] = []
   let words: string[] = []
   let word: string | null = null
@@ -81,11 +81,11 @@ function splitCommands(text: string): Command[] {
 const substitutions = (text: string): string[] =>
   [...text.matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)].map((m) => m[1] ?? m[2])
 
-const shortFlags = (arg: string): string => (/^-[A-Za-z]+$/.test(arg) ? arg.slice(1) : '')
+export const shortFlags = (arg: string): string => (/^-[A-Za-z]+$/.test(arg) ? arg.slice(1) : '')
 
-const basename = (word: string): string => word.split('/').pop() ?? word
+export const basename = (word: string): string => word.split('/').pop() ?? word
 
-function unwrap(words: string[], vars: Vars): string[] {
+export function unwrap(words: string[], vars: Vars): string[] {
   let i = 0
   while (i < words.length) {
     const assignment = ASSIGNMENT.exec(words[i])
@@ -117,7 +117,7 @@ function unwrap(words: string[], vars: Vars): string[] {
   return rest
 }
 
-function gitArgs(words: string[]): string[] {
+export function gitArgs(words: string[]): string[] {
   let i = 1
   while (i < words.length && words[i].startsWith('-')) {
     i += GIT_OPTIONS_WITH_VALUE.has(words[i]) ? 2 : 1
@@ -166,7 +166,12 @@ function dangerousGit(words: string[]): string | null {
   }
 }
 
-function dangerousWords(raw: string[], depth: number, vars: Vars, piped = false): string | null {
+export function dangerousWords(
+  raw: string[],
+  depth: number,
+  vars: Vars,
+  piped = false
+): string | null {
   const words = unwrap(raw, vars)
   const [name, ...args] = words
   if (!name) return null

@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { MEMORY_KINDS } from '@shared/memory'
+import { MAX_RECOMMENDED_TOOLS, TOOL_ID, TOOL_PRIORITIES } from '@shared/recommendedTools'
 import { MAX_SUBAGENTS, WORK_METHODS } from '@shared/workMode'
 
 const id = z.number().int().positive()
@@ -41,11 +43,23 @@ const workMode = z
   .strictObject({
     subagents: flag,
     max_subagents: z.number().int().min(1).max(MAX_SUBAGENTS),
+    portal: flag,
     parallel: flag,
     method: z.enum(WORK_METHODS),
     model: z.string().trim().min(1).max(100)
   })
   .partial()
+
+const recommendedTools = z
+  .array(
+    z.strictObject({
+      id: z.string().regex(TOOL_ID),
+      priority: z.enum(TOOL_PRIORITIES),
+      global: z.boolean().optional(),
+      off: z.boolean().optional()
+    })
+  )
+  .max(MAX_RECOMMENDED_TOOLS)
 
 const taskFields = {
   description: opt(text),
@@ -84,7 +98,8 @@ const updateTask = loose({
   parent_task_id: id.nullable().optional(),
   day_order: opt(z.number().finite()),
   milestone_id: opt(id),
-  work_mode: opt(workMode)
+  work_mode: opt(workMode),
+  recommended_tools: opt(recommendedTools)
 })
 
 const listFilters = opt(
@@ -117,6 +132,17 @@ const projectFields = {
   goal_id: opt(id),
   working_dir: opt(short)
 }
+
+const memoryDraft = z.strictObject({
+  text: short,
+  words: z.array(short).max(100).optional(),
+  kind: z.enum(MEMORY_KINDS).optional(),
+  project_id: id.nullable(),
+  folder: short.optional(),
+  files: z.array(z.string().trim().min(1).max(300)).max(100).optional(),
+  pinned: flag.optional()
+})
+const memorySave = { replaces: id.optional(), distinct: flag.optional() }
 
 const milestoneFields = { due_date: opt(day), description: opt(text) }
 const timeBlock = { task_id: id, date: day, start_time: day, end_time: day }
@@ -196,11 +222,29 @@ export const IPC_ARGS: Record<string, z.ZodTuple> = {
       ...projectFields,
       name: name.optional(),
       next_task_id: opt(id),
-      work_mode: opt(workMode)
+      work_mode: opt(workMode),
+      recommended_tools: opt(recommendedTools)
     })
   ]),
   'project:delete': z.tuple([id]),
   'project:getTasks': z.tuple([id]),
+
+  'graph:load': none,
+
+  'memory:list': none,
+  'memory:create': z.tuple([memoryDraft, opt(z.strictObject(memorySave))]),
+  'memory:update': z.tuple([id, memoryDraft.partial().extend({ why: short.optional() })]),
+  'memory:pin': z.tuple([id, flag]),
+  'memory:keep': z.tuple([id]),
+  'memory:confirm': z.tuple([id]),
+  'memory:delete': z.tuple([id]),
+  'memory:suggestions': none,
+  'memory:countSuggestions': none,
+  'memory:accept': z.tuple([
+    id,
+    opt(z.strictObject({ ...memorySave, edit: memoryDraft.partial().optional() }))
+  ]),
+  'memory:refuse': z.tuple([id]),
 
   'project:setSequence': z.tuple([id, ids]),
   'milestone:list': z.tuple([id]),

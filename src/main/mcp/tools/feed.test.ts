@@ -163,6 +163,29 @@ describe('feed pelo passo', () => {
 })
 
 describe('feed answer', () => {
+  it('sempre com rules grava as regras; fora disso, rules é recusado', async () => {
+    const ask = { kind: 'permissao', permission_rule: 'Bash(git log -3 && npm test)' } as const
+    vi.mocked(feed.getFeedItem).mockReturnValue(question(ask))
+    const got = body(await feedTool()({ action: 'get', id: 8 }))
+    expect(got.suggested_rules).toEqual(['Bash(git log *)', 'Bash(npm test *)'])
+
+    const rules = ['git log *', 'Bash(npm test *)']
+    await feedTool()({ action: 'answer', id: 8, answer: 'sempre', rules })
+    expect(feed.answerFeed).toHaveBeenCalledWith(8, 'sempre', [
+      'Bash(git log *)',
+      'Bash(npm test *)'
+    ])
+
+    vi.mocked(feed.answerFeed).mockClear()
+    const refused = async (args: Record<string, unknown>): Promise<unknown> =>
+      body(await feedTool()({ action: 'answer', id: 8, ...args })).code
+    expect(await refused({ answer: 'permitir', rules })).toBe('validation')
+    expect(await refused({ answer: 'sempre', rules: ['--perigo'] })).toBe('validation')
+    vi.mocked(feed.getFeedItem).mockReturnValue(question({ ...ask, permission_rule: null }))
+    expect(await refused({ answer: 'sempre', rules })).toBe('validation')
+    expect(feed.answerFeed).not.toHaveBeenCalled()
+  })
+
   it('valida a resposta pelo tipo da pergunta', async () => {
     vi.mocked(feed.getFeedItem).mockReturnValue(question())
     const result = await feedTool()({ action: 'answer', id: 8, answer: 'talvez' })

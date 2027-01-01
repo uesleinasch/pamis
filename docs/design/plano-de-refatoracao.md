@@ -262,7 +262,7 @@ em lote depois da W16, da W20 e da W22.
 | Validação visual A05/A07 | Usuário confere painel, cartão, catálogo e log no app rodando, nos dois temas, com nome e "Quando usar" longos | W.77 |
 | Página Agentes e Skills (#1166) | Mockup (#1202) e código: as abas Agentes e Skills saem da central e viram a página `/catalog` (`?tab=skills`) no grupo Automação (`Bot`), com o seletor de time no cabeçalho, busca, origem, Procurar no Claude Code, Novo agente/Nova skill e o vazio com Limpar filtros; agente e skill em `/catalog/agents/:id` e `/catalog/skills/:id` (as rotas antigas redirecionam, `catalogRoute`/`catalogTabRoute`), Voltar para a página; a central fica com Workflows e Execuções e ganha o atalho Agentes e Skills; conferir no app | W.82–W.85 |
 | Rodar só navega (#1268) | Rodar que abre a página da execução não mostra mensagem (só a que entra na fila avisa); o chip de Estado da aba Execuções abre a execução, agora também no protótipo. | W.88, W.89 |
-| Auto mode da execução (#1278) | Switch Auto mode no cabeçalho da execução ativa: aprova os pedidos de permissão e responde Sim às confirmações da execução e das sub-execuções; comando destrutivo e pergunta de texto esperam. Regra na dica, aberta também pelo foco; no protótipo `#execucao`. | W.90, W.91 |
+| Auto mode da execução (#1278) | Switch Auto mode no cabeçalho da execução ativa: aprova os pedidos de permissão e responde Sim às confirmações da execução e das sub-execuções; comando destrutivo ou edição de arquivo fora da pasta do projeto, `git push` forçado e pergunta de texto esperam. Regra na dica, aberta também pelo foco; no protótipo `#execucao`. | W.90, W.91 |
 | Exportar e importar pacotes (#1378) | Mockup (#1380) e código (#1383): Exportar… no `⋯` da lista e do cabeçalho de time, workflow, agente e skill; Importar em Times, Workflows e Agentes e Skills; modal Exportar com a revisão do texto e os avisos; prévia da importação com permissões numa caixa só, nomes repetidos e agenda desligada; um título e uma saída por erro. Formato na ADR 0006 | W.92–W.96 |
 | Validação visual dos pacotes | Usuário confere os dois modais no app, nos dois temas, de 400 px a monitor largo, com pacote grande e nome longo | W.97 |
 
@@ -364,7 +364,7 @@ que sai dela é recusado no main, não só na tela.
 | Mockup (#1050)                     | Protótipo e artefato com as abas Git e Arquivos, os estados de cada uma e Configurações → Arquivos; guia, este plano e os itens G do checklist (falham até o código)                             | —                |
 | Backend git e arquivos             | Sem tela: IPC `git:*` (status com M/A/D/U/R e parte preparada, diff, stage, unstage, commit com a saída do hook recusado, push e publicar branch, e na #1052 `git:fetch` e `git:pull` com `--ff-only`, todos sem pergunta interativa (`GIT_TERMINAL_PROMPT=0`), git ausente) e `files:*` (listar, ler, gravar `.mmd`, criar, renomear, excluir, mostrar na pasta, aviso de mudança no disco), presos à pasta da tarefa | G.11, G.15       |
 | Aba Git                            | `TaskGitPanel` com a barra da branch, a caixa de commit, os grupos, o diff e os estados (limpo, a receber, branch nova, push recusado, pull bloqueado ou divergido, sem conexão, pedindo login, commit recusado ou com erro, push barrado, repositório ocupado, erro do git, vários remotos, sem remoto, HEAD solto, arquivo em conflito, lista e diff cortados, sem quebra no fim, sem repositório, sem pasta, pasta apagada, erro de leitura, git ausente), lista → detalhe abaixo de 720px | G.1–G.6, G.14, G.16, G.17 |
-| Aba Arquivos                       | `TaskFilesPanel` com a árvore lida por pasta aberta, criar/renomear/excluir, o visualizador (Markdown, Mermaid real com Salvar, erro de linha, aviso ao sair sem salvar e de mudança no disco, carregado sob demanda como o Excalidraw, texto, binário) e os estados da #1054 (só `.git` oculto, pasta sem permissão de leitura e de escrita, pasta cortada em 2000 itens, exclusão de pasta com mais de 5000 itens, nome inválido, link simbólico, erro ao ler a raiz, arquivo apagado por fora com e sem rascunho, save recusado com o arquivo mudado no disco, erro do Mermaid sem linha, `.mmd` vazio, limite de 1 MB), lista → detalhe abaixo de 720px e, na #1281, a divisória que muda a largura da árvore | G.7–G.9, G.13, G.18–G.20 |
+| Aba Arquivos                       | `TaskFilesPanel` com a árvore lida por pasta aberta, criar/renomear/excluir, o visualizador (Markdown, Mermaid real com Salvar, erro de linha, aviso ao sair sem salvar e de mudança no disco, carregado sob demanda como o Excalidraw, texto, binário) e os estados da #1054 (só `.git` oculto, pasta sem permissão de leitura e de escrita, pasta cortada em 2000 itens, exclusão de pasta com mais de 5000 itens, nome inválido, link simbólico, erro ao ler a raiz, arquivo apagado por fora com e sem rascunho, save recusado com o arquivo mudado no disco, erro do Mermaid sem linha, `.mmd` vazio, limite de 1 MB), lista → detalhe abaixo de 720px e, na #1281, a divisória que muda a largura da árvore e, na #1280, o desenho do Excalidraw só leitura | G.7–G.9, G.13, G.18–G.21 |
 | Configurações → Arquivos           | Seção nova com o `Switch` da aba, guardado em `app_prefs`                                                                                                                                        | G.10             |
 | Validação visual                   | Usuário confere as duas abas no app rodando, nos dois temas, com caminho longo e painel estreito (barra do Git com Fetch, Pull e Push a 280px, também com HEAD solto e sem remoto), os avisos de pull e fetch, o arquivo em conflito na lista e no diff abaixo de 720px, o rodapé do diff cortado e, nos Arquivos (#1054), as linhas de nota da árvore (sem permissão, 2000 itens), o alvo do link simbólico e a mensagem do Mermaid em mono a 280px | G.12             |
 
@@ -396,6 +396,62 @@ Servidor. Mockup primeiro: o código da tela só começa depois do "aprovado" no
 | P1 #1509  | Aviso de outra tarefa no mesmo repositório | M.3 |
 | P2 #1510  | Livre e Espera nas subtarefas, campo Worktree | M.4 |
 | P3 #1511  | Workflows e times seguem o modo, campo Modelo com versão exata | M.7, M.8 |
+| #1564     | Portal: dados, agentes e instrução (sem tela) | — |
+| #1565     | Portal: opção na tela (task #1559, mockup #1561) | M.9, M.10 |
+
+## K — Memória do projeto
+
+Épico #1523, mockup #1525. Regras em §8 do guia ("Memória" e "Grafo").
+
+| Subtarefa | Entrega | Fecha |
+| --------- | ------- | ----- |
+| M2 #1526  | Tabela própria e importação da página atual (sem tela) | — |
+| M8 #1532  | Sinônimos na busca e teste da busca (sem tela) | — |
+| M3 #1527  | Tela Memória | K.1, K.2, K.3, K.4 |
+| M12 #1536 | Páginas de caderno no grafo (sem tela) | — |
+| M11 #1535 | Tela Grafo | K.5, K.6, K.7 |
+| M6 #1530  | Sugestões para revisar ao concluir a tarefa (sem tela) | — |
+| M4 #1528  | Entrega dos fatos ao agente (sem tela) | — |
+| M10 #1534 | Fatos de tarefas vizinhas do grafo (sem tela) | — |
+| M7 #1531  | Resumo em camadas e validade (sem tela) | — |
+
+## T — Ferramentas recomendadas
+
+Épico #1539, mockup #1541 (aprovado em 2026-12-30). Regras em §7 ("Inspetor · Detalhes") e §8 do guia
+("Ferramentas recomendadas"). O CI roda `design:audit --strict`: cada item automático entra no
+`checklist.json` no mesmo PR do código que ele confere.
+
+| Subtarefa | Entrega | Depende de | Fecha |
+| --------- | ------- | ---------- | ----- |
+| T1 #1552  | Dados e herança (sem tela) | — | — |
+| T2 #1553  | Descoberta de plugins, servidores MCP, comandos e mods (sem tela) | — | — |
+| T3 #1554  | Lista no MCP e nos workflows (sem tela) | T1 | — |
+| T4 #1555  | Aba Detalhes em cartões | — | T.1, T.4 |
+| T5 #1556  | Cartão e seletor no projeto e na tarefa | T1, T2, T4 | T.2, T.5, T.6 |
+| T6 #1557  | Aviso de MCP da Pamis não instalado | T5 | T.3, T.7 |
+
+## E — Entrega de projeto
+
+Task #1577, mockup #1578. Regras em §8 do guia ("Entrega de projeto" e "Entrada, Fila e Tarefas do
+time"). As subtarefas saem num PR só: os itens automáticos ficam em falta no `design:audit` até a tela
+entrar.
+
+| Subtarefa | Entrega | Depende de | Fecha |
+| --------- | ------- | ---------- | ----- |
+| #1579     | Motor da entrega: banco, laço, contexto e IPC (sem tela) | — | — |
+| #1581     | Entregar e acompanhar no detalhe do projeto | #1578, #1579 | E.1 a E.4, E.6 |
+| #1582     | Entrega visível no time e na execução | #1581 | E.5, E.7 |
+
+## X — Teto e transparência das execuções
+
+Task #1587. Regras em §8 do guia ("Teto de gasto do time" e "O que o passo está fazendo").
+
+| Subtarefa | Entrega | Depende de | Fecha |
+| --------- | ------- | ---------- | ----- |
+| #1589     | Teto de gasto do time opcional | mockup | X.1, X.3 |
+| #1590     | O que o passo faz agora e onde foi o tempo | mockup | X.2, X.3 |
+| #1593     | Liberar comandos com `*` no pedido de permissão | mockup | X.4, X.5 |
+| #1592     | Modelo obrigatório no time | mockup | X.6, X.7 |
 
 ## Riscos
 

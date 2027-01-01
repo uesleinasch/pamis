@@ -16,7 +16,11 @@
     "N": "Feed",
     "G": "Git e arquivos da tarefa",
     "C": "Modo código do MCP",
-    "M": "Modo de trabalho"
+    "M": "Modo de trabalho",
+    "K": "Memória do projeto",
+    "T": "Ferramentas recomendadas",
+    "E": "Entrega de projeto",
+    "X": "Teto e transparência das execuções"
   },
   "itens": [
     {
@@ -933,11 +937,11 @@
     {
       "id": "F3.26",
       "fase": "F3",
-      "titulo": "Checkpoint do Histórico com Decisões e Arquivos: aberto em Onde parei, recolhido na linha do tempo, 3 arquivos visíveis · #1498",
+      "titulo": "Checkpoint do Histórico com Decisões, Correções suas e Arquivos: aberto em Onde parei, recolhido na linha do tempo, 3 arquivos visíveis · #1498",
       "check": {
         "tipo": "contem-todos",
         "arquivos": "src/renderer/src/components/tasks/CheckpointDetails.tsx",
-        "padroes": ["Decisões:", "Arquivos:", "Ocultar", "Mostrar mais", "FILES_SHOWN = 3", "aria-expanded"]
+        "padroes": ["title: 'Decisões'", "title: 'Correções suas'", "Arquivos:", "Ocultar", "Mostrar mais", "FILES_SHOWN = 3", "aria-expanded"]
       }
     },
     {
@@ -3055,7 +3059,7 @@
     {
       "id": "W.90",
       "fase": "W",
-      "titulo": "Execução ativa tem o Switch Auto mode no cabeçalho, com rótulo e a regra na dica aberta também pelo foco (aprova permissões e Confirmar; destrutivo e texto esperam) · #1278",
+      "titulo": "Execução ativa tem o Switch Auto mode no cabeçalho, com rótulo e a regra na dica aberta também pelo foco (aprova permissões e Confirmar; destrutivo ou edição fora da pasta do projeto, git push forçado e texto esperam) · #1278",
       "check": {
         "tipo": "contem-todos",
         "arquivos": "src/renderer/src/pages/WorkflowRunPage.tsx",
@@ -3525,6 +3529,16 @@
       }
     },
     {
+      "id": "G.21",
+      "fase": "G",
+      "titulo": "Aba Arquivos: desenho do Excalidraw (.excalidraw) só leitura em Desenho e Raw, com Afastar, porcentagem que volta ao começo e Aproximar, desenho vazio e desenho inválido · task #1280",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/files/**/*.tsx",
+        "padroes": ["PenTool", "label: 'Desenho'", "viewModeEnabled", "Afastar", "Voltar ao começo", "Aproximar", "Desenho vazio\\.", "Não dá para mostrar este desenho", "não é um desenho válido do Excalidraw"]
+      }
+    },
+    {
       "id": "G.12",
       "fase": "G",
       "titulo": "Abas Git e Arquivos e Configurações → Arquivos conferidas no app nos dois temas, com caminho longo e painel estreito (barra do Git com Fetch, Pull e Push a 280px, também com HEAD solto e sem remoto), os avisos de pull e fetch, o arquivo em conflito na lista e no diff abaixo de 720px e o rodapé do diff cortado · mockup #1050",
@@ -3700,6 +3714,455 @@
         "tipo": "manual"
       },
       "validado": "2026-12-28"
+    },
+    {
+      "id": "M.9",
+      "fase": "M",
+      "titulo": "Opção Portal conferida no app no projeto e na tarefa, nos dois temas e em janela estreita · #1565",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-30"
+    },
+    {
+      "id": "M.10",
+      "fase": "M",
+      "titulo": "Opção Portal no Modo de trabalho, com herança e nota de custo e tempo · #1565",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx"
+        ],
+        "padroes": [
+          "label=\"Portal\"",
+          "custa\\s+menos\\s+e\\s+demora\\s+mais"
+        ]
+      }
+    },
+    {
+      "id": "K.1",
+      "fase": "K",
+      "titulo": "Tela Memória com as abas Fatos e Para revisar · M3 #1527",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Buscar\\s+na\\s+memória",
+          "Para\\s+revisar",
+          "Novo\\s+fato"
+        ]
+      }
+    },
+    {
+      "id": "K.2",
+      "fase": "K",
+      "titulo": "Detalhe do fato: a conferir, origem, uso e texto anterior · M3 #1527",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Este\\s+fato\\s+ainda\\s+vale",
+          "Antes\\s+deste",
+          "Valeu\\s+até",
+          "Também\\s+chamado\\s+de"
+        ]
+      }
+    },
+    {
+      "id": "K.3",
+      "fase": "K",
+      "titulo": "Fato parecido e texto com senha ou token · M3 #1527",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Já\\s+existe\\s+um\\s+fato\\s+parecido",
+          "Parece\\s+ter\\s+uma\\s+senha"
+        ]
+      }
+    },
+    {
+      "id": "K.4",
+      "fase": "K",
+      "titulo": "Tela Memória conferida no app nos dois temas e em janela estreita · M3 #1527",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-29"
+    },
+    {
+      "id": "K.5",
+      "fase": "K",
+      "titulo": "Tela Grafo com os níveis Projetos e Tarefas, filtros e lista · M11 #1535",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Achar\\s+no\\s+grafo",
+          "Só\\s+tarefas\\s+abertas",
+          "Projetos\\s+ligados"
+        ]
+      }
+    },
+    {
+      "id": "K.6",
+      "fase": "K",
+      "titulo": "Nó escolhido: relações, só o que está perto e caminho até outro nó · M11 #1535",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/**/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "Ver\\s+só\\s+o\\s+que\\s+está\\s+perto",
+          "Caminho\\s+até"
+        ]
+      }
+    },
+    {
+      "id": "K.7",
+      "fase": "K",
+      "titulo": "Tela Grafo conferida no app nos dois temas, com projeto grande e em janela estreita · M11 #1535",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-29"
+    },
+    {
+      "id": "K.8",
+      "fase": "K",
+      "titulo": "Fato esquecido em A conferir, no aviso e no detalhe · M7 #1531",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/memory/*.tsx"
+        ],
+        "padroes": [
+          "fatos\\s+para\\s+conferir",
+          "Nenhum\\s+agente\\s+achou\\s+este\\s+fato\\s+útil\\s+nos\\s+últimos\\s+90\\s+dias"
+        ]
+      }
+    },
+    {
+      "id": "K.9",
+      "fase": "K",
+      "titulo": "Fato esquecido conferido no app nos dois temas · M7 #1531",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-29"
+    },
+    {
+      "id": "T.1",
+      "fase": "T",
+      "titulo": "Aba Detalhes em cartões, conferida no app nos dois temas e em janela estreita · T4 #1555",
+      "check": { "tipo": "manual" },
+      "validado": "2026-12-30"
+    },
+    {
+      "id": "T.2",
+      "fase": "T",
+      "titulo": "Ferramentas recomendadas iguais no projeto e na tarefa, conferidas no app nos dois temas · T5 #1556",
+      "check": { "tipo": "manual" },
+      "validado": "2026-12-30"
+    },
+    {
+      "id": "T.3",
+      "fase": "T",
+      "titulo": "Aviso de MCP da Pamis não instalado conferido no app · T6 #1557",
+      "check": { "tipo": "manual" },
+      "validado": "2026-12-30"
+    },
+    {
+      "id": "T.4",
+      "fase": "T",
+      "titulo": "Aba Detalhes usa SectionCard em Jira, Google Calendar, Ambiente, Time e Workflow · T4 #1555",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/tasks/TaskDetailsPanel.tsx",
+          "src/renderer/src/components/tasks/TaskTeamSection.tsx",
+          "src/renderer/src/components/tasks/TaskWorkflow.tsx"
+        ],
+        "padroes": [
+          "<SectionCard icon=\\{Plug\\} title=\"Jira\"",
+          "<SectionCard icon=\\{Calendar\\} title=\"Google Calendar\"",
+          "<SectionCard icon=\\{SquareTerminal\\} title=\"Ambiente\"",
+          "<SectionCard icon=\\{UsersRound\\} title=\"Time\"",
+          "<SectionCard icon=\\{Waypoints\\} title=\"Workflow\""
+        ]
+      }
+    },
+    {
+      "id": "T.5",
+      "fase": "T",
+      "titulo": "Mesmo cartão e mesma linha de ferramenta na tarefa e no projeto · T5 #1556",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/tools/RecommendedToolsCard.tsx",
+          "src/renderer/src/pages/SingleTaskPage.tsx",
+          "src/renderer/src/pages/ProjectDetailPage.tsx"
+        ],
+        "padroes": [
+          "<SectionCard icon=\\{Puzzle\\} title=\"Ferramentas recomendadas\"",
+          "<TaskToolsCard",
+          "<ProjectToolsCard",
+          "toggle=\"Usar\"",
+          "toggle=\"Global\"",
+          "<Lock",
+          "Não está instalada"
+        ]
+      }
+    },
+    {
+      "id": "T.6",
+      "fase": "T",
+      "titulo": "Seletor de ferramentas com busca, tipo, prioridade e aviso de substituição · T5 #1556",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/tools/*.tsx"
+        ],
+        "padroes": [
+          "Buscar por nome, descrição ou origem",
+          "Nenhuma ferramenta encontrada",
+          "Global, em todas as tarefas",
+          "herdadas \\$\\{from\\}"
+        ]
+      }
+    },
+    {
+      "id": "T.7",
+      "fase": "T",
+      "titulo": "Aviso de MCP da Pamis não instalado, com Instalar, falha e Claude Code ausente · T6 #1557",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": ["src/renderer/src/components/tools/*.tsx"],
+        "padroes": [
+          "<PamisMcpNotice",
+          "O MCP da Pamis não está instalado",
+          "button: 'Instalar'",
+          "O Claude Code não foi encontrado nesta máquina"
+        ]
+      }
+    },
+    {
+      "id": "E.1",
+      "fase": "E",
+      "titulo": "Entregar projeto no cabeçalho do detalhe e no menu do projeto, desabilitado com o motivo · #1581",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/projects/ProjectHeader.tsx",
+          "src/renderer/src/components/projects/useProjectMenu.tsx"
+        ],
+        "padroes": [
+          "Entregar\\s+projeto(?!…)",
+          "Entregar\\s+projeto…"
+        ]
+      }
+    },
+    {
+      "id": "E.2",
+      "fase": "E",
+      "titulo": "Modal de entrega: destino, Planejar antes, teto de gasto, acesso total com pastas e as três listas · #1581",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/projects/*.tsx"
+        ],
+        "padroes": [
+          "Planejar\\s+antes",
+          "Teto\\s+de\\s+gasto\\s+\\(opcional\\)",
+          "Entendo\\s+e\\s+quero\\s+entregar\\s+com\\s+acesso\\s+total",
+          "As\\s+perguntas\\s+Confirmar\\s+são\\s+respondidas\\s+Sim\\s+sozinhas",
+          "Entram,\\s+nesta\\s+ordem",
+          "Esperam\\s+ser\\s+liberadas",
+          "Ficam\\s+de\\s+fora",
+          "já\\s+entregue",
+          "Este\\s+projeto\\s+não\\s+pode\\s+ser\\s+entregue\\s+agora"
+        ]
+      }
+    },
+    {
+      "id": "E.3",
+      "fase": "E",
+      "titulo": "Cartão Entrega com tarefa da vez, gasto, tarefas que já rodaram e erro ao carregar · #1581",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/projects/*.tsx",
+          "src/renderer/src/components/projects/projectDelivery.ts"
+        ],
+        "padroes": [
+          "title=\"Entrega\"",
+          "Na\\s+vez",
+          "Tarefas\\s+que\\s+já\\s+rodaram",
+          "Pausada\\s+por\\s+você",
+          "Não\\s+deu\\s+para\\s+carregar\\s+a\\s+entrega"
+        ]
+      }
+    },
+    {
+      "id": "E.4",
+      "fase": "E",
+      "titulo": "Ações da entrega: Pausar, Continuar, Tentar de novo, Pular e Encerrar com confirmação; teto novo e pasta confirmada ao continuar · #1581",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/projects/*.tsx",
+          "src/renderer/src/components/projects/projectDelivery.ts"
+        ],
+        "padroes": [
+          "[>'\"\\s]Pausar[<'\"\\s]",
+          "[>'\"\\s]Continuar[<'\"\\s]",
+          "Tentar\\s+de\\s+novo",
+          "[>'\"\\s]Pular[<'\"\\s]",
+          "pause_kind",
+          "pending_dirs",
+          "informe\\s+um\\s+teto\\s+maior\\s+que",
+          "Entendo\\s+e\\s+quero\\s+continuar\\s+com\\s+acesso\\s+total",
+          "Encerrar\\s+a\\s+entrega\\s+do\\s+projeto"
+        ]
+      }
+    },
+    {
+      "id": "E.5",
+      "fase": "E",
+      "titulo": "Origem \"Projeto X\" na fila do time e na execução, e Projetos entregues no time · #1582",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/teams/*.tsx",
+          "src/renderer/src/components/workflow/*.tsx",
+          "src/renderer/src/pages/*.tsx"
+        ],
+        "padroes": [
+          "delivery_project",
+          "Projetos\\s+entregues"
+        ]
+      }
+    },
+    {
+      "id": "E.6",
+      "fase": "E",
+      "titulo": "Entregar projeto e cartão Entrega conferidos no app, em todos os estados, claro e escuro, de 400px a monitor largo (nome e pasta longos não vazam) · #1581",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-31"
+    },
+    {
+      "id": "E.7",
+      "fase": "E",
+      "titulo": "Origem da entrega e Projetos entregues conferidos no app, claro e escuro, de 400px a monitor largo · #1582",
+      "check": {
+        "tipo": "manual"
+      },
+      "validado": "2026-12-31"
+    },
+    {
+      "id": "X.1",
+      "fase": "X",
+      "titulo": "Teto de gasto do time vazio é Sem teto · #1589",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/teams/TeamConfigTab.tsx"
+        ],
+        "padroes": [
+          "placeholder=\"Sem teto\""
+        ]
+      }
+    },
+    {
+      "id": "X.2",
+      "fase": "X",
+      "titulo": "Passo mostra o que faz agora e onde foi o tempo · #1590",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/*.tsx"
+        ],
+        "padroes": [
+          "Onde foi o tempo",
+          "Tempo da execução inteira",
+          "Esperando você"
+        ]
+      }
+    },
+    {
+      "id": "X.3",
+      "fase": "X",
+      "titulo": "Teto opcional e tempo do passo conferidos no app, claro e escuro, de 400px a monitor largo: comando longo não vaza · #1589 #1590",
+      "validado": "2027-01-01",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "X.4",
+      "fase": "X",
+      "titulo": "Pedido de Bash libera comandos com * por parte do comando · #1593",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/feed/FeedAnswer.tsx"
+        ],
+        "padroes": [
+          "Sempre permitir comandos assim",
+          "mode=\"tags\""
+        ]
+      }
+    },
+    {
+      "id": "X.5",
+      "fase": "X",
+      "titulo": "Liberar comandos no pedido conferido no app, claro e escuro, de 400px a monitor largo: regra longa não vaza · #1593",
+      "validado": "2027-01-01",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "X.6",
+      "fase": "X",
+      "titulo": "Time exige modelo padrão e avisa quando está sem · #1592",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/teams/*.ts*",
+          "src/renderer/src/pages/TeamPage.tsx"
+        ],
+        "padroes": [
+          "Escolha o modelo",
+          "Sem modelo",
+          "Este time está sem modelo"
+        ]
+      }
+    },
+    {
+      "id": "X.7",
+      "fase": "X",
+      "titulo": "Modelo obrigatório no time conferido no app, claro e escuro, de 400px a monitor largo · #1592",
+      "validado": "2027-01-01",
+      "check": {
+        "tipo": "manual"
+      }
     }
   ]
 }

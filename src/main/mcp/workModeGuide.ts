@@ -3,6 +3,8 @@ import { worktreeFolder } from '../runWorktree'
 import type { Task } from '@shared/types'
 import {
   MAX_SUBAGENTS,
+  PORTAL_READER,
+  PORTAL_WRITER,
   WORK_METHODS,
   exactModelId,
   modelAgentName,
@@ -15,6 +17,12 @@ export const WORK_MODE_ARG = z
   .strictObject({
     subagents: z.boolean().nullable().describe('Usar subagentes: a sessão principal orquestra.'),
     max_subagents: z.number().int().min(1).max(MAX_SUBAGENTS).nullable(),
+    portal: z
+      .boolean()
+      .nullable()
+      .describe(
+        'Leitura pesada e código repetitivo vão para agentes em Haiku. Combina com method.'
+      ),
     parallel: z
       .boolean()
       .nullable()
@@ -87,6 +95,15 @@ function parallelSubtasks(subtasks: ModeTask[]): ParallelSubtasks {
   }
 }
 
+const PORTAL_INSTRUCTIONS = [
+  `Portal ligado: você raciocina e decide; leitura pesada e código repetitivo vão para os agentes ${PORTAL_READER} e ${PORTAL_WRITER}, pela ferramenta Agent, sem o parâmetro model. Com subagentes ligados, estes dois têm preferência nesse trabalho.`,
+  `Para entender um arquivo com mais de 350 linhas, ou responder algo que cruza 3 ou mais arquivos, passe ao ${PORTAL_READER} a pergunta e os caminhos, em vez de ler os arquivos inteiros.`,
+  `Para testes e código que segue um padrão já existente, passe ao ${PORTAL_WRITER} a especificação, um arquivo de referência e o destino. Confira rodando os testes, sem reler tudo.`,
+  'Não delegue a eles depuração, decisão de arquitetura, código crítico de segurança nem edição de trecho.',
+  'Confira no código só o que muda a decisão ou vai virar edição, lendo o trecho com offset e limit.',
+  'Se esses agentes não existirem nesta sessão, avise o usuário que eles passam a valer numa sessão nova e siga sem eles.'
+]
+
 const METHOD_TEXT = {
   tdd: 'Método TDD: escreva primeiro o teste que falha, faça passar com o mínimo de código e só então refatore. Um comportamento por vez.',
   sdd: 'Método SDD: escreva primeiro a especificação (comportamento, limites e critérios de aceite) nas notas da task e só implemente depois que o usuário aprovar.'
@@ -112,6 +129,7 @@ export function workModeView(
       ? ['Leia parallel_guide antes da primeira mudança: ele detalha as instruções abaixo.']
       : []),
     ...(mode.subagents.value ? orchestration(mode.max_subagents.value, mode.parallel.value) : []),
+    ...(mode.portal.value ? PORTAL_INSTRUCTIONS : []),
     ...(mode.parallel.value ? parallelInstructions(task) : []),
     ...(showQueue
       ? [

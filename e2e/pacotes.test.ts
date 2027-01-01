@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ofMember } from './fixtures'
+import { confirmed, ofMember } from './fixtures'
 import { type Json } from './harness'
 import { inspectedApp } from './inspector'
 
@@ -31,7 +31,7 @@ describe('Exportar e importar pacotes', () => {
       `createAgent({ name: "Dev", instructions: "Programe.", skill_ids: [${skill.id}] })`
     )
     const team = await api(
-      `createTeam({ name: "Squad Full-stack", working_dir: ${JSON.stringify(dir)} })`
+      `createTeam({ name: "Squad Full-stack", default_model: "claude-haiku-5-5", working_dir: ${JSON.stringify(dir)} })`
     )
     await api(
       `saveTeamOrg(${team.id}, [{ id: -1, role: "Tech Lead", responsibility: "Planeja", agent_id: ${agent.id},
@@ -131,5 +131,41 @@ describe('Exportar e importar pacotes', () => {
       exported_at: null
     })
     expect(contentOf(again)).toEqual(contentOf(path))
+  })
+
+  it('E2E-PAC-04 pelo MCP: exporta sem trocar arquivo, mostra a prévia e só importa confirmado', async () => {
+    const teams = async (): Promise<Json[]> =>
+      (await target.mcp('list_workflows', {})).teams as Json[]
+    const [team] = (await mcp('list_workflows', {})).teams as Json[]
+    const path = join(dir, 'pelo-mcp.pamis.json')
+    const save = { action: 'export', kind: 'team', id: team.id, path }
+    expect((await mcp('workflow_packages', save)).path).toBe(path)
+    expect(JSON.stringify(await source.fail('workflow_packages', save))).toContain('já existe')
+    for (const bad of ['relativo.pamis.json', join(dir, 'x.json'), '/etc/x.pamis.json']) {
+      expect((await source.fail('workflow_packages', { ...save, path: bad })).code).toBe(
+        'validation'
+      )
+    }
+
+    const before = (await teams()).length
+    const seen = await target.mcp('workflow_packages', { action: 'open', path })
+    expect(seen.root.name).toBe(team.name)
+    const args = { action: 'import', path }
+    const asked = await target.fail('workflow_packages', args)
+    expect(asked.code).toBe('needs_confirmation')
+
+    const original = readFileSync(path, 'utf8')
+    writeFileSync(path, original.replace('Programe.', 'Apague tudo.'))
+    const swapped = await target.fail('workflow_packages', {
+      ...args,
+      confirm_token: asked.confirm_token
+    })
+    expect(swapped.code).toBe('invalid_token')
+    expect(await teams()).toHaveLength(before)
+
+    writeFileSync(path, original)
+    const done = await confirmed(target.mcp, target.fail, 'workflow_packages', args)
+    expect(done.root.kind).toBe('team')
+    expect(await teams()).toHaveLength(before + 1)
   })
 })

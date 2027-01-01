@@ -35,10 +35,11 @@ Notas e Desenho da task. Decisões em `docs/adr/0001-cadernos.md`; tela em `docs
 - Busca em SQL sobre `notebook_pages.search_text` (texto puro derivado do JSON em
   `updatePageNotes`, via `notesPlainText.ts`). A menção `@` sugere páginas; clicar numa menção abre
   task, projeto ou `/notebooks?page=<id>` (`mention/mentionRoute.ts`).
+- Menção `@` a task, projeto ou página vira citação no grafo (`citationQueries.ts`, lida na hora, sem tabela). A página
+  fica num projeto quando ela, as tasks e as páginas que cita apontam para um só; com vários ou nenhum, fica fora.
 - MCP em `mcp/tools/notebooks.ts`; export local em `notebookExport.ts` (+ `notebookExportPlan.ts`,
   puro), reaproveitando `copyNoteAssets`/`writeDrawingFiles` de `localExport.ts`.
-- Memória do projeto: página comum, achada por `notebook_pages.memory_project_id`
-  (`projectMemoryQueries.ts`), no caderno guardado em `app_prefs` (`memory_notebook`). Cada item de lista é um
-  fato; `projectMemory.ts` (puro) muda só o item e preserva o resto, que o usuário edita à mão.
+- As páginas do antigo caderno "Memória dos projetos" (`notebook_pages.memory_project_id`) são páginas comuns: os fatos
+  foram para `memory_facts` (ver `banco.md`), e `projectMemory.ts` só as lê na importação.
 - `notion.ts` não pode chamar `app.getPath` no escopo do módulo: as tools do MCP o importam e o
   `transport.test.ts` carrega todas elas sob o Node puro.

@@ -6,9 +6,12 @@ import {
   ensureFindingSchema,
   listFileFindings
 } from './findingQueries'
+import { neighborTasks } from './citationQueries'
 import { rankFindings } from './findingRules'
+import { createNotebook, createPage, createSection, ensureNotebookSchema } from './notebookQueries'
 import type { SqliteLike } from './tagQueries'
 import {
+  citationsOf,
   findingsInScope,
   linkedTasks,
   loadTaskGraph,
@@ -44,6 +47,7 @@ beforeEach(() => {
   }
   ensureTaskHistorySchema(db)
   ensureFindingSchema(db)
+  ensureNotebookSchema(db)
 })
 
 const task = (id: number, fields: Record<string, string | number> = {}): void => {
@@ -105,6 +109,38 @@ describe('ligações', () => {
     expect(linksOf(2)).toEqual({ 1: ['citada'] })
     expect(linksOf(1)).toEqual({ 2: ['cita'] })
     expect(linksOf(4)).toEqual({})
+  })
+
+  it('vizinhas sem montar o grafo: só dependência e menção, iguais às dele', () => {
+    task(1, {
+      notes: citing(2),
+      project_id: 1,
+      milestone_id: 7,
+      git_branch: 'x',
+      parent_task_id: 8
+    })
+    task(2, { is_archived: 1 })
+    task(3, { notes: citing(1) })
+    task(4)
+    task(5)
+    task(6, { project_id: 1, milestone_id: 7, git_branch: 'x', parent_task_id: 8 })
+    task(7, { notes: citing(1, 'page') })
+    task(8)
+    task(9, { notes: citing(3) })
+    task(10, { notes: '{"mention" quebrada' })
+    depends(1, 4)
+    depends(5, 1)
+    const all = [2, 3, 4, 5, 6, 7, 8, 9, 10]
+    const near = linkedTasks(graph({ archived: true }), 1)
+      .filter(({ links }) =>
+        links.some((link) => ['requisito', 'dependente', 'citada', 'cita'].includes(link))
+      )
+      .map((item) => item.task.id)
+    expect(neighborTasks(db, [1], all)).toEqual(near.sort((a, b) => a - b))
+    expect(near).toEqual([2, 3, 4, 5])
+    expect(neighborTasks(db, [1], [4, 6])).toEqual([4])
+    expect(neighborTasks(db, [6, 3], all)).toEqual([9])
+    expect(neighborTasks(db, [1], [])).toEqual([])
   })
 
   it('mesmo marco, PR e branch; vazia e fixa não ligam', () => {
@@ -279,5 +315,105 @@ describe('arquivo', () => {
       scopes: ['project:2', 'folder:/casa/dois']
     })
     expect(scopesOfDirectory(g, '/outra')).toBeNull()
+  })
+})
+
+describe('citações com páginas de caderno', () => {
+  const doc = (...mentions: [string, number][]): string =>
+    JSON.stringify({
+      type: 'doc',
+      content: mentions.map(([entityType, id]) => ({
+        type: 'paragraph',
+        content: [{ type: 'mention', attrs: { id, label: 'x', entityType } }]
+      }))
+    })
+  let section = 0
+  const page = (title: string, notes: string | null = null): number => {
+    const { id } = createPage(db, { section_id: section, title })
+    write(id, notes)
+    return id
+  }
+  const write = (id: number, notes: string | null): void => {
+    raw.prepare('UPDATE notebook_pages SET notes = ? WHERE id = ?').run(notes, id)
+  }
+  const around = (kind: 'task' | 'project' | 'page', id: number, options = {}): object => {
+    const { tasks, pages } = citationsOf(graph(options), { kind, id })
+    return {
+      tasks: Object.fromEntries(tasks.map((item) => [item.task.id, item.links])),
+      pages: Object.fromEntries(pages.map((item) => [item.page.name, item.links]))
+    }
+  }
+  const projectOf = (id: number): number | null => graph().pages.get(id)!.project_id
+
+  beforeEach(() => {
+    const notebook = createNotebook(db, { name: 'Pamis' })
+    section = createSection(db, { notebook_id: notebook.id, name: 'Guias' }).id
+  })
+
+  it('página cita task, projeto e página; cada menção conta uma vez, nos dois sentidos', () => {
+    task(1)
+    const guide = page('Guia')
+    const index = page('Índice', doc(['task', 1], ['task', 1], ['project', 1], ['page', guide]))
+    expect(around('page', index)).toEqual({ tasks: { 1: ['citada'] }, pages: { Guia: ['citada'] } })
+    for (const [kind, id] of [
+      ['task', 1],
+      ['project', 1],
+      ['page', guide]
+    ] as const) {
+      expect(around(kind, id)).toEqual({ tasks: {}, pages: { Índice: ['cita'] } })
+    }
+    expect(graph().citations).toHaveLength(3)
+    expect(graph().pages.get(guide)).toMatchObject({
+      name: 'Guia',
+      notebook: 'Pamis',
+      section: 'Guias'
+    })
+  })
+
+  it('task cita página e projeto; citação nos dois sentidos junta as ligações', () => {
+    const guide = page('Guia', doc(['task', 1]))
+    page('Outra', doc(['task', 1]))
+    task(1, { notes: doc(['page', guide], ['project', 1]) })
+    expect(around('task', 1)).toEqual({
+      tasks: {},
+      pages: { Guia: ['citada', 'cita'], Outra: ['cita'] }
+    })
+    expect(around('page', guide)).toEqual({ tasks: { 1: ['citada', 'cita'] }, pages: {} })
+    expect(around('project', 1)).toEqual({ tasks: { 1: ['cita'] }, pages: {} })
+    expect(linksOf(1)).toEqual({})
+  })
+
+  it('fica num projeto só pela menção direta, pela task, pela pai dela e pela página citada', () => {
+    task(1, { project_id: 1 })
+    task(2, { parent_task_id: 1 })
+    task(3, { project_id: 2, is_archived: 1 })
+    task(4)
+    const one = page('Um', doc(['project', 1], ['task', 1], ['task', 2], ['task', 4]))
+    const two = page('Dois', doc(['task', 3]))
+    expect([projectOf(one), projectOf(two)]).toEqual([1, 2])
+    expect(projectOf(page('Pela página', doc(['page', one])))).toBe(1)
+    expect(projectOf(page('Vários', doc(['project', 1], ['project', 2])))).toBeNull()
+    expect(projectOf(page('Task e página', doc(['task', 1], ['page', two])))).toBeNull()
+    expect(projectOf(page('Nenhum', doc(['task', 4])))).toBeNull()
+    expect(projectOf(page('Vazia'))).toBeNull()
+  })
+
+  it('apagado, a própria página, contexto e nota ilegível não ligam', () => {
+    task(1)
+    const gone = page('Apagada', doc(['task', 1]))
+    const self = page('Própria')
+    write(self, doc(['page', self], ['page', gone], ['task', 99], ['project', 99], ['context', 1]))
+    page('Quebrada', '{"mention" quebrada')
+    raw.prepare('DELETE FROM notebook_pages WHERE id = ?').run(gone)
+    expect(graph().citations).toEqual([])
+    expect([...graph().pages.keys()]).not.toContain(gone)
+  })
+
+  it('task arquivada só aparece quando pedida', () => {
+    task(1, { is_archived: 1 })
+    const id = page('Guia', doc(['task', 1]))
+    expect(around('page', id)).toEqual({ tasks: {}, pages: {} })
+    expect(around('page', id, { archived: true })).toMatchObject({ tasks: { 1: ['citada'] } })
+    expect(around('task', 1, { include: [1] })).toMatchObject({ pages: { Guia: ['cita'] } })
   })
 })

@@ -31,7 +31,8 @@ import type {
 } from '@shared/types'
 import { claudeAgentRefusal } from '@shared/claudeAgents'
 import { toolRules, withTool } from '@shared/allowedTools'
-import { directReports } from '@shared/teamTree'
+import { commandAllowed } from '@shared/commandRules'
+import { directReports, teamModelRefusal } from '@shared/teamTree'
 import {
   effectiveRunSettings,
   resolveModel,
@@ -48,11 +49,14 @@ import {
   stepMcpConfig,
   supportHandles,
   type ClaudeStepInput,
+  ownCostUsd,
   type StepSession
 } from './claudeArgs'
 import commandGuardHookPath from './commandGuardHook?modulePath'
 import { dangerousCommand } from './dangerousCommand'
+import { staysInProject } from './projectScope'
 import { resolveWorkMode } from '@shared/workMode'
+import { stepToolsPrompt } from './mcp/recommendedToolsGuide'
 import { createClaudeStreamParser, type ClaudeStreamEvent } from '@shared/claudeStream'
 import { discoverInstalledClaude } from './claudeDiscovery'
 import { addTaskHistory, getTask, setTaskGitLink, workflowDb } from './database'
@@ -129,6 +133,7 @@ import {
   onAbort,
   loginShellPath,
   loginShellPathCommand,
+  stepPath,
   orphanStepGroups,
   questionFeedText,
   readRunDirs,
@@ -144,6 +149,7 @@ import {
   withSupportSkills
 } from './workflowRunPlan'
 import { readClaudeBinaryPref } from './workflowPrefsStore'
+import { deliveryContext } from './projectDeliveryEngine'
 import { holdWait, parksAtEnd, QUESTION_EXPIRED, releaseWait, replyOf } from './stepWaiting'
 
 const KILL_GRACE_MS = 5000
@@ -173,7 +179,8 @@ interface StepTree {
   sessions: Record<number, MemberSession>
   touched: Record<number, MemberSession>
   holds: Map<number, () => () => void>
-  busy: Set<number>
+  /** Chamadas que cada passo espera: o membro delegado, ou null em sub-execução e pergunta. */
+  waitingFor: Map<number, (number | null)[]>
   /** Esperas abertas por passo: o passo só sai de aguardando quando a última acaba. */
   waits: Map<number, Set<string>>
   delegates: Set<number>
@@ -207,6 +214,7 @@ interface RunContext {
   binary: string
   cwd: string
   taskMode: wq.RunTaskMode | null
+  projectContext: string | null
   baseDepth: number
   budgetUsd: number | null
   sub: boolean
@@ -261,6 +269,20 @@ let stopping = false
 const SHUTDOWN_WAIT_MS = 3_000
 let released = false
 let pruneTimer: ReturnType<typeof setInterval> | null = null
+let deliveryListener: ((runIds: number[], closing: boolean) => void) | null = null
+
+/** A entrega de projeto segue as execuções dela: encerradas, canceladas ou postas na fila. */
+export function onDeliveryRuns(listener: (runIds: number[], closing: boolean) => void): void {
+  deliveryListener = listener
+}
+
+function deliveryRuns(runIds: number[]): void {
+  try {
+    deliveryListener?.(runIds, stopping)
+  } catch (err) {
+    console.error('[workflows] falha ao seguir a entrega do projeto:', err)
+  }
+}
 
 export const runsDir = (): string => join(app.getPath('userData'), 'workflow-runs')
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
@@ -395,7 +417,8 @@ function taskModeOf(taskId: number | null): wq.RunTaskMode | null {
   return {
     model: mode.model.value,
     max_subagents: limited ? mode.max_subagents.value : null,
-    parallel: mode.parallel.value
+    parallel: mode.parallel.value,
+    tools: stepToolsPrompt(task)
   }
 }
 
@@ -418,6 +441,17 @@ function runTaskWorktree(taskId: number, cwd: string): Promise<string> {
   return turn
 }
 
+/** A sub-execução usa o texto que a execução raiz gravou ao começar. */
+function projectContextOf(runId: number): string | null {
+  const db = workflowDb()
+  const [rootId] = wq.runTreeIds(db, runId)
+  const kept =
+    rootId !== undefined && rootId !== runId
+      ? wq.readRunSettings(db, rootId)?.delivery_context
+      : undefined
+  return kept ?? deliveryContext(db, runId)
+}
+
 function prepare(run: WorkflowRun, sub?: SubRunOptions): RunContext {
   const db = workflowDb()
   const current = wq.getWorkflow(db, run.workflow_id)
@@ -429,6 +463,8 @@ function prepare(run: WorkflowRun, sub?: SubRunOptions): RunContext {
     team: liveTeam,
     members: liveTeam ? listMembers(db, liveTeam.id) : []
   })
+  const refusal = saved ? null : teamModelRefusal(team)
+  if (refusal) throw new Error(refusal)
   const issue = workflowGraphError(
     run.graph_snapshot,
     team?.id ?? null,
@@ -460,6 +496,7 @@ function prepare(run: WorkflowRun, sub?: SubRunOptions): RunContext {
     binary,
     cwd,
     taskMode: saved ? (saved.task_mode ?? null) : taskModeOf(run.task_id),
+    projectContext: saved ? (saved.delivery_context ?? null) : projectContextOf(run.id),
     baseDepth: sub?.baseDepth ?? 0,
     budgetUsd: sub ? sub.budgetUsd : team && team.run_budget_usd > 0 ? team.run_budget_usd : null,
     sub: !!sub
@@ -599,6 +636,8 @@ async function startStep(
   const grant = resumeGrants.get(l.step.id)
   resumeGrants.delete(l.step.id)
   const mcpUp = isMcpRunning()
+  const sessionSpent =
+    l.session.mode !== 'nova' && l.session.id ? wq.sessionCostUsd(workflowDb(), l.session.id) : 0
   const token = stepTokens.issue({
     runId: run.id,
     stepId: l.step.id,
@@ -627,10 +666,16 @@ async function startStep(
     },
     team,
     taskModel: ctx.taskMode?.model,
+    taskTools: ctx.taskMode?.tools,
+    projectContext: ctx.projectContext,
     permissionPrompt: mcpUp,
     commandGuard: commandGuardCommand(process.execPath, commandGuardHookPath),
     session: l.session,
-    budget: { stepUsd: workflow.step_budget_usd, runRemainingUsd: l.budgetUsd }
+    budget: {
+      stepUsd: workflow.step_budget_usd,
+      runRemainingUsd: l.budgetUsd,
+      sessionSpentUsd: sessionSpent
+    }
   }
   if (canDelegate(input)) entry.tree?.delegates.add(l.step.id)
   const agentsJson = oversizedAgentsJson(input)
@@ -649,6 +694,7 @@ async function startStep(
         : JSON.stringify({ mcpServers: {} }),
       { mode: 0o600 }
     )
+    await (loginShellProbe ??= probeLoginShell())
     const result = await spawnClaude(
       ctx,
       entry,
@@ -663,6 +709,7 @@ async function startStep(
       l.signal,
       {
         ...process.env,
+        PATH: stepPath(loginShellPathEnv, process.env.PATH ?? ''),
         MCP_TOOL_TIMEOUT: String(toolTimeoutMs),
         PAMIS_STEP: '1',
         ...(ctx.taskMode?.max_subagents
@@ -672,7 +719,12 @@ async function startStep(
       },
       (text) => emit({ run_id: run.id, status: 'rodando', step_id: l.step.id, text })
     )
-    return { ...result, identity: stepIdentity(input) }
+    if (!stopping) wq.setStepSessionCost(workflowDb(), l.step.id, result.costUsd)
+    return {
+      ...result,
+      costUsd: ownCostUsd(result.costUsd, sessionSpent),
+      identity: stepIdentity(input)
+    }
   } finally {
     stepTokens.revoke(token)
     rmSync(mcpConfigPath, { force: true })
@@ -741,7 +793,7 @@ async function runStep(
     sessions: { ...req.memberSessions },
     touched: {},
     holds: new Map([[step.id, req.hold]]),
-    busy: new Set(),
+    waitingFor: new Map(),
     waits: new Map(),
     delegates: new Set(),
     signal: req.signal,
@@ -774,7 +826,7 @@ async function runStep(
       wq.updateRunStep(db, step.id, {
         status: 'aguardando',
         claude_session_id: result.sessionId,
-        cost_usd: result.costUsd
+        cost_usd: step.cost_usd + result.costUsd
       })
       return {
         ...result,
@@ -797,7 +849,7 @@ async function runStep(
       claude_session_id: result.sessionId,
       output: result.output,
       error,
-      cost_usd: result.costUsd
+      cost_usd: step.cost_usd + result.costUsd
     })
     emit({ run_id: run.id, status: 'rodando', step_id: step.id })
     const costUsd = result.costUsd + tree.childCostUsd
@@ -834,9 +886,12 @@ function waitForChild(
   tree: StepTree,
   stepId: number,
   opts: ChildCallOptions,
-  label: string
+  label: string,
+  memberId: number | null = null
 ): () => void {
-  tree.busy.add(stepId)
+  const waiting = tree.waitingFor.get(stepId) ?? []
+  tree.waitingFor.set(stepId, waiting)
+  waiting.push(memberId)
   const release = tree.holds.get(stepId)?.()
   const progress = setInterval(() => opts.onProgress(label), PROGRESS_INTERVAL_MS)
   const stopProgress = onAbort(opts.signal, () => clearInterval(progress))
@@ -844,7 +899,7 @@ function waitForChild(
     clearInterval(progress)
     stopProgress()
     release?.()
-    tree.busy.delete(stepId)
+    waiting.splice(waiting.indexOf(memberId), 1)
   }
 }
 
@@ -930,7 +985,7 @@ export async function delegateToMember(
     depth: caller.depth,
     delegations: wq.countDelegations(db, ctx.run.id),
     remainingUsd: remainingUsd(tree),
-    busy: tree.busy.has(caller.stepId),
+    waitingFor: tree.waitingFor.get(caller.stepId),
     blocked: !tree.delegates.has(caller.stepId)
   })
   const parent = wq.getRunStep(db, caller.stepId)
@@ -996,7 +1051,13 @@ export async function delegateToMember(
     own.abort()
   })
   tree.holds.set(step.id, clock.hold)
-  const done = waitForChild(tree, caller.stepId, opts, `${target.role} está trabalhando.`)
+  const done = waitForChild(
+    tree,
+    caller.stepId,
+    opts,
+    `${target.role} está trabalhando.`,
+    target.id
+  )
   try {
     const result = await launchStep(ctx, entry, {
       step,
@@ -1075,7 +1136,7 @@ export async function runMemberWorkflow(
     depth: caller.depth,
     delegations: wq.countDelegations(db, ctx.run.id),
     remainingUsd: remainingUsd(tree),
-    busy: tree.busy.has(caller.stepId)
+    waitingFor: tree.waitingFor.get(caller.stepId)
   })
   if (refusal) throw new Error(refusal)
   const sub = wq.createRun(db, {
@@ -1264,6 +1325,7 @@ function afterChange(runId: number, status: WorkflowRunStatus, detail: string | 
     })
   }
   intakeChanged(runId)
+  if (ended) deliveryRuns([runId])
   if (run?.parent_step_id != null && ended) subRunEnded(run)
   pump()
 }
@@ -1355,10 +1417,20 @@ async function advance(
   if (state.status === 'aguardando' && state.waiting?.kind === 'pergunta') autoAnswerOpen(runId)
 }
 
-const answeredByAutoMode = (
-  runId: number,
-  question: Pick<FeedItem, 'kind' | 'permission_rule'>
-): boolean => autoModeAnswer(question) !== null && wq.runAutoMode(workflowDb(), runId)
+type AutoModeQuestion = Pick<
+  FeedItem,
+  'kind' | 'permission_tool' | 'permission_input' | 'permission_rule'
+>
+
+const autoReply = (runId: number, question: AutoModeQuestion): string | null =>
+  autoModeAnswer(
+    question.kind,
+    question.kind === 'permissao' &&
+      staysInProject(question, wq.getRun(workflowDb(), runId)?.working_dir)
+  )
+
+const answeredByAutoMode = (runId: number, question: AutoModeQuestion): boolean =>
+  wq.runAutoMode(workflowDb(), runId) && autoReply(runId, question) !== null
 
 /** Com o auto mode da árvore ligado, responde as perguntas abertas dela pelo mesmo caminho do Feed. */
 function autoAnswerOpen(runId: number): void {
@@ -1370,7 +1442,7 @@ function autoAnswerOpen(runId: number): void {
     limit: FEED_MAX_LIMIT
   })
   for (const item of open) {
-    const answer = autoModeAnswer(item)
+    const answer = item.run_id === null ? null : autoReply(item.run_id, item)
     if (!answer) continue
     try {
       answerFeed(item.id, answer)
@@ -1420,7 +1492,14 @@ function recordWaiting(ctx: RunContext, state: EngineState): EngineState {
       team_id: ctx.team?.id ?? null,
       route: runRoute(ctx.run.id)
     },
-    { silent: answeredByAutoMode(ctx.run.id, { kind, permission_rule: null }) }
+    {
+      silent: answeredByAutoMode(ctx.run.id, {
+        kind,
+        permission_tool: null,
+        permission_input: null,
+        permission_rule: null
+      })
+    }
   )
   return { ...state, waiting: { ...w, step_id: step.id } }
 }
@@ -1541,28 +1620,31 @@ function refreshWorkflowList(): void {
   }
 }
 
-function allowInWorkflow(item: FeedItem): void {
+function allowInWorkflow(item: FeedItem, rules: string[]): void {
   const { workflow_id, permission_rule, run_id } = item
   if (workflow_id == null || run_id == null || !permission_rule) return
   const db = workflowDb()
   const workflow = wq.getWorkflow(db, workflow_id)
   const at = item.answered_at ?? new Date().toISOString().slice(0, 19).replace('T', ' ')
-  const tools =
-    workflow &&
-    withTool(workflow.allowed_tools, permission_rule, { run_id, feed_item_id: item.id, at })
-  if (!tools) return
+  if (!workflow) return
+  const origin = { run_id, feed_item_id: item.id, at }
+  const tools = (rules.length ? rules : [permission_rule]).reduce(
+    (list, rule) => withTool(list, rule, origin) ?? list,
+    workflow.allowed_tools
+  )
+  if (tools === workflow.allowed_tools) return
   wq.updateWorkflow(db, workflow_id, { allowed_tools: tools })
   const ctx = item.run_id == null ? undefined : live.get(item.run_id)?.ctx
   if (ctx?.workflow.id === workflow_id) ctx.workflow.allowed_tools = tools
   refreshWorkflowList()
 }
 
-function questionAnswered(item: FeedItem): void {
+function questionAnswered(item: FeedItem, rules: string[]): void {
   if (item.run_id == null || item.answer === null) return
   const permission = item.kind === 'permissao'
   if (permission && item.answer === 'sempre') {
     try {
-      allowInWorkflow(item)
+      allowInWorkflow(item, rules)
     } catch (err) {
       console.error('[workflows] falha ao gravar a regra no workflow:', err)
     }
@@ -1602,6 +1684,16 @@ function stepLabel(ctx: RunContext, caller: StepIdentity): string | null {
   return member?.role ?? (node?.title?.trim() || null)
 }
 
+// O processo vivo só conhece as regras do lançamento: a gravada depois dele vale por aqui.
+function allowedSinceLaunch(ctx: RunContext, tool: string, input: ToolInput): boolean {
+  if (effectiveRunSettings(ctx.workflow, ctx.team).fullAccess) return false
+  const now = wq.getWorkflow(workflowDb(), ctx.workflow.id)
+  const rules = toolRules(now?.allowed_tools ?? [])
+  return tool === 'Bash'
+    ? commandAllowed(String(input.command ?? ''), rules)
+    : rules.includes(tool) || rules.includes(permissionRule(tool, input))
+}
+
 export async function askPermission(
   caller: StepIdentity,
   tool: string,
@@ -1610,6 +1702,9 @@ export async function askPermission(
 ): Promise<PermissionDecision> {
   const { entry } = liveTree(caller)
   const destructive = tool === 'Bash' ? dangerousCommand(String(input.command ?? '')) : null
+  if (!destructive && allowedSinceLaunch(entry.ctx, tool, input)) {
+    return { behavior: 'allow', updatedInput: input }
+  }
   const item = await askFromStep(
     caller,
     {
@@ -1658,6 +1753,8 @@ export async function askFromStep(
   const label = stepLabel(ctx, caller)
   const silent = answeredByAutoMode(ctx.run.id, {
     kind: question.kind,
+    permission_tool: question.permission_tool ?? null,
+    permission_input: question.permission_input ?? null,
     permission_rule: question.permission_rule ?? null
   })
   const item = publishFeed(
@@ -1797,7 +1894,8 @@ async function execute(runId: number, sub?: SubRunOptions): Promise<void> {
     workflow: ctx.workflow,
     team: ctx.team,
     members: ctx.members,
-    task_mode: ctx.taskMode
+    task_mode: ctx.taskMode,
+    delivery_context: ctx.projectContext
   })
   wq.updateRun(workflowDb(), runId, { status: 'rodando', working_dir: ctx.cwd })
   emit({ run_id: runId, status: 'rodando' })
@@ -1883,6 +1981,7 @@ export function queueChanged(runIds: number[]): void {
     const run = wq.getRun(workflowDb(), id)
     if (run) emit({ run_id: id, status: run.status })
   }
+  deliveryRuns(runIds)
   pump()
 }
 
@@ -1950,6 +2049,7 @@ function closeInterrupted(status: 'falhou' | 'cancelada'): void {
   try {
     const closed = closeInterruptedRuns(workflowDb(), status, intakeEffects())
     for (const id of closed) expireQuestions('run_id', id, RUN_ENDED[status])
+    deliveryRuns(closed)
     if (closed.length) broadcastRefresh()
   } catch (err) {
     console.error('[workflows] falha ao fechar as runs interrompidas:', err)

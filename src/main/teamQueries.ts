@@ -143,8 +143,8 @@ function checkLimits(input: UpdateTeamInput): void {
   if (count !== undefined && !(Number.isInteger(count) && count >= 0)) {
     throw new Error('O máximo de delegações por execução precisa ser um inteiro a partir de 0.')
   }
-  if (budget !== undefined && !(Number.isFinite(budget) && budget > 0)) {
-    throw new Error('O teto de gasto por execução precisa ser maior que zero.')
+  if (budget !== undefined && !(Number.isFinite(budget) && budget >= 0)) {
+    throw new Error('O teto de gasto por execução não pode ser negativo (0 é sem teto).')
   }
 }
 

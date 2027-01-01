@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { currentMcpTool } from './claudeArgs'
 import type {
+  RunDeliveryProject,
   Agent,
   AgentMemberUsage,
   AgentUsage,
@@ -30,6 +31,7 @@ import type {
   WorkflowUsage
 } from '@shared/types'
 import { RUN_RETENTION_DAYS } from '@shared/workflowGraph'
+import { teamModelRefusal } from '@shared/teamTree'
 import { keepOrigins, normalizeAllowedTools } from '@shared/allowedTools'
 import type { SqliteLike, SqliteParam } from './tagQueries'
 import { insertId, setFields } from './notebookQueries'
@@ -140,6 +142,7 @@ const SCHEMA = [
     output TEXT,
     error TEXT,
     cost_usd REAL NOT NULL DEFAULT 0,
+    session_cost_usd REAL,
     started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     ended_at DATETIME,
     FOREIGN KEY (run_id) REFERENCES workflow_runs(id) ON DELETE CASCADE,
@@ -182,11 +185,20 @@ export function ensureWorkflowSchema(db: SqliteLike): void {
   if (!runColumns.some((c) => c.name === 'auto_mode')) {
     db.prepare('ALTER TABLE workflow_runs ADD COLUMN auto_mode INTEGER NOT NULL DEFAULT 0').run()
   }
+  if (!runColumns.some((c) => c.name === 'delivery_id')) {
+    db.prepare('ALTER TABLE workflow_runs ADD COLUMN delivery_id INTEGER').run()
+  }
+  db.prepare(
+    'CREATE INDEX IF NOT EXISTS idx_workflow_runs_delivery ON workflow_runs(delivery_id)'
+  ).run()
   const stepColumns = db.prepare("PRAGMA table_info('workflow_run_steps')").all() as {
     name: string
   }[]
   if (!stepColumns.some((c) => c.name === 'pid')) {
     db.prepare('ALTER TABLE workflow_run_steps ADD COLUMN pid INTEGER').run()
+  }
+  if (!stepColumns.some((c) => c.name === 'session_cost_usd')) {
+    db.prepare('ALTER TABLE workflow_run_steps ADD COLUMN session_cost_usd REAL').run()
   }
   renameLegacyMcpTools(db)
 }
@@ -256,6 +268,18 @@ export function listClaudeProjectDirs(db: SqliteLike): { name: string; dir: stri
        ORDER BY name COLLATE NOCASE, id`
     )
     .all() as { name: string; dir: string }[]
+}
+
+export function getClaudeProjectDir(
+  db: SqliteLike,
+  projectId: number
+): { name: string; dir: string } | undefined {
+  return db
+    .prepare(
+      `SELECT name, trim(working_dir) AS dir FROM projects
+       WHERE id = ? AND trim(coalesce(working_dir, '')) <> ''`
+    )
+    .get(projectId) as { name: string; dir: string } | undefined
 }
 
 export function listAgents(db: SqliteLike): Agent[] {
@@ -609,7 +633,42 @@ const RUN_TRANSITIONS: Record<WorkflowRunStatus, WorkflowRunStatus[]> = {
 export const RUN_SUMMARY_COLUMNS = `r.id, r.workflow_id, w.name AS workflow_name, r.origin, r.task_id,
   r.team_id, r.intake_id, r.intake_position, r.intake_mode, r.parent_step_id, r.input, r.output,
   r.status, r.pause_reason, r.created_at, r.started_at, r.ended_at, r.error, r.cost_usd,
-  r.working_dir`
+  r.working_dir, r.delivery_id`
+
+export const DELIVERY_PROJECT_COLUMNS =
+  'dp.id AS delivery_project_id, dp.name AS delivery_project_name'
+
+/** Sobre uma consulta com workflow_runs r. */
+export const DELIVERY_PROJECT_JOIN = `LEFT JOIN project_deliveries pd ON pd.id = r.delivery_id
+  LEFT JOIN projects dp ON dp.id = pd.project_id`
+
+type DeliveryProjectRow = {
+  delivery_project_id: number | null
+  delivery_project_name: string | null
+}
+
+export function withDeliveryProject<T extends DeliveryProjectRow>(
+  row: T
+): Omit<T, keyof DeliveryProjectRow> & { delivery_project: RunDeliveryProject } {
+  const { delivery_project_id, delivery_project_name, ...rest } = row
+  return {
+    ...rest,
+    delivery_project:
+      delivery_project_id === null
+        ? null
+        : { id: delivery_project_id, name: delivery_project_name! }
+  }
+}
+
+export function runDeliveryProject(db: SqliteLike, runId: number): RunDeliveryProject {
+  const row = db
+    .prepare(
+      `SELECT ${DELIVERY_PROJECT_COLUMNS} FROM workflow_runs r ${DELIVERY_PROJECT_JOIN}
+       WHERE r.id = ?`
+    )
+    .get(runId) as DeliveryProjectRow | undefined
+  return row ? withDeliveryProject(row).delivery_project : null
+}
 
 type RunRow = Omit<WorkflowRun, 'graph_snapshot' | 'team_snapshot'> & {
   graph_snapshot: string
@@ -685,11 +744,20 @@ export function createRun(db: SqliteLike, input: CreateWorkflowRunInput): Workfl
     .prepare('SELECT COALESCE(?, team_id) AS team_id FROM workflows WHERE id = ?')
     .get(input.team_id ?? null, input.workflow_id) as { team_id: number | null } | undefined
   if (!workflow) throw new Error('Workflow não encontrado.')
+  if (workflow.team_id != null) {
+    const refusal = teamModelRefusal(
+      db
+        .prepare('SELECT name, default_model FROM agent_teams WHERE id = ?')
+        .get(workflow.team_id) as Pick<Team, 'name' | 'default_model'> | undefined
+    )
+    if (refusal) throw new Error(refusal)
+  }
   const result = db
     .prepare(
       `INSERT INTO workflow_runs (workflow_id, graph_snapshot, team_snapshot, origin, task_id,
-         team_id, intake_id, intake_position, intake_mode, parent_step_id, input)
-       SELECT id, graph, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM workflows WHERE id = ?`
+         team_id, intake_id, intake_position, intake_mode, parent_step_id, input, delivery_id,
+         auto_mode)
+       SELECT id, graph, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM workflows WHERE id = ?`
     )
     .run(
       workflow.team_id == null ? null : JSON.stringify(teamSnapshot(db, workflow.team_id)),
@@ -701,6 +769,8 @@ export function createRun(db: SqliteLike, input: CreateWorkflowRunInput): Workfl
       input.intake_mode ?? null,
       input.parent_step_id ?? null,
       input.input ?? null,
+      input.delivery_id ?? null,
+      input.auto_mode ? 1 : 0,
       input.workflow_id
     ) as { changes: number | bigint }
   if (Number(result.changes) === 0) throw new Error('Workflow não encontrado.')
@@ -811,6 +881,8 @@ export interface RunSettings {
   team: Team | null
   members: TeamMember[]
   task_mode?: RunTaskMode | null
+  /** Contexto do projeto, quando a execução é de uma entrega: a retomada usa o mesmo texto. */
+  delivery_context?: string | null
 }
 
 /** O que o modo de trabalho da task manda na execução. */
@@ -818,6 +890,8 @@ export interface RunTaskMode {
   model: string | null
   max_subagents: number | null
   parallel: boolean
+  /** Texto das ferramentas recomendadas; falta na execução começada numa versão anterior. */
+  tools?: string
 }
 
 export function saveRunSettings(db: SqliteLike, id: number, settings: RunSettings): void {
@@ -1085,6 +1159,21 @@ export function createRunStep(db: SqliteLike, input: CreateWorkflowRunStepInput)
 /** Passo encerrado não volta a rodar; encerrar marca o fim. */
 export function setStepPid(db: SqliteLike, id: number, pid: number): void {
   db.prepare('UPDATE workflow_run_steps SET pid = ? WHERE id = ?').run(pid, id)
+}
+
+export function setStepSessionCost(db: SqliteLike, id: number, usd: number): void {
+  db.prepare('UPDATE workflow_run_steps SET session_cost_usd = ? WHERE id = ?').run(usd, id)
+}
+
+/** Quanto a sessão do Claude Code já tinha gasto. Passo de antes da coluna guardava o acumulado em cost_usd. */
+export function sessionCostUsd(db: SqliteLike, sessionId: string): number {
+  const row = db
+    .prepare(
+      `SELECT MAX(COALESCE(session_cost_usd, cost_usd)) AS usd FROM workflow_run_steps
+       WHERE claude_session_id = ?`
+    )
+    .get(sessionId) as { usd: number | null }
+  return row.usd ?? 0
 }
 
 export interface LiveStepProcess {

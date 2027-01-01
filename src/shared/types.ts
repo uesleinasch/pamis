@@ -1,5 +1,7 @@
 import type { TerminalTabIcon } from './terminalTab'
+import type { RecommendedTool, ToolKind } from './recommendedTools'
 import type { WorkModePatch } from './workMode'
+import type { StepTime } from './stepTime'
 
 // ===================== STATUS & CATEGORY =====================
 
@@ -43,6 +45,7 @@ export interface TaskHistoryItem {
   body?: string | null
   files?: HistoryFile[]
   decisions?: string[]
+  corrections?: string[]
 }
 
 export interface TaskHistoryView {
@@ -60,6 +63,7 @@ export interface AddTaskHistoryInput {
   body?: string | null
   files?: HistoryFile[]
   decisions?: string[]
+  corrections?: string[]
 }
 
 // ===================== TAG =====================
@@ -122,6 +126,7 @@ export interface Project {
   next_task_id?: number | null
   working_dir?: string | null
   work_mode?: string | null
+  recommended_tools?: string | null
 }
 
 export type MilestoneKind = 'inicio' | 'desenvolvimento' | 'fim'
@@ -178,6 +183,7 @@ export interface UpdateProjectInput {
   goal_id?: number | null
   working_dir?: string | null
   work_mode?: WorkModePatch | null
+  recommended_tools?: RecommendedTool[] | null
   next_task_id?: number | null
 }
 
@@ -314,6 +320,9 @@ export interface Task {
   work_mode?: string | null
   parent_work_mode?: string | null
   project_work_mode?: string | null
+  recommended_tools?: string | null
+  parent_recommended_tools?: string | null
+  project_recommended_tools?: string | null
   start_command?: string | null
   git_branch?: string | null
   worktree_dir?: string | null
@@ -399,6 +408,7 @@ export interface UpdateTaskInput {
   external_url?: string | null
   waiting_for?: string | null
   work_mode?: WorkModePatch | null
+  recommended_tools?: RecommendedTool[] | null
   milestone_id?: number | null
   team_id?: number | null
   workflow_id?: number | null
@@ -1238,6 +1248,7 @@ export interface WorkflowRunSummary {
   error: string | null
   cost_usd: number
   working_dir: string | null
+  delivery_id: number | null
 }
 
 export interface TeamSnapshotMember extends Omit<TeamMember, 'support_agents'> {
@@ -1265,6 +1276,8 @@ export interface CreateWorkflowRunInput {
   intake_mode?: TeamIntakeMode | null
   parent_step_id?: number | null
   input?: string | null
+  delivery_id?: number | null
+  auto_mode?: boolean
 }
 
 export interface UpdateWorkflowRunInput {
@@ -1362,11 +1375,18 @@ export interface WorkflowRunInput {
   input?: string | null
 }
 
+/** Tempo de cada passo (milissegundos), pelo id do passo; sem log, o passo não aparece. */
+export type WorkflowRunTimes = Record<number, StepTime>
+
 export interface WorkflowRunStepNode extends WorkflowRunStep {
   children: WorkflowRunStepNode[]
 }
 
+/** Projeto da entrega que criou a execução; null fora de uma entrega de projeto. */
+export type RunDeliveryProject = { id: number; name: string } | null
+
 export interface WorkflowRunDetail extends WorkflowRun {
+  delivery_project: RunDeliveryProject
   steps: WorkflowRunStepNode[]
   parent_run_id: number | null
   sub_runs: WorkflowRunSummary[]
@@ -1389,6 +1409,17 @@ export interface ClaudeItem {
 export interface ClaudeDiscovery {
   agents: ClaudeItem[]
   skills: ClaudeItem[]
+}
+
+/** Ferramenta do Claude Code que se pode recomendar; `id` é `tipo:nome`. */
+export interface ClaudeTool {
+  id: string
+  kind: ToolKind
+  name: string
+  description: string
+  source: ClaudeItemSource
+  plugin: string | null
+  project: string | null
 }
 
 export interface ClaudeStatus {
@@ -1516,6 +1547,7 @@ export interface TeamEntryWorkflowInput {
 
 export interface TeamQueueRun extends WorkflowRunSummary {
   task_name: string | null
+  delivery_project: RunDeliveryProject
   /** Membro do passo mais fundo rodando agora (inclui o subordinado numa delegação). */
   current_member_id: number | null
   current_delegated_by_member_id: number | null
@@ -1642,4 +1674,68 @@ export interface FeedCounts {
   total: number
   unread: number
   pending: number
+}
+
+export type ProjectDeliveryTarget = { kind: 'team' | 'workflow'; id: number }
+export type ProjectDeliveryStatus = 'ativa' | 'aguardando' | 'pausada' | 'concluida' | 'encerrada'
+export type ProjectDeliveryTaskResult = 'andando' | 'ok' | 'falhou' | 'cancelada' | 'pulada'
+export type ProjectDeliveryPauseKind = 'usuario' | 'falha' | 'teto' | 'limite' | 'pasta' | 'projeto'
+export type ProjectDeliveryResumeAction = 'continuar' | 'repetir' | 'pular'
+
+export interface StartProjectDeliveryInput {
+  project_id: number
+  target: ProjectDeliveryTarget
+  plan_first: boolean
+  budget_usd: number | null
+  confirmed_dirs: string[]
+}
+
+export interface ResumeProjectDeliveryOptions {
+  budget_usd?: number | null
+  confirmed_dirs?: string[]
+}
+
+export interface ProjectDeliveryPreview {
+  refusal: string | null
+  tasks: { id: number; name: string }[]
+  waiting: { id: number; name: string; reason: 'bloqueada' | 'aguardando' | 'executando' }[]
+  skipped: {
+    id: number
+    name: string
+    reason: 'someday' | 'recorrente' | 'outro_time' | 'ja_entregue'
+  }[]
+  workflows: { id: number; name: string }[]
+  full_access_dirs: string[]
+}
+
+export interface ProjectDeliveryTask {
+  task_id: number | null
+  task_name: string
+  run_id: number | null
+  result: ProjectDeliveryTaskResult
+}
+
+export interface ProjectDelivery {
+  id: number
+  project_id: number
+  project_name: string
+  target: ProjectDeliveryTarget & { name: string }
+  status: ProjectDeliveryStatus
+  pause_kind: ProjectDeliveryPauseKind | null
+  reason: string | null
+  pending_dirs: string[]
+  budget_usd: number | null
+  cost_usd: number
+  remaining: number
+  tasks: ProjectDeliveryTask[]
+  created_at: string
+  ended_at: string | null
+}
+
+export interface ProjectDeliveryFilters {
+  team_id?: number
+  workflow_id?: number
+  open?: boolean
+  limit?: number
+  offset?: number
 }

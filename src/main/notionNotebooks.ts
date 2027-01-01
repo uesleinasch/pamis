@@ -7,6 +7,7 @@ import {
   getPage,
   getSection,
   listNotebookPageIds,
+  listNotebooks,
   listSections,
   setNotionPageId,
   type NotebookNodeKind
@@ -28,6 +29,7 @@ import {
   titleProperty,
   type RemotePage
 } from './notionNotebookPlan'
+import { isNotionResourceGone } from './notionErrors'
 
 const ICONS = { root: '📚', notebook: '📓', section: '📑', page: '📄' } as const
 
@@ -55,8 +57,9 @@ async function retrieve(client: Client, pageId: string): Promise<RemotePage | nu
       parentId: page.parent.type === 'page_id' ? page.parent.page_id : null,
       title: pageTitle(page)
     }
-  } catch {
-    return null
+  } catch (error) {
+    if (isNotionResourceGone(error)) return null
+    throw error
   }
 }
 
@@ -66,6 +69,18 @@ export async function archiveNotionPage(pageId: string): Promise<void> {
   } catch (error) {
     console.error('Erro ao arquivar página no Notion:', error)
   }
+}
+
+async function findRootByLinkedNotebook(client: Client): Promise<string | null> {
+  const db = notebookDb()
+  for (const { id } of listNotebooks(db)) {
+    const linked = getNotionPageId(db, 'notebook', id)
+    const notebook = linked ? await retrieve(client, linked) : null
+    if (!notebook?.parentId || notebook.archived) continue
+    const root = await retrieve(client, notebook.parentId)
+    if (root && !root.archived) return notebook.parentId
+  }
+  return null
 }
 
 async function findRootBySearch(
@@ -112,6 +127,12 @@ async function ensureRoot(client: Client): Promise<string> {
       await renameLegacyRoot(client, config.notebooksRootPageId, remote.title)
       return config.notebooksRootPageId
     }
+  }
+
+  const linkedRoot = await findRootByLinkedNotebook(client)
+  if (linkedRoot) {
+    saveNotionConfig({ ...(getNotionConfig() ?? config), notebooksRootPageId: linkedRoot })
+    return linkedRoot
   }
 
   const parentId =

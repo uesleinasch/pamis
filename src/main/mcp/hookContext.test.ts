@@ -22,7 +22,8 @@ function sources(opened: HookTask[], here: HookTask[], project: unknown = null):
     ofDirectory: () => ({ tasks: here, project }),
     capsule: (id, sessionId) => `CÁPSULA ${id} ${sessionId}`,
     subagentCapsule: (id) => `MÍNIMA ${id}`,
-    findings: () => ''
+    findings: () => '',
+    memory: () => ''
   }
 }
 
@@ -124,6 +125,42 @@ describe('hookText', () => {
     expect(from(siblings)).toMatch(/- #5 Task 5 \(executando\)\n\nACHADOS$/)
     expect(asked).toEqual([[3, 1200, undefined, false]])
     expect(from([...siblings, task(6)])).not.toContain('ACHADOS')
+  })
+
+  it('memória no início: em toda origem, também sem task, e antes de montar a cápsula', () => {
+    for (const source of ['startup', 'resume', 'clear', 'compact', 'fork'] as const) {
+      const calls: string[] = []
+      const from = (tasks: HookTask[]): string =>
+        hookText(start(source), {
+          ...sources(tasks, tasks, { id: 1 }),
+          memory: (_, max) => (calls.push('memória'), `MEMÓRIA ${max}`),
+          capsule: () => (calls.push('cápsula'), 'CÁPSULA')
+        })
+      expect(from([])).toMatch(/^MEMÓRIA 800\n\nId desta sessão/)
+      expect(from([task(1)])).toContain('\n\nMEMÓRIA 800\n\nId desta sessão')
+      expect(from([task(1), task(2)])).toContain('MEMÓRIA 800')
+      expect(calls.indexOf('cápsula')).not.toBe(0)
+    }
+  })
+
+  it('memória no subagente: até 700, dentro dos 2.500, sem engolir a cápsula', () => {
+    const rooms: number[] = []
+    const full = (opened: HookTask[]): string =>
+      hookText(SUBAGENT, {
+        ...sources(opened, [], null),
+        memory: (_, max) => 'm'.repeat(max),
+        findings: (_, max) => 'a'.repeat(max),
+        subagentCapsule: (_, max) => (rooms.push(max), 'c'.repeat(max))
+      })
+    const single = full([task(1)])
+    expect(single).toHaveLength(2500)
+    expect(single.match(/m+/)![0]).toHaveLength(700)
+    expect(rooms).toEqual([800])
+    const siblings = full([task(4, { parent_task_id: 3 }), task(5, { parent_task_id: 3 })])
+    expect(siblings.length).toBeLessThanOrEqual(2500)
+    expect(siblings).toMatch(/#5 [^]*\n\nm{700}\n\na+$/)
+    const known = { ...sources([], [], { id: 1 }), memory: () => 'FIXADOS' }
+    expect(hookText(SUBAGENT, known)).toBe('FIXADOS')
   })
 
   it('nome do subagente: só caracteres seguros; sem id, nenhum', () => {

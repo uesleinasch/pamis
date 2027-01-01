@@ -119,9 +119,7 @@ test.describe('respostas', () => {
     await expect(drawer).toContainText('npm test')
     await expect(drawer).toContainText('Só o passo que pediu recebe a resposta.')
     const always = drawer.getByRole('checkbox', { name: /^Sempre permitir .+ neste workflow$/ })
-    const rule = /^Sempre permitir (.+) neste workflow$/
-      .exec(((await drawer.getByText(/^Sempre permitir/).textContent()) ?? '').trim())?.[1]
-      .trim()
+    const rule = 'Bash(npm test *)'
     await always.check()
     await drawer.getByRole('button', { name: 'Permitir' }).click()
     await expect(drawer).toContainText(/Você respondeu Permitido \(sempre neste workflow\) às/)

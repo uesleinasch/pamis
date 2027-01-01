@@ -7,6 +7,8 @@ export const APP_SCREENS = {
   horizons: '/horizons',
   labels: '/contexts',
   notebooks: '/notebooks',
+  memory: '/memory',
+  graph: '/graph',
   dashboard: '/dashboard',
   teams: '/teams',
   workflows: '/workflows',

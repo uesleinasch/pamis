@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { motionDone, setupPamis } from './app'
@@ -52,11 +52,29 @@ async function drag(dx: number): Promise<void> {
   await pamis.page.mouse.up()
 }
 
+const DRAWING = (): string => join(pamis.dir, 'projeto', 'quadro.excalidraw')
+const scene = (elements: object[]): string =>
+  JSON.stringify({ type: 'excalidraw', version: 2, elements, appState: {}, files: {} })
+const box = (x: number, y: number): object => ({
+  id: `caixa-${x}`,
+  type: 'rectangle',
+  x,
+  y,
+  width: 200,
+  height: 120,
+  strokeColor: '#1e1e1e',
+  backgroundColor: '#ffc9c9',
+  fillStyle: 'solid'
+})
+
 test.beforeAll(async () => {
   const dir = join(pamis.dir, 'projeto')
   mkdirSync(join(dir, 'docs'), { recursive: true })
   writeFileSync(join(dir, 'README.md'), '# Projeto\n')
   writeFileSync(join(dir, 'docs', 'fluxo.mmd'), 'graph TD\n  A --> B\n')
+  writeFileSync(DRAWING(), scene([box(0, 0), box(3000, 1800)]))
+  writeFileSync(join(dir, 'vazio.excalidraw'), scene([]))
+  writeFileSync(join(dir, 'quebrado.excalidraw'), '{ "elements": [')
   execFileSync('git', ['init', '-q', dir])
   taskId = await createTask(pamis, 'Organizar o repositório', { working_dir: dir })
   otherId = await createTask(pamis, 'Revisar o repositório', { working_dir: dir })
@@ -224,6 +242,86 @@ test('arrastar mantém o rascunho do diagrama, a seleção e as pastas abertas',
   await expect(
     panel().getByRole('treeitem', { selected: true }).filter({ hasText: 'fluxo.mmd' })
   ).toBeVisible()
+})
+
+test('estreitar e alargar a janela mantém o rascunho do diagrama', async () => {
+  await panel().getByText('docs', { exact: true }).click()
+  await panel().getByRole('tree').getByText('fluxo.mmd', { exact: true }).click()
+  await panel().getByText('Código', { exact: true }).click()
+  const code = panel().getByRole('textbox', { name: /Código de fluxo\.mmd/ })
+  await code.fill('graph TD\n  A --> D\n')
+  const details = pamis.page.getByRole('tab', { name: 'Detalhes' })
+
+  await pamis.setSize(1400, 900)
+  for (const width of [600, 1400]) {
+    await pamis.setSize(width, 900)
+    await expect.poll(() => pamis.page.evaluate(() => window.innerWidth)).toBe(width)
+    // Só o arranjo estreito tem a barra Notas/Tempo/Detalhes/Relações.
+    if (width === 600) await expect(details).toHaveCount(1)
+    await expect(pamis.page.getByRole('tab', { name: /^Arquivos/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    await expect(code).toHaveValue('graph TD\n  A --> D\n')
+    await expect(panel().getByText('Não salvo')).toBeVisible()
+  }
+})
+
+test('desenho do Excalidraw abre enquadrado, com zoom e só para leitura', async () => {
+  const { page } = pamis
+  const before = readFileSync(DRAWING(), 'utf8')
+  await panel().getByRole('tree').getByText('quadro.excalidraw', { exact: true }).click()
+  const drawing = panel().getByRole('region', { name: 'Desenho de quadro.excalidraw, só leitura' })
+  await expect(drawing.locator('canvas.interactive')).toBeVisible()
+  const percent = drawing.getByRole('button', { name: /%$/ })
+  const zoom = async (): Promise<number> => parseInt((await percent.textContent()) ?? '', 10)
+
+  // O desenho tem 3200px de largura: só cabe no painel reduzido.
+  await expect.poll(zoom).toBeLessThan(60)
+  const fitted = await zoom()
+  await drawing.getByRole('button', { name: 'Aproximar' }).click()
+  await expect.poll(zoom).toBeGreaterThan(fitted)
+  await percent.click()
+  await expect.poll(zoom).toBe(fitted)
+
+  for (const width of [1800, 600]) {
+    await pamis.setSize(width, 900)
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width)
+    await expect(percent).toBeVisible()
+    await expect(
+      drawing.locator('.main-menu-trigger, .App-toolbar').filter({ visible: true })
+    ).toHaveCount(0)
+  }
+
+  await drawing.locator('canvas.interactive').click()
+  await page.keyboard.press('Shift+?')
+  await page.keyboard.press('Control+Shift+E')
+  await drawing.locator('canvas.interactive').click({ button: 'right' })
+  await expect(page.locator('.excalidraw .Modal, .excalidraw .context-menu')).toHaveCount(0)
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('Delete')
+  await panel().getByText('Raw', { exact: true }).click()
+  await expect(panel().getByRole('region', { name: /Conteúdo de quadro/ })).toContainText(
+    'caixa-3000'
+  )
+  expect(readFileSync(DRAWING(), 'utf8')).toBe(before)
+})
+
+test('desenho mudado no disco aparece ao atualizar', async () => {
+  await panel().getByRole('tree').getByText('vazio.excalidraw', { exact: true }).click()
+  await expect(panel().getByText('Desenho vazio.')).toBeVisible()
+  writeFileSync(join(pamis.dir, 'projeto', 'vazio.excalidraw'), scene([box(0, 0)]))
+  await panel().getByRole('button', { name: 'Atualizar' }).click()
+  await expect(panel().getByRole('region', { name: /^Desenho de vazio/ })).toBeVisible()
+})
+
+test('arquivo .excalidraw inválido avisa e mostra o conteúdo em Raw', async () => {
+  await panel().getByRole('tree').getByText('quebrado.excalidraw', { exact: true }).click()
+  await expect(panel().getByText('Não dá para mostrar este desenho.')).toBeVisible()
+  await panel().getByText('Raw', { exact: true }).click()
+  await expect(panel().getByRole('region', { name: /Conteúdo de quebrado/ })).toHaveText(
+    '{ "elements": ['
+  )
 })
 
 for (const [value, width] of [

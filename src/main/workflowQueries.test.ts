@@ -42,6 +42,8 @@ import {
   orphanRunDirs,
   runStepTree,
   setStepPid,
+  setStepSessionCost,
+  sessionCostUsd,
   updateAgent,
   updateRun,
   updateRunStep,
@@ -219,7 +221,7 @@ describe('agentes e skills', () => {
       edges: []
     }
     const wf = createWorkflow(db, { name: 'Deploy', graph: twice })
-    const team = createTeam(db, { name: 'Core' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'Core' })
     const member = createMember(db, { team_id: team.id, role: 'Executor', agent_id: dev.id })
 
     const usage = listAgentUsage(db)
@@ -244,7 +246,7 @@ describe('agentes e skills', () => {
 
   it('agente usado só como apoio aparece no uso e não pode ser apagado', () => {
     const rev = createAgent(db, { name: 'Revisor' })
-    const team = createTeam(db, { name: 'Core' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'Core' })
     const member = createMember(db, {
       team_id: team.id,
       role: 'Dev',
@@ -274,7 +276,7 @@ describe('agentes e skills', () => {
   it('workflow com nó Membro conta para o agente principal do membro', () => {
     const dev = createAgent(db, { name: 'Dev' })
     const rev = createAgent(db, { name: 'Revisor' })
-    const team = createTeam(db, { name: 'Core' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'Core' })
     const member = createMember(db, {
       team_id: team.id,
       role: 'Executor',
@@ -379,6 +381,18 @@ describe('workflows', () => {
 })
 
 describe('runs', () => {
+  it('time sem modelo padrão não cria execução; com modelo, cria', () => {
+    const team = createTeam(db, { name: 'Sem modelo' })
+    const wf = createWorkflow(db, { name: 'W', team_id: team.id })
+    const start = (): unknown => createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    expect(start).toThrow(/Sem modelo está sem modelo/)
+    db.prepare('UPDATE agent_teams SET default_model = ? WHERE id = ?').run(
+      'claude-haiku-5-5',
+      team.id
+    )
+    expect(start).not.toThrow()
+  })
+
   it('copia o grafo e herda o time do workflow', () => {
     const agent = createAgent(db, { name: 'Dev' })
     const wf = createWorkflow(db, { name: 'W', team_id: 7, graph: graphWith(agent.id) })
@@ -396,7 +410,7 @@ describe('runs', () => {
   })
 
   it('copia o organograma do time, com agente e instruções, e não acompanha mudanças', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const agent = createAgent(db, { name: 'Dev', instructions: 'Programe.' })
     const lead = createMember(db, { team_id: team.id, role: 'CEO', agent_id: agent.id })
     const wf = createWorkflow(db, { name: 'W', team_id: team.id })
@@ -419,7 +433,7 @@ describe('runs', () => {
   })
 
   it('a cópia do organograma leva os agentes de apoio com o nome da época', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const rev = createAgent(db, { name: 'Revisor' })
     createMember(db, {
       team_id: team.id,
@@ -436,7 +450,7 @@ describe('runs', () => {
   })
 
   it('cópia antiga, sem agentes de apoio, sai com a lista vazia', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     createMember(db, { team_id: team.id, role: 'Dev' })
     const wf = createWorkflow(db, { name: 'W', team_id: team.id })
     const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
@@ -652,6 +666,30 @@ describe('runs', () => {
     updateRunStep(db, done.id, { status: 'ok' })
 
     expect(liveStepProcesses(db)).toEqual([{ id: live.id, run_id: run.id, pid: 4242 }])
+  })
+
+  it('gasto da sessão: o maior acumulado gravado, ou o cost_usd dos passos de antes da coluna', () => {
+    const wf = createWorkflow(db, { name: 'W' })
+    const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    const step = (session: string): number =>
+      createRunStep(db, {
+        run_id: run.id,
+        node_id: 'n',
+        node_type: 'agente',
+        claude_session_id: session
+      }).id
+    const first = step('s1')
+    updateRunStep(db, first, { status: 'ok', cost_usd: 5 })
+    setStepSessionCost(db, first, 5)
+    const second = step('s1')
+    updateRunStep(db, second, { status: 'ok', cost_usd: 1 })
+    setStepSessionCost(db, second, 6)
+    step('s1')
+    updateRunStep(db, step('antiga'), { status: 'ok', cost_usd: 2.5 })
+
+    expect(sessionCostUsd(db, 's1')).toBe(6)
+    expect(sessionCostUsd(db, 'antiga')).toBe(2.5)
+    expect(sessionCostUsd(db, 'nunca')).toBe(0)
   })
 
   it('encerra de uma vez as runs nos estados pedidos e os passos rodando delas', () => {

@@ -6,6 +6,7 @@ export const MAX_SUBAGENTS = 10
 export interface WorkMode {
   subagents: boolean
   max_subagents: number
+  portal: boolean
   parallel: boolean
   method: WorkMethod
   model: string | null
@@ -21,6 +22,7 @@ export type ResolvedWorkMode = {
 export const WORK_MODE_DEFAULTS: WorkMode = {
   subagents: false,
   max_subagents: 3,
+  portal: false,
   parallel: false,
   method: 'auto',
   model: null
@@ -33,6 +35,9 @@ export const KNOWN_MODELS = [
   'claude-sonnet-5-6',
   'claude-haiku-5-5'
 ] as const
+
+export const PORTAL_READER = 'pamis-leitor'
+export const PORTAL_WRITER = 'pamis-escritor'
 
 const MODEL_ID = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(-\d{8})?$/
 const MODEL_NAME = /^(?:claude\s+)?([a-z]+)\s+(\d+)(?:\.(\d{1,2}))?$/i
@@ -80,6 +85,7 @@ const VALID: { [K in keyof WorkMode]: (value: unknown) => boolean } = {
   subagents: (value) => typeof value === 'boolean',
   max_subagents: (value) =>
     Number.isInteger(value) && Number(value) >= 1 && Number(value) <= MAX_SUBAGENTS,
+  portal: (value) => typeof value === 'boolean',
   parallel: (value) => typeof value === 'boolean',
   method: (value) => WORK_METHODS.some((method) => method === value),
   model: (value) => typeof value === 'string' && MODEL_ID.test(value)

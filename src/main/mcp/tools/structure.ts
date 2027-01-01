@@ -46,6 +46,7 @@ import { confirmRisky, service } from './workflows'
 import { protectedDirError } from '../../protectedPaths'
 import { mergeWorkMode, type WorkModeChange } from '@shared/workMode'
 import { WORK_MODE_ARG } from '../workModeGuide'
+import { PROJECT_TOOLS_ARG } from '../recommendedToolsGuide'
 
 const ENTITY = z.enum(['project', 'context', 'tag', 'area', 'goal'])
 type Entity = z.infer<typeof ENTITY>
@@ -76,7 +77,8 @@ const PROJECT_FIELD_KEYS = [
   'area_id',
   'goal_id',
   'working_dir',
-  'work_mode'
+  'work_mode',
+  'recommended_tools'
 ]
 const CONTEXT_FIELD_KEYS = ['icon', 'color']
 const TAG_FIELD_KEYS = ['color']
@@ -127,6 +129,7 @@ function validateProjectFields(fields: Fields): ReturnType<typeof fail> | null {
     stringFieldTypeError(fields, 'working_dir') ??
     protectedWorkingDirError(fields) ??
     workModeError(fields) ??
+    recommendedToolsError(fields) ??
     projectStatusError(fields)
   )
 }
@@ -138,6 +141,15 @@ function workModeError(fields: Fields): ReturnType<typeof fail> | null {
   return parsed.success
     ? null
     : fail('validation', `fields.work_mode: ${parsed.error.issues[0].message}`)
+}
+
+const PROJECT_TOOLS = z.union([PROJECT_TOOLS_ARG, z.null()]).optional()
+
+function recommendedToolsError(fields: Fields): ReturnType<typeof fail> | null {
+  const parsed = PROJECT_TOOLS.safeParse(fields?.recommended_tools)
+  return parsed.success
+    ? null
+    : fail('validation', `fields.recommended_tools: ${z.prettifyError(parsed.error)}`)
 }
 
 function protectedWorkingDirError(fields: Fields): ReturnType<typeof fail> | null {
@@ -403,7 +415,7 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
     {
       title: 'Gerenciar estrutura',
       description:
-        'Cria, renomeia ou remove projeto, contexto, tag, área ou meta. Projeto aceita fields.goal_id (id ou nome da meta a que serve; null remove) e fields.work_mode (modo de trabalho herdado pelas tasks: subagents, max_subagents, parallel, method auto/tdd/sdd e model com a versão exata; muda só as opções enviadas e null remove). Meta aceita fields.done no update: true conclui (grava done_at), false reabre; list_structure mostra done_at. Remover e mesclar tag exigem confirm_token, e também mudar fields.working_dir de um projeto quando isso muda a pasta de um workflow com permissão total (do projeto ou na fila por uma task dele).',
+        'Cria, renomeia ou remove projeto, contexto, tag, área ou meta. Projeto aceita fields.goal_id (id ou nome da meta a que serve; null remove), fields.work_mode (modo de trabalho herdado pelas tasks: subagents, max_subagents, parallel, method auto/tdd/sdd e model com a versão exata; muda só as opções enviadas e null remove) e fields.recommended_tools (ferramentas recomendadas às tasks: lista de { id: "tipo:nome", priority alta/media/baixa, global }, com tipo skill, agent, plugin, mcp, command ou mod; troca a lista inteira e null remove; mcp:pamis vale sempre e não dá para tirar). Meta aceita fields.done no update: true conclui (grava done_at), false reabre; list_structure mostra done_at. Remover e mesclar tag exigem confirm_token, e também mudar fields.working_dir de um projeto quando isso muda a pasta de um workflow com permissão total (do projeto ou na fila por uma task dele).',
       inputSchema: {
         entity: ENTITY,
         action: z.enum(['create', 'update', 'delete', 'merge_tag']),
@@ -434,6 +446,8 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
               const mode = mergeWorkMode(null, args.fields.work_mode as WorkModeChange)
               updateProject(created.id, { work_mode: mode })
             }
+            const tools = PROJECT_TOOLS.parse(args.fields?.recommended_tools)
+            if (tools) updateProject(created.id, { recommended_tools: tools })
             broadcastRefresh()
             return ok({ created: getProject(created.id) })
           }
@@ -569,6 +583,8 @@ export function registerStructureTools(server: McpServer, ctx: ToolContext): voi
                 args.fields.work_mode as WorkModeChange | null
               )
             }
+            const tools = PROJECT_TOOLS.parse(args.fields?.recommended_tools)
+            if (tools !== undefined) patch.recommended_tools = tools
             if (Object.keys(patch).length === 0) {
               return fail('validation', 'Informe name ou fields para atualizar.')
             }

@@ -9,6 +9,12 @@ import type {
 } from '@shared/types'
 import { mergeWorkMode } from '@shared/workMode'
 import { WORK_MODE_ARG, workModeView, type WorkModeView } from '../workModeGuide'
+import {
+  TASK_TOOLS_ARG,
+  TASK_TOOLS_TEXT,
+  recommendedToolsView,
+  type RecommendedToolsView
+} from '../recommendedToolsGuide'
 import { z } from 'zod'
 import {
   addTaskDependency,
@@ -158,10 +164,10 @@ function resolveIn(
   }
 }
 
-const resolveTeam = (input: string | number): Resolution =>
+export const resolveTeam = (input: string | number): Resolution =>
   resolveIn(listTeams(workflowDb()), input, 'Time')
 
-const resolveWorkflow = (input: string | number): Resolution =>
+export const resolveWorkflow = (input: string | number): Resolution =>
   resolveIn(listWorkflows(workflowDb()), input, 'Workflow')
 
 const teamService = (): Promise<typeof import('../../workflowService')> =>
@@ -254,13 +260,16 @@ function readingTask(task: Task): ReadingTask {
 
 const isOpen = (task: Task): boolean => task.status !== 'finalizada'
 
-export function taskReadingFor(task: Task): TaskReading & { work_mode?: WorkModeView } {
+export function taskReadingFor(
+  task: Task
+): TaskReading & { work_mode?: WorkModeView; recommended_tools: RecommendedToolsView } {
   const subtasks = getSubtasks(task.id).map((subtask) => getTask(subtask.id) ?? subtask)
   const siblings = task.parent_task_id ? getSubtasks(task.parent_task_id) : []
   const mode = workModeView(task, subtasks.filter(isOpen), siblings.filter(isOpen))
   return {
     ...taskReading(readingTask(task), subtasks.map(readingTask)),
-    ...(mode && { work_mode: mode })
+    ...(mode && { work_mode: mode }),
+    recommended_tools: recommendedToolsView(task)
   }
 }
 
@@ -381,7 +390,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Criar task',
       description:
-        'Cria uma task. Projeto e contextos aceitam nome ou id e falham com candidatos se não forem encontrados; tags são criadas se não existirem. Use parent_task_id para criar subtarefa, ou subtasks para criar a task e as subtarefas dela numa chamada só (tudo ou nada).',
+        'Cria uma task. Projeto e contextos aceitam nome ou id e falham com candidatos se não forem encontrados; tags são criadas se não existirem. Use parent_task_id para criar subtarefa (herda projeto e contextos da task pai quando não informados), ou subtasks para criar a task e as subtarefas dela numa chamada só (tudo ou nada).',
       inputSchema: {
         name: z.string().min(1),
         description: z.string().optional(),
@@ -411,13 +420,14 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
               due_date: DATE.optional(),
               project: z.union([z.string(), z.number()]).optional(),
               tags: z.array(z.string()).optional(),
-              work_mode: WORK_MODE_ARG.optional()
+              work_mode: WORK_MODE_ARG.optional(),
+              recommended_tools: TASK_TOOLS_ARG.optional()
             })
           )
           .max(MAX_SUBTASKS)
           .optional()
           .describe(
-            `Subtarefas criadas junto (até ${MAX_SUBTASKS}). Herdam projeto e tags da task quando não informados. Não combina com parent_task_id.`
+            `Subtarefas criadas junto (até ${MAX_SUBTASKS}). Herdam projeto, contextos e tags da task quando não informados. Não combina com parent_task_id.`
           ),
         external_url: EXTERNAL_URL.optional(),
         time_limit_minutes: TIME_LIMIT.optional(),
@@ -434,11 +444,13 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         work_mode: WORK_MODE_ARG.optional().describe(
           'Modo de trabalho desta task. O que não vier é herdado da task pai ou do projeto.'
         ),
+        recommended_tools: TASK_TOOLS_ARG.optional().describe(TASK_TOOLS_TEXT),
         detail: DETAIL.optional(),
         confirm_token: z.string().optional()
       }
     },
     async (args) => {
+      let inheritedProject: number | undefined
       if (args.parent_task_id !== undefined) {
         const parent = getTask(args.parent_task_id)
         if (!parent) return fail('not_found', `Task pai ${args.parent_task_id} não existe.`)
@@ -446,6 +458,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         if (args.status === 'finalizada' && parent.is_blocked) {
           return fail('app_state', BLOCKED_PARENT_MESSAGE)
         }
+        inheritedProject = parent.project_id ?? undefined
       }
       if (args.parent_task_id !== undefined && args.subtasks?.length) {
         return fail(
@@ -467,6 +480,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         scheduled_time: args.scheduled_time,
         scheduled_end_time: args.scheduled_end_time,
         parent_task_id: args.parent_task_id,
+        project_id: inheritedProject,
         external_url: args.external_url,
         waiting_for: args.waiting_for,
         time_limit_seconds: args.time_limit_minutes ? args.time_limit_minutes * 60 : undefined,
@@ -564,9 +578,14 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
         if (args.work_mode) {
           updateTask(task.id, { work_mode: mergeWorkMode(null, args.work_mode) })
         }
+        if (args.recommended_tools) {
+          updateTask(task.id, { recommended_tools: args.recommended_tools })
+        }
         subtasks.forEach((subtask, index) => {
           const mode = args.subtasks?.[index].work_mode
           if (mode) updateTask(subtask.id, { work_mode: mergeWorkMode(null, mode) })
+          const tools = args.subtasks?.[index].recommended_tools
+          if (tools) updateTask(subtask.id, { recommended_tools: tools })
         })
         if (args.status !== undefined && args.status !== task.status) {
           changeTaskStatus(task.id, args.status)
@@ -630,7 +649,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
           .union([z.number().int().positive(), z.null()])
           .optional()
           .describe(
-            'Nova task pai: move a subtarefa, que entra no fim da ordem da nova pai; null a torna uma task comum. Recusa pai que é subtarefa, task que tem subtarefas e dependência entre as duas. Projeto e tags não mudam.'
+            'Nova task pai: move a subtarefa, que entra no fim da ordem da nova pai; null a torna uma task comum. Recusa pai que é subtarefa, task que tem subtarefas e dependência entre as duas. Projeto e contextos vazios são herdados da nova pai; os já preenchidos e as tags não mudam.'
           ),
         milestone: z
           .union([z.string(), z.number(), z.null()])
@@ -681,6 +700,12 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
           .optional()
           .describe(
             'Modo de trabalho: muda só as opções enviadas; null numa opção, ou no lugar de tudo, volta a herdar da task pai ou do projeto.'
+          ),
+        recommended_tools: z
+          .union([TASK_TOOLS_ARG, z.null()])
+          .optional()
+          .describe(
+            `${TASK_TOOLS_TEXT} Troca a lista inteira; null ou lista vazia volta a herdar.`
           ),
         detail: DETAIL.optional(),
         confirm_token: z.string().optional()
@@ -754,6 +779,7 @@ export function registerTaskTools(server: McpServer, ctx: ToolContext): void {
       if (args.work_mode !== undefined) {
         patch.work_mode = mergeWorkMode(current.work_mode, args.work_mode)
       }
+      if (args.recommended_tools !== undefined) patch.recommended_tools = args.recommended_tools
 
       if (args.workflow !== undefined) {
         if (args.workflow === null) {

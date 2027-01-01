@@ -78,11 +78,14 @@ import {
   mergeContexts as mergeContextsQuery,
   type ContextUsageRow
 } from './contextQueries'
+import { neighborTasks } from './citationQueries'
+import { ensureMemoryFactSchema } from './memoryFactQueries'
 import { ensureNotebookSchema } from './notebookQueries'
 import { ensureDriveSchema } from './driveFileQueries'
 import { ensureWorkflowSchema } from './workflowQueries'
 import { taskTeamBadges } from './teamIntake'
 import { ensureTeamSchema } from './teamQueries'
+import { ensureProjectDeliverySchema } from './projectDeliveryEngine'
 import { ensureFeedSchema } from './feedQueries'
 import {
   ensurePrefsSchema,
@@ -93,6 +96,8 @@ import {
 } from './workflowPrefsStore'
 import type { AppPrefs } from '@shared/appPrefs'
 import type { WorkflowPrefs } from '@shared/workflowPrefs'
+import type { GraphView } from '@shared/graphView'
+import { loadGraphView } from './graphView'
 import { getProjectQuery, listProjectsQuery } from './projectQueries'
 import { ensureStatusChangedAt, healthIndicatorsQuery } from './healthQueries'
 import { notesPlainText } from './notesPlainText'
@@ -132,6 +137,12 @@ import {
 } from './taskHistoryQueries'
 import { periodStatsQuery } from './statsQueries'
 import {
+  backfillInheritedFields,
+  inheritFromParent,
+  setContextsWithSubtasks,
+  moveSubtasksBeforeParent
+} from './parentInheritance'
+import {
   deleteTaskTrees,
   descendantTaskIds,
   newSubtaskRefusal,
@@ -151,8 +162,10 @@ import {
   setTaskMilestone,
   updateMilestone
 } from './milestoneQueries'
+import { ensureRecommendedToolsSchema } from './recommendedToolsSchema'
 import { ensureWorkModeSchema } from './workModeSchema'
-import { parseWorkMode, serializeWorkMode } from '@shared/workMode'
+import { serializeRecommendedTools } from '@shared/recommendedTools'
+import { parseWorkMode, serializeWorkMode, type WorkModePatch } from '@shared/workMode'
 import {
   SUBTASK_ORDER,
   ensureSequenceSchema,
@@ -493,16 +506,20 @@ export function initDatabase(): string[] {
   ensureReviewSchema(tagDb())
   ensurePrefsSchema(tagDb())
   ensureProjectMemorySchema(tagDb(), problems)
+  ensureMemoryFactSchema(tagDb())
   ensureMilestoneSchema(tagDb())
   ensureWorkModeSchema(tagDb(), problems)
+  ensureRecommendedToolsSchema(tagDb(), problems)
   ensureDriveSchema(tagDb())
   ensureSequenceSchema(tagDb())
   ensureWorkflowSchema(tagDb())
   ensureTeamSchema(tagDb())
+  ensureProjectDeliverySchema(tagDb())
   ensureFeedSchema(tagDb())
   ensureTimerSchema(tagDb())
   ensureNoteAssetTrash(tagDb())
 
+  backfillInheritedFields(tagDb())
   const versionProblem = stampSchemaVersion(tagDb())
   if (versionProblem) problems.push(versionProblem)
   return problems
@@ -730,6 +747,14 @@ export function getTaskGraph(options: { include?: number[]; archived?: boolean }
   return loadTaskGraph(tagDb(), { ...options, home: homedir() })
 }
 
+export function getNeighborTasks(own: number[], among: number[]): number[] {
+  return neighborTasks(tagDb(), own, among)
+}
+
+export function getGraphView(): GraphView {
+  return loadGraphView(tagDb(), homedir())
+}
+
 export function saveFinding(input: NewFinding): { id: number; created: boolean } {
   return addFinding(tagDb(), input)
 }
@@ -761,7 +786,7 @@ export function getLastCheckpointsFor(taskIds: number[]): Map<number, TaskHistor
 export function getTaskLastCheckpoint(
   taskId: number,
   includeSubtasks = false,
-  having?: 'files' | 'decisions'
+  having?: 'files' | 'decisions' | 'corrections'
 ): TaskHistoryItem | null {
   return getLastCheckpoint(tagDb(), taskId, includeSubtasks, having)
 }
@@ -891,18 +916,7 @@ export function deleteContext(id: number): void {
 }
 
 export function setTaskContexts(taskId: number, contextIds: number[]): void {
-  const transaction = db.transaction(() => {
-    const deleteStmt = db.prepare('DELETE FROM task_contexts WHERE task_id = ?')
-    deleteStmt.run(taskId)
-
-    if (contextIds.length > 0) {
-      const insertStmt = db.prepare('INSERT INTO task_contexts (task_id, context_id) VALUES (?, ?)')
-      for (const contextId of contextIds) {
-        insertStmt.run(taskId, contextId)
-      }
-    }
-  })
-  transaction()
+  db.transaction(() => setContextsWithSubtasks(tagDb(), taskId, contextIds))()
 }
 
 export function getTaskContexts(taskId: number): ContextRow[] {
@@ -994,6 +1008,10 @@ export function updateProject(id: number, data: UpdateProjectInput): void {
     updates.push('work_mode = ?')
     values.push(serializeWorkMode(data.work_mode))
   }
+  if (data.recommended_tools !== undefined) {
+    updates.push('recommended_tools = ?')
+    values.push(serializeRecommendedTools(data.recommended_tools, 'project'))
+  }
 
   if (updates.length > 0) {
     updates.push('updated_at = CURRENT_TIMESTAMP')
@@ -1004,7 +1022,7 @@ export function updateProject(id: number, data: UpdateProjectInput): void {
   if (data.work_mode !== undefined) afterCommit(() => workModeListener?.())
 }
 
-export function listModelsInUse(): string[] {
+export function listWorkModesInUse(): WorkModePatch[] {
   const rows = db
     .prepare(
       `SELECT work_mode FROM projects WHERE work_mode IS NOT NULL AND status != 'archived'
@@ -1012,7 +1030,7 @@ export function listModelsInUse(): string[] {
        SELECT work_mode FROM tasks WHERE work_mode IS NOT NULL AND is_archived = 0`
     )
     .all() as { work_mode: string }[]
-  return [...new Set(rows.flatMap((row) => parseWorkMode(row.work_mode).model ?? []))]
+  return rows.map((row) => parseWorkMode(row.work_mode))
 }
 
 let workModeListener: (() => void) | null = null
@@ -1101,6 +1119,13 @@ export function createTask(data: CreateTaskInput): Task {
     // Processar contextos
     if (data.contextIds && data.contextIds.length > 0) {
       setTaskContexts(taskId, data.contextIds)
+    }
+
+    if (data.parent_task_id) {
+      inheritFromParent(tagDb(), taskId, {
+        project: data.project_id === undefined,
+        contexts: data.contextIds === undefined
+      })
     }
 
     return taskId
@@ -1346,6 +1371,11 @@ export function getTask(id: number): Task | undefined {
         (SELECT parent.project_id FROM tasks parent WHERE parent.id = t.parent_task_id))
       ) as project_work_mode,
       (SELECT parent.work_mode FROM tasks parent WHERE parent.id = t.parent_task_id) as parent_work_mode,
+      (SELECT owner.recommended_tools FROM projects owner WHERE owner.id = COALESCE(t.project_id,
+        (SELECT parent.project_id FROM tasks parent WHERE parent.id = t.parent_task_id))
+      ) as project_recommended_tools,
+      (SELECT parent.recommended_tools FROM tasks parent WHERE parent.id = t.parent_task_id
+      ) as parent_recommended_tools,
       (SELECT m.name FROM project_milestones m WHERE m.id = t.milestone_id) as milestone_name
     FROM tasks t
     LEFT JOIN projects p ON t.project_id = p.id
@@ -1382,6 +1412,7 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
       values.push(data.category)
     }
     if (data.project_id !== undefined) {
+      moveSubtasksBeforeParent(tagDb(), id, data.project_id)
       updates.push('project_id = ?')
       values.push(data.project_id)
     }
@@ -1431,6 +1462,10 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
     if (data.work_mode !== undefined) {
       updates.push('work_mode = ?')
       values.push(serializeWorkMode(data.work_mode))
+    }
+    if (data.recommended_tools !== undefined) {
+      updates.push('recommended_tools = ?')
+      values.push(serializeRecommendedTools(data.recommended_tools, 'task'))
     }
     const touchesTime = (
       ['scheduled_date', 'scheduled_time', 'scheduled_end_time', 'due_date', 'due_time'] as const
@@ -1484,6 +1519,13 @@ export function updateTask(id: number, data: UpdateTaskInput): void {
     // Processar contextos
     if (data.contextIds !== undefined) {
       setTaskContexts(id, data.contextIds)
+    }
+
+    if (data.parent_task_id && previousParent !== data.parent_task_id) {
+      inheritFromParent(tagDb(), id, {
+        project: data.project_id === undefined,
+        contexts: data.contextIds === undefined
+      })
     }
   })
 
@@ -1831,6 +1873,7 @@ export function moveTasksToProject(ids: number[], projectId: number | null): voi
       'UPDATE tasks SET project_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
     )
     for (const id of taskIds) {
+      moveSubtasksBeforeParent(tagDb(), id, nextProjectId)
       stmt.run(nextProjectId, id)
     }
   })
@@ -2268,11 +2311,12 @@ export function createNextRecurrence(sourceTaskId: number): Task | null {
     })
     // Copia o valor já aceito na origem: assertWorkingDir recusaria pasta gravada antes da trava.
     db.prepare(
-      'UPDATE tasks SET working_dir = ?, start_command = ?, work_mode = ? WHERE id = ?'
+      'UPDATE tasks SET working_dir = ?, start_command = ?, work_mode = ?, recommended_tools = ? WHERE id = ?'
     ).run(
       source.working_dir ?? null,
       source.start_command ?? null,
       source.work_mode ?? null,
+      source.recommended_tools ?? null,
       next.id
     )
     return getTask(next.id)!

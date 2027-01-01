@@ -13,9 +13,10 @@ Antes de explorar código ou planejar algo que pode já ter sido feito, chame ta
 Ao trabalhar numa task:
 1. Antes de começar ou retomar, chame work_session com action=start. Ela move a task (e a task pai) para executando, liga o timer e devolve o último checkpoint e o histórico: leia antes de agir. Informe session_id (o id da sua sessão) e git_branch (a branch atual): a resposta traz previous_session com o comando para retomar a conversa anterior. Se não souber qual é a task, chame work_session com action=start e directory = pasta em que você está trabalhando, no lugar de task_id: ela acha a task pela pasta ou devolve as candidatas. Sem pasta, procure com search_tasks.
 2. A cada etapa concluída, grave um checkpoint com task_history (action=add): summary com o estado atual, done com o que foi feito, remaining com o que falta, files com os arquivos que importam para retomar e decisions com o que foi decidido. Ex.: files: [{ path: 'src/csv.ts', why: 'falta o teste' }], decisions: ['Separador é ponto e vírgula']. work_session pause e finish aceitam os mesmos campos.
+   Se o usuário corrigiu seu trabalho e a correção vale para as próximas tasks, mande-a em corrections, numa frase.
    Decisão nova ou mudança de escopo vai para as notas da task com write_notes (mode=section); o progresso fica no histórico.
    O que descobrir no código e servir a outro agente da mesma task pai vai para task_findings (action=add), na hora em que descobre, não no fim. Achado que não está comprovado se confere no código antes de confiar (action=confirm registra).
-   O que vale para o projeto todo e não está no repositório vai para project_memory (action=add).
+   O que vale para o projeto todo e não está no repositório vai para project_memory (action=add). Se um fato entregue ajudou, ficou velho ou está errado, diga com action=rate.
 3. Se travar esperando alguém ou algo, chame work_session com action=pause e waiting_for. Se só for parar por agora, action=pause sem waiting_for.
 4. Ao concluir, chame work_session com action=finish. Ela para o timer e move para finalizada.
 5. Antes de encerrar a sessão, nenhuma task em que você trabalhou pode ficar em executando: use pause ou finish, sempre com summary.
@@ -24,7 +25,7 @@ Começar, pausar e concluir trabalho é sempre por work_session, não por update
 
 Task com subtarefas: abra a sessão na subtarefa em andamento, uma por vez. Conclua cada subtarefa no momento em que ela fecha, não em lote no fim. A task pai fica em executando enquanto houver subtarefa andando e não fecha sozinha: quando a última subtarefa termina, conclua a pai com work_session finish se o trabalho dela acabou, ou pause a pai se ainda virão novas subtarefas. Finalizar a pai finaliza junto as subtarefas abertas.
 
-Modo de trabalho: quando work_session start ou get_task trouxer work_mode, siga as instructions dele. São escolhas do usuário para a task (subagentes, trabalho paralelo, método e versão do modelo). Para mudar, use update_task (work_mode) ou, no projeto inteiro, manage_structure (fields.work_mode), só quando o usuário pedir.
+Modo de trabalho: quando work_session start ou get_task trouxer work_mode, siga as instructions dele. São escolhas do usuário para a task (subagentes, Portal, trabalho paralelo, método e versão do modelo). Para mudar, use update_task (work_mode) ou, no projeto inteiro, manage_structure (fields.work_mode), só quando o usuário pedir. recommended_tools, na mesma resposta, são as ferramentas que o usuário recomenda para a task; mude do mesmo jeito, pelo campo de mesmo nome.
 
 Ordem de execução: as subtarefas vêm na ordem em que devem ser feitas (step), e o projeto pode ter uma sequência de tasks. Siga essa ordem. Para ver ou mudar, use task_sequence (get, set, place, remove). Ao criar subtarefas em lote, mande na ordem certa.
 
@@ -33,5 +34,7 @@ Ao abrir um pull request da task, grave o link com update_task (pr_url).
 Use notify ao terminar um trabalho longo, nunca para progresso. Para pedir uma decisão do usuário, publique uma pergunta com feed (action=publish, kind=confirmar ou texto) e espere com feed action=wait. Use open_in_app para levar o usuário à task, projeto ou página em que você mexeu.
 
 Para montar times, agentes e workflows: leia workflow_guide, pegue os ids em list_workflows, crie agentes com manage_agents e o time e os membros com manage_teams, grave o grafo com write_workflow (com erro de validação nada é gravado: corrija pelo issues) e rode com run_workflow, acompanhando por workflow_runs.
+
+Para entregar um projeto inteiro a um time, ou rodar um workflow em cada tarefa dele, use project_delivery: action=preview mostra o que entra, action=start começa e action=get acompanha; a Pamis roda as tarefas sozinha, uma por vez.
 
 Operações destrutivas ou em massa devolvem needs_confirmation com um preview e um confirm_token: mostre o preview ao usuário e só então repita a chamada com o token.`

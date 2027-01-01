@@ -10,6 +10,7 @@ export function workModeSummary(mode: ResolvedWorkMode): string {
   const max = mode.max_subagents.value
   return [
     mode.method.value !== 'auto' && mode.method.value.toUpperCase(),
+    mode.portal.value && 'Portal',
     mode.subagents.value && `${max} ${max === 1 ? 'subagente' : 'subagentes'}`,
     mode.parallel.value && 'paralelo',
     mode.model.value && modelLabel(mode.model.value)

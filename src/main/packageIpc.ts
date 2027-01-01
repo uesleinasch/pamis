@@ -1,28 +1,19 @@
 import { randomUUID } from 'node:crypto'
-import { writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { z } from 'zod'
-import {
-  PACKAGE_KINDS,
-  type ExportedPackage,
-  type ExportPreview,
-  type ImportPreview,
-  type ImportResult,
-  type PackageFile,
-  type PackageRef,
-  type PackageResult
+import type {
+  ExportedPackage,
+  ExportPreview,
+  ImportPreview,
+  ImportResult,
+  PackageResult
 } from '@shared/packageTypes'
-import { diskFs, discoverInstalledClaude } from './claudeDiscovery'
-import { workflowDb } from './database'
-import { buildPackage, packageBytes, packageFileName } from './packageExport'
-import { PACKAGE_REF, readPackage } from './packageFile'
-import { importFailure, importPackage, previewImport } from './packageImport'
-import { listClaudeProjectDirs } from './workflowQueries'
-import { ID, parseInput } from './workflowSchemas'
-import { refreshWorkflows } from './workflowService'
+import { packageFileName } from './packageExport'
+import { PACKAGE_REF } from './packageFile'
+import { importFailure } from './packageImport'
+import { build, importLoaded, loadPackage, savePackage, type LoadedPackage } from './packageService'
+import { parseInput } from './workflowSchemas'
 
-const TARGET = z.object({ kind: z.enum(PACKAGE_KINDS), id: ID }).strict()
 const IMPORT = z
   .object({
     token: z.string().min(1).max(100),
@@ -33,22 +24,7 @@ const IMPORT = z
 
 const FILTER_NAME = 'Pacote da Pamis'
 
-interface OpenedPackage {
-  token: string
-  file: PackageFile
-  matches: Map<PackageRef, number>
-}
-
-let opened: OpenedPackage | null = null
-
-function build(target: unknown): PackageResult<{ preview: ExportPreview; bytes: Uint8Array }> {
-  const db = workflowDb()
-  const found = discoverInstalledClaude(listClaudeProjectDirs(db))
-  const built = buildPackage(db, { found, fs: diskFs }, parseInput(TARGET, target))
-  if (!built.ok) return built
-  const bytes = packageBytes(built.data.content, app.getVersion())
-  return bytes.ok ? { ok: true, data: { preview: built.data.preview, bytes: bytes.data } } : bytes
-}
+let opened: (LoadedPackage & { token: string }) | null = null
 
 function previewPackage(target: unknown): PackageResult<ExportPreview> {
   const built = build(target)
@@ -71,21 +47,7 @@ async function exportPackage(
     ? await dialog.showSaveDialog(win, options)
     : await dialog.showSaveDialog(options)
   if (chosen.canceled || !chosen.filePath) return { ok: true, data: null }
-
-  try {
-    await writeFile(chosen.filePath, bytes)
-  } catch (error) {
-    console.error('[pacotes] falha ao gravar o arquivo:', error)
-    const denied = ['EACCES', 'EPERM', 'EROFS'].includes(
-      (error as NodeJS.ErrnoException).code ?? ''
-    )
-    return {
-      ok: false,
-      reason: 'io',
-      message: `${denied ? 'Sem permissão para gravar' : 'Não foi possível gravar'} em ${dirname(chosen.filePath)}. Escolha outra pasta.`
-    }
-  }
-  return { ok: true, data: { path: chosen.filePath } }
+  return savePackage(chosen.filePath, bytes, true)
 }
 
 async function openPackage(
@@ -100,26 +62,18 @@ async function openPackage(
     ? await dialog.showOpenDialog(win, options)
     : await dialog.showOpenDialog(options)
   if (chosen.canceled || !chosen.filePaths[0]) return { ok: true, data: null }
-  const read = await readPackage(chosen.filePaths[0])
-  if (!read.ok) return read
-  const preview = previewImport(workflowDb(), read.data)
+  const loaded = await loadPackage(chosen.filePaths[0])
+  if (!loaded.ok) return loaded
   const token = randomUUID()
-  opened = {
-    token,
-    file: read.data,
-    matches: new Map(preview.items.flatMap((i) => (i.match ? [[i.ref, i.match.id]] : [])))
-  }
-  return { ok: true, data: { token, ...preview } }
+  opened = { ...loaded.data, token }
+  return { ok: true, data: { token, ...loaded.data.preview } }
 }
 
 function importOpened(input: unknown): PackageResult<ImportResult> {
   const { token, ...options } = parseInput(IMPORT, input)
   if (opened?.token !== token) return importFailure('expired')
-  const result = importPackage(workflowDb(), opened.file, opened.matches, options)
-  if (result.ok) {
-    opened = null
-    refreshWorkflows()
-  }
+  const result = importLoaded(opened, options)
+  if (result.ok) opened = null
   return result
 }
 

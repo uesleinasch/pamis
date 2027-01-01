@@ -44,7 +44,7 @@ create_page — Criar página de caderno (escrita)
 write_page — Escrever numa página de caderno (escrita)
 delete_page — Excluir página de caderno (escrita)
 manage_notebooks — Organizar cadernos (escrita)
-project_memory — Memória do projeto (leitura com action search; escrita no resto)
+project_memory — Memória do projeto (leitura com action search, get; escrita no resto)
 
 ## Planejamento
 agenda — Agenda (leitura)
@@ -63,10 +63,13 @@ feed — Feed (leitura com action list, counts, get, wait; escrita no resto)
 
 ## Workflows e times
 run_workflow — Rodar um workflow (escrita)
-workflow_runs — Execuções de workflows (leitura com action list, get; escrita no resto)
+workflow_runs — Execuções de workflows (leitura com action list, get, log; escrita no resto)
 list_workflows — Times, agentes e workflows (leitura)
 workflow_guide — Guia de workflow (leitura)
 manage_agents — Agentes e skills (leitura com action get; escrita no resto)
 manage_teams — Times e organograma (escrita)
-write_workflow — Gravar workflow (escrita)"
+write_workflow — Gravar workflow (escrita)
+project_delivery — Entrega de projeto (leitura com action preview, get, list; escrita no resto)
+team_queue — Fila de um time (leitura com action list; escrita no resto)
+workflow_packages — Pacotes de workflows e times (leitura com action preview, open; escrita no resto)"
 `;

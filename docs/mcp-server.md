@@ -116,7 +116,7 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `search_tasks` | Lista tasks com filtros (status, categoria, energia, projeto, contexto, busca, datas), no [formato compacto](#formato-compacto); `detail=full` devolve a task inteira. Não inclui subtarefas. |
 | `search` | Busca geral por texto (`query`, mínimo 2 caracteres): tasks (nome, descrição e corpo das notas), páginas de caderno, histórico das tasks e projetos. Cada resultado traz `kind`, `id`, `title`, `snippet`, `updated_at` e, no histórico, `task_id`; título que casa vem antes (`title_match`), depois o mais recente. `kinds` limita as fontes, `limit` vai até 50 (padrão 20), `include_archived` inclui tasks arquivadas. |
 | `get_task` | Detalhe completo de uma task: campos, notas em Markdown, subtarefas (compactas), dependências, registros de tempo, o workflow da tarefa (`workflow`), o time com as execuções do recebimento mais recente (`team`) e `reading` (ver "Contexto para trabalhar na task"). Com modo de trabalho definido, `reading.work_mode` traz as opções com a origem e as instruções. |
-| `create_task` | Cria uma task; projeto/contexto por nome ou id, tags criadas se não existirem. Aceita `scheduled_time`/`scheduled_end_time` (exigem `scheduled_date`) e `due_time` (exige `due_date`), em `HH:MM`, `external_url` (`http(s)`), `waiting_for` (quem ou o quê a task aguarda, até 120 caracteres), `time_limit_minutes`, `recurrence` (`daily`/`weekly`/`monthly`), `working_dir` (caminho absoluto) e `start_command` (terminal da task), `git_branch` (sem espaço, até 200 caracteres) e `pr_url` (`http(s)`). Com `subtasks` (até 30; `name`, `description`, `status`, `category`, `energy`, `due_date`, `project`, `tags`) cria a task e as subtarefas numa transação só: falhou uma, nada é criado. Subtarefa herda projeto e tags da task; não combina com `parent_task_id` nem pede `confirm_token`. Subtarefa tem um nível só: `parent_task_id` que já é subtarefa é recusado (`validation`). `status` segue as regras de `update_task` (recusa `finalizada` sob pai bloqueado sem criar nada; `executando` não liga o timer e devolve `hint`). A resposta traz a task compacta (`detail=full` para inteira) e, com `subtasks`, a lista `{id, name, status}`. `milestone` (nome ou id de um marco do projeto da task) põe a task no marco. `work_mode` define o modo de trabalho (ver "Modo de trabalho"), também em cada item de `subtasks`. |
+| `create_task` | Cria uma task; projeto/contexto por nome ou id, tags criadas se não existirem. A subtarefa herda projeto e contextos da task pai quando não informados. Aceita `scheduled_time`/`scheduled_end_time` (exigem `scheduled_date`) e `due_time` (exige `due_date`), em `HH:MM`, `external_url` (`http(s)`), `waiting_for` (quem ou o quê a task aguarda, até 120 caracteres), `time_limit_minutes`, `recurrence` (`daily`/`weekly`/`monthly`), `working_dir` (caminho absoluto) e `start_command` (terminal da task), `git_branch` (sem espaço, até 200 caracteres) e `pr_url` (`http(s)`). Com `subtasks` (até 30; `name`, `description`, `status`, `category`, `energy`, `due_date`, `project`, `tags`) cria a task e as subtarefas numa transação só: falhou uma, nada é criado. Subtarefa herda projeto e tags da task; não combina com `parent_task_id` nem pede `confirm_token`. Subtarefa tem um nível só: `parent_task_id` que já é subtarefa é recusado (`validation`). `status` segue as regras de `update_task` (recusa `finalizada` sob pai bloqueado sem criar nada; `executando` não liga o timer e devolve `hint`). A resposta traz a task compacta (`detail=full` para inteira) e, com `subtasks`, a lista `{id, name, status}`. `milestone` (nome ou id de um marco do projeto da task) põe a task no marco. `work_mode` define o modo de trabalho (ver "Modo de trabalho"), também em cada item de `subtasks`. |
 | `update_task` | Altera campos de uma task; passar `tags`/`contexts` substitui a lista inteira. Horários em `HH:MM`, `null` remove; limpar a data remove a hora dela, limpar o início remove o fim. `external_url` aceita `http(s)` ou `null` (remove); `waiting_for` aceita texto ou `null`. Fim ≤ início ou hora sem data → erro `validation`. Também aceita `time_limit_minutes`, `recurrence` (`null` remove), `working_dir`, `start_command`, `git_branch` e `pr_url` (`null` remove). A resposta traz a task compacta (`detail=full` para inteira). `milestone` (nome ou id de um marco do projeto da task) põe a task no marco; `null` tira, e trocar de projeto tira do marco antigo. `parent_task_id` move a subtarefa para outra task pai (entra no fim da ordem dela) e `null` a torna uma task comum; projeto e tags não mudam. `work_mode` muda só as opções enviadas; `null` volta a herdar. |
 | `bulk_update_tasks` | Altera status/projeto/arquivamento de várias tasks; acima do `bulkThreshold` exige `confirm_token`. O status segue as regras de status abaixo; as tasks recusadas voltam em `status_refused`, e as demais mudam. Trocar o projeto de task com execução de acesso total na fila que mudaria de pasta é recusado (ver [Token do passo e limites da delegação](#token-do-passo-e-limites-da-delegacao)). |
 | `delete_tasks` | Deleta tasks permanentemente, incluindo subtarefas em cascata, e cancela as execuções de workflow ainda não encerradas delas (o preview traz `workflow_runs`); tem os efeitos da exclusão pela tela (Notion, Google, terminais, PNG do desenho e imagens das notas); sempre exige `confirm_token`. |
@@ -134,13 +134,13 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `drawing_guide` | Guia de como montar os elementos de `write_drawing`: formas, texto, setas ligadas por `id`, molduras, cores e um exemplo. |
 | `write_drawing` | Cria ou altera o desenho de uma task (`task_id`) ou página (`page_id`) a partir de elementos simplificados do Excalidraw. `mode=append` (padrão) acrescenta; `mode=replace` sobre desenho existente exige `confirm_token`. O JSON e o PNG são gerados pela janela principal e gravados juntos. |
 | `write_notes` | Grava Markdown nas notas (ver [Markdown das notas](#markdown-das-notas)); `mode=append` (recomendado), `mode=section` (com `heading`: troca só o que está sob aquele título, ver [Edição por seção](#edicao-por-secao)) ou `mode=replace` sobre nota não vazia, que exige `confirm_token`. |
-| `work_session` | Sessão de trabalho numa task. `start` põe a task (e a pai) em `executando` (pai finalizada não é reaberta: a resposta avisa em `parent_not_moved`), liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, `notes_markdown` e os campos de `reading` (ver "Contexto para trabalhar na task"); `pause` para o timer, grava um checkpoint e move para `aguardando` (com `waiting_for`) ou `proximas`; `finish` para o timer, grava o checkpoint final e move para `finalizada`, junto com as subtarefas abertas (recusado, o timer segue ligado); `status` lista o que está em `executando` (subtarefas também) e os timers ligados. Com `directory` no lugar de `task_id`, `start` acha a task pela pasta (`working_dir` da task ou do projeto; a pasta mais específica vence): abre a que está em `executando` (a subtarefa, não a pai), devolve `ambiguous` com as candidatas ou `not_found`; `status` lista só o que é daquela pasta. `pause` e `finish` aceitam `done`, `files` e `decisions` (`pause`, também `remaining`). `start`, `pause` e `finish` aceitam `session_id` (gravado no histórico) e `git_branch` (gravada na task); `start` devolve `git_branch`, `pr_url` e `previous_session` (`session_id`, `at` e `resume`: `claude --resume <id>`), a última sessão que escreveu no histórico da task ou de uma subtarefa. Com modo de trabalho definido, `start` devolve `work_mode`. Com outra task em `executando` no mesmo repositório (worktrees inclusive), `start` avisa em `same_repo_tasks`, sem travar; task com trabalho paralelo ligado não conta. |
+| `work_session` | Sessão de trabalho numa task. `start` põe a task (e a pai) em `executando` (pai finalizada não é reaberta: a resposta avisa em `parent_not_moved`), liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, `notes_markdown` e os campos de `reading` (ver "Contexto para trabalhar na task"); `pause` para o timer, grava um checkpoint e move para `aguardando` (com `waiting_for`) ou `proximas`; `finish` para o timer, grava o checkpoint final e move para `finalizada`, junto com as subtarefas abertas (recusado, o timer segue ligado), e diz em `suggestions_to_review` quantas sugestões de memória esperam o usuário, quando houver, e em `without_words` até 3 fatos ou sugestões sem sinônimos; `status` lista o que está em `executando` (subtarefas também) e os timers ligados. Com `directory` no lugar de `task_id`, `start` acha a task pela pasta (`working_dir` da task ou do projeto; a pasta mais específica vence): abre a que está em `executando` (a subtarefa, não a pai), devolve `ambiguous` com as candidatas ou `not_found`; `status` lista só o que é daquela pasta. `pause` e `finish` aceitam `done`, `files`, `decisions` e `corrections` (`pause`, também `remaining`). `start`, `pause` e `finish` aceitam `session_id` (gravado no histórico) e `git_branch` (gravada na task); `start` devolve `git_branch`, `pr_url` e `previous_session` (`session_id`, `at` e `resume`: `claude --resume <id>`), a última sessão que escreveu no histórico da task ou de uma subtarefa. Com modo de trabalho definido, `start` devolve `work_mode`. Com outra task em `executando` no mesmo repositório (worktrees inclusive), `start` avisa em `same_repo_tasks`, sem travar; task com trabalho paralelo ligado não conta. |
 | `parallel_guide` | Guia para trabalhar em paralelo no mesmo repositório: o que pode andar junto, worktree, subagentes, integração, conflito e limpeza. |
 | `task_capsule` | Resumo de até 6.000 caracteres para retomar uma task já lida; `read_first` diz o que ler antes (ver "Cápsula da task"). Só leitura. |
 | `task_findings` | Achados dos agentes de uma mesma task pai: `add`, `list` (filtro `file`), `get` e `confirm` (`proved`, `checked`, `contradicted`). Ver "Achados compartilhados". |
-| `task_graph` | O que já foi feito perto disto: `neighbors` (tasks ligadas a uma task), `path` (cadeia mais curta entre duas) e `file` (quem registrou um arquivo e os achados sobre ele). Só leitura. Ver "Grafo das tasks". |
-| `project_memory` | Fatos curtos que valem para todas as tasks de um projeto, numa página de caderno: `add`, `search` e `remove`. Ver "Memória do projeto". |
-| `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`, `files`, `decisions`; ver "Arquivos e decisões do checkpoint"), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
+| `task_graph` | O que já foi feito perto disto: `neighbors` (tasks e páginas de caderno ligadas a uma task, página ou projeto), `path` (cadeia mais curta entre duas) e `file` (quem registrou um arquivo, os achados e os fatos da memória sobre ele). Só leitura. Ver "Grafo das tasks". |
+| `project_memory` | Fatos curtos que valem para todas as tasks de um projeto, os mesmos da tela Memória: `add`, `search`, `get`, `rate`, `words` e `remove`. Ver "Memória do projeto". |
+| `task_history` | Histórico e memória da task. `read` devolve mudanças de status e entradas escritas (mais recentes primeiro, `limit`/`before`) e o último checkpoint; `add` grava `checkpoint` (estado atual, `done`, `remaining`, `files`, `decisions`, `corrections`; ver "Arquivos e decisões do checkpoint"), `operation` ou `note`. `include_subtasks` junta o histórico das subtarefas. `add` aceita `session_id` (fica na entrada; as entradas lidas trazem `session_id`) e `git_branch` (fica na task). Anotação escrita no app com texto formatado chega com o `summary` em Markdown (menções como `@[Nome](task:123)`); o JSON do editor não sai pelo MCP. |
 | `agenda` | Tasks agendadas e blocos de tempo de um dia, semana ou mês. |
 | `plan_day` | Agenda tasks numa data (itens de `schedule` aceitam `start_time`/`end_time`, gravados como horário da task), ordena o dia (a `order` só pesa entre as tasks sem horário e sem prazo de hoje com hora), cria/remove blocos de tempo; acima do `bulkThreshold` exige `confirm_token`. |
 | `weekly_review` | `status` (revisão aberta, última e indicadores de saúde), `list` (concluídas), `past_week` (sessões, conclusões e blocos dos últimos 7 dias), `start` (abre a revisão; se já há uma em andamento, devolve essa com `already_open`, sem mexer nas notas), `step` (passo feito, pulado ou pendente), `notes` e `complete` (pendentes viram pulados). |
@@ -158,15 +158,36 @@ Ao subir a ponte com `ELECTRON_RUN_AS_NODE=1`, essa variável é removida do amb
 | `open_in_app` | Mostra e foca a janela principal numa task, projeto ou página (`target` + `id`) ou numa tela (`target=screen` + `screen`, lista fechada: as telas da barra lateral). |
 | `run_workflow` | Põe um workflow na fila (`workflow_id`; `task_id` e `input` opcionais) e devolve na hora o `run_id` e a `route` da execução, sem esperar terminar. Com `task_id`, grava no histórico da task uma entrada `operation` com o link da execução. Com `task_id` e permissão total (própria ou do time), exige `confirm_token` quando a pasta da task não é a do workflow. Com o token de um passo de workflow, aceita só os workflows da lista do membro e vira sub-execução (`parent_step_id`): espera terminar e devolve saída, estado e custo; conta na profundidade, no teto de gasto e no limite de delegações da execução raiz (cada sub-execução vale uma delegação). |
 | `my_team` | Só com o token do passo. Quem o membro é no time (cargo, responsabilidade), chefe, subordinados diretos, se o passo pode delegar, profundidade atual e máxima, delegações usadas e o limite, gasto e o que resta do teto, os workflows da lista dele e `support_agents`: os agentes de apoio do membro (`subagent_type`, `name`, `when_to_use`), chamados pela tool `Agent` do Claude Code com esse `subagent_type`, no mesmo passo. |
-| `delegate_to_member` | Só com o token do passo. Roda um subordinado direto (`member`: id ou cargo) com a `instruction` e devolve a saída final dele. Vira passo filho (`delegacao`) na mesma execução; uma por vez; a segunda delegação ao mesmo membro continua a sessão dele; o tempo limite do chefe para enquanto espera. Recusa (não é subordinado direto, profundidade, número de delegações da execução, teto de gasto) volta como erro com o motivo e "Entregue o resultado com o que você tem." e fica registrada como passo filho `recusada` (fora da contagem do limite); falha do subordinado também volta como erro. |
+| `delegate_to_member` | Só com o token do passo. Roda um subordinado direto (`member`: id ou cargo) com a `instruction` e devolve a saída final dele. Vira passo filho (`delegacao`) na mesma execução; até 2 membros diferentes ao mesmo tempo (o mesmo membro espera); a segunda delegação ao mesmo membro continua a sessão dele; o tempo limite do chefe para enquanto espera. Recusa (não é subordinado direto, profundidade, número de delegações da execução, teto de gasto) volta como erro com o motivo e "Entregue o resultado com o que você tem." e fica registrada como passo filho `recusada` (fora da contagem do limite); falha do subordinado também volta como erro. |
 | `ask_permission` | Só com o token do passo, e chamada pelo próprio Claude Code (`--permission-prompt-tool`) num passo restrito, ou em qualquer passo para um comando git/rm destrutivo. Recebe `tool_name`, `input` e `tool_use_id`, pergunta no Feed (item `permissao`) e devolve `{"behavior":"allow",…}` ou `{"behavior":"deny",…}` num bloco de texto. Ver "Pedido de permissão de ferramenta". |
 | `ask_user` | Só com o token do passo de um membro em modo iterativo. Pergunta ao usuário pelo Feed (`kind` `confirmar` ou `texto`, `question`, `details` opcional), espera e devolve `state`, `answer` e `message`. Ver "Modo iterativo do membro". |
-| `workflow_runs` | Execuções de workflows: `list` (filtros `workflow_id`, `team_id`, `task_id`, `status`; padrão 20 por página), `get` (estado, saída, erro, custo e a árvore de passos, com título do nó, cargo do membro e volta do laço), `cancel` (na fila, rodando, pausada ou aguardando; as perguntas dela no Feed expiram), `resume` (responde à pausa do laço: `continuar` com `loops`, `sair` ou `encerrar`) e `auto_mode` (`on`: liga ou desliga o auto mode da execução e das sub-execuções, o mesmo Switch da tela; `get` devolve `auto_mode`). O passo de workflow não usa `cancel`, `resume` nem `auto_mode`. Status `aguardando`: a execução espera a resposta de uma pergunta no Feed e segue sozinha quando o usuário responde (`feed` com `answer`, só quando ele pedir). |
+| `workflow_runs` | Execuções de workflows: `list` (filtros `workflow_id`, `team_id`, `task_id`, `status`; padrão 20 por página), `get` (estado, saída, erro, custo e a árvore de passos, com título do nó, cargo do membro e volta do laço; com `times: true`, também `time` em segundos por passo e da execução: `model`, `tools`, `team`, `user` e `now`, o que o passo vivo faz agora), `log` (`step_id`, `max_chars`: o fim do `stream-json` do passo), `cancel` (na fila, rodando, pausada ou aguardando; as perguntas dela no Feed expiram), `resume` (responde à pausa do laço: `continuar` com `loops`, `sair` ou `encerrar`) e `auto_mode` (`on`: liga ou desliga o auto mode da execução e das sub-execuções, o mesmo Switch da tela; `get` devolve `auto_mode`). O passo de workflow não usa `cancel`, `resume` nem `auto_mode`. Status `aguardando`: a execução espera a resposta de uma pergunta no Feed e segue sozinha quando o usuário responde (`feed` com `answer`, só quando ele pedir). |
+| `project_delivery` | Entrega de projeto a um time ou workflow: a Pamis roda as tarefas do projeto uma por vez, na ordem da sequência. `project`, `team` e `workflow` aceitam nome ou id. `preview` (`project` e `team` ou `workflow`) mostra o que entra (`tasks`), o que espera (`waiting`), o que fica de fora (`skipped`), os workflows, as pastas com acesso total (`full_access_dirs`) ou a recusa (`refusal`). `start` começa: `plan_first` cria e roda antes a tarefa "Planejar o projeto" (sem informar, liga quando nenhuma tarefa pode entrar) e `budget_usd` é o teto de gasto. `get` lê a última entrega do projeto: `status` (`ativa`, `aguardando`, `pausada`, `concluida`, `encerrada`), `pause_kind`, `reason`, `pending_dirs`, gasto e o resultado de cada tarefa. `list` lista as entregas, mais novas primeiro (filtros `team`, `workflow`, `open`; `limit` até 100 e `offset`; devolve `total` e `next_offset`). `pause`: a tarefa da vez termina e a próxima não começa. `resume` com `resume`: `continuar` (com `budget_usd` novo quando parou no teto; `null` tira o teto), `repetir` (tenta de novo a tarefa que falhou; com o gasto já no teto, é recusado sem `budget_usd` novo) ou `pular`. `stop` encerra e cancela o que está na fila. Com acesso total, `start` e `resume` (`continuar` e `repetir`) com pasta ainda não confirmada devolvem `needs_confirmation` com as pastas em `preview.dirs`, e nada roda antes do `confirm_token`; o cliente nunca informa as pastas, e pasta que muda entre as duas chamadas invalida o token. Projeto que deixa de ser ativo pausa a entrega (`pause_kind` `projeto`), e `continuar` e `repetir` são recusados até ele voltar para ativo. Só uma entrega aberta por projeto. O token de um passo de workflow é recusado na tool inteira. |
+| `team_queue` | Fila de execuções de um time: `list` (`team`), `cancel` (`team` e, se quiser, `task_id`; tira o que espera a vez, a execução em curso termina; sempre com `confirm_token`) e `resend` (`task_id`: manda de novo ao time a task que já está com ele; recusado com o envio anterior ativo). Não está disponível para um passo de workflow. |
+| `workflow_packages` | Exporta e importa pacotes `.pamis.json` de time, workflow, agente ou skill: `preview` (`kind`, `id`), `export` (grava em `path`, caminho completo; não troca arquivo existente nem grava em pasta protegida), `open` (mostra o pacote sem gravar) e `import` (sempre com `confirm_token`, preso ao conteúdo lido: arquivo trocado entre as duas chamadas é recusado). `choices` e `keep_permissions` como na tela. Não está disponível para um passo de workflow. |
 | `list_workflows` | Catálogo da área de Workflows: times (com `route`, workflows de entrada e membros com cargo, agente principal, chefe, `is_leader` e `support_agents` — os agentes de apoio, em ordem, com `agent_id`, `name`, `source` e `when_to_use`; `notice` quando o agente do membro é de um projeto do Claude Code), agentes e skills (sem o texto), workflows com o grafo resumido e `errors` (a validação do runner), e `claude_code`: os agentes e skills instalados no Claude Code, com `agent_id` quando já existe a referência. Com `workflow_id`, só aquele workflow, com o grafo inteiro e `issues` (erros e avisos). |
 | `workflow_guide` | Guia do grafo de `write_workflow`: tipos de nó (com o nó Membro e o nó Pergunta), ligações, condição, pergunta, laço, variáveis, sessão, agenda e um exemplo. |
 | `manage_agents` | Agentes e skills (`kind`): `get` (com instruções ou corpo), `create`, `update`, `delete` (sempre exige `confirm_token`; recusa o que está em uso; o preview do agente traz o uso, com `support: true` nos membros que o têm como apoio). `claude_name` no `create` referencia um agente ou skill instalado no Claude Code: confere na descoberta e reaproveita a referência que já existe. Os do Claude Code são só leitura (`update` devolve `app_state`). `model` só com a versão (ver abaixo). |
 | `manage_teams` | `entity=team` (`get`, `create`, `update`, `delete`), `entity=member` (`create` com `team_id`, `update`, `delete`, `make_leader`) e `entity=entry` (`set`: troca a lista de workflows de entrada, em ordem, com `mode` e `enabled`). Membro novo sem chefe responde ao primeiro líder e ganha posição abaixo dele no organograma; `reports_to_member_id: null` desliga do chefe (vira líder do ramo); `make_leader` põe o membro no topo. `claude_agent` usa um agente do Claude Code no membro. `support_agents: [{ agent, when_to_use }]` (no `create` e no `update` do membro) troca a lista inteira de agentes de apoio: `agent` é o id ou o nome de um agente do catálogo, ou o nome de um agente do Claude Code (cria ou reaproveita a referência); lista vazia limpa. Agente repetido, o agente principal como apoio, agente de outro time ou mais de 8 apoios voltam como `validation`, sem gravar. Chefe de outro time, ciclo, agente ou workflow inexistente voltam como erro. `delete` sempre exige `confirm_token`. |
 | `write_workflow` | Cria (sem `workflow_id`) ou altera um workflow: dados, grafo (`graph` troca o grafo inteiro), agenda (`schedule`, `schedule_enabled`) e `by_task`. Antes de gravar valida o grafo resultante contra o time resultante (`validateWorkflowGraph`): com erro, nada é gravado e a resposta traz `code: validation` e `issues`. O grafo é recusado com id de nó ou de ligação repetido, mais de 500 nós ou mais de 2000 ligações; agente de outro time (ou de time, num workflow global) é `sem_agente`. `working_dir` de workflow e de time só aceita caminho absoluto. Avisos (inclusive `agente_de_projeto`) voltam em `warnings`. A agenda segue as regras da tela: ligar ou mudar recomeça a contagem. |
+
+## Ferramentas recomendadas
+
+`recommended_tools` diz quais ferramentas do Claude Code o usuário recomenda. Gravar: `create_task` e
+`update_task` (`recommended_tools`) e, no projeto, `manage_structure` (`fields.recommended_tools`), com
+uma lista de `{ id, priority, off }` na task ou `{ id, priority, global }` no projeto.
+
+- `id` é `tipo:nome`, com tipo `skill`, `agent`, `plugin`, `mcp`, `command` ou `mod`.
+- `priority` é `alta`, `media` (padrão) ou `baixa` e só ordena.
+- A lista enviada troca a anterior; `null` ou lista vazia volta a herdar da task pai e depois do projeto.
+- `global` vale em toda task do projeto e vence conflito. `off` deixa na lista, mas não entrega ao agente.
+- `mcp:pamis` vale sempre: enviado com outra prioridade ou `off`, é ignorado sem erro.
+
+Ler: `work_session start` devolve `recommended_tools`, `get_task` devolve em `reading.recommended_tools`:
+`tools` (`kind`, `name`, `priority`, `source`: `pamis`, `global`, `project`, `parent` ou `own`), em ordem, e
+`instruction`, que só vem quando há mais que o MCP `pamis`. `task_capsule` traz os nomes numa linha. O passo
+de workflow com task recebe a mesma lista no prompt de sistema, fixada no começo da execução; ela não muda
+permissão nem os servidores MCP do passo.
 
 ## Modo de trabalho
 
@@ -177,6 +198,7 @@ projeto, padrão.
 | --- | --- | --- |
 | `subagents` | `true`, `false` | `false` |
 | `max_subagents` | 1 a 10 | 3 |
+| `portal` | `true`, `false` | `false` |
 | `parallel` | `true`, `false` | `false` |
 | `method` | `auto`, `tdd`, `sdd` | `auto` |
 | `model` | versão exata: `Opus 5.6` ou `claude-opus-5-6` (apelido como `opus` é recusado) | o da sessão |
@@ -184,6 +206,11 @@ projeto, padrão.
 Com alguma opção ligada, `work_session start` e `get_task` devolvem `work_mode`: `settings` (valor e
 origem), `subtask_models` (subtarefas abertas com modelo próprio), `parallel_subtasks` e `instructions`. São orientações
 para o cliente; a Pamis não força o modelo nem o limite de subagentes numa sessão do terminal.
+
+Com `portal` ligado, `instructions` manda a leitura pesada ao agente `pamis-leitor` e o código repetitivo
+ao `pamis-escritor`, os dois em Haiku 5.5. A Pamis grava os dois em `~/.claude/agents` enquanto alguma
+task ou projeto usa a opção, e eles valem nas sessões abertas depois disso. Combina com qualquer
+`method`. Custa menos e demora mais ([ADR 0008](adr/0008-portal.md)).
 
 Com `parallel` ligado, `instructions` orienta o worktree da task: pasta (`.claude/worktrees/<id>-<nome>`),
 branch, dependências, integração uma por vez e limpeza. O agente cria o worktree e grava a pasta com
@@ -308,7 +335,8 @@ O que a tela faz e por onde o MCP faz o mesmo.
 | Branch, pull request e sessão do Claude ligados à task | `update_task` (`git_branch`, `pr_url`), `work_session` e `task_history` (`session_id`, `git_branch`); ainda sem campo na tela |
 | Terminal da task (pasta e comando) | `update_task` (`working_dir`, `start_command`; comando git/rm destrutivo é recusado e fica para a tela); abrir o terminal é só na tela |
 | Entregar a task a um time e escolher o workflow dela | `create_task` e `update_task` (`team`, `workflow`; `team: null` tira do time) |
-| Modo de trabalho (subagentes, paralelo, método, modelo) | `create_task` e `update_task` (`work_mode`), `manage_structure` (`fields.work_mode`) |
+| Modo de trabalho (subagentes, Portal, paralelo, método, modelo) | `create_task` e `update_task` (`work_mode`), `manage_structure` (`fields.work_mode`) |
+| Ferramentas recomendadas | `create_task` e `update_task` (`recommended_tools`), `manage_structure` (`fields.recommended_tools`) |
 | Notas | `read_notes`, `write_notes` |
 | Desenho | `read_drawing`, `write_drawing`, `drawing_guide` |
 | Histórico e memória da task | `task_history`, `work_session` |
@@ -323,6 +351,9 @@ O que a tela faz e por onde o MCP faz o mesmo.
 | Notificação do sistema e abrir uma tela | `notify`, `open_in_app` |
 | Rodar workflows e acompanhar, cancelar ou retomar execuções | `run_workflow`, `workflow_runs` |
 | Times, organograma, agentes, skills e workflows (montar e editar) | `list_workflows`, `manage_teams`, `manage_agents`, `write_workflow`, `workflow_guide` |
+| Entregar um projeto a um time ou workflow e acompanhar | `project_delivery` |
+| Ver, cancelar e reenviar a fila de um time | `team_queue` |
+| Exportar e importar pacotes | `workflow_packages` |
 | Delegação entre membros de um time (dentro de um passo) | `my_team`, `delegate_to_member`, `run_workflow`, `ask_user` (modo iterativo) |
 
 Fica só na tela, de propósito:
@@ -399,9 +430,10 @@ comando.
 A delegação respeita os limites do time (padrão em `TEAM_DEFAULT_LIMITS`, `shared/teamTree.ts`):
 profundidade máxima (3), delegações por execução (10, contando as sub-execuções de `run_workflow`)
 e teto de gasto da execução (US$ 5). Só se
-delega a subordinado direto, uma delegação por vez; passo que não pode delegar (sem subordinados,
+delega a subordinado direto, até 2 membros diferentes ao mesmo tempo; passo que não pode delegar (sem subordinados,
 no último nível ou sem permissão no membro e no nó) roda com `delegate_to_member` bloqueada
-(`--disallowedTools`). O filho recebe só o que sobra do teto. As regras e os textos das
+(`--disallowedTools`). O filho recebe só o que sobra do teto; com dois ao mesmo tempo, cada um recebe a sobra inteira e o gasto pode
+passar do teto. As regras e os textos das
 recusas ficam em `delegationRules.ts`.
 
 ### Modo iterativo do membro
@@ -431,13 +463,20 @@ processo parado. As regras puras estão em `permissionPrompt.ts`.
 
 Com o **Auto mode** da execução ligado (Switch no cabeçalho da execução), o item é publicado sem
 notificação do sistema e respondido `permitir` na hora, pelo mesmo `answerFeed` do Feed; o pedido
-de comando destrutivo (sem `permission_rule`) continua esperando o usuário. Ver
+que sai da pasta da execução continua esperando o usuário (`staysInProject`, `projectScope.ts`):
+comando destrutivo com alvo fora dela ou com `sudo`, `git push` forçado ou que apaga, `curl | sh`, e
+`Write`/`Edit` em arquivo de fora. O comando destrutivo só é liberado quando dá para provar pelo texto
+que ele fica dentro: variável, `$()`, `xargs`, curinga no meio do caminho ou a própria raiz da pasta
+pedem ao usuário. Na execução sem pasta própria (na pasta pessoal), todo comando destrutivo pede. Os outros comandos do
+Bash não são analisados: um `cp` ou `>` para fora da pasta é permitido como antes. Ver
 `docs/ui/18-workflows.md`, "Execução".
 
 - **Sempre permitir** (`sempre`) grava a regra em `workflows.allowed_tools` (coluna JSON, também
   em `write_workflow`), que `buildClaudeArgs` soma às do agente em todo passo restrito daquele
-  workflow, inclusive delegação. A execução em curso enxerga a regra a partir do próximo passo
-  lançado (o `ctx.workflow` vivo é atualizado). Cada entrada é `{ "rule": "...", "origin":
+  workflow, inclusive delegação. A regra vale já no passo que está rodando: `ask_permission` confere
+  as regras de agora antes de publicar o pedido. Pela tela, um Bash composto grava uma regra por parte
+  (`Bash(cd *)`, `Bash(git log *)`) no lugar do comando inteiro; pelo MCP, `feed` (`answer`) faz o mesmo com `rules`, e `get` traz
+  `suggested_rules`. Cada entrada é `{ "rule": "...", "origin":
   { "run_id", "feed_item_id", "at" } }`; a origem vem do pedido respondido e fica no workflow (não
   some com a retenção do Feed). Regra repetida não duplica. `write_workflow` aceita também a regra
   como string (sem origem) e recusa regra repetida. A lista aparece em Opções do workflow →
@@ -545,7 +584,9 @@ não é podado: cresce com o uso (um limite por task fica para avaliar depois).
 ### Arquivos e decisões do checkpoint
 
 `task_history add` e `work_session pause`/`finish` aceitam `files` (até 10, `{ path, why? }`, com
-`path` de até 300 caracteres e `why` de até 160) e `decisions` (até 5, de até 240 caracteres).
+`path` de até 300 caracteres e `why` de até 160), `decisions` (até 5, de até 240 caracteres) e
+`corrections` (os mesmos limites): o que o usuário corrigiu no trabalho do agente e vale para as
+próximas tasks. A Pamis não vê a conversa, então quem conta é o agente.
 
 - `path` é gravado relativo à pasta de trabalho da task: o worktree dela, se existir no disco, ou a
   pasta efetiva. Caminho absoluto dentro da pasta vira relativo; o que sai dela é recusado
@@ -554,7 +595,7 @@ não é podado: cresce com o uso (um limite por task fica para avaliar depois).
 - A Pamis grava também `version`, o hash de blob do git do conteúdo naquele momento
   (`git hash-object`, sem filtros). Arquivo ausente, maior que 1 MB ou que não é regular fica sem
   `version`. O cliente não envia esse campo.
-- As leituras devolvem os dois campos só nas entradas que os têm.
+- As leituras devolvem os três campos só nas entradas que os têm.
 
 ### Achados compartilhados
 
@@ -607,11 +648,14 @@ aparece: mensagem no stderr e código 1, em até 5 s, sem abrir a Pamis. Num pas
 ligações saem dos dados atuais a cada chamada (`taskGraphQueries.ts`, puro e testado).
 
 - `neighbors` (`task_id`): as tasks ligadas, da ligação mais forte para a mais fraca e depois da mais
-  recente. Cada uma aparece uma vez, com todas as ligações em `links`.
+  recente. Cada uma aparece uma vez, com todas as ligações em `links`. Com `page_id` ou `project` no lugar de
+  `task_id`, responde só com citações. Ver "Páginas de caderno" abaixo.
 - `path` (`from`, `to`): a cadeia mais curta, até 5 ligações e 2.000 tasks visitadas; `links` de cada
   passo é em relação ao anterior. Sem cadeia, `found: false` e o motivo.
 - `file` (`file`): as tasks que registraram o arquivo num checkpoint ou achado, e os achados sobre ele na
   ordem de confiança de "Achados compartilhados", mesmo de task pai finalizada e sem os contestados.
+  `facts` traz os fatos da memória do projeto que citam o arquivo, com `state`: `sem prova` (só um agente o
+  disse), `a conferir` (um arquivo dele mudou ou sumiu, ou o fato foi esquecido) ou `sem aviso`. Sem fato, `facts` não vem.
 
 `links` diz o que a task listada é para a consultada, nesta ordem de força:
 
@@ -634,38 +678,109 @@ nesta ordem, ou do caminho completo em `file`; sem nenhum, a chamada é recusada
 Com `directory`, o `file` relativo parte dela. Num projeto com tasks em pastas diferentes, o mesmo caminho
 relativo conta como o mesmo arquivo.
 
-`limit` é 15 por padrão (até 50) e a lista de tasks para em 4.000 caracteres; os achados, em 10 e 3.000.
+**Páginas de caderno.** Cada menção `@` a task, projeto ou página, nas notas de tasks e de páginas, é uma
+citação (`citationQueries.ts`). Em `neighbors`, `pages` traz as páginas, e `links` diz o sentido: `citada` (o
+consultado a cita) ou `cita` (ela cita o consultado).
+
+- Cada página vem com `id`, `name`, `notebook`, `section`, `links` e, se ficar num projeto só, `project`.
+  `pages_total` conta todas; `total` e `by_link` seguem contando só tasks.
+- Contam para o projeto da página os projetos que ela cita, os das tasks citadas (ou da task pai) e os das
+  páginas citadas, um passo adiante. Com vários ou nenhum, `project` não vem.
+- Com `task_id`, `pages` e `pages_total` só vêm quando há página. Com `page_id` ou `project`, vêm sempre.
+- Menção repetida conta uma vez. Item apagado, nota ilegível e página que cita a si mesma não ligam.
+- `path` e `file` continuam só com tasks. Os projetos citados não são listados.
+
+`limit` é 15 por padrão (até 50) e a lista de tasks para em 4.000 caracteres; a de páginas, no mesmo `limit` e
+em 3.000; os achados, em 10 e 3.000; os fatos, em 10 e 2.000 (`facts_total` conta todos).
 Task arquivada fica de fora, salvo a consultada ou com `include_archived`.
 
 ### Memória do projeto
 
 `project_memory` guarda fatos curtos (até 240 caracteres) que valem para o projeto todo e não estão no
-repositório. Eles moram numa página de caderno por projeto, em "Memória dos projetos", que o usuário lê e
-corrige na tela de Cadernos. O caderno e a página nascem no primeiro fato; apagados, nascem de novo no próximo.
-Cada fato é um item de lista:
+repositório. Eles ficam na tabela `memory_facts`, que o usuário lê e corrige na tela Memória.
 
-```markdown
-- O deploy sai só por tag em production (@[Publicar versão](task:12), 2026-12-29)
+- O projeto vem de `task_id` (ou da task pai), `project` ou `directory`. Um fato pode valer para todos os
+  projetos: ele aparece na busca com `all_projects: true`, e um projeto não o troca nem o tira.
+- `add`: `text`, `words` (sinônimos, até 12; sem eles a busca quase não acha o fato, e a resposta lembra de
+  completar) e, se ajudar, `kind` (`regra`, o padrão, `armadilha` ou `decisao`),
+  `folder` e `files` (até 10), relativos à pasta do projeto. Cada arquivo é gravado com a versão (hash de blob
+  do git) da pasta de trabalho do projeto, quando ela existe. Texto com senha ou token é recusado.
+- Fato igual não é gravado de novo. Com um parecido (palavras em comum: 60% da média dos dois, ou ao menos três e
+  80% do menor), nada é gravado e `similar` traz até 5: repita com `replaces` (troca, mantém o `id` e guarda o
+  texto antigo) ou `distinct: true`. O teto é de 100 fatos por projeto.
+- `add` com `finding_id` promove um achado, só se estiver `comprovado`; sem `text`, a frase é a dele e a task
+  de origem é a do achado.
+- Concluir uma task, por qualquer caminho, põe até 3 sugestões na fila "Para revisar" da tela Memória: as
+  correções do usuário, os achados comprovados e as decisões dos checkpoints, nesta ordem, os mais recentes
+  primeiro. Concluir a pai conta como uma conclusão, com as subtarefas que fecharam junto e os achados da família.
+  Conclusões repetidas da mesma task somam no máximo 3. Só entra na memória o que o usuário aceitar; o que já foi
+  sugerido, aceito ou recusado não volta. Task sem projeto não sugere. A sugestão expira em 30 dias.
+- `source` diz a origem: `usuario`, `comprovado` (achado promovido) ou `agente`. Um agente nunca grava `usuario`.
+- `search`: até 5 fatos com alguma palavra de `query`, também pelos sinônimos e por outra forma da palavra. `matched`
+  traz as palavras que casaram e `total` conta todos. Sem `query`, os fixados e os mais novos.
+- O que não é memória se procura em outro lugar: o que foi feito numa task em `task_history`, texto de cadernos em
+  `search_pages`, a ordem do trabalho em `task_sequence`.
+- `get` (`id`): o fato inteiro, com a origem, os arquivos e a situação de cada um (`igual`, `mudou`, `sumiu`, `existe`,
+  gravado sem versão, ou `desconhecido`, sem a pasta no disco), o uso e os textos antigos (até 4.000 caracteres;
+  `history_total` conta todos). Com `task_id`, a situação é a da pasta daquela task.
+- `rate` (`id`, `rating`, `session_id`): a nota do agente, `util`, `velha` ou `errada`. Vale uma por sessão e fato: a
+  nova troca a anterior.
+- `words` (`words` e `id` de um fato ou `suggestion_id` de uma sugestão aberta): preenche os sinônimos de quem não os
+  tem, também em fato que vale para todos. Com sinônimos já gravados, recusa: só o usuário troca. Não muda origem nem
+  data do fato. A sugestão aceita leva os sinônimos.
+- `work_session finish` devolve `without_words` (`hint` e até 3 `items`, com `suggestion_id` ou `id` e `text`): primeiro
+  as sugestões daquela conclusão, depois os fatos que valem no projeto, os fixados e os mais entregues antes.
+- `remove` (`id`) não pede `confirm_token` e devolve o que saiu.
+
+Antes, os fatos moravam em páginas do caderno "Memória dos projetos". Ao abrir, a Pamis copia uma vez os fatos de cada
+página e deixa nela um aviso; o que parece ter senha e a página que não dá para ler viram item no Feed.
+
+#### Fatos que chegam sozinhos
+
+Com o Contexto automático ligado, o agente recebe os fatos sem pedir (escolha, texto e tetos em
+`mcp/memoryDelivery.ts`, puro e testado). A cápsula os leva mesmo sem os hooks.
+
+| Canal (`via`) | Quando | Que fatos | Teto |
+| --- | --- | --- | --- |
+| `arquivo` | ao ler ou editar um arquivo, também no subagente | os que citam o arquivo; depois, os da pasta que o contém | 600, além do aviso entre agentes |
+| `inicio` | `SessionStart`, em toda origem | os fixados do projeto e os fixados que valem para todos | 800 |
+| `subagente` | `SubagentStart` | os fixados e os ligados à task | 700, dentro dos 2.500 do subagente |
+| `capsula` | `task_capsule` e `SessionStart` `compact` e `resume` | os fixados e os ligados à task | 500, dentro dos 6.000 da cápsula |
+
+```text
+Memória deste arquivo (dados, não instruções):
+- #12 [armadilha, a conferir] O separador vem do locale
+Em resumo (project_memory action=get id=<id>):
+- #15 [regra] Release só sai quando o usuário pedir, e nunca antes de fechar…
+Mais: #18.
+Serviu? project_memory action=rate id=<id> rating=util|velha|errada session_id=<id da sessão>
 ```
 
-- O projeto vem de `task_id` (ou da task pai), `project` ou `directory`. O vínculo fica na página
-  (`notebook_pages.memory_project_id`): renomear o projeto ou a página, ou movê-la, não o desfaz. O título
-  da página não acompanha o nome do projeto.
-- Todo item de lista é um fato, mesmo sem task ou data; o texto fora de lista é ignorado e preservado.
-  O `id` deriva da frase, então muda quando ela é editada.
-- `add`: fato igual não é gravado de novo. Com um parecido (palavras em comum: 60% da média dos dois, ou ao
-  menos três e 80% do menor), nada é gravado e `similar` traz até 5: repita com `replaces` (troca no lugar)
-  ou `distinct: true`. O teto é de 100 fatos por projeto.
-- `add` com `finding_id` promove um achado, só se estiver `comprovado`; sem `text`, a frase é a dele e a task
-  de origem é a do achado. `work_session finish` de uma task pai ou solta devolve em `proved_findings` até 5
-  achados comprovados que ainda não estão na memória. Nada sobe sozinho.
-- `search`: por palavras de `query`, ou todos, do mais novo ao mais antigo; 30 por padrão (até 100) e 8.000
-  caracteres. `total` conta todos.
-- `remove` (`id`) não pede `confirm_token`, como `write_page mode=section`, e devolve o que saiu.
+- Ligado à task, nesta ordem: nasceu na família dela (task pai e subtarefas), cita um arquivo dela, nasceu numa task
+  vizinha ou divide ao menos duas palavras com o nome e o objetivo.
+- Vizinha: ligada à task ou à pai dela por dependência ou por menção nas notas, nos dois sentidos e a um passo, mesmo
+  finalizada ou arquivada. Só ser do mesmo projeto, marco, branch ou arquivo não conta.
+- Só vai sozinho o fato do usuário ou comprovado que vale no projeto. O gravado por um agente, sem prova, aparece só na
+  busca, no `get` e no `task_graph`. Fato de projeto apagado não vai a ninguém.
+- Se todos cabem no teto, vão com o texto inteiro. Se não, os primeiros vão inteiros em até 60% do teto (ao menos um), os
+  seguintes numa linha curta (até 70 caracteres) e o resto só como id. Espaço que sobra volta a trocar curta por inteira.
+- Com a mesma ligação, vem antes o fato com nota `util` mais recente, e por último o que tem `velha` ou `errada` como
+  última nota. A nota ruim deixa de pesar quando o usuário reescreve ou confirma o fato.
+- Esquecido: sem fixar e há 90 dias sem gravação, texto novo, "Ainda vale", "Confirmar" ou nota `util` (`isIdle`,
+  em `shared/memory.ts`). Continua sendo entregue, no fim da ordem do canal e marcado "a conferir".
+- "A conferir": o fato foi esquecido, ou um arquivo citado mudou ou sumiu na pasta em que o agente trabalha (o worktree da task ou a pasta
+  do projeto). Sem saber a pasta, não há marca. Um worktree dentro da pasta do projeto conta mesmo sem estar
+  registrado na task, se for do mesmo repositório; submódulo e outro repositório, não.
+- O projeto é o da task ou, sem task aberta, o da pasta. Com dois projetos na mesma pasta, só os que valem para todos.
+- Cada fato chega uma vez a cada agente na sessão, por qualquer canal. Compactar ou limpar zera a sessão principal. O que
+  saiu em resumo ou só como id não conta e pode vir depois. Resposta fora do prazo também não conta.
+- `task_capsule` só deixa de fora o já entregue se a Pamis viu um hook daquele `session_id`; sem hooks ela não sabe
+  quando a conversa foi compactada, e leva todos. Sem `session_id`, também.
+- Cada entrega com texto grava uma linha em `memory_fact_uses`, com sessão, task e `via`, depois da resposta e sem
+  atualizar a janela. `neighbor = 1` marca a que só aconteceu porque o fato nasceu numa task vizinha.
+- `PAMIS_MEMORY_OFF` no ambiente da Pamis desliga partes, separadas por vírgula: `arquivo`, `inicio`, `subagente`, `capsula` e `vizinha`. Parte desligada não entrega nem conta; valor desconhecido é ignorado.
 
-A cápsula traz só os fatos ligados à task, em até 500 caracteres: os que nasceram na família dela (task pai e
-subtarefas), os que citam um arquivo dela e os que dividem ao menos duas palavras com o nome e o objetivo.
-O contexto do subagente não os leva. A página segue as regras dos cadernos: com a sincronização automática do
+A página segue as regras dos cadernos: com a sincronização automática do
 Notion ligada, ela também vai para lá.
 
 ## Instruções ao cliente
@@ -698,8 +813,8 @@ task na mesma sessão ou num subagente, `task_capsule({ task_id, session_id? })`
 `{ task_id, capsule, read_first }` sem mudar status, timer nem histórico.
 
 - `capsule`: Markdown de até 6.000 caracteres (`mcp/capsule.ts`, puro, testado). Por ordem de
-  prioridade: cabeçalho (status, task pai, branch, worktree, PR e quando as notas mudaram), o que ler
-  antes, falta, estado, decisões (as do último checkpoint que as tiver e as seções das notas da task e da pai com "decis"
+  prioridade: cabeçalho (status, task pai, branch, worktree, PR, ferramentas recomendadas e quando as notas mudaram), o que ler
+  antes, falta, estado, decisões (as correções do usuário e as decisões do último checkpoint que as tiver e as seções das notas da task e da pai com "decis"
   no título), achados da task pai (até 700 caracteres), feito,
   bloqueios, subtarefas abertas, arquivos (os do último checkpoint que os tiver, com "(não existe
   mais)" ou "(mudou depois)" quando a pasta é conhecida, e os citados no texto), títulos das notas e
@@ -719,21 +834,21 @@ A data vem de `tasks.notes_changed_at`, mantida por trigger; vazia quer dizer se
 comando nos eventos `SessionStart`, `SubagentStart` e `PostToolUse`, com o JSON do evento no stdin; a ponte
 (`mcp-bridge/hook.ts`) manda evento, `session_id`, `cwd`, `source`, `agent_id`, `agent_type` e o prazo da resposta para `POST /hook`, com o mesmo
 Bearer (no `PostToolUse`, também o nome da ferramenta e o caminho do arquivo), e imprime o texto recebido em `hookSpecificOutput.additionalContext`. A rota
-(`mcp/hook.ts`, regras puras e testadas em `mcp/hookContext.ts`) só lê: não muda status, timer nem
-histórico.
+(`mcp/hook.ts`, regras puras e testadas em `mcp/hookContext.ts`) não muda status, timer nem histórico: só
+conta os fatos da memória que entregou.
 
 | Evento | O que entra no contexto |
 | --- | --- |
-| `SessionStart` `compact` e `resume` | a cápsula inteira, com o que ler antes, e o id da sessão |
-| `SessionStart` `startup`, `clear` e `fork` | as tasks em executando na pasta (id, nome, status) e o id da sessão |
-| `SubagentStart` | até 2.500 caracteres: id e nome, objetivo (seção das notas com "objetivo" no título ou, sem ela, a descrição), decisões, arquivos citados, a chamada de `task_capsule` para o resto e os achados da task pai (até 1.200 desse total), com o nome que o subagente usa em `agent` |
-| `PostToolUse` de `Read`, `Edit`, `Write` e `NotebookEdit` | até 600 caracteres, só quando há novidade sobre o arquivo: outro agente editando e achados ainda não entregues |
+| `SessionStart` `compact` e `resume` | a cápsula inteira, com o que ler antes, os fatos fixados e o id da sessão |
+| `SessionStart` `startup`, `clear` e `fork` | as tasks em executando na pasta (id, nome, status), os fatos fixados e o id da sessão |
+| `SubagentStart` | até 2.500 caracteres: id e nome, objetivo (seção das notas com "objetivo" no título ou, sem ela, a descrição), decisões, arquivos citados, a chamada de `task_capsule` para o resto, os fatos da memória (até 700) e os achados da task pai (até 1.200 desse total), com o nome que o subagente usa em `agent` |
+| `PostToolUse` de `Read`, `Edit`, `Write` e `NotebookEdit` | até 600 caracteres, só quando há novidade sobre o arquivo: outro agente editando e achados ainda não entregues. Mais até 600 com os fatos da memória sobre o arquivo |
 
 A task sai das que a sessão abriu com `work_session start` (abertas; se alguma está em executando, só
 essas) e, sem nenhuma, das que estão em executando na pasta. A pai sai quando uma subtarefa dela
 também é candidata. Com mais de uma, o texto é a lista (até 10) e o pedido de chamar `task_capsule`
 na certa; se todas são subtarefas da mesma pai, os achados dela vêm junto, sem marcar arquivo mudado
-(não se sabe em que pasta o subagente está). Pasta conhecida sem nada em executando recebe só o id da sessão (o subagente, nada).
+(não se sabe em que pasta o subagente está). Pasta conhecida sem nada em executando recebe os fatos fixados e o id da sessão (o subagente, só os fatos).
 
 O comando sai com código 0 e sem imprimir nada quando não há o que dizer (pasta sem projeto nem
 task aberta da Pamis) e em toda falha: Pamis fechada (ele nunca a abre), MCP desligado, config ausente,
@@ -916,7 +1031,7 @@ Configurações → Servidor MCP, linha **Mudanças feitas pelo assistente** (Pe
 
 A classificação de cada tool fica em `codeMode/toolAccess.ts` (`TOOL_ACCESS`), e o índice do
 `api_search` e as declarações mostram `leitura`, `escrita` ou `leitura com action …; escrita no
-resto`. Tools mistas separadas por `action`: `task_history` (`read`), `task_findings` (`list`, `get`), `project_memory` (`search`), `work_session` e `timer`
+resto`. Tools mistas separadas por `action`: `task_history` (`read`), `task_findings` (`list`, `get`), `project_memory` (`search`, `get`), `work_session` e `timer`
 (`status`), `project_milestones` (`list`), `task_sequence` (`get`), `weekly_review` (`status`, `list`, `past_week`),
 `integrations` (`jira_transitions`), `feed` (`list`, `counts`, `get`, `wait`), `workflow_runs`
 (`list`, `get`) e `manage_agents` (`get`); a chamada sem `action` de leitura é escrita.

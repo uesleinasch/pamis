@@ -1,10 +1,12 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { MEMORY_TEXT_MAX } from '@shared/memory'
 import type { HistoryFile, Task, TaskStatus } from '@shared/types'
 import { normalizeWaitingFor } from '@shared/waitingFor'
 import { homedir } from 'node:os'
 import { z } from 'zod'
 import {
   addTaskHistory,
+  atomically,
   getActiveTimeEntry,
   getSessionOpenings,
   getSubtasks,
@@ -23,26 +25,34 @@ import {
 } from '../../database'
 import { listHeadings, sectionsTitled } from '../../notesSection'
 import { SESSION_OPENED_SUMMARY, TASK_HISTORY_TEXT_LIMIT } from '../../taskHistoryQueries'
+import type { DeliverableFact } from '../../memoryFactQueries'
+import { countDelivery, countMemorySuggestions, memoryWithoutWords } from '../../memoryService'
+import { suggestFromTask } from '../../memorySuggestionService'
 import { fileMark, filesToSave, workFolder } from '../../workFiles'
 import {
   buildCapsule,
   buildSubagentCapsule,
+  CAPSULE_MEMORY_LIMIT,
   citedFiles,
   readFirst,
   type CapsuleInput,
   type CapsuleNotes
 } from '../capsule'
-import { CHECKPOINT_DECISIONS, CHECKPOINT_FILES } from '../checkpointSchema'
+import { agentNotices } from '../agentNotices'
+import { CHECKPOINT_CORRECTIONS, CHECKPOINT_DECISIONS, CHECKPOINT_FILES } from '../checkpointSchema'
 import { afterTaskWrite, changeTaskStatus, startTaskTimer } from '../effects'
 import { resumeHint } from '../gitLink'
 import { GIT_BRANCH, SESSION_ID } from '../gitLinkSchema'
+import { idsIn, memoryBlock, memoryOn, neighborsOf } from '../memoryDelivery'
 import { PARALLEL_GUIDE } from '../parallelGuide'
 import { fail, ok, refusalOf } from '../reply'
 import { compactTask } from '../taskView'
-import { openFindings } from './findings'
+import { currentIn, openFindings } from './findings'
 import { nodesToMarkdown, notesToMarkdown, parseNotes } from './notes'
-import { memoryFor, provedForMemory } from './projectMemory'
+import { cut } from './graph'
+import { factFolder, memoryFor, projectOf } from './projectMemory'
 import { nextInSequence } from './sequence'
+import { recommendedToolsLine } from '../recommendedToolsGuide'
 import { taskReadingFor } from './tasks'
 import { repoNeighbors } from '../../repoNeighbors'
 import { chooseDirectoryStart, matchByDirectory } from '../workDirMatch'
@@ -53,8 +63,8 @@ const CANDIDATE_LIMIT = 20
 const PARENT_LEFT_OPEN_HINT =
   'Todas as subtarefas estão concluídas, mas a task pai continua aberta. Se o trabalho dela acabou, conclua com work_session finish; se virão novas subtarefas, crie-as ou pause a pai com work_session pause.'
 
-const PROMOTE_HINT =
-  'Achados comprovados desta task. Os que valem para o projeto todo, e só eles, grave com project_memory (action=add, task_id, finding_id).'
+const WITHOUT_WORDS_HINT =
+  'Estes fatos não têm sinônimos, e a busca quase não os acha. Preencha com project_memory (action=words, id ou suggestion_id, words): outras palavras que alguém usaria para procurar aquilo.'
 
 const SAME_REPO_HINT =
   'Outra task está em andamento neste repositório. Avise o usuário antes de escrever e pergunte se quer trabalhar em paralelo: ligue com update_task (work_mode: { parallel: true }) e chame work_session start de novo, que traz a orientação do worktree. same_dir=false: a outra já está em outro worktree.'
@@ -112,7 +122,13 @@ function objectiveOf(task: Task): string {
   return objective || (task.description ?? '')
 }
 
-function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
+export interface TaskContext {
+  input: CapsuleInput
+  objective: string
+  facts: DeliverableFact[]
+}
+
+export function taskContext(task: Task, sessionId?: string): TaskContext {
   const parent = (task.parent_task_id && getTask(task.parent_task_id)) || null
   const openSubtasks = getSubtasks(task.id).filter((item) => item.status !== 'finalizada')
   const notes = capsuleNotes(task)
@@ -124,16 +140,19 @@ function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
     ...findings.flatMap((finding) => finding.files.map((file) => file.path)),
     ...citedFiles([checkpoint?.remaining ?? '', checkpoint?.summary ?? '', notes.markdown])
   ]
-  return {
+  const objective = objectiveOf(task)
+  const input: CapsuleInput = {
     task,
+    tools: recommendedToolsLine(task),
     parent,
     notes,
     parentNotes: parent && capsuleNotes(parent),
     checkpoint,
     decisions: getTaskLastCheckpoint(task.id, true, 'decisions'),
+    corrections: getTaskLastCheckpoint(task.id, true, 'corrections'),
     files,
     findings,
-    memory: memoryFor(task, taskFiles, `${task.name} ${objectiveOf(task)}`),
+    memory: '',
     blockers: getTaskDependencies(task.id)
       .filter((item) => task.blocked_by?.includes(item.depends_on_task_id))
       .map((item) => ({ id: item.depends_on_task_id, name: item.depends_on_task_name ?? '' })),
@@ -147,19 +166,33 @@ function capsuleInput(task: Task, sessionId?: string): CapsuleInput {
       sessionId
     )
   }
+  return { input, objective, facts: memoryFor(task, taskFiles, `${task.name} ${objective}`) }
 }
 
 export function taskCapsule(
   task: Task,
-  sessionId?: string
-): { capsule: string; read_first: string[] } {
-  const input = capsuleInput(task, sessionId)
-  return { capsule: buildCapsule(input), read_first: input.readFirst }
+  sessionId: string | undefined,
+  wants: (factId: number) => boolean,
+  folder = factFolder(task)
+): { capsule: string; read_first: string[]; facts: number[]; neighbors: number[] } {
+  const { input, facts } = taskContext(task, sessionId)
+  const block = memoryBlock(memoryOn('capsula') ? facts.filter(({ id }) => wants(id)) : [], {
+    title: 'Fatos',
+    max: CAPSULE_MEMORY_LIMIT,
+    session: sessionId,
+    isCurrent: currentIn(folder)
+  })
+  const capsule = buildCapsule({ ...input, memory: block.text })
+  return {
+    capsule,
+    read_first: input.readFirst,
+    facts: idsIn(block, capsule),
+    neighbors: neighborsOf(facts)
+  }
 }
 
-export function subagentCapsule(task: Task, limit: number): string {
-  return buildSubagentCapsule(capsuleInput(task), objectiveOf(task), limit)
-}
+export const subagentCapsule = ({ input, objective }: TaskContext, limit: number): string =>
+  buildSubagentCapsule(input, objective, limit)
 
 function moveTo(id: number, status: TaskStatus): string | null {
   return refusalOf(() => changeTaskStatus(id, status))
@@ -194,7 +227,17 @@ export function registerWorkSessionTools(server: McpServer): void {
     async ({ task_id, session_id }) => {
       const task = getTask(task_id)
       if (!task) return fail('not_found', `Task ${task_id} não existe.`)
-      return ok({ task_id, ...taskCapsule(task, session_id) })
+      // Sem hook nesta sessão, compactar passa despercebido: aí a cápsula leva sempre todos os fatos.
+      const known = session_id !== undefined && agentNotices.knows({ session: session_id })
+      const agent = { session: session_id ?? '' }
+      const { facts, neighbors, ...reply } = taskCapsule(
+        task,
+        session_id,
+        (id) => !known || agentNotices.wantsFact(agent, id)
+      )
+      if (known) agentNotices.receivedFacts(agent, facts)
+      countDelivery(facts, { via: 'capsula', session_id, task_id, neighbors })
+      return ok({ task_id, ...reply })
     }
   )
 
@@ -203,7 +246,7 @@ export function registerWorkSessionTools(server: McpServer): void {
     {
       title: 'Sessão de trabalho numa task',
       description:
-        'Mantém a Pamis igual ao que está sendo feito de verdade. action=start ao começar ou retomar: põe a task (e a task pai) em executando, liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, as notas da task e das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read), as regras de trabalho (rules) e, quando definido, o modo de trabalho (work_mode). action=pause ao parar sem concluir: para o timer, grava um checkpoint (summary obrigatório) e move para aguardando se waiting_for for informado, senão para proximas. action=finish ao concluir: para o timer, grava o checkpoint final e move para finalizada, junto com as subtarefas abertas. action=status lista o que está em executando e os timers ligados. Sem saber o id, passe directory (a pasta em que você está trabalhando) no lugar de task_id: start abre a task em executando daquela pasta, ou devolve as candidatas; status lista só o que é daquela pasta. Passe session_id (o id da sua sessão) e git_branch (a branch atual) em start, pause e finish: a branch fica na task e a sessão no histórico, e start devolve previous_session com o comando para retomar a conversa anterior. Numa task com subtarefas, abra a sessão na subtarefa em andamento.',
+        'Mantém a Pamis igual ao que está sendo feito de verdade. action=start ao começar ou retomar: põe a task (e a task pai) em executando, liga o timer e devolve o último checkpoint, o histórico recente, as subtarefas, as notas da task e das subtarefas abertas, as tasks e páginas citadas, o que ainda precisa ser lido (must_read), as regras de trabalho (rules) e, quando definido, o modo de trabalho (work_mode). action=pause ao parar sem concluir: para o timer, grava um checkpoint (summary obrigatório) e move para aguardando se waiting_for for informado, senão para proximas. action=finish ao concluir: para o timer, grava o checkpoint final e move para finalizada, junto com as subtarefas abertas; suggestions_to_review diz quantas sugestões de memória esperam o usuário, e without_words traz fatos à espera de sinônimos. action=status lista o que está em executando e os timers ligados. Sem saber o id, passe directory (a pasta em que você está trabalhando) no lugar de task_id: start abre a task em executando daquela pasta, ou devolve as candidatas; status lista só o que é daquela pasta. Passe session_id (o id da sua sessão) e git_branch (a branch atual) em start, pause e finish: a branch fica na task e a sessão no histórico, e start devolve previous_session com o comando para retomar a conversa anterior. Numa task com subtarefas, abra a sessão na subtarefa em andamento.',
       inputSchema: {
         action: z.enum(['start', 'pause', 'finish', 'status']),
         task_id: z.number().int().positive().optional(),
@@ -225,6 +268,7 @@ export function registerWorkSessionTools(server: McpServer): void {
         remaining: text.optional().describe('pause: o que falta.'),
         files: CHECKPOINT_FILES.optional(),
         decisions: CHECKPOINT_DECISIONS.optional(),
+        corrections: CHECKPOINT_CORRECTIONS.optional(),
         waiting_for: z
           .string()
           .transform(normalizeWaitingFor)
@@ -244,6 +288,7 @@ export function registerWorkSessionTools(server: McpServer): void {
       remaining,
       files,
       decisions,
+      corrections,
       waiting_for
     }) => {
       let task_id = givenTaskId
@@ -377,17 +422,29 @@ export function registerWorkSessionTools(server: McpServer): void {
       if (git_branch !== undefined) setTaskGitLink(task_id, { git_branch })
 
       if (action === 'finish') {
-        const refusal = task.status === 'finalizada' ? null : moveTo(task_id, 'finalizada')
+        const again = task.status === 'finalizada'
+        // A sugestão de memória sai no commit do status: o checkpoint precisa estar na mesma transação.
+        const refusal = refusalOf(() =>
+          atomically(() => {
+            if (!again) changeTaskStatus(task_id, 'finalizada')
+            stopTimerIfRunning(task_id)
+            addTaskHistory(
+              { task_id, summary, done, files: saved, decisions, corrections, session_id },
+              'mcp'
+            )
+          })
+        )
         if (refusal) return fail('app_state', refusal)
-        stopTimerIfRunning(task_id)
-        addTaskHistory({ task_id, summary, done, files: saved, decisions, session_id }, 'mcp')
+        if (again) suggestFromTask(task_id)
         afterTaskWrite(task_id)
         const parent = task.parent_task_id ? getTask(task.parent_task_id) : undefined
         const nextSubtasks = parent
           ? getSubtasks(parent.id).filter((subtask) => subtask.status !== 'finalizada')
           : []
         const nextTask = !parent && task.project_id ? nextInSequence(task.project_id) : null
-        const proved = provedForMemory(getTask(task_id)!)
+        const toReview = countMemorySuggestions()
+        const project = projectOf(task)
+        const wordless = project ? memoryWithoutWords(task_id, project.id) : []
         const parentLeftOpen = parent && parent.status !== 'finalizada' && nextSubtasks.length === 0
         return ok({
           task: brief(getTask(task_id)!),
@@ -395,7 +452,13 @@ export function registerWorkSessionTools(server: McpServer): void {
           next_subtasks: nextSubtasks.map(brief),
           ...(nextTask && { next_in_project: nextTask }),
           ...(parentLeftOpen && { hint: PARENT_LEFT_OPEN_HINT }),
-          ...(proved.length > 0 && { proved_findings: { hint: PROMOTE_HINT, items: proved } })
+          ...(toReview > 0 && { suggestions_to_review: toReview }),
+          ...(wordless.length > 0 && {
+            without_words: {
+              hint: WITHOUT_WORDS_HINT,
+              items: wordless.map((item) => ({ ...item, text: cut(item.text, MEMORY_TEXT_MAX) }))
+            }
+          })
         })
       }
 
@@ -404,7 +467,7 @@ export function registerWorkSessionTools(server: McpServer): void {
       if (task.status !== 'finalizada' && task.status !== target) moveTo(task_id, target)
       if (waiting_for) updateTask(task_id, { waiting_for })
       addTaskHistory(
-        { task_id, summary, done, remaining, files: saved, decisions, session_id },
+        { task_id, summary, done, remaining, files: saved, decisions, corrections, session_id },
         'mcp'
       )
       afterTaskWrite(task_id)

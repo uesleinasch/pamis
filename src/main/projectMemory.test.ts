@@ -1,23 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { markdownToProsemirror, type PMDoc } from '@shared/markdownToProsemirror'
-import { prosemirrorToMarkdown } from '@shared/notesMarkdown'
-import {
-  MEMORY_LIMITS,
-  appendFact,
-  changeFact,
-  factId,
-  factNode,
-  linkedFacts,
-  planAdd,
-  readFacts,
-  searchFacts,
-  similarFacts,
-  type Fact
-} from './projectMemory'
+import { factId, linkedFacts, readFacts, similarFacts, type Fact } from './projectMemory'
 
 const page = (markdown: string): PMDoc => markdownToProsemirror(markdown)
-const toMarkdown = (doc: PMDoc): string =>
-  prosemirrorToMarkdown(JSON.stringify(doc), undefined, { mentionLinks: true })
+const SOURCE = '(@[Exportar CSV](task:12), 2026-12-29)'
 const fact = (text: string, patch: Partial<Fact> = {}): Fact => ({
   id: factId(text),
   text,
@@ -25,24 +11,34 @@ const fact = (text: string, patch: Partial<Fact> = {}): Fact => ({
   date: null,
   ...patch
 })
-const node = (text: string): ReturnType<typeof factNode> =>
-  factNode(text, { id: 12, name: 'Exportar CSV' }, '2026-12-29')
 
 describe('ler', () => {
-  it('lê o que grava, com task e data, e o Markdown vai e volta sem trocar o id', () => {
-    const doc = appendFact(page('Introdução'), node('Rode `npm test` (sem watch)'))
-    const [saved] = readFacts(doc)
-    expect(saved).toEqual({
-      id: factId('Rode `npm test` (sem watch)'),
-      text: 'Rode `npm test` (sem watch)',
-      task_id: 12,
-      date: '2026-12-29'
+  it('lê a frase, a task e a data', () => {
+    const text = 'Rode `npm test` (sem watch)'
+    expect(readFacts(page(`Introdução\n\n- ${text} ${SOURCE}`))).toEqual([
+      { id: factId(text), text: 'Rode npm test (sem watch)', task_id: 12, date: '2026-12-29' }
+    ])
+  })
+
+  it('lê também a lista aninhada', () => {
+    const paragraph = (text: string): PMDoc['content'][number] => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text }]
     })
-    expect(toMarkdown(doc)).toContain(
-      '- Rode `npm test` (sem watch) (@[Exportar CSV](task:12), 2026-12-29)'
-    )
-    const [again] = readFacts(page(toMarkdown(doc)))
-    expect(again).toMatchObject({ id: saved.id, task_id: 12, date: '2026-12-29' })
+    const inner = {
+      type: 'taskList',
+      content: [{ type: 'taskItem', content: [paragraph('filha')] }]
+    }
+    const doc: PMDoc = {
+      type: 'doc',
+      content: [
+        {
+          type: 'bulletList',
+          content: [{ type: 'listItem', content: [paragraph('mãe'), inner] }]
+        }
+      ]
+    }
+    expect(readFacts(doc).map((item) => item.text)).toEqual(['mãe', 'filha'])
   })
 
   it('item editado à mão continua sendo fato, sem task, sem data ou com o resto fora do lugar', () => {
@@ -74,7 +70,7 @@ describe('ler', () => {
 
   it('o parêntese do próprio fato não é confundido com a origem', () => {
     const text = 'O contrato vence (2026-01-01)'
-    expect(readFacts(appendFact(page(''), node(text)))[0]).toMatchObject({
+    expect(readFacts(page(`- ${text} ${SOURCE}`))[0]).toMatchObject({
       text,
       date: '2026-12-29'
     })
@@ -84,71 +80,6 @@ describe('ler', () => {
     expect(factId('O deploy  sai por TAG.')).toBe(factId('o deploy sai por tag'))
     expect(factId('O deploy sai por tag')).not.toBe(factId('O deploy sai por merge'))
     expect(factId('x')).toMatch(/^[0-9a-f]{8}$/)
-  })
-})
-
-describe('mudar', () => {
-  const doc = page('# Meu título\n\nIntro\n\n- um\n- dois\n\n## Outra\n\n- três\n\nFim **forte**')
-
-  it('acrescenta na última lista e não mexe em mais nada', () => {
-    const next = appendFact(doc, node('quatro'))
-    expect(readFacts(next).map((item) => item.text)).toEqual(['um', 'dois', 'três', 'quatro'])
-    expect(next.content.filter((_, index) => index !== 4)).toEqual(
-      doc.content.filter((_, index) => index !== 4)
-    )
-    expect(appendFact(page('Só texto'), node('a')).content.map(({ type }) => type)).toEqual([
-      'paragraph',
-      'bulletList'
-    ])
-  })
-
-  it('troca no lugar; tirar o último item tira a lista, e o resto fica idêntico', () => {
-    const swapped = changeFact(doc, factId('um'), node('novo'))
-    expect(readFacts(swapped).map((item) => item.text)).toEqual(['novo', 'dois', 'três'])
-    const removed = changeFact(doc, factId('três'))
-    expect(removed.content).toEqual(doc.content.filter((_, index) => index !== 4))
-    expect(changeFact(doc, 'nenhum')).toEqual(doc)
-  })
-
-  it('tirar um item preserva a lista aninhada nele', () => {
-    const paragraph = (text: string): PMDoc['content'][number] => ({
-      type: 'paragraph',
-      content: [{ type: 'text', text }]
-    })
-    const nested: PMDoc = {
-      type: 'doc',
-      content: [
-        {
-          type: 'bulletList',
-          content: [
-            {
-              type: 'listItem',
-              content: [
-                paragraph('mãe'),
-                {
-                  type: 'taskList',
-                  content: [
-                    { type: 'taskItem', attrs: { checked: true }, content: [paragraph('filha')] }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    }
-    expect(readFacts(nested).map((item) => item.text)).toEqual(['mãe', 'filha'])
-    expect(changeFact(nested, factId('mãe')).content).toEqual([
-      { type: 'bulletList', content: [{ type: 'listItem', content: [paragraph('filha')] }] }
-    ])
-    const swapped = changeFact(nested, factId('mãe'), node('nova'))
-    expect(readFacts(swapped).map((item) => item.text)).toEqual(['nova', 'filha'])
-  })
-
-  it('fato repetido à mão: trocar deixa um só', () => {
-    const twice = page('- igual\n- outro\n- Igual.')
-    const next = changeFact(twice, factId('igual'), node('novo'))
-    expect(readFacts(next).map((item) => item.text)).toEqual(['novo', 'outro'])
   })
 })
 
@@ -173,34 +104,6 @@ describe('parecido', () => {
     expect(similar('O MCP não abre o navegador')).toEqual([])
     expect(similar('de a o')).toEqual([])
   })
-
-  it('planAdd: cada caminho', () => {
-    const [deploy, port] = facts
-    const plan = (text: string, options = {}): string => planAdd(facts, text, options).kind
-    expect(plan('Datas são gravadas em UTC')).toBe('add')
-    expect(plan('o deploy sai só por TAG em production.')).toBe('same')
-    expect(plan('O deploy sai só por merge em production')).toBe('similar')
-    expect(plan('O deploy sai só por merge em production', { distinct: true })).toBe('add')
-    expect(plan('O deploy sai só por merge', { replaces: deploy.id })).toBe('replace')
-    expect(plan(port.text, { replaces: deploy.id })).toBe('merge')
-    expect(plan('Qualquer', { replaces: 'sumiu' })).toBe('missing')
-  })
-
-  it('no teto só entra trocando', () => {
-    const full = Array.from({ length: MEMORY_LIMITS.facts }, (_, i) =>
-      fact(`assunto${i} valor${i}`)
-    )
-    expect(planAdd(full, 'Datas são gravadas em UTC').kind).toBe('full')
-    expect(planAdd(full, 'Datas são gravadas em UTC', { replaces: full[0].id }).kind).toBe(
-      'replace'
-    )
-  })
-
-  it('busca: sem query, tudo do mais novo ao mais antigo; com ela, por acertos', () => {
-    expect(searchFacts(facts).map((item) => item.id)).toEqual(facts.map((f) => f.id).reverse())
-    expect(searchFacts(facts, 'porta do deploy em production')[0]).toBe(facts[0])
-    expect(searchFacts(facts, 'nada disso')).toEqual([])
-  })
 })
 
 describe('ligados à task', () => {
@@ -217,6 +120,55 @@ describe('ligados à task', () => {
       about: 'Exportar o relatório de vendas'
     })
     expect(linked).toEqual([family, file, words])
+  })
+
+  it('liga também pelos arquivos do fato, sem o caminho no texto', () => {
+    const own = { ...fact('Separador fixo'), files: [{ path: 'src/csv.ts' }] }
+    expect(linkedFacts([own], { ...none, files: ['./src/csv.ts'] })).toEqual([own])
+    expect(linkedFacts([own], { ...none, files: ['src/xcsv.ts'] })).toEqual([])
+  })
+
+  it('vizinha: depois do arquivo e antes das palavras; só marca o que não entraria sem ela', () => {
+    const about = 'Exportar o relatório de vendas'
+    const facts = {
+      words: fact('Exportar relatório pede aprovação', { task_id: 9 }),
+      near: fact('Fila roda no Redis', { task_id: 20 }),
+      both: fact('Relatório de vendas é mensal', { task_id: 20 }),
+      file: fact('O separador de src/csv.ts é fixo', { task_id: 20 }),
+      family: fact('Datas em UTC', { task_id: 7 })
+    }
+    const context = { family: [7], neighbors: [20, 7], files: ['src/csv.ts'], about }
+    expect(linkedFacts(Object.values(facts), context)).toEqual([
+      facts.family,
+      facts.file,
+      facts.both,
+      { ...facts.near, neighbor: true },
+      facts.words
+    ])
+    expect(linkedFacts([facts.near], { ...context, neighbors: [] })).toEqual([])
+  })
+
+  it('a nota desempata só dentro da mesma ligação', () => {
+    const at = (day: number): string => `2026-12-0${day} 10:00:00`
+    const make = (text: string, task_id: number, merit = {}): Fact => ({
+      ...fact(text, { task_id }),
+      ...merit
+    })
+    const facts = [
+      make('Ruim', 7, { disliked: true, last_useful_at: at(9) }),
+      make('Sem nota', 7),
+      make('Útil antes', 7, { last_useful_at: at(1) }),
+      make('Útil depois', 7, { last_useful_at: at(2) }),
+      make('Relatório de vendas aprovado', 9, { last_useful_at: at(9) })
+    ]
+    const linked = linkedFacts(facts, { ...none, family: [7], about: 'Relatório de vendas' })
+    expect(linked.map(({ text }) => text)).toEqual([
+      'Útil depois',
+      'Útil antes',
+      'Sem nota',
+      'Ruim',
+      'Relatório de vendas aprovado'
+    ])
   })
 
   it('sem ligação, nada', () => {

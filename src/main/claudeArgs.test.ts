@@ -1,3 +1,4 @@
+import { LEAD_CHECK_INSTRUCTION, REPORT_CHECK_INSTRUCTION } from '@shared/teamTree'
 import { describe, expect, it } from 'vitest'
 import type { Agent, TeamMember, WorkflowNode } from '@shared/types'
 import {
@@ -5,6 +6,7 @@ import {
   MAX_ARG_BYTES,
   agentHandle,
   buildClaudeArgs,
+  ownCostUsd,
   commandGuardCommand,
   closedAgentList,
   deniedAgents,
@@ -169,9 +171,39 @@ describe('buildClaudeArgs', () => {
       member: ctx({ member: engineer, boss: leader, reports: [] })
     })
     expect(flag(args, '--append-system-prompt')).toBe(
-      'Você é Engenheiro do time Produto.\nSua responsabilidade: Implementa\nVocê responde a CEO.'
+      `Você é Engenheiro do time Produto.\nSua responsabilidade: Implementa\nVocê responde a CEO.\n${REPORT_CHECK_INSTRUCTION}`
     )
     expect(buildClaudeArgs(base)).not.toContain('--append-system-prompt')
+  })
+
+  it('ferramentas da tarefa entram no prompt de sistema, sem mudar permissão nem MCP', () => {
+    const plain = buildClaudeArgs(base)
+    const args = buildClaudeArgs({ ...base, taskTools: 'Use skill:tdd.' })
+    expect(flag(args, '--append-system-prompt')).toBe('Use skill:tdd.')
+    const at = args.indexOf('--append-system-prompt')
+    expect([...args.slice(0, at), ...args.slice(at + 2)]).toEqual(plain)
+
+    const member = ctx({ member: engineer, boss: leader, reports: [] })
+    const both = flag(
+      buildClaudeArgs({ ...base, member, taskTools: 'Use skill:tdd.' }),
+      '--append-system-prompt'
+    )
+    expect(both).toMatch(/^Você é Engenheiro[^]*\n\nUse skill:tdd\.$/)
+  })
+
+  it('contexto do projeto entra por último no prompt de sistema, sem mudar o resto nem a identidade', () => {
+    const plain = buildClaudeArgs(base)
+    const args = buildClaudeArgs({ ...base, projectContext: 'Projeto: Loja' })
+    expect(flag(args, '--append-system-prompt')).toBe('Projeto: Loja')
+    const at = args.indexOf('--append-system-prompt')
+    expect([...args.slice(0, at), ...args.slice(at + 2)]).toEqual(plain)
+
+    const member = ctx({ member: engineer, boss: leader, reports: [] })
+    const input = { ...base, member, taskTools: 'Use skill:tdd.' }
+    expect(
+      flag(buildClaudeArgs({ ...input, projectContext: 'Projeto: Loja' }), '--append-system-prompt')
+    ).toMatch(/^Você é Engenheiro[^]*\n\nUse skill:tdd\.\n\nProjeto: Loja$/)
+    expect(stepIdentity({ ...input, projectContext: 'Projeto: Loja' })).toBe(stepIdentity(input))
   })
 
   it('tira a tool de delegação de quem não pode delegar', () => {
@@ -301,6 +333,21 @@ describe('buildClaudeArgs', () => {
       '1.25'
     )
     expect(buildClaudeArgs(base)).not.toContain('--max-budget-usd')
+  })
+
+  it('sessão retomada: o teto soma o que a sessão já gastou, e o custo do passo é só a diferença', () => {
+    expect(
+      flag(
+        buildClaudeArgs({ ...base, budget: { runRemainingUsd: 3, sessionSpentUsd: 5.07 } }),
+        '--max-budget-usd'
+      )
+    ).toBe('8.07')
+    expect(buildClaudeArgs({ ...base, budget: { sessionSpentUsd: 5.07 } })).not.toContain(
+      '--max-budget-usd'
+    )
+    expect(ownCostUsd(6.12, 5.07)).toBeCloseTo(1.05)
+    expect(ownCostUsd(2.16, 0)).toBe(2.16)
+    expect(ownCostUsd(0.4, 5.07)).toBe(0.4)
   })
 
   it('sessão continuar: --resume, e só --resume com a mesma identidade', () => {
@@ -573,7 +620,8 @@ describe('memberIdentity', () => {
         'Você é o líder do time.',
         'Abaixo de você:',
         '- Engenheiro (membro 2): Implementa',
-        'Para passar trabalho a um deles use `delegate_to_member`. Se não precisar, entregue a resposta.'
+        'Para passar trabalho a um deles use `delegate_to_member`. Se não precisar, entregue a resposta.',
+        LEAD_CHECK_INSTRUCTION
       ].join('\n')
     )
   })

@@ -99,7 +99,7 @@ na pílula). Cada mudança grava na hora; campos de texto gravam ao sair ou com 
 | Contextos (`MapPin` quando vazia) | sempre | `CheckableTag` por contexto; a pílula mostra dois e "+N"; sem contextos, `Empty` com o link "Criar em Contextos e tags" |
 | Prazo (`Flag`) | sempre | data + hora (`DatePicker`/`TimePicker`), "Remover prazo"; vermelha se vencido, âmbar se hoje |
 | Energia | sempre | três botões com `EnergyMeter`; clicar no ativo limpa |
-| Modo de trabalho (`Bot`) | sempre | `WorkModePill` (`tasks/WorkModePill.tsx`), `Popover` de 320px: Usar subagentes, Máximo ao mesmo tempo (só com o anterior ligado), Trabalho paralelo, Método e Modelo. Valor herdado mostra a origem ("da tarefa pai", "do projeto", "padrão"); valor próprio mostra "Voltar a herdar" (`Undo2`). O modelo é a versão exata: grava ao escolher ou ao sair do campo, recusa apelido e, vazio, volta a herdar. A pílula resume o que foge do padrão ("TDD · 3 subagentes · paralelo · Opus 5.6"). Grava `work_mode` por `task:update` |
+| Modo de trabalho (`Bot`) | sempre | `WorkModePill` (`tasks/WorkModePill.tsx`), `Popover` de 320px: Usar subagentes, Máximo ao mesmo tempo (só com o anterior ligado), Portal, Trabalho paralelo, Método e Modelo. Valor herdado mostra a origem ("da tarefa pai", "do projeto", "padrão"); valor próprio mostra "Voltar a herdar" (`Undo2`). O modelo é a versão exata: grava ao escolher ou ao sair do campo, recusa apelido e, vazio, volta a herdar. A pílula resume o que foge do padrão ("TDD · Portal · 3 subagentes · paralelo · Opus 5.6"). Grava `work_mode` por `task:update` |
 | Programado (`CalendarClock`) | com valor, ou por "+ Propriedade" | data + início/fim (`TimePicker.RangePicker`; o fim só libera com início, e fim antes do início avisa e não grava), "Remover agendamento" |
 | Recorrência (`Repeat`) | idem | `Select` (Não repete, diária, semanal, mensal; regra fora disso aparece como Personalizada) |
 | Tags (`Tags`) | idem | `Select` em modo tags; nome novo vira tag (`tag:getOrCreate`) |
@@ -133,7 +133,7 @@ Só existe na task (página de caderno não recebe a prop `history`). A aba aber
 montados por baixo (`display: none`) para não perder edição em curso.
 
 - **Onde parei** (`Flag`): o último checkpoint da própria task, com resumo, Feito, Falta,
-  Decisões e Arquivos (`CheckpointDetails`: caminho em mono e `: motivo`, 3 visíveis e "Mostrar mais
+  Decisões, Correções suas e Arquivos (`CheckpointDetails`: caminho em mono e `: motivo`, 3 visíveis e "Mostrar mais
   N"/"Mostrar menos"). Só aparece o que o checkpoint tem.
 - **Filtros:** `Segmented` Tudo · Checkpoints · Movimentações; `Switch` Subtarefas (só em task com
   subtarefa, ligado por padrão) junta o histórico das filhas, com o nome da subtarefa em cada item.
@@ -149,7 +149,7 @@ montados por baixo (`display: none`) para não perder edição em curso.
   clicável); as demais (MCP, anotações antigas) seguem como texto simples.
 - **Linha do tempo** (`Timeline`), da mais nova para a mais antiga: movimentação de status (chips de
   origem e destino, ou "Criada em"), checkpoint, operação e anotação, com a origem (`Bot` Claude,
-  `User` Você). Decisões e Arquivos do checkpoint ficam recolhidos em "Ver 2 decisões e 5 arquivos"
+  `User` Você). Decisões, Correções suas e Arquivos do checkpoint ficam recolhidos em "Ver 2 decisões, 1 correção e 5 arquivos"
   (`aria-expanded`). Vem de `task:history` (`listTaskHistory`, até 200 itens) e recarrega no
   `tasks:refresh`, então o que o MCP grava aparece sozinho. Horas saem de `formatHistoryTime`
   (`lib/taskHistoryView.ts`), que lê o `created_at` do banco como UTC.
@@ -211,7 +211,12 @@ textos nos `.tsx`.
   **Diagrama** e **Código**: `useMermaid` importa o `mermaid` sob demanda, com `securityLevel:
   'strict'`, `suppressErrorRendering`, tema `neutral`/`dark` e `parse` antes de `render`; com erro,
   `Alert` com a linha (ou a primeira linha da mensagem) e o último SVG válido. Só o `.mmd` grava
-  (Salvar, Ctrl+S, `Tag` "Não salvo"); o rascunho vive no painel, por caminho. Outro texto: Raw em
+  (Salvar, Ctrl+S, `Tag` "Não salvo"); o rascunho vive no painel, por caminho. Excalidraw
+  (`.excalidraw`) com **Desenho** e **Raw**, os dois só leitura: `FileDrawingView` carrega o Excalidraw
+  sob demanda, em modo de visualização e no tema do app, enquadra o desenho ao abrir e troca o menu e
+  as barras dele por Afastar, porcentagem (volta ao começo) e Aproximar; link do desenho só abre
+  `http(s)`. Sem elementos mostra "Desenho vazio."; o que não é desenho, "Não dá para mostrar este
+  desenho.". Outro texto: Raw em
   mono. Binário, maior que 1 MB ou link: `Empty` com o motivo e **Mostrar na pasta**.
 - **Mudança fora da Pamis:** o save manda o `mtime` lido; arquivo mudado ou apagado no disco recusa
   o save e mostra o `ExternalChangeAlert` (Manter as minhas faz o Salvar seguinte gravar, ou
@@ -281,9 +286,9 @@ trocando de estilo, com o editor na mesma posição da árvore. O foco substitui
 ## Inspetor — `TaskInspector`
 
 Abas **Tempo** (`Timer`), **Detalhes** (`FileText`) e **Relações** (`Network`; vira um cadeado
-laranja quando a tarefa está bloqueada e mostra `feitas/total` das subtarefas em mono). Cada seção
-abre com um `SectionHeader` (`components/shell/`): rótulo 11px/600 em maiúsculas, linha até o fim e
-um número em mono à direita.
+laranja quando a tarefa está bloqueada e mostra `feitas/total` das subtarefas em mono). Em Tempo e
+Relações, cada seção abre com um `SectionHeader` (`components/shell/`): rótulo 11px/600 em maiúsculas,
+linha até o fim e um número em mono à direita. Em Detalhes, cada seção é um cartão (`SectionCard`).
 
 ### Tempo — `TaskTimePanel`
 
@@ -307,7 +312,9 @@ um número em mono à direita.
 
 ### Detalhes — `TaskDetailsPanel`
 
-Cada seção usa `Field` (rótulo de 92px à esquerda, controle à direita).
+Cada seção é um `SectionCard` (`components/shell/`: `Card` pequeno com ícone e título, 12px entre os
+itens; 16px no Workflow), com 20px entre os cartões. Dentro, `Field` (rótulo de 92px à esquerda,
+controle à direita).
 
 - **Jira** (só task do Jira):
   - **Issue:** o tipo (`tasks.jira_issue_type`) numa `Tag` e a chave em mono, que abre a issue no
@@ -337,10 +344,25 @@ Cada seção usa `Field` (rótulo de 92px à esquerda, controle à direita).
   "Ninguém: a execução espera você"), aviso de execução pausada com Ver, as execuções do
   recebimento (posição, modo, estado, custo e `#id`, cada uma abre a execução), **Enviar de novo ao
   time**, **Cancelar fila** (com a fila andando; `Popconfirm`, só cancela o que espera) e Abrir time.
-- **Workflow** (`TaskWorkflowSection`) — `Select` "Workflow da tarefa" (grava `workflow_id`),
-  **Rodar workflow** (dica diz quando já há execução em andamento e a nova entra na fila) e Abrir
-  (editor). Última execução desta tarefa com esse workflow: chip de estado, `#id` e hora, que
-  abrem a execução; pausada, um aviso com Ver.
+- **Workflow** (`TaskWorkflowSection`) — três grupos. Escolha: `Select` "Workflow da tarefa" (grava
+  `workflow_id`). Última execução desta tarefa com esse workflow: chip de estado e `#id`, que abrem a
+  execução, e hora, ou "Ainda não rodou nesta tarefa"; pausada ou aguardando resposta, um aviso com
+  Ver. Botões: **Rodar workflow** (dica diz quando já há execução em andamento e a nova entra na
+  fila) e Abrir (editor).
+- **Ferramentas recomendadas** (`TaskToolsCard`, em `components/tools/`; o mesmo cartão e a mesma
+  linha do projeto) — a lista efetiva de `resolveRecommendedTools`: nome, tipo, origem ("Da Pamis,
+  sempre incluída", "Global do projeto", "Projeto", "Tarefa pai", "Esta tarefa"), a chave **Usar**,
+  prioridade e Remover. As da Pamis e as globais ficam travadas (`Lock`). Mexer numa herdada grava a
+  lista própria em `tasks.recommended_tools`, com as demais e "Desfazer"; **Herdar** apaga a própria.
+  Remover a última própria volta a herdar; remover a única herdada só a desliga. "Não está instalada"
+  aparece só depois que a descoberta (`claude:discoverTools`) respondeu. **Adicionar ferramentas**
+  abre o `ToolPicker`: busca sem acento, filtro por tipo, seleção múltipla e prioridade, com aviso
+  quando as escolhidas substituem as herdadas. Sem o servidor `pamis` no Claude Code, o topo do cartão
+  mostra "O MCP da Pamis não está instalado" (`PamisMcpNotice`) com **Instalar**, que liga o
+  servidor se ele estiver desligado (`mcp:setEnabled`) e o registra (`mcp:migrateRegistration`); a falha mostra o motivo, o comando para copiar e "Tentar de
+  novo". Com o registro antigo, o aviso diz "O Claude Code ainda usa o nome antigo da Pamis" e o botão é
+  "Migrar para pamis". Sem o Claude Code na máquina, o botão é "Ver em Workflows". O aviso só aparece
+  depois que a descoberta respondeu.
 - **Google Calendar** — só com a conta Google conectada e a agenda permitida: `Switch` que grava `gcal_sync` e sincroniza na
   hora (desligar apaga os eventos da task), o texto "Na agenda Pamis" / "Fora do Google
   Calendar" e, ligado, o botão de ressincronizar (`RefreshCw`).
@@ -370,7 +392,7 @@ o nome (link que abre a pai, com reticências e o mesmo tooltip do cabeçalho) e
 Abaixo, o `Select` "Trocar a tarefa pai…" busca como o de Depende de (mesmo `TaskPicker`) e lista só
 tarefas abertas que não são subtarefa, sem a pai atual. Escolher grava na hora (`task:update` com
 `parent_task_id`), mostra "Tarefa pai trocada" e atualiza a trilha do cabeçalho; a subtarefa entra
-no fim da ordem da nova pai. O main recusa (`parentChangeRefusal`) subtarefa que tem subtarefas e
+no fim da ordem da nova pai e herda dela o projeto e os contextos que estiverem vazios. O main recusa (`parentChangeRefusal`) subtarefa que tem subtarefas e
 dependência direta com a nova pai, e o motivo aparece num `message.error`.
 
 **Subtarefas** — só quando a tarefa não é ela mesma uma subtarefa (`!task.parent_task_id`): não há

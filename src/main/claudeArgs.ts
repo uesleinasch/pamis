@@ -54,12 +54,19 @@ export interface ClaudeStepInput {
     | null
   team?: Pick<Team, 'default_model' | 'permission_mode'> | null
   taskModel?: string | null
+  taskTools?: string | null
+  /** Contexto do projeto de uma execução com entrega; fica fora do stepIdentity, como taskTools. */
+  projectContext?: string | null
   pluginDir?: string | null
   // Só com o MCP no ar: sem a tool, o Claude Code sai com erro.
   permissionPrompt?: boolean
   commandGuard?: string | null
   session?: StepSession | null
-  budget?: { stepUsd?: number | null; runRemainingUsd?: number | null }
+  budget?: {
+    stepUsd?: number | null
+    runRemainingUsd?: number | null
+    sessionSpentUsd?: number
+  }
 }
 
 export function canDelegate(input: ClaudeStepInput): boolean {
@@ -136,8 +143,12 @@ function stepBudget(budget: ClaudeStepInput['budget']): number | null {
   const limits = [budget?.stepUsd, budget?.runRemainingUsd].filter(
     (v): v is number => typeof v === 'number' && Number.isFinite(v)
   )
-  return limits.length ? Math.max(0, Math.min(...limits)) : null
+  return limits.length ? Math.max(0, Math.min(...limits)) + (budget?.sessionSpentUsd ?? 0) : null
 }
+
+/** No --resume, o total_cost_usd e o --max-budget-usd do Claude Code contam a sessão inteira, não só este passo. */
+export const ownCostUsd = (reportedUsd: number, sessionSpentUsd: number): number =>
+  reportedUsd >= sessionSpentUsd ? reportedUsd - sessionSpentUsd : reportedUsd
 
 export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   const args = ['-p', '--output-format', 'stream-json', '--verbose']
@@ -169,7 +180,14 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   if (input.pluginDir) args.push('--plugin-dir', input.pluginDir)
 
   const delegate = canDelegate(input)
-  if (input.member) args.push('--append-system-prompt', memberIdentity(input.member, delegate))
+  const system = [
+    input.member && memberIdentity(input.member, delegate),
+    input.taskTools,
+    input.projectContext
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+  if (system) args.push('--append-system-prompt', system)
 
   if (effectiveRunSettings(input.workflow, input.team).fullAccess) {
     args.push('--dangerously-skip-permissions')

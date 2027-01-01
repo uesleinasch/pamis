@@ -25,7 +25,7 @@ beforeEach(() => {
     );
     CREATE TABLE task_history (
       id INTEGER PRIMARY KEY, task_id INTEGER, summary TEXT, done TEXT, remaining TEXT,
-      files TEXT, decisions TEXT,
+      files TEXT, decisions TEXT, corrections TEXT,
       created_at TEXT DEFAULT '2026-11-01 10:00:00'
     );
     CREATE TABLE projects (
@@ -95,15 +95,16 @@ describe('searchAll', () => {
   it('acha decisão e arquivo do checkpoint, e JSON inválido não quebra a busca', () => {
     insertTask(1, 'Plano')
     raw.exec(`
-      INSERT INTO task_history (id, task_id, summary, decisions, files) VALUES
-        (7, 1, 'um', '["Usar \\"ômega\\""]', '[{"path":"src/gama.ts","why":"falta o zeta"}]'),
-        (8, 1, 'dois', '{quebrado', '["solto"]')
+      INSERT INTO task_history (id, task_id, summary, decisions, corrections, files) VALUES
+        (7, 1, 'um', '["Usar \\"ômega\\""]', '["Um por vez"]', '[{"path":"src/gama.ts","why":"falta o zeta"}]'),
+        (8, 1, 'dois', '{quebrado', NULL, '["solto"]')
     `)
     expect(searchAll(db, 'ômega')[0]).toMatchObject({
       id: 7,
       snippet: expect.stringContaining('Usar "ômega"')
     })
     expect(searchAll(db, 'gama.ts: falta o zeta').map((hit) => hit.id)).toEqual([7])
+    expect(searchAll(db, 'um por vez').map((hit) => hit.id)).toEqual([7])
     expect(searchAll(db, 'dois').map((hit) => hit.id)).toEqual([8])
   })
 

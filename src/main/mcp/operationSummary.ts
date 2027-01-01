@@ -25,7 +25,8 @@ const FIELD_LABELS: Record<string, string> = {
   pr_url: 'PR',
   worktree_dir: 'worktree',
   workflow: 'workflow',
-  work_mode: 'modo de trabalho'
+  work_mode: 'modo de trabalho',
+  recommended_tools: 'ferramentas recomendadas'
 }
 
 function shortName(name: string): string {

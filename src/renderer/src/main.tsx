@@ -35,6 +35,18 @@ window.addEventListener('error', (event) =>
 )
 window.addEventListener('unhandledrejection', (event) => reportError('uncaught')(event.reason, {}))
 
+// O antd escolhe o item do menu no keydown: sem isto, o diálogo que o item abre recebe o foco e o
+// mesmo Enter aciona o botão focado. Na captura, porque vários onClick param a propagação.
+window.addEventListener(
+  'keydown',
+  (event) => {
+    const { key, target } = event
+    if (key === 'Enter' && target instanceof Element && target.matches('li[role="menuitem"]'))
+      event.preventDefault()
+  },
+  true
+)
+
 createRoot(document.getElementById('root')!, {
   onCaughtError: reportError('caught'),
   onUncaughtError: reportError('uncaught')

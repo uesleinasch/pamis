@@ -1,6 +1,16 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
 import type { DrawingRenderPayload, DrawingRenderResult } from '@shared/drawingRender'
 import type { MentionGroup, MentionType } from '@shared/mentions'
+import type { GraphView } from '@shared/graphView'
+import type {
+  MemoryAcceptOptions,
+  MemoryDraft,
+  MemoryEdit,
+  MemoryFactView,
+  MemorySaveOptions,
+  MemorySaveResult,
+  MemorySuggestionView
+} from '@shared/memory'
 import type {
   GitDiffRequest,
   GitDiffResult,
@@ -127,7 +137,15 @@ import type {
   UpdateWorkflowInput,
   WorkflowRun,
   WorkflowRunInput,
+  ProjectDelivery,
+  ProjectDeliveryFilters,
+  ProjectDeliveryPreview,
+  ProjectDeliveryResumeAction,
+  ProjectDeliveryTarget,
+  ResumeProjectDeliveryOptions,
+  StartProjectDeliveryInput,
   WorkflowRunSummary,
+  WorkflowRunTimes,
   WorkflowRunFilters,
   WorkflowRunDetail,
   WorkflowRunEvent,
@@ -148,7 +166,8 @@ import type {
   CreateTeamInput,
   UpdateTeamInput,
   ClaudeStatus,
-  ClaudeDiscovery
+  ClaudeDiscovery,
+  ClaudeTool
 } from '../shared/types'
 import type { ResumeAction } from '../main/workflowEngine'
 import type { ThemePreference } from '../shared/themePreference'
@@ -240,12 +259,30 @@ interface API {
   listWorkflowRuns: (filters?: WorkflowRunFilters) => Promise<WorkflowRunSummary[]>
   getWorkflowRun: (id: number) => Promise<WorkflowRunDetail>
   getWorkflowRunLog: (runId: number, stepId: number) => Promise<string | null>
+  getWorkflowRunTimes: (runId: number) => Promise<WorkflowRunTimes>
   cancelWorkflowRun: (id: number) => Promise<void>
   setWorkflowRunAutoMode: (id: number, on: boolean) => Promise<void>
   resumeWorkflowRunLoop: (id: number, action: ResumeAction) => Promise<void>
+  previewProjectDelivery: (
+    projectId: number,
+    target: ProjectDeliveryTarget
+  ) => Promise<ProjectDeliveryPreview>
+  startProjectDelivery: (input: StartProjectDeliveryInput) => Promise<ProjectDelivery>
+  /** A entrega mais recente do projeto, aberta ou não. */
+  getProjectDelivery: (projectId: number) => Promise<ProjectDelivery | null>
+  listProjectDeliveries: (filters?: ProjectDeliveryFilters) => Promise<ProjectDelivery[]>
+  pauseProjectDelivery: (id: number) => Promise<ProjectDelivery>
+  resumeProjectDelivery: (
+    id: number,
+    action: ProjectDeliveryResumeAction,
+    options?: ResumeProjectDeliveryOptions
+  ) => Promise<ProjectDelivery>
+  stopProjectDelivery: (id: number) => Promise<ProjectDelivery>
   getClaudeStatus: () => Promise<ClaudeStatus>
   pickClaudeBinary: () => Promise<ClaudeStatus | null>
   discoverClaude: () => Promise<ClaudeDiscovery>
+  /** Ferramentas do usuário, do projeto (pelo id) e dos plugins ligados. */
+  discoverClaudeTools: (projectId: number | null) => Promise<ClaudeTool[]>
   readClaudeItem: (path: string) => Promise<string>
   showClaudeItem: (path: string) => Promise<void>
   previewPackage: (target: PackageTarget) => Promise<PackageResult<ExportPreview>>
@@ -315,8 +352,21 @@ interface API {
   getFeedCounts: () => Promise<FeedCounts>
   markFeedRead: (ids: number[] | 'all', read: boolean) => Promise<number>
   deleteFeedItems: (ids: number[]) => Promise<number>
-  answerFeed: (id: number, answer: string) => Promise<FeedItem>
+  answerFeed: (id: number, answer: string, rules?: string[]) => Promise<FeedItem>
   onFeedRefresh: (callback: () => void) => () => void
+  loadGraph: () => Promise<GraphView>
+  listMemory: () => Promise<MemoryFactView[]>
+  createMemory: (draft: MemoryDraft, options?: MemorySaveOptions) => Promise<MemorySaveResult>
+  updateMemory: (id: number, edit: MemoryEdit) => Promise<void>
+  pinMemory: (id: number, pinned: boolean) => Promise<void>
+  keepMemory: (id: number) => Promise<void>
+  confirmMemory: (id: number) => Promise<void>
+  deleteMemory: (id: number) => Promise<void>
+  listMemorySuggestions: () => Promise<MemorySuggestionView[]>
+  countMemorySuggestions: () => Promise<number>
+  acceptMemorySuggestion: (id: number, options?: MemoryAcceptOptions) => Promise<MemorySaveResult>
+  refuseMemorySuggestion: (id: number) => Promise<void>
+
   gitStatus: (taskId: number) => Promise<GitStatusResult>
   gitNeighbors: (taskId: number) => Promise<RepoNeighbor[]>
   gitDiff: (taskId: number, request: GitDiffRequest) => Promise<GitDiffResult>

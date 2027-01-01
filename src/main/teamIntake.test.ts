@@ -29,6 +29,7 @@ import {
   teamQueueCounts,
   type IntakeEffects
 } from './teamIntake'
+import { ensureProjectDeliverySchema } from './projectDeliveryEngine'
 import { createMember, createTeam, ensureTeamSchema, setEntryWorkflows } from './teamQueries'
 import {
   createRun,
@@ -70,6 +71,7 @@ beforeEach(() => {
   db = adapt(raw)
   ensureWorkflowSchema(db)
   ensureTeamSchema(db)
+  ensureProjectDeliverySchema(db)
   taskId = 1
 })
 
@@ -77,7 +79,7 @@ function teamWith(
   name: string,
   entries: { name: string; mode?: 'cadeia' | 'isolado'; enabled?: boolean }[]
 ): number {
-  const team = createTeam(db, { name })
+  const team = createTeam(db, { default_model: 'claude-haiku-5-5', name })
   setEntryWorkflows(
     db,
     team.id,

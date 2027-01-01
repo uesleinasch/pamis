@@ -8,7 +8,7 @@ paths:
 - Pages: `*Page.tsx`; hooks: `useX.ts`; stores: `xStore.ts`. Components come from Ant Design; icons from `lucide-react`. shadcn, Radix and sonner were removed in F9-a: feedback goes through `App.useApp()` (`message`, `modal`).
 - No global app store beyond the timer — screen data is fetched on demand inside hooks via `window.api`; cross-screen freshness comes from the `tasks:refresh` event, not shared state.
 - Visual language: new UI work follows **`docs/design/guia-de-design.md`** and the prototype (skill
-  `design-crafytask`); no hex or Tailwind color classes (Tailwind stays for layout only).
+  `design-pamis`); no hex or Tailwind color classes (Tailwind stays for layout only).
   `docs/ui/14-design-tokens.md` maps where each token lives in `theme/`.
   `ui-ux/TickTask - Design System & Guia de Estilo.md` is the pre-antd intent, superseded by
   `docs/design/`.
@@ -28,3 +28,6 @@ paths:
   (`components/dashboard/`) draws bars, columns and heatmaps in HTML with `CHART_COLORS`.
 - Carried over from `.github/copilot-instructions.md`: change only what the task requires, keep the
   code simple over clever, and reserve inline comments for genuinely non-obvious constraints.
+- Enter num item de menu: o antd age no `keydown`, e o diálogo aberto pelo item receberia o mesmo
+  Enter. O listener de captura em `main.tsx` cancela a ação padrão para todo `li[role="menuitem"]`;
+  não repita `preventDefault` por menu (`ui-tests/menus-teclado.spec.ts`).

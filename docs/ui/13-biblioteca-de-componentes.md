@@ -65,6 +65,8 @@ o antd está no guia de design, §10.
 | `RegionBoundary` | isola uma região: `Result` "Esta área falhou", Tentar de novo, Copiar detalhes | raiz, shell, rota, editores, terminal, dashboard, revisão, calendário, cadernos, Configurações |
 | `LoadErrorAlert` | bloco que não carregou: `Alert` de aviso (`TriangleAlert`) "Não deu para carregar …", a mensagem do erro e Tentar de novo (`RotateCcw`), sem derrubar a rota | bloco Time da tarefa, modal Enviar ao time, execução, editor de workflow |
 | `SectionHeader`, `Section`, `Field` | rótulo de seção 11/600 em maiúsculas com linha até o fim e número em mono; `Section` junta cabeçalho e conteúdo; `Field` é a grade rótulo (92px) + valor | inspetor da tarefa, dashboard, revisão, Campos do Jira, Arquivo, novo bloco |
+| `SectionCard` | seção em cartão: `Card` pequeno com ícone lucide e título, `gap` entre os itens (padrão 12px) | aba Detalhes do inspetor da tarefa e Ferramentas recomendadas do projeto |
+| `ToolPicker` (`components/tools/`) | `Modal` que escolhe ferramentas do Claude Code: busca, tipo, seleção múltipla, prioridade | Ferramentas recomendadas da tarefa e do projeto |
 | `Kbd`, `KeyCombo` | tecla em mono (`.ct-kbd`) e combinação de teclas | captura rápida, Configurações (Geral, Terminal), rodapé do `NewTaskModal` |
 | `MenuRow` | `<tr>` de `Table` com o menu da linha no botão direito (via `RowMenuContext`) | `TaskTable`, `ProjectTable`, Contextos e tags, Arquivo |
 | `SimulatedCrash` | quebra uma região de propósito, pela paleta, para conferir o `RegionBoundary` | `AppShell` |
@@ -151,6 +153,8 @@ Telas em [19-times.md](19-times.md).
 | `labels/LabelEditModal`, `LabelMergeModal` | criar, editar e mesclar contexto ou tag | Contextos e tags |
 | `horizons/HorizonChip`, `AreaModal`, `GoalModal` | nível H0–H5 com `HORIZON_COLORS`; criar e editar área e meta | Horizontes |
 | `notebooks/NameColorDialog` | nome e cor de caderno ou seção | Cadernos |
+| `memory/MemoryParts` (`MemoryKindLabel`, `MemoryScope`, `MemoryUse`, `MemoryMarks`, `MemorySimilar`) | tipo, onde vale, uso, marcas e o aviso de fato parecido | Memória |
+| `graph/GraphCanvas`, `graph/GraphParts` (`GraphIcon`, `GraphLine`, `GraphRow`) | canvas só leitura do grafo; ícone do nó, traço da ligação e linha de nó clicável | Grafo |
 | `settings/SettingsLayout` (`SettingsCard`, `SettingRow`, `SettingsHeader`) | molde de toda seção de Configurações | Configurações |
 | `settings/SetupGuide` (`GuideLink`, `GuideField`) | guia de conexão em `Steps` | Notion, Google (Avançado: cliente próprio) |
 | `jira/JiraStatusSelect`, `JiraFieldsSheet`, `JiraFieldEditor` | transição de status e campos do Jira | inspetor da tarefa |

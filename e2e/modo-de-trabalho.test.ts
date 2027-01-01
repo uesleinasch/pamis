@@ -55,6 +55,24 @@ it('o modo de trabalho herda do projeto, chega ao agente e cria o agente do mode
   expect(readFileSync(agent('pamis-meu.md'), 'utf8')).toBe('do usuário')
 })
 
+it('o Portal chega ao agente e grava os agentes de leitura e escrita só enquanto está em uso', async () => {
+  const id = (
+    await mcp('create_task', { name: 'Com Portal', work_mode: { portal: true, method: 'sdd' } })
+  ).created as number
+  expect(readFileSync(agent('pamis-leitor.md'), 'utf8')).toContain('model: claude-haiku-5-5')
+  expect(existsSync(agent('pamis-escritor.md'))).toBe(true)
+  const started = await mcp('work_session', { action: 'start', task_id: id })
+  expect(started.work_mode.settings).toEqual({
+    portal: { value: true, source: 'own' },
+    method: { value: 'sdd', source: 'own' }
+  })
+  expect(started.work_mode.instructions.join(' ')).toContain('pamis-leitor')
+
+  await mcp('update_task', { id, work_mode: { portal: null } })
+  expect(existsSync(agent('pamis-leitor.md'))).toBe(false)
+  expect(existsSync(agent('pamis-escritor.md'))).toBe(false)
+})
+
 it('recusa apelido de modelo e não acrescenta nada à task sem modo', async () => {
   const id = (await mcp('create_task', { name: 'Sem modo' })).created as number
   const bad = {

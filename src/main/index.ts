@@ -121,10 +121,11 @@ import {
   setTaskTags,
   // Projects
   createProject,
+  getGraphView,
   getProject,
   listProjects,
   updateProject,
-  listModelsInUse,
+  listWorkModesInUse,
   onWorkModeChange,
   deleteProject,
   listTaskIdsInProject,
@@ -271,7 +272,7 @@ import type { StatusMapping } from './jiraPlan'
 import {
   // Notion
   getNotionConfig,
-  saveNotionConfig,
+  saveNotionSettings,
   clearNotionConfig,
   testNotionConnection,
   syncTaskToNotion,
@@ -345,6 +346,12 @@ import { subtaskMoves, subtasksCreatedSummary } from './mcp/operationSummary'
 import { createDrawingRenderBridge, waitFor, WINDOW_READY_WAIT_MS } from './drawingRenderBridge'
 import { TASK_HISTORY_MAX_LIMIT } from './taskHistoryQueries'
 import { historyNoteFromDoc } from './historyNote'
+import type {
+  MemoryAcceptOptions,
+  MemoryDraft,
+  MemoryEdit,
+  MemorySaveOptions
+} from '@shared/memory'
 import type { HandyStatus, TaskHistoryView } from '@shared/types'
 import type { DrawingRenderResult } from '@shared/drawingRender'
 import {
@@ -358,8 +365,11 @@ import {
   killAllTerminals,
   registerTerminalIpc
 } from './terminal'
+import * as memory from './memoryService'
+import { suggestFromTask } from './memorySuggestionService'
 import { registerNotebookIpc } from './notebookIpc'
 import { registerWorkflowIpc } from './workflowIpc'
+import { initProjectDeliveries, stopDeliveriesOfProject } from './projectDeliveryService'
 import { registerPackageIpc } from './packageIpc'
 import {
   assertTaskDirConfirmed,
@@ -593,6 +603,7 @@ function deleteTasksWithEffects(taskIds: number[]): Promise<number[]> {
 
 function deleteProjectWithEffects(id: number): void {
   const taskIds = listTaskIdsInProject(id)
+  stopDeliveriesOfProject(id)
   deleteProject(id)
   disposeTerminalsForProjects([id])
   sendToMain('tasks:refresh')
@@ -1100,7 +1111,8 @@ const statusChangeDeps: StatusChangeDeps = {
         body: 'Não depende mais de nenhuma tarefa aberta.',
         task_id: id
       })
-    })
+    }),
+  suggestMemory: (id, closed) => afterCommit(() => suggestFromTask(id, closed))
 }
 
 function sendToMain(channel: string, ...args: unknown[]): void {
@@ -1512,6 +1524,24 @@ function setupIpcHandlers(): void {
   handle('project:delete', (_, id: number) => deleteProjectWithEffects(id))
   handle('project:getTasks', (_, projectId: number) => getProjectTasks(projectId))
 
+  handle('graph:load', () => getGraphView())
+
+  handle('memory:list', () => memory.listMemory())
+  handle('memory:create', (_, draft: MemoryDraft, options?: MemorySaveOptions) =>
+    memory.createMemory(draft, options)
+  )
+  handle('memory:update', (_, id: number, edit: MemoryEdit) => memory.editMemory(id, edit))
+  handle('memory:pin', (_, id: number, pinned: boolean) => memory.pinMemory(id, pinned))
+  handle('memory:keep', (_, id: number) => memory.keepMemory(id))
+  handle('memory:confirm', (_, id: number) => memory.confirmMemory(id))
+  handle('memory:delete', (_, id: number) => memory.removeMemory(id))
+  handle('memory:suggestions', () => memory.listMemorySuggestions())
+  handle('memory:countSuggestions', () => memory.countMemorySuggestions())
+  handle('memory:accept', (_, id: number, options?: MemoryAcceptOptions) =>
+    memory.acceptMemorySuggestion(id, options)
+  )
+  handle('memory:refuse', (_, id: number) => memory.refuseMemorySuggestion(id))
+
   handle('project:setSequence', (_, projectId: number, taskIds: number[]) => {
     setTaskSequence({ kind: 'project', id: projectId }, taskIds)
     sendToMain('tasks:refresh')
@@ -1609,7 +1639,7 @@ function setupIpcHandlers(): void {
 
   // Notion Integration
   handle('notion:getConfig', () => getNotionConfig())
-  handle('notion:saveConfig', (_, config: NotionConfig) => saveNotionConfig(config))
+  handle('notion:saveConfig', (_, config: NotionConfig) => saveNotionSettings(config))
   handle('notion:clearConfig', () => clearNotionConfig())
   handle('notion:testConnection', () => testNotionConnection())
   handle('notion:syncTask', (_, taskId: number) => syncTaskToNotionNow(taskId))
@@ -2082,7 +2112,7 @@ app.whenReady().then(async () => {
         if (!app.isPackaged && !process.env.TICKTASK_USER_DATA) return
         const sync = (): void => {
           try {
-            syncModelAgents(listModelsInUse(), homedir())
+            syncModelAgents(listWorkModesInUse(), homedir())
           } catch (error) {
             console.error('[modo de trabalho] agentes por modelo:', error)
           }
@@ -2093,11 +2123,13 @@ app.whenReady().then(async () => {
     ],
     ['contexto automático', () => repairContextHooks(...contextHooks())],
     ['canais da janela', setupIpcHandlers],
+    ['importação da memória', memory.importOldMemory],
     ['Feed', registerFeedIpc],
     ['Git', registerGitIpc],
     ['Arquivos', registerFilesIpc],
     ['avisos de prazo', startNotificationScheduler],
     ['backup automático', startAutoBackupScheduler],
+    ['entregas de projeto', initProjectDeliveries],
     ['workflows', () => initWorkflowRunner(mcpSettled)],
     ['agenda de workflows', startWorkflowScheduler],
     ['limpeza do Feed', startFeedRetention],

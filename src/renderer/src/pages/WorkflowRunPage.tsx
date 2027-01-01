@@ -55,10 +55,11 @@ import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
 import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
 import { useAgents } from '@renderer/hooks/useAgents'
 import { useSkills } from '@renderer/hooks/useSkills'
-import { useWorkflowRun } from '@renderer/hooks/useWorkflowRun'
+import { useRunTimes, useWorkflowRun } from '@renderer/hooks/useWorkflowRun'
 import { useFeed } from '@renderer/hooks/useFeed'
 import { FeedAnswer } from '@renderer/components/feed/FeedAnswer'
 import { useTeams } from '@renderer/hooks/useTeams'
+import { DeliveryOrigin } from '@renderer/components/projects/DeliveryParts'
 import { entryOf } from '@renderer/components/teams/teamMeta'
 import { useTerminalStore } from '@renderer/stores/terminalStore'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
@@ -67,6 +68,7 @@ import { WfNodeCard, type WfView } from '@renderer/components/workflow/WfNode'
 import { RunStateChip } from '@renderer/components/workflow/RunStateChip'
 import { RUN_ORIGINS } from '@renderer/components/workflow/runStateMeta'
 import { RunStepDetail, RunStepList, type RunPick } from '@renderer/components/workflow/RunSteps'
+import { RunTimeTotal } from '@renderer/components/workflow/RunTime'
 import {
   ACTIVE_RUN,
   clockOf,
@@ -194,7 +196,7 @@ function RunScreen({
   const navigate = useNavigate()
   const screens = Grid.useBreakpoint()
   const wide = !!screens.xl
-  const now = useNow(run.status === 'rodando')
+  const now = useNow(run.status === 'rodando' || run.status === 'aguardando')
   const [pick, setPick] = useState<RunPick>(null)
   const [extra, setExtra] = useState(DEFAULT_EXTRA_LOOPS)
   const [tab, setTab] = useState('log')
@@ -267,6 +269,7 @@ function RunScreen({
     [wfView, runs]
   )
 
+  const times = useRunTimes(run)
   const liveCost =
     all.reduce((sum, s) => sum + s.cost_usd, 0) +
     run.sub_runs.reduce((sum, r) => sum + r.cost_usd, 0)
@@ -304,7 +307,7 @@ function RunScreen({
 
   const autoScope =
     run.origin === 'membro' ? 'a execução de topo e as sub-execuções dela' : 'esta execução'
-  const autoHint = `Aprova os pedidos de permissão e responde Sim às confirmações de ${autoScope}. Comando destrutivo e pergunta de texto continuam esperando você.`
+  const autoHint = `Aprova os pedidos de permissão e responde Sim às confirmações de ${autoScope}. Comando destrutivo ou edição de arquivo fora da pasta do projeto, git push forçado e pergunta de texto continuam esperando você.`
   const toggleAuto = async (on: boolean): Promise<void> => {
     setAutoBusy(true)
     try {
@@ -602,6 +605,12 @@ function RunScreen({
       align="center"
       style={{ fontSize: 13, color: 'var(--ant-color-text-secondary)', minWidth: 0 }}
     >
+      {run.delivery_project && (
+        <DeliveryOrigin
+          projectId={run.delivery_project.id}
+          projectName={run.delivery_project.name}
+        />
+      )}
       <span className="ct-wf-step-meta" style={{ minWidth: 0 }}>
         <origin.icon {...ICON} />
         {run.origin === 'membro' && run.parent_run_id !== null ? (
@@ -669,7 +678,9 @@ function RunScreen({
             ? `Custo da execução · teto do time ${formatUsd(budget)} por execução`
             : workflow.step_budget_usd
               ? `Custo da execução · teto de ${formatUsd(workflow.step_budget_usd)} por passo`
-              : 'Custo da execução'
+              : team
+                ? 'Custo da execução · time sem teto de gasto'
+                : 'Custo da execução'
         }
       >
         <span
@@ -852,6 +863,7 @@ function RunScreen({
             onOpenRun={openRun}
             now={now}
           />
+          <RunTimeTotal steps={run.steps} times={times} />
           <Divider style={{ margin: '12px 0' }} />
           <div style={{ padding: '0 8px' }}>
             {step ? (
@@ -864,6 +876,8 @@ function RunScreen({
                 agents={agents}
                 team={team}
                 stepBudgetUsd={workflow.step_budget_usd}
+                times={times}
+                now={now}
                 paused={!!paused && run.steps.at(-1)?.id === step.id}
                 tab={tab}
                 onTab={setTab}

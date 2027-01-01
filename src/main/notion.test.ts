@@ -364,4 +364,52 @@ describe('[APP-24] chave do Notion no disco', () => {
     h.machine = 'm1'
     expect(notion.loadNotionConfig()?.apiKey).toBe('secret')
   })
+
+  it('chaveiro fechado na primeira leitura não deixa a chave vazia para sempre', () => {
+    h.keychain = false
+    expect(notion.loadNotionConfig()?.apiKey).toBe('')
+    h.keychain = true
+    expect(notion.getNotionConfig()?.apiKey).toBe('secret')
+    expect(() => notion.getNotionClient()).not.toThrow()
+  })
+
+  it('importar o módulo não lê a chave antes do ready do Electron', async () => {
+    h.keychain = false
+    vi.resetModules()
+    const fresh = await import('./notion')
+    expect(h.publishFeed).not.toHaveBeenCalled()
+    h.keychain = true
+    expect(fresh.getNotionConfig()?.apiKey).toBe('secret')
+  })
+})
+
+describe('vínculos guardados na config', () => {
+  it('salvar pela tela com uma cópia velha não apaga os ids que o main descobriu', () => {
+    const ids = { pageId: 'pg-1', databaseId: 'db-1', notebooksRootPageId: 'raiz', lastSync: 'x' }
+    notion.saveNotionConfig({ apiKey: 'secret', autoSync: false, ...ids })
+    notion.saveNotionSettings({ apiKey: 'nova', autoSync: true, databaseId: 'db-velho' })
+    expect(notion.getNotionConfig()).toEqual({ apiKey: 'nova', autoSync: true, ...ids })
+  })
+
+  it('achar o banco não apaga a raiz dos cadernos gravada no meio da busca', async () => {
+    notion.saveNotionConfig({ apiKey: 'secret', autoSync: true })
+    fake.client.search.mockImplementationOnce(async () => {
+      notion.saveNotionConfig({ ...notion.getNotionConfig()!, notebooksRootPageId: 'raiz' })
+      return {
+        results: [
+          {
+            object: 'database',
+            id: 'db-achado',
+            title: [{ plain_text: 'GTD APP' }],
+            properties: { Nome: {}, 'ID Local': {} }
+          }
+        ]
+      }
+    })
+    await notion.findOrCreateDatabase()
+    expect(notion.getNotionConfig()).toMatchObject({
+      databaseId: 'db-achado',
+      notebooksRootPageId: 'raiz'
+    })
+  })
 })

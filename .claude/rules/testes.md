@@ -27,12 +27,13 @@ the session D-Bus and with `XDG_SESSION_TYPE`/`XDG_CURRENT_DESKTOP` removed, so 
 installed app, GNOME shortcuts or notifications. Claude Code is `e2e/fake-claude.mjs`, found as
 `~/.local/bin/claude` of that `HOME`. It reads the prompt from stdin, emits `init`/`result` in
 `stream-json` and logs each launch (run, step, pid, argv, prompt) to `calls.jsonl` in the temporary
-folder (`PAMIS_E2E_DIR`). It fails a `--resume` whose session is neither the step's own (relaunch,
+folder (`PAMIS_E2E_DIR`). Like the real one, its `total_cost_usd` on a `--resume` adds what the session had
+already spent (`custos/<session>`). It fails a `--resume` whose session is neither the step's own (relaunch,
 answered with `RETOMADA:` + prompt) nor one emitted before (the next step of a single session).
 Prompt commands: `RODAR_WORKFLOW <id> <input>` (`run_workflow`), `PERGUNTAR confirmar|texto <q>`
 (`ask_user`; with ` DESISTIR` it drops the call once the test creates the `desistir` file),
 `PERMISSAO` (`ask_permission` for `Bash` `npm test`), `LISTAR_TOOLS` (`tools/list` with the step
-token), `DORMIR` (sleeps 60 s); otherwise it echoes `ECO: <prompt>`. Everything is driven through
+token), `CHAMAR_JUNTOS [[tool, args], …]` (chamadas em paralelo), `DORMIR` (sleeps 60 s); otherwise it echoes `ECO: <prompt>`. Everything is driven through
 the MCP (`write_workflow`, `manage_*`, `run_workflow`, `workflow_runs`, `feed answer`). The harness
 closes the app with `SIGTERM` (graceful `before-quit`) or `SIGKILL`, and edits the stopped app's
 database with `sql()`, which runs the repo's `better-sqlite3` under `ELECTRON_RUN_AS_NODE`:
@@ -44,7 +45,8 @@ Electron binary with `ELECTRON_RUN_AS_NODE`, so the wasm is proven on Electron's
 The sandbox runs each script in a fresh `worker_threads` worker (`codeMode/worker.ts`); the main
 side (`sandbox.ts`) keeps calls, logs and the clock, and `terminate`s the worker at the deadline or
 when a CPU slice the worker reports runs past the limit plus `cpuGraceMs`: QuickJS cuts CPU itself
-but only checks every ~10 000 steps, so a heavy native op per iteration would otherwise block. Electron's workers
+but only checks every ~10 000 steps, so a heavy native op per iteration would otherwise block. The total memory is capped by the
+`maximum` of the wasm memory: `setMemoryLimit` alone only refuses a single block above the limit. Electron's workers
 cannot read `app.asar`, so the worker is a self-contained bundle (the QuickJS packages are
 devDependencies, `quickjs-emscripten-core` aliased to its CJS build in `electron.vite.config.ts`)
 imported with `?modulePath`, read by the main and started with `eval: true`. `vitest.config.ts`

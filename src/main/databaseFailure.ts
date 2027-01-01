@@ -63,7 +63,10 @@ export async function recoverFromDatabaseFailure(
     if (response === 0) {
       if (await restoreFromBackup()) return options.relaunch()
     } else if (response === 1) {
-      await shell.openPath(dataDir)
+      // Sem await: no Linux a promessa do openPath nunca resolve e o diálogo não voltaria.
+      shell
+        .openPath(dataDir)
+        .catch((openError) => console.error('[boot] openPath falhou:', openError))
     } else {
       return app.exit(1)
     }

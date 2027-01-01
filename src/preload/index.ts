@@ -2,6 +2,16 @@ import type { DrawingRenderPayload, DrawingRenderResult } from '@shared/drawingR
 import type { MentionGroup, MentionType } from '@shared/mentions'
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type { GraphView } from '@shared/graphView'
+import type {
+  MemoryAcceptOptions,
+  MemoryDraft,
+  MemoryEdit,
+  MemoryFactView,
+  MemorySaveOptions,
+  MemorySaveResult,
+  MemorySuggestionView
+} from '@shared/memory'
 import type {
   GitDiffRequest,
   GitDiffResult,
@@ -128,7 +138,15 @@ import type {
   UpdateWorkflowInput,
   WorkflowRun,
   WorkflowRunInput,
+  ProjectDelivery,
+  ProjectDeliveryFilters,
+  ProjectDeliveryPreview,
+  ProjectDeliveryResumeAction,
+  ProjectDeliveryTarget,
+  ResumeProjectDeliveryOptions,
+  StartProjectDeliveryInput,
   WorkflowRunSummary,
+  WorkflowRunTimes,
   WorkflowRunFilters,
   WorkflowRunDetail,
   WorkflowRunEvent,
@@ -149,7 +167,8 @@ import type {
   CreateTeamInput,
   UpdateTeamInput,
   ClaudeStatus,
-  ClaudeDiscovery
+  ClaudeDiscovery,
+  ClaudeTool
 } from '../shared/types'
 import type { ResumeAction } from '../main/workflowEngine'
 import type { ThemePreference } from '../shared/themePreference'
@@ -280,14 +299,38 @@ const api = {
     ipcRenderer.invoke('workflowRun:get', id),
   getWorkflowRunLog: (runId: number, stepId: number): Promise<string | null> =>
     ipcRenderer.invoke('workflowRun:log', runId, stepId),
+  getWorkflowRunTimes: (runId: number): Promise<WorkflowRunTimes> =>
+    ipcRenderer.invoke('workflowRun:times', runId),
   cancelWorkflowRun: (id: number): Promise<void> => ipcRenderer.invoke('workflowRun:cancel', id),
   setWorkflowRunAutoMode: (id: number, on: boolean): Promise<void> =>
     ipcRenderer.invoke('workflowRun:setAutoMode', id, on),
   resumeWorkflowRunLoop: (id: number, action: ResumeAction): Promise<void> =>
     ipcRenderer.invoke('workflowRun:resumeLoop', id, action),
+  previewProjectDelivery: (
+    projectId: number,
+    target: ProjectDeliveryTarget
+  ): Promise<ProjectDeliveryPreview> =>
+    ipcRenderer.invoke('projectDelivery:preview', projectId, target),
+  startProjectDelivery: (input: StartProjectDeliveryInput): Promise<ProjectDelivery> =>
+    ipcRenderer.invoke('projectDelivery:start', input),
+  getProjectDelivery: (projectId: number): Promise<ProjectDelivery | null> =>
+    ipcRenderer.invoke('projectDelivery:get', projectId),
+  listProjectDeliveries: (filters?: ProjectDeliveryFilters): Promise<ProjectDelivery[]> =>
+    ipcRenderer.invoke('projectDelivery:list', filters),
+  pauseProjectDelivery: (id: number): Promise<ProjectDelivery> =>
+    ipcRenderer.invoke('projectDelivery:pause', id),
+  resumeProjectDelivery: (
+    id: number,
+    action: ProjectDeliveryResumeAction,
+    options?: ResumeProjectDeliveryOptions
+  ): Promise<ProjectDelivery> => ipcRenderer.invoke('projectDelivery:resume', id, action, options),
+  stopProjectDelivery: (id: number): Promise<ProjectDelivery> =>
+    ipcRenderer.invoke('projectDelivery:stop', id),
   getClaudeStatus: (): Promise<ClaudeStatus> => ipcRenderer.invoke('claude:status'),
   pickClaudeBinary: (): Promise<ClaudeStatus | null> => ipcRenderer.invoke('claude:pickBinary'),
   discoverClaude: (): Promise<ClaudeDiscovery> => ipcRenderer.invoke('claude:discover'),
+  discoverClaudeTools: (projectId: number | null): Promise<ClaudeTool[]> =>
+    ipcRenderer.invoke('claude:discoverTools', projectId),
   readClaudeItem: (path: string): Promise<string> => ipcRenderer.invoke('claude:readItem', path),
   showClaudeItem: (path: string): Promise<void> => ipcRenderer.invoke('claude:showItem', path),
   previewPackage: (target: PackageTarget): Promise<PackageResult<ExportPreview>> =>
@@ -408,13 +451,31 @@ const api = {
   markFeedRead: (ids: number[] | 'all', read: boolean): Promise<number> =>
     ipcRenderer.invoke('feed:markRead', ids, read),
   deleteFeedItems: (ids: number[]): Promise<number> => ipcRenderer.invoke('feed:delete', ids),
-  answerFeed: (id: number, answer: string): Promise<FeedItem> =>
-    ipcRenderer.invoke('feed:answer', id, answer),
+  answerFeed: (id: number, answer: string, rules?: string[]): Promise<FeedItem> =>
+    ipcRenderer.invoke('feed:answer', id, answer, rules),
   onFeedRefresh: (callback: () => void): (() => void) => {
     const handler = (): void => callback()
     ipcRenderer.on('feed:refresh', handler)
     return () => ipcRenderer.removeListener('feed:refresh', handler)
   },
+
+  loadGraph: (): Promise<GraphView> => ipcRenderer.invoke('graph:load'),
+  listMemory: (): Promise<MemoryFactView[]> => ipcRenderer.invoke('memory:list'),
+  createMemory: (draft: MemoryDraft, options?: MemorySaveOptions): Promise<MemorySaveResult> =>
+    ipcRenderer.invoke('memory:create', draft, options),
+  updateMemory: (id: number, edit: MemoryEdit): Promise<void> =>
+    ipcRenderer.invoke('memory:update', id, edit),
+  pinMemory: (id: number, pinned: boolean): Promise<void> =>
+    ipcRenderer.invoke('memory:pin', id, pinned),
+  keepMemory: (id: number): Promise<void> => ipcRenderer.invoke('memory:keep', id),
+  confirmMemory: (id: number): Promise<void> => ipcRenderer.invoke('memory:confirm', id),
+  deleteMemory: (id: number): Promise<void> => ipcRenderer.invoke('memory:delete', id),
+  listMemorySuggestions: (): Promise<MemorySuggestionView[]> =>
+    ipcRenderer.invoke('memory:suggestions'),
+  countMemorySuggestions: (): Promise<number> => ipcRenderer.invoke('memory:countSuggestions'),
+  acceptMemorySuggestion: (id: number, options?: MemoryAcceptOptions): Promise<MemorySaveResult> =>
+    ipcRenderer.invoke('memory:accept', id, options),
+  refuseMemorySuggestion: (id: number): Promise<void> => ipcRenderer.invoke('memory:refuse', id),
 
   gitStatus: (taskId: number): Promise<GitStatusResult> => ipcRenderer.invoke('git:status', taskId),
   gitNeighbors: (taskId: number): Promise<RepoNeighbor[]> =>

@@ -4,6 +4,16 @@ export const CHAIN_BROKEN = 'Cadeia interrompida: uma execução anterior da cad
 export const BLOCKED_FOR_TEAM =
   'Tarefa bloqueada por dependências não concluídas: foi recusada e não entrou na fila do time.'
 
+export const TEAM_NEEDS_MODEL =
+  'O time precisa de um modelo padrão, com a versão (ex.: Sonnet 5.6).'
+
+export function teamModelRefusal(
+  team: { name: string; default_model: string | null } | null | undefined
+): string | null {
+  if (!team || team.default_model?.trim()) return null
+  return `O time ${team.name} está sem modelo. Escolha o modelo padrão na Configuração do time.`
+}
+
 export const TEAM_DEFAULT_LIMITS = {
   max_delegation_depth: 3,
   max_delegations_per_run: 10,
@@ -138,6 +148,12 @@ type IdentityMember = Pick<TeamMember, 'id' | 'role' | 'responsibility'> &
 export const ITERATIVE_INSTRUCTION =
   'Se faltar uma decisão que só o usuário pode tomar, pergunte com `ask_user` e espere a resposta; no resto, decida e siga.'
 
+export const LEAD_CHECK_INSTRUCTION =
+  'Checagem pesada (suíte inteira de testes, e2e, build completo) roda uma vez por rodada, depois que todos entregarem: faça você ou peça a um só membro, e não entregue sem ela quando houver código mudado. Ao delegar, peça a cada um só a checagem da parte dele.'
+
+export const REPORT_CHECK_INSTRUCTION =
+  'Quando o trabalho vier do seu chefe, rode só a checagem que prova a sua parte (os testes do que você mudou) e diga o que rodou e o que não rodou. A checagem pesada fica para o fim da rodada, a não ser que ele peça a você.'
+
 export function memberIdentity(
   ctx: {
     member: IdentityMember
@@ -160,9 +176,11 @@ export function memberIdentity(
       lines.push(`- ${r.role} (membro ${r.id})${resp ? `: ${resp}` : ''}`)
     }
     lines.push(
-      'Para passar trabalho a um deles use `delegate_to_member`. Se não precisar, entregue a resposta.'
+      'Para passar trabalho a um deles use `delegate_to_member`. Se não precisar, entregue a resposta.',
+      LEAD_CHECK_INSTRUCTION
     )
   }
+  if (boss) lines.push(REPORT_CHECK_INSTRUCTION)
   if (member.iterative) lines.push(ITERATIVE_INSTRUCTION)
   if (support.length > 0) {
     lines.push('Seus agentes de apoio:')

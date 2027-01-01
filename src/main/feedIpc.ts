@@ -21,6 +21,7 @@ const FILTERS = z
   .partial()
   .strict()
 
+const RULES = z.array(z.string().trim().min(1).max(2000)).max(50).default([])
 const IDS = z.union([z.literal('all'), z.array(ID).max(1000)])
 
 export function registerFeedIpc(): void {
@@ -33,7 +34,7 @@ export function registerFeedIpc(): void {
   ipcMain.handle('feed:delete', (_, ids: unknown) =>
     feed.deleteFeed(z.array(ID).min(1).max(1000).parse(ids))
   )
-  ipcMain.handle('feed:answer', (_, id: unknown, answer: unknown) =>
-    feed.answerFeed(ID.parse(id), z.string().parse(answer))
+  ipcMain.handle('feed:answer', (_, id: unknown, answer: unknown, rules: unknown) =>
+    feed.answerFeed(ID.parse(id), z.string().parse(answer), RULES.parse(rules))
   )
 }

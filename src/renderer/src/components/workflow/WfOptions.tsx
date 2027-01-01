@@ -360,7 +360,9 @@ export function WfOptions({
                   placeholder={
                     team?.default_model
                       ? `Herdar: ${modelLabel(team.default_model)} do time`
-                      : 'Herdar: padrão do Claude Code'
+                      : team
+                        ? 'O time está sem modelo'
+                        : 'Herdar: padrão do Claude Code'
                   }
                   onCommit={(default_model) => onChange({ default_model })}
                 />

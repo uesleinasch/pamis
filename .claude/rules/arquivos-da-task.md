@@ -31,6 +31,10 @@ ligado por `WorkflowPrefs.showFilesTab` (padrão `true`, Configurações → Arq
   aba, no foco, em `tasks:refresh` com a aba ativa, no Atualizar e depois de cada escrita.
 - Mermaid é dependência declarada (a mesma versão que o `@excalidraw/mermaid-to-excalidraw` já
   trazia), importada sob demanda com `securityLevel: 'strict'` e `parse` antes de `render`.
+- `.excalidraw` é só leitura (`FileDrawingView`, sob demanda): `parseDrawingFile` (`filesView.ts`)
+  aproveita do arquivo os elementos, as imagens e a cor de fundo, nunca o resto do `appState`. A
+  interface do Excalidraw some por CSS (`.ct-files-drawing`); abaixo de 730px ela troca de layout e
+  perderia o zoom, por isso o controle é da Pamis. `validateEmbeddable={false}`: nada remoto carrega.
 - `setWindowOpenHandler` da janela principal só repassa ao `shell.openExternal` URL `http(s)`
   (`isSafeHttpUrl`); o resto é negado sem abrir nada. O visualizador de Markdown desliga o
   `openOnClick` do Tiptap e abre só `http(s)` por `app:openExternal`.

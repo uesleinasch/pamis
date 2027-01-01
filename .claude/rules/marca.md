@@ -64,4 +64,4 @@ Ficam por compatibilidade com instalações e dados existentes, **não renomeie*
   rótulos do `MANIFEST.txt` do backup.
 - Os caminhos `crafytask-capture`/`crafytask-dictation` dos atalhos do GNOME (`gnomeKeybinding.ts`).
 - Os ids determinísticos `tick…` dos eventos do Google e o banco "GTD APP" do Notion.
-- Identificadores de código em geral, e o nome da skill `design-crafytask`.
+- Identificadores de código em geral.

@@ -29,8 +29,8 @@ assistente repete a chamada com o `confirm_token` — ele deve mostrar a prévia
 | `parallel_guide` | como trabalhar em paralelo no mesmo repositório: worktree, subagentes, integração, conflito e limpeza |
 | `task_capsule` | resumo de até 6.000 caracteres para retomar uma tarefa já lida (depois de compactar a conversa ou num subagente); diz o que reler se as notas mudaram |
 | `task_findings` | achados compartilhados: o que os agentes de uma mesma tarefa pai descobriram no código, com arquivos e situação (comprovado, conferido, não conferido, conferir de novo); grava, lista, abre e confirma |
-| `task_graph` | o que já foi feito perto disto: tarefas ligadas a uma tarefa, caminho entre duas tarefas, e quem mexeu num arquivo com os achados sobre ele; inclui as finalizadas |
-| `project_memory` | memória do projeto: grava, busca e remove fatos curtos que valem para todas as tarefas de um projeto, numa página do caderno "Memória dos projetos", que você lê e corrige |
+| `task_graph` | o que já foi feito perto disto: tarefas ligadas a uma tarefa, páginas de caderno que citam uma tarefa, um projeto ou outra página (e as que eles citam), caminho entre duas tarefas, e quem mexeu num arquivo, com os achados e os fatos da memória sobre ele; inclui as finalizadas |
+| `project_memory` | memória do projeto: grava, busca, abre, avalia (útil, velha ou errada), completa os sinônimos e remove fatos curtos que valem para todas as tarefas de um projeto, que você lê e corrige na tela Memória. Ao concluir uma tarefa, a Pamis também sugere até 3 fatos, que só entram se você aceitar |
 | `create_task` | cria uma tarefa; projeto/contexto por nome ou id, tags criadas se não existirem; aceita horários e link externo |
 | `update_task` | altera campos; `tags`/`contexts` substituem a lista inteira; `parent_task_id` troca a tarefa pai (`null` solta) |
 | `bulk_update_tasks` | altera status/projeto/arquivamento de várias tarefas — **confirmação** acima de 5 itens |
@@ -86,6 +86,9 @@ Guia do recurso em [Workflows e times](../guias/workflows-e-times.md).
 | --- | --- |
 | `run_workflow` | põe um workflow na fila (com tarefa e entrada opcionais) e devolve o `run_id` na hora |
 | `workflow_runs` | lista, detalha, cancela e retoma execuções (resposta à pausa do laço) |
+| `project_delivery` | entrega um projeto a um time ou workflow, tarefa por tarefa: prévia, começar, acompanhar, pausar, retomar e encerrar — pasta com acesso total pede **confirmação** |
+| `team_queue` | mostra a fila de um time, tira o que espera a vez (**confirmação**) e manda a tarefa de novo |
+| `workflow_packages` | exporta e importa pacotes de time, workflow, agente ou skill; importar pede **confirmação** |
 | `list_workflows` | catálogo: times, membros, agentes, skills, workflows (com erros do grafo) e o que está instalado no Claude Code |
 | `workflow_guide` | como montar o grafo de `write_workflow`: nós, ligações, condição, laço, variáveis, agenda |
 | `write_workflow` | cria ou altera um workflow (dados, grafo, agenda, "Pela task"); grafo inválido não é gravado |

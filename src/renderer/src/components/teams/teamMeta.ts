@@ -1,9 +1,10 @@
-import { CircleDashed, CirclePause, CirclePlay, type LucideIcon } from 'lucide-react'
+import { CircleAlert, CircleDashed, CirclePause, CirclePlay, type LucideIcon } from 'lucide-react'
 import type { Team, TeamSummary } from '@shared/types'
 import { TEAM_DEFAULT_LIMITS } from '@shared/teamTree'
 import { STATUS_COLORS, USER_COLORS } from '@renderer/theme/semantic'
+import { deliveriesNotice } from '@renderer/components/projects/projectDelivery'
 
-export type TeamQueueState = 'andando' | 'parada' | 'vazia'
+export type TeamQueueState = 'andando' | 'parada' | 'sem_modelo' | 'vazia'
 
 export const TEAM_QUEUE: Record<
   TeamQueueState,
@@ -11,6 +12,7 @@ export const TEAM_QUEUE: Record<
 > = {
   andando: { label: 'Trabalhando', icon: CirclePlay, colors: STATUS_COLORS.executando },
   parada: { label: 'Fila parada', icon: CirclePause, colors: STATUS_COLORS.aguardando },
+  sem_modelo: { label: 'Sem modelo', icon: CircleAlert, colors: STATUS_COLORS.aguardando },
   vazia: { label: 'Sem fila', icon: CircleDashed, colors: STATUS_COLORS.inbox }
 }
 
@@ -24,10 +26,11 @@ export const isTeamTab = (value: string | null): value is TeamTab =>
   TEAM_TABS.includes(value as TeamTab)
 
 export function teamQueueState(
-  team: Pick<TeamSummary, 'running_runs' | 'paused_runs'>
+  team: Pick<TeamSummary, 'running_runs' | 'paused_runs' | 'default_model'>
 ): TeamQueueState {
   if (team.paused_runs > 0) return 'parada'
-  return team.running_runs > 0 ? 'andando' : 'vazia'
+  if (team.running_runs > 0) return 'andando'
+  return team.default_model ? 'vazia' : 'sem_modelo'
 }
 
 export function isFactoryLimits(team: Pick<Team, keyof typeof TEAM_DEFAULT_LIMITS>): boolean {
@@ -38,8 +41,13 @@ export function isFactoryLimits(team: Pick<Team, keyof typeof TEAM_DEFAULT_LIMIT
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
-export function teamDeleteBlockers(tasks: number, workflows: number): string | null {
+export function teamDeleteBlockers(
+  tasks: number,
+  workflows: number,
+  deliveries = 0
+): string | null {
   const parts = [
+    deliveriesNotice(deliveries),
     tasks > 0 &&
       `${count(tasks, 'tarefa está', 'tarefas estão')} com este time (tire o time delas)`,
     workflows > 0 &&

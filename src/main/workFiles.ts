@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { HistoryFile } from '@shared/types'
 import { effectiveWorkingDir } from '@shared/workingDir'
 import { normalizeDir } from './mcp/workDirMatch'
@@ -22,7 +22,9 @@ export function pathInside(given: string, root: string | null, home = ''): strin
     throw new Error('Caminho de arquivo com caractere de controle.')
   }
   if (!root && isAbsolute(path)) {
-    throw new Error(`A task não tem pasta de trabalho: use um caminho relativo, não "${path}".`)
+    throw new Error(
+      `A task ou o projeto não tem pasta de trabalho: use um caminho relativo, não "${path}".`
+    )
   }
   const inside = root ? relative(root, resolve(root, path)) : join(path)
   if (leaves(inside)) {
@@ -78,6 +80,46 @@ export function realPath(path: string): string {
   }
 }
 
+/** A pasta comum do git (a mesma em todo worktree do repositório), só lendo arquivos; `null` sem `.git` em `top`. */
+function gitCommonDir(top: string): string | null {
+  const dotGit = join(top, '.git')
+  const info = statSync(dotGit, { throwIfNoEntry: false })
+  if (!info) return null
+  if (info.isDirectory()) return realPath(dotGit)
+  const [, given] = /^gitdir: (.+)$/m.exec(readFileSync(dotGit, 'utf-8')) ?? []
+  if (!given) return null
+  const gitDir = resolve(top, given.trim())
+  try {
+    return realPath(resolve(gitDir, readFileSync(join(gitDir, 'commondir'), 'utf-8').trim()))
+  } catch {
+    return realPath(gitDir)
+  }
+}
+
+function repoTop(from: string): string | null {
+  for (let dir = from; ; dir = dirname(dir)) {
+    if (statSync(join(dir, '.git'), { throwIfNoEntry: false })) return dir
+    if (dir === dirname(dir)) return null
+  }
+}
+
+/**
+ * O lugar de `root` no worktree do mesmo repositório que fica dentro dela e contém `path`. Submódulo e outro
+ * repositório dão `null`: neles, o mesmo caminho relativo é outro arquivo.
+ */
+export function nestedWorktree(root: string, path: string): string | null {
+  if (!path.startsWith(`${root}/`)) return null
+  try {
+    const top = repoTop(dirname(path))
+    if (!top?.startsWith(`${root}/`)) return null
+    const main = repoTop(root)
+    if (!main || gitCommonDir(top) !== gitCommonDir(main)) return null
+    return join(top, relative(main, root))
+  } catch {
+    return null
+  }
+}
+
 export function filesToSave(
   task: FolderOwner,
   files: Array<{ path: string; why?: string }> = []
@@ -99,6 +141,36 @@ export function filesToSave(
     saved.set(path, { path, ...(why && { why }), ...(version && { version }) })
   }
   return [...saved.values()]
+}
+
+/** `null` quando a pasta não está no disco ou não dá para olhar. */
+export type FileNow = { exists: boolean; version?: string } | null
+
+export function fileNow(root: string | null, path: string): FileNow {
+  try {
+    if (!root || !isDirectory(root)) return null
+    lstatSync(join(root, path))
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException
+    return code === 'ENOENT' || code === 'ENOTDIR' ? { exists: false } : null
+  }
+  return { exists: true, version: fileVersion(root, path) }
+}
+
+/** Regrava a versão dos arquivos e tira os que sumiram; sem a pasta no disco, ficam como estão. */
+export function refreshFiles(root: string | null, files: HistoryFile[]): HistoryFile[] {
+  return files.flatMap((file) => {
+    const now = fileNow(root, file.path)
+    if (!now) return [file]
+    if (!now.exists) return []
+    return [
+      {
+        path: file.path,
+        ...(file.why && { why: file.why }),
+        ...(now.version && { version: now.version })
+      }
+    ]
+  })
 }
 
 export function fileMark(root: string | null, file: HistoryFile): FileMark | undefined {

@@ -95,6 +95,9 @@ nav:
       - Fluxo git: desenvolvimento/fluxo-git.md
   - Releases:
       - releases/index.md
+      - v4.10.0: releases/v4.10.0.md
+      - v4.9.0: releases/v4.9.0.md
+      - v4.8.0: releases/v4.8.0.md
       - v4.7.0: releases/v4.7.0.md
       - v4.6.0: releases/v4.6.0.md
       - v4.5.0: releases/v4.5.0.md
@@ -142,6 +145,8 @@ nav:
           - Workflows: ui/18-workflows.md
           - Times: ui/19-times.md
           - Feed: ui/20-feed.md
+          - Memória: ui/21-memoria.md
+          - Grafo: ui/22-grafo.md
       - Identidade visual:
           - design/index.md
           - Guia de design: design/guia-de-design.md
@@ -162,3 +167,5 @@ nav:
           - 0005 — Modo código no MCP: adr/0005-code-mode-mcp.md
           - 0006 — Pacotes: adr/0006-pacotes.md
           - 0007 — Modo de trabalho: adr/0007-modo-de-trabalho.md
+          - 0008 — Portal: adr/0008-portal.md
+          - 0009 — Entrega de projeto: adr/0009-entrega-de-projeto.md

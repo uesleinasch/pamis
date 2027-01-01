@@ -2,6 +2,7 @@
 paths:
   - "src/main/{database,databaseFailure,bootGuard,schemaMigration,atomicWrite}.ts"
   - "src/main/*Queries.ts"
+  - "src/main/memory*.ts"
   - "src/main/{taskQuery,taskDeletion,taskStatusService,timerSessions,timerGuard,noteAssetTrash,recurrence,dependencyRules}.ts"
   - "src/main/{modelAgents,workModeSchema,repoNeighbors,sameRepo,runWorktree}.ts"
   - "src/main/mcp/{workModeGuide,parallelGuide,subtaskPlan}.ts"
@@ -12,7 +13,7 @@ paths:
 ## Database
 
 - File: `app.getPath('userData')/ticktask.db` (em dev, `ticktask-dev/` — ver **Commands**). Opened with `journal_mode = WAL` and `foreign_keys = ON`. `initDatabase()` runs at startup.
-- 35 tables: `tasks`, `time_entries`, `tags`, `task_tags`, `projects`, `contexts`, `task_contexts`, `weekly_reviews`, `task_dependencies`, `areas`, `goals`, `time_blocks`, `note_assets`, `notebooks`, `notebook_sections`, `notebook_pages`, `task_status_events`, `task_history`, `task_findings`, `task_finding_checks`, `app_prefs`, `project_milestones`, `drive_files`, plus Workflows e Times (`workflowQueries.ts`, `teamQueries.ts`): `agents`, `agent_skills`, `agent_skill_links`, `workflows`, `workflow_runs`, `workflow_run_steps`, `agent_teams`, `team_members`, `team_member_workflows`, `team_member_agents`, `team_entry_workflows`, e o Feed (`feedQueries.ts`): `feed_items`.
+- 39 tables: `tasks`, `time_entries`, `tags`, `task_tags`, `projects`, `contexts`, `task_contexts`, `weekly_reviews`, `task_dependencies`, `areas`, `goals`, `time_blocks`, `note_assets`, `notebooks`, `notebook_sections`, `notebook_pages`, `task_status_events`, `task_history`, `task_findings`, `task_finding_checks`, `memory_facts`, `memory_fact_history`, `memory_fact_uses`, `memory_suggestions`, `app_prefs`, `project_milestones`, `drive_files`, plus Workflows e Times (`workflowQueries.ts`, `teamQueries.ts`): `agents`, `agent_skills`, `agent_skill_links`, `workflows`, `workflow_runs`, `workflow_run_steps`, `agent_teams`, `team_members`, `team_member_workflows`, `team_member_agents`, `team_entry_workflows`, e o Feed (`feedQueries.ts`): `feed_items`.
 - **Migrations are imperative, inline in `initDatabase()`** — `CREATE TABLE IF NOT EXISTS` plus `ALTER TABLE`s through `alter()` (`runMigration` in `schemaMigration.ts`: only "duplicate column" is silent; any other failure is logged and returned by `initDatabase()`, and the boot posts it to the Feed). The schema version is `PRAGMA user_version` (`SCHEMA_VERSION`; bump it with every new migration): a newer database opened by an older app also goes to the Feed. Changing a `CHECK` constraint requires the create-new-table-and-copy dance (see `migrateTasksTableForSomedayStatus` in `src/main/database.ts`, used to widen the task `status` CHECK). There is no migration framework — follow the existing pattern.
 - **Boot protegido.** If `initDatabase()` throws, `recoverFromDatabaseFailure` (`databaseFailure.ts`,
   texts in the pure `bootGuard.ts`) shows a native dialog with the reason and "Restaurar backup…"
@@ -59,8 +60,12 @@ paths:
   action is the chosen `next_task_id`, then the first actionable of the sequence
   (`NEXT_IN_SEQUENCE`, shared with the health indicator; rule in `shared/sequence.ts`), then the latest
   `proximas`. IPC `project:setSequence`/`subtask:reorder`; MCP tool `task_sequence`.
+- Subtasks inherit project and contexts by copy (`parentInheritance.ts`, pure and tested): on creation and when
+  linked to a parent, only what is empty and was not sent. When the parent changes project or contexts, the
+  subtasks that still had the same value follow. A task with a run in `fila` keeps its project: the run's
+  confirmed folder may come from it. Any new writer of `tasks.project_id` goes through `updateTask` or `moveTasksToProject`.
 - Work mode (`shared/workMode.ts`, pure and tested; ADR 0007): `work_mode` on `tasks` and `projects` is a
-  partial JSON (`subagents`, `max_subagents`, `parallel`, `method`, `model`), local, never synced.
+  partial JSON (`subagents`, `max_subagents`, `portal`, `parallel`, `method`, `model`), local, never synced.
   `resolveWorkMode` resolves each option on its own: task, parent task, project, default, with the
   source of each value (`getTask` brings `parent_work_mode` and `project_work_mode`). Written by
   `task:update`/`project:update` as the whole partial object (`null` inherits everything) through
@@ -70,7 +75,9 @@ paths:
   `work_session start` and `get_task` answer `work_mode` (`mcp/workModeGuide.ts`: settings with source
   and instructions) only when something is set. `modelAgents.ts` keeps one agent per model in use in
   `~/.claude/agents/pamis-<model>.md` (on boot and on every `work_mode` write), touching only files
-  with its marker; unpackaged runs do it only with `TICKTASK_USER_DATA` set.
+  with its marker; unpackaged runs do it only with `TICKTASK_USER_DATA` set. With `portal` on in any task or
+  project it also keeps `pamis-leitor.md` and `pamis-escritor.md` (Haiku; ADR 0008): any `pamis-*.md` with the
+  marker that is not in its `wanted` map is deleted, so a new agent must enter it.
   With `parallel`, the instructions guide the worktree (the agent creates it and records
   `tasks.worktree_dir`, local, through `update_task`; `matchByDirectory` finds the task from inside it)
   and `parallel_subtasks` splits the open subtasks, or siblings, into `free` and `waiting`.
@@ -78,14 +85,20 @@ paths:
   `repoNeighbors.ts` (over the pure `sameRepo.ts`, by `git-common-dir`) finds other `executando` tasks in
   the same repository: `work_session start` (`same_repo_tasks`) and the task screen (`git:neighbors`)
   warn, never block; tasks in parallel mode are left out.
+- Recommended tools (`shared/recommendedTools.ts`, pure and tested): `recommended_tools` on `tasks` and
+  `projects` is a JSON list of `{ id: 'tipo:nome', priority }`, plus `global` (project) or `off` (task);
+  local, never synced, not in the listings. `NULL` or an empty list inherits: parent task, then the
+  project's non-global tools. An own list replaces them whole; the project's globals always apply and win
+  over the same id. `PAMIS_TOOLS` lives only in the code: `serializeRecommendedTools` drops it on write and
+  `resolveRecommendedTools` puts it first on read. What goes to the agent comes from `toolsForAgent`.
 - `task_history` holds the written entries of a task's history (`checkpoint`, `operation`, `note`;
   origin `app` or `mcp`), with the task status at that moment. `listTaskHistory`
   (`taskHistoryQueries.ts`, pure, tested) merges them with `task_status_events`, so status moves are
   never copied into it. MCP tools that write to a task append an `operation` entry by themselves
   (`recordOperation` in `mcp/effects.ts`, texts in `mcp/operationSummary.ts`); the table is not
   pruned. An entry may carry `session_id`, the client session that wrote it; `work_session start`
-  returns the last one (`getLastSession`) so the agent can resume that conversation. `files` and `decisions` are
-  JSON columns (bad JSON reads as absent; `getLastCheckpoint` takes `having` for the last one that has
+  returns the last one (`getLastSession`) so the agent can resume that conversation. `files`, `decisions` and
+  `corrections` are JSON columns (bad JSON reads as absent; `getLastCheckpoint` takes `having` for the last one that has
   the field); paths and versions come from `workFiles.ts` (relative to the work folder, git blob hash). The MCP tool
   `task_history` reads and appends; the task screen shows it in
   the Histórico tab (`TaskHistoryPanel`, IPC `task:history`/`task:addHistory`).
@@ -93,8 +106,23 @@ paths:
   `task_finding_checks` (proved, checked, contradicted) are insert-only (`findingQueries.ts`). Status and
   score are never stored: `findingRules.ts` (pure, tested) derives them on read. `listFindings` also
   matches by origin, so changing a task's parent hides nothing.
-- `notebook_pages.memory_project_id` (one page per project, partial unique index, `ON DELETE SET NULL`) links a
-  project to its memory page; the facts live only in that page's `notes` (see `cadernos.md`).
+- `notebook_pages.memory_project_id` marks the old memory page of a project. It is only read by the import
+  (`listMemoryPages`): each page is copied once at boot, gets a notice on top and is never read again.
+- `memory_facts` (`memoryFactQueries.ts` over the pure `memoryRules.ts`, types in `shared/memory.ts`) holds the project
+  memory. IPC (`memory:*`) and MCP write only through `memoryService.ts`, over `memoryActions.ts` (injected
+  `SqliteLike`, tested). Every write goes through `cleanFact` (limits, folder inside the project, no password or token).
+  Replacing the text keeps the old one in `memory_fact_history`; `memory_fact_uses` has one row per delivery (`via` says the channel)
+  or rating (one per session and fact; `via` is null); `neighbor = 1` is a delivery made only because the fact was born in a linked task.
+  `updated_at` is the last sign of life, not the last write: only new text, `keepFact` and `confirmFact` move it (`renew`), never a pin or
+  another field. `isIdle` (`shared/memory.ts`, 90 days) is the only rule for a forgotten fact, used by the delivery and the screen.
+  A deleted project leaves its facts with `scope = 'projeto'` and no project, which match nobody: never treat a null
+  `project_id` alone as "all projects". Stored file versions survive an edit that keeps the text; the file state is
+  derived on read (`fileState`), and a missing project folder means `desconhecido`, never `sumiu`.
+- `memory_suggestions` is the review queue: a fact waiting for the user, with `origin`, `concluded_id` (the task whose
+  conclusion suggested it) and `expires_at`. Accepting, replacing or refusing only expires the row: never delete it, it
+  is what keeps the same text from being suggested again. `suggestFromTask` (`memorySuggestionService.ts`, over the pure
+  `memorySuggestions.ts`) fills it from `applyStatusChange` (`suggestMemory`), after the commit, and never throws. Here a null `project_id` does mean all projects (a deleted project
+  takes its suggestions along).
 - Dashboard period stats (`stats:period`, `StatsPeriod` → `PeriodStats`) come from
   `statsQueries.ts` (pure, tested): sessions clipped to the period and to now, split per local day
   and hour, compared with the previous period of the same length, project filter in SQL.

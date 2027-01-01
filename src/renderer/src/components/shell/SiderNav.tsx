@@ -4,8 +4,10 @@ import {
   Bell,
   BarChart3,
   Bot,
+  Brain,
   Calendar,
   CalendarDays,
+  ChartNetwork,
   ClipboardCheck,
   FolderKanban,
   ListTodo,
@@ -23,6 +25,7 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTerminalStore } from '@renderer/stores/terminalStore'
 import { TERMINAL_SHORTCUT_LABEL } from '@renderer/components/terminal/terminalKeys'
+import { plural } from '@renderer/components/tasks/bulkActionText'
 import { PamisLogo } from './PamisLogo'
 import { NAV_FOOTER, NAV_GROUPS, navKeyFor, type NavKey, type NavRoute } from './navigation'
 import { useNavCounts, type NavCounts } from './useNavCounts'
@@ -36,6 +39,8 @@ const ICONS: Record<NavKey, LucideIcon> = {
   horizons: Mountain,
   labels: Tags,
   notebooks: NotebookTabs,
+  memory: Brain,
+  graph: ChartNetwork,
   dashboard: BarChart3,
   teams: UsersRound,
   workflows: Waypoints,
@@ -82,6 +87,11 @@ function indicatorFor(key: NavKey, counts: NavCounts): Indicator | null {
     return {
       count: counts.pausedRuns + counts.waitingRuns,
       hint: workflowsHint(counts.pausedRuns, counts.waitingRuns)
+    }
+  if (key === 'memory' && counts.memoryPending > 0)
+    return {
+      count: counts.memoryPending,
+      hint: `${plural(counts.memoryPending, 'sugestão', 'sugestões')} para revisar`
     }
   if (key === 'feed' && counts.feedPending > 0)
     return {

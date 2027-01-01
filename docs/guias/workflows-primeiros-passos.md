@@ -60,7 +60,7 @@ abrir.
 
 ## 5. Montar um time
 
-1. Abra **Times** e clique em **Novo time** (nome e cor).
+1. Abra **Times** e clique em **Novo time** (nome, modelo padrão e cor).
 2. Na aba **Organograma**, arraste agentes da paleta: o primeiro vira o **líder**; os outros entram
    abaixo dele. Dê a cada membro um **cargo** e uma responsabilidade.
 3. Puxe da base de um membro até o topo de outro para mudar quem responde a quem. Marque **Pode

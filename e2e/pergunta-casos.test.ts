@@ -36,7 +36,7 @@ beforeAll(async () => {
   const team = await mcp('manage_teams', {
     entity: 'team',
     action: 'create',
-    fields: { name: 'Time E2E' }
+    fields: { default_model: 'Haiku 5.5', name: 'Time E2E' }
   })
   const member = async (role: string, iterative: boolean): Promise<number> =>
     (

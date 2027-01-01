@@ -1,6 +1,5 @@
 import type { HistoryFile } from '@shared/types'
-import { findingIndex, indexLines, type RankedFinding } from '../findingRules'
-import type { Fact } from '../projectMemory'
+import { findingIndex, type RankedFinding } from '../findingRules'
 import type { SessionOpening } from '../taskHistoryQueries'
 import type { FileMark } from '../workFiles'
 
@@ -8,10 +7,10 @@ export const CAPSULE_LIMIT = 6000
 export const SUBAGENT_CAPSULE_LIMIT = 2500
 
 const FIELD_LIMIT = 200
+const TOOLS_LIMIT = 400
 const FILE_LIMIT = 20
 const FINDINGS_LIMIT = 700
-const MEMORY_LIMIT = 500
-const FACT_LIMIT = 240
+export const CAPSULE_MEMORY_LIMIT = 500
 
 export interface CapsuleTask {
   id: number
@@ -34,6 +33,7 @@ export interface CapsuleInput {
     worktree_dir?: string | null
     pr_url?: string | null
   }
+  tools: string
   parent: CapsuleTask | null
   notes: CapsuleNotes
   parentNotes: CapsuleNotes | null
@@ -44,12 +44,13 @@ export interface CapsuleInput {
     remaining: string | null
     created_at: string
   } | null
-  /** Do último checkpoint que tiver o campo; os dois podem vir de checkpoints diferentes. */
+  /** Do último checkpoint que tiver o campo; podem vir de checkpoints diferentes. */
   decisions: { task_id: number; decisions?: string[] } | null
+  corrections: { task_id: number; corrections?: string[] } | null
   files: { task_id: number; items: Array<HistoryFile & { mark?: FileMark }> } | null
   findings: RankedFinding[]
-  /** Só os fatos do projeto ligados à task. */
-  memory: Fact[]
+  /** O bloco pronto da memória do projeto, em até `CAPSULE_MEMORY_LIMIT`. */
+  memory: string
   blockers: Array<{ id: number; name: string }>
   openSubtasks: CapsuleTask[]
   mustRead: string[]
@@ -125,11 +126,6 @@ const MARKS: Record<FileMark, string> = {
   changed: ' (mudou depois)'
 }
 
-function factLine({ text, task_id, date }: Fact): string {
-  const source = [task_id && `#${task_id}`, date].filter(Boolean).join(', ')
-  return `- ${field(text, FACT_LIMIT)}${source && ` (${source})`}`
-}
-
 const bare = (line: string): string => line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').trim()
 
 function withoutSaved(markdown: string, saved: string[]): string {
@@ -138,7 +134,7 @@ function withoutSaved(markdown: string, saved: string[]): string {
   return lines.filter((line) => !saved.includes(bare(line))).join('\n')
 }
 
-function header({ task, parent }: CapsuleInput): string {
+function header({ task, parent, tools }: CapsuleInput): string {
   const changed = [task, ...(parent ? [parent] : [])]
     .filter((item) => item.notes_changed_at)
     .map((item) => `#${item.id} em ${item.notes_changed_at} UTC`)
@@ -149,6 +145,7 @@ function header({ task, parent }: CapsuleInput): string {
     task.git_branch && `Branch: ${field(task.git_branch)}`,
     task.worktree_dir && `Worktree: ${field(task.worktree_dir)}`,
     task.pr_url && `PR: ${field(task.pr_url)}`,
+    `Ferramentas recomendadas: ${field(tools, TOOLS_LIMIT)}`,
     changed.length > 0 && `Notas mudaram: ${changed.join('; ')}`
   ]
     .filter(Boolean)
@@ -165,6 +162,7 @@ function sections(input: CapsuleInput): Section[] {
   const historyOf = (id: number): string => `task_history action=read task_id=${id}`
   const history = historyOf(checkpoint?.task_id ?? task.id)
   const decided = input.decisions?.decisions ?? []
+  const corrected = input.corrections?.corrections ?? []
   const saved = input.files?.items ?? []
   const savedPaths = new Set(saved.map((file) => file.path))
   const moreOf = (owner: { task_id: number } | null, items: unknown[]): string =>
@@ -199,6 +197,9 @@ function sections(input: CapsuleInput): Section[] {
     {
       title: 'Decisões',
       body: [
+        ...(corrected.length > 0
+          ? [`[#${input.corrections?.task_id}, correções do usuário]\n${list(corrected)}`]
+          : []),
         ...(decided.length > 0
           ? [`[#${input.decisions?.task_id}, checkpoint]\n${list(decided)}`]
           : []),
@@ -211,7 +212,10 @@ function sections(input: CapsuleInput): Section[] {
         )
       ].join('\n\n'),
       max: 1300,
-      more: moreOf(input.decisions, decided)
+      more: moreOf(decided.length > 0 ? input.decisions : input.corrections, [
+        ...decided,
+        ...corrected
+      ])
     },
     {
       title: 'Achados',
@@ -221,8 +225,8 @@ function sections(input: CapsuleInput): Section[] {
     },
     {
       title: 'Memória do projeto',
-      body: indexLines(input.memory.map(factLine), MEMORY_LIMIT, memory),
-      max: MEMORY_LIMIT + 30,
+      body: input.memory,
+      max: CAPSULE_MEMORY_LIMIT + 30,
       more: memory
     },
     { title: 'Feito', body: checkpoint?.done ?? '', max: 600, more: history },

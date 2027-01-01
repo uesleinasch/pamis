@@ -37,6 +37,18 @@ describe('workModeView', () => {
     expect(text({ method })).toMatch(expected)
   })
 
+  it('Portal herda, combina com o método e cita os dois agentes', () => {
+    const view = workModeView(
+      task({ method: 'tdd' }, { project_work_mode: '{"portal":true}' }),
+      []
+    )!
+    expect(view.settings.portal).toEqual({ value: true, source: 'project' })
+    expect(view.instructions.join('\n')).toMatch(
+      /pamis-leitor[\s\S]*pamis-escritor[\s\S]*Método TDD/
+    )
+    expect(workModeView(task({ portal: false }), [])).toBeNull()
+  })
+
   it('modelo cita a versão, o id e o agente', () => {
     const result = text({ model: 'claude-opus-5-5' })
     expect(result).toContain('Opus 5.5 (claude-opus-5-5)')
@@ -90,7 +102,9 @@ describe('trabalho paralelo', () => {
 
 describe('WORK_MODE_ARG', () => {
   it('aceita null para voltar a herdar e recusa apelido e campo desconhecido', () => {
-    expect(WORK_MODE_ARG.safeParse({ model: 'Opus 5.6', method: null }).success).toBe(true)
+    expect(WORK_MODE_ARG.safeParse({ model: 'Opus 5.6', method: null, portal: true }).success).toBe(
+      true
+    )
     expect(WORK_MODE_ARG.safeParse({ model: 'opus' }).success).toBe(false)
     expect(WORK_MODE_ARG.safeParse({ modelo: 'Opus 5.6' }).success).toBe(false)
   })

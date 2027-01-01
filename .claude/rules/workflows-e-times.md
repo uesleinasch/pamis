@@ -2,6 +2,7 @@
 paths:
   - "src/main/workflow*.ts"
   - "src/main/team*.ts"
+  - "src/main/projectDelivery*.ts"
   - "src/main/claude*.ts"
   - "src/main/package{Export,File,Import,Ipc}.ts"
   - "src/main/step*.ts"
@@ -108,8 +109,12 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
 - **Auto mode da execução.** `workflow_runs.auto_mode` da execução raiz (`runAutoMode`/
   `setRunAutoMode` em `workflowQueries.ts`, sobre a árvore) vale para as sub-execuções. Ligado,
   `autoAnswerOpen` (runner) responde pelo `answerFeed` as perguntas abertas da árvore que
-  `autoModeAnswer` (`shared/feed.ts`) aceita: permissão com regra → `permitir`, Confirmar → `sim`;
-  permissão sem regra (o comando destrutivo) e Texto esperam o usuário. Roda ao ligar
+  `autoModeAnswer` (`shared/feed.ts`) aceita: permissão que fica na pasta da execução → `permitir`,
+  Confirmar → `sim`; Texto e permissão que sai da pasta esperam o usuário. Quem decide é
+  `staysInProject` (`projectScope.ts`, testado): comando destrutivo só passa quando o texto prova
+  que todo alvo fica dentro do `working_dir` (links resolvidos); variável, `$()`, `xargs`, `sudo`,
+  `git push` destrutivo e pasta protegida pedem. `Write`/`Edit` de fora também; Bash comum não é
+  analisado. Roda ao ligar
   (`workflowRun:setAutoMode`, Switch no cabeçalho da execução), depois de `askFromStep` registrar a
   espera (`openAsks`) e no fim do `advance` que parou num nó Pergunta; essas perguntas são
   publicadas com `publishFeed(…, { silent: true })`, sem notificação do sistema. Pelo MCP:
@@ -130,8 +135,12 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   esconde "Sempre permitir" e nada vai para `allowed_tools` nem para `resumeGrants`: pede toda vez.
   O mesmo guarda vai em `PreSkillShellCommand` (Claude Code 2.1.332+): o comando embutido no corpo de
   uma skill roda ao carregá-la sem passar pelo `PreToolUse`, e ali o `ask` bloqueia sem perguntar.
-  A regra do "Sempre permitir" de Bash é o comando exato (`permissionRule`: `Bash(<comando>)`,
-  nunca prefixo; `*` do comando fica na regra como o curinga do Claude Code).
+  O `permission_rule` do pedido de Bash é o comando exato (`Bash(<comando>)`); ao responder "Sempre permitir", o
+  Feed manda no lugar dele as regras por parte do comando composto que o usuário deixou (`feed:answer` com
+  `rules`; sugestão em `suggestedCommands`, `shared/commandRules.ts`, puro e testado). O processo vivo só conhece
+  as regras do lançamento: `askPermission` confere as de agora (`allowedSinceLaunch`) antes de publicar.
+  `commandAllowed` exige regra para toda parte e recusa o que uma regra por parte não descreve (`$()`, laço,
+  heredoc, `&`, escrita em arquivo); o destrutivo nem chega a ele.
 - **Poda de 7 dias.** `prune()` roda ao iniciar o runner e a cada 24 h: apaga execuções encerradas
   há mais de `RUN_RETENTION_DAYS` e os logs delas (`userData/workflow-runs/<run>/<passo>.jsonl`),
   com o plugin de skills de cada passo (`<run>/<passo>.plugin`, `skillPluginDir`, apagado também no
@@ -179,6 +188,29 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `tasks.worktree_dir` ou cria `.claude/worktrees/<id>-<nome>`, e o `working_dir` da run passa a ser
   ele. Um worktree por task, nunca apagado pela Pamis. `max_subagents` vai por
   `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`; o modelo segue `resolveModel`: nó, agente, task, workflow, time.
+  As ferramentas recomendadas da task (`tools`, de `stepToolsPrompt`) vão no `--append-system-prompt`, junto da identidade do
+  membro; só o texto muda, nunca permissão ou `--mcp-config`, e ficam fora do `stepIdentity`.
+- **Teto do time.** `agent_teams.run_budget_usd` = 0 é sem teto (campo vazio na tela); o runner passa
+  `null` ao motor e o passo sai sem `--max-budget-usd`.
+- **Delegação em paralelo.** Até `MAX_PARALLEL_DELEGATIONS` (2) membros diferentes por passo (`tree.waitingFor`);
+  `run_workflow` e pergunta seguem sozinhos. `delegate_to_member` leva `readOnlyHint`: o Claude Code só chama em
+  paralelo ferramenta MCP com essa marca. Os dois dividem a pasta, e o teto pode passar: cada um sai com a sobra inteira.
+- **Checagem pesada.** `memberIdentity` (`shared/teamTree.ts`) manda quem delega rodar suíte inteira, e2e e build uma vez,
+  no fim da rodada, e o subordinado checar só a parte dele. É instrução, não trava.
+- **Modelo do time.** Todo time precisa de `default_model`: criar sem ele ou apagá-lo é recusado (`workflowService.ts`), e
+  `createRun` recusa execução de time sem modelo (`teamModelRefusal`). Importação de pacote aceita vazio: o time entra
+  parado e a tela avisa.
+- **Tempo do passo.** `shared/stepTime.ts` (puro, testado) reparte o relógio do `stream-json` em modelo,
+  ferramentas, equipe (`delegate_to_member`, `run_workflow`) e usuário (`ask_user` e a espera entre as notas
+  `pamis`, que por isso levam `timestamp`). O main lê os logs inteiros (`workflowRun:times`); a linha de agora
+  (`StepNow`) sai do fim do log que a tela já carrega. O total da execução soma só os passos do grafo: a
+  delegação já está no tempo de equipe de quem delegou.
+- **Custo de sessão retomada.** No `--resume` (e no fork), o `total_cost_usd` e o `--max-budget-usd` do
+  Claude Code contam a sessão inteira. `startStep` lê o que a sessão já gastou (`sessionCostUsd`, o
+  maior `workflow_run_steps.session_cost_usd` dela), soma isso ao teto do passo e devolve só a
+  diferença (`ownCostUsd`, `claudeArgs.ts`); `cost_usd` do passo e da run são sempre o gasto próprio.
+- **PATH do passo.** O app aberto pelo menu não tem o PATH do shell (o `node` do nvm some). `startStep` espera
+  a leitura do shell de login (uma por abertura do app) e lança o passo com `stepPath`: o do shell na frente.
 - **Hooks da Pamis no passo.** Todo passo roda com `PAMIS_STEP=1`: o `mcp-bridge.js hook` do usuário, herdado
   pelo processo, sai sem entregar a cápsula da task.
 - **Modelo com versão exata.** Toda escrita passa por `settleModel` (`shared/workMode.ts`), no
@@ -210,6 +242,12 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `--disallowedTools "Agent(<nome>)"` para cada instalado fora da lista (`discoverInstalledClaude`);
   membro sem apoio fica como antes. Subagente em background gera vários `result` no `stream-json`:
   o runner fica com o último, que traz o texto final e o custo total.
+- **Descoberta** (`claudeDiscovery.ts`, puro com `DiscoveryFs`). `discoverClaude` traz agentes e skills
+  para estas telas; `discoverClaudeTools` (IPC `claude:discoverTools`, pelo id do projeto) traz a lista
+  única para recomendar: skill, agente, plugin, mod, servidor MCP e comando, com id `tipo:nome`. O
+  prefixo de plugin é o `name` do manifesto. Skills declaradas somam à pasta padrão; agentes e comandos
+  declarados a substituem. Plugin só é lido por `confined` (nada fora da pasta dele, nem por link). De
+  servidor MCP sai só o nome: a configuração pode ter token.
 - **Modo iterativo do membro.** `team_members.iterative` (padrão 0, coluna guardada em
   `ensureTeamSchema`), `TeamMember.iterative`, Switch no painel do membro e a linha "Modo
   iterativo: pergunta a você" no cartão. O token do passo leva `StepIdentity.iterative`: só com
@@ -221,7 +259,7 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   ele usa; formato e regras em `docs/adr/0006-pacotes.md`, telas em `docs/ui/18-workflows.md`. Puros e
   testados: `shared/packageTypes.ts` (arquivo e canais), `main/packageExport.ts` (monta),
   `packageFile.ts` (lê e valida o arquivo hostil), `packageImport.ts` (prévia e gravação numa
-  transação). `packageIpc.ts` é o lado Electron: `package:preview`, `package:export`, `package:open`,
+  transação). `packageService.ts` junta isso ao banco, para a tela e o MCP (`mcp/tools/packages.ts`); `packageIpc.ts` tem os diálogos: `package:preview`, `package:export`, `package:open`,
   `package:import`; o renderer nunca manda caminho, só o `token` do pacote aberto. Renderer:
   `components/packages/` e `usePackages`. Regras: referências internas no lugar de ids; grava na ordem
   do arquivo (a ida e volta depende disso); item existente nunca muda; sem `keep_permissions`, nada
@@ -230,3 +268,35 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `packageExport.ts`, `packageImport.ts` e no schema de `packageFile.ts`** (que deriva do
   `workflowSchemas.ts` e recusa campo desconhecido ou faltando), com `PACKAGE_VERSION` maior se já
   houve release com pacotes e a versão antiga ainda lida.
+
+## Entrega de projeto
+
+Entregar um projeto a um time, ou rodar um workflow nele, executa as tarefas do projeto uma por vez,
+na ordem da sequência. `projectDeliveryRules.ts` é puro (classificação, próximo passo, resultado da
+tentativa, contexto do projeto), `projectDeliveryEngine.ts` roda sobre `SqliteLike` com os efeitos
+injetados (`DeliveryEffects`) e `projectDeliveryService.ts` liga ao Electron. Tabelas
+`project_deliveries` e `project_delivery_tasks`, mais `workflow_runs.delivery_id`.
+
+- **Uma entrega aberta por projeto**: o índice único parcial `idx_project_deliveries_open` garante;
+  `startDelivery` só traduz o erro.
+- **`delivery_id` e `auto_mode` entram na criação da execução**, na mesma transação da linha da
+  tentativa; `fx.runsChanged` (o `pump()`) só roda depois. Marcar depois abriria a corrida em que a
+  execução termina sem pertencer à entrega.
+- **Só `advanceDelivery` anda a entrega**, e ela é idempotente: o runner avisa por `onDeliveryRuns`
+  (fim de execução, fila cancelada, interrompidas fechadas) e a varredura de minuto repete a chamada.
+  Erro ali vira aviso no Feed e nunca derruba o runner.
+- **A próxima tarefa só começa quando todo o recebimento da atual acabou** (`attemptOutcome` olha
+  todas as execuções da tentativa, não só a raiz).
+- **Projeto fora de `active` pausa** com `pause_kind 'projeto'` antes de iniciar ou esperar tarefa
+  (`nextStep`), e `resumeRefusal` recusa `continuar` e `repetir` até ele voltar; `pular` segue livre.
+- **O acesso total da entrega é só o `auto_mode` da execução**: pasta nova pausa com `pause_kind
+  'pasta'` e `pending_dirs`, comparada pelo caminho resolvido. `projectScope`, guarda de comando e
+  pasta protegida seguem iguais.
+  Tentar de novo (`repetir`) com pasta ainda não confirmada **não lança**: a entrega segue `pausada`
+  por `falha`, com `pending_dirs`, sem rodar nada e sem aviso novo no Feed; quem chama confirma e
+  repete. `execução` e fila do time trazem `delivery_project` pela junção `DELIVERY_PROJECT_JOIN`.
+- **O contexto do projeto** vai por último no `--append-system-prompt` de todo passo da entrega e
+  fica no retrato da execução (`delivery_context`); nome e descrição entram como dado, dentro de
+  `<projeto-pamis>`, com as marcas removidas do texto.
+- Time ou workflow com entrega aberta não é apagado; apagar o projeto encerra a entrega e cancela a
+  fila antes (`stopDeliveriesOfProject`).

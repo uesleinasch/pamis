@@ -31,11 +31,14 @@ import type {
   TeamMember,
   WorkflowGraph,
   WorkflowRunDetail,
-  WorkflowRunStepNode
+  WorkflowRunStepNode,
+  WorkflowRunTimes
 } from '@shared/types'
+import { stepTime } from '@shared/stepTime'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { useStepLog } from '@renderer/hooks/useWorkflowRun'
 import { RunStateChip } from './RunStateChip'
+import { StepNow, StepTimeBlock } from './RunTime'
 import { RUN_STATES, type RunChipState } from './runStateMeta'
 import { NODE_ICONS } from './workflowIcons'
 import { conditionText } from './workflowEditor'
@@ -331,6 +334,8 @@ interface DetailProps {
   agents: Agent[]
   team: Team | null
   stepBudgetUsd: number | null
+  times: WorkflowRunTimes
+  now: Date
   paused: boolean
   tab: string
   onTab: (tab: string) => void
@@ -346,6 +351,8 @@ export function RunStepDetail({
   agents,
   team,
   stepBudgetUsd,
+  times,
+  now,
   paused,
   tab,
   onTab,
@@ -373,6 +380,17 @@ export function RunStepDetail({
     stepBudgetUsd ? `${formatUsd(stepBudgetUsd)} por passo` : null,
     team && team.run_budget_usd > 0 ? `${formatUsd(team.run_budget_usd)} por execução` : null
   ].filter(Boolean)
+  const live = !noClaude && (running || waiting)
+  const activity = useMemo(() => (live && raw ? stepTime(raw).now : null), [live, raw])
+  const busyChild = step.children.find((c) => c.status === 'rodando' || c.status === 'aguardando')
+  const model = step.model ?? times[step.id]?.model
+  const modelSource = !step.model
+    ? 'padrão do seu Claude Code'
+    : step.model === agent?.model
+      ? 'do agente'
+      : step.model === team?.default_model
+        ? 'do time'
+        : null
   const sid = step.claude_session_id
   const sessionText = !step.session_mode
     ? null
@@ -499,9 +517,15 @@ export function RunStepDetail({
             <Typography.Text ellipsis={{ tooltip: agent.name }}>{agent.name}</Typography.Text>
           </Field>
         )}
-        {step.model && (
+        {model && !refused && (
           <Field label="Modelo">
-            <span className="ct-wf-mono">{modelLabel(step.model)}</span>
+            <span className="ct-wf-mono">{modelLabel(model)}</span>
+            {modelSource && (
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {' '}
+                · {modelSource}
+              </Typography.Text>
+            )}
           </Field>
         )}
         {sid && (
@@ -552,6 +576,15 @@ export function RunStepDetail({
           </Field>
         )}
       </Flex>
+      {activity && (
+        <StepNow
+          kind={waiting ? 'user' : activity.kind}
+          activity={activity}
+          child={busyChild ? stepTitle(busyChild, graph, members) : null}
+          now={now}
+        />
+      )}
+      <StepTimeBlock parts={times[step.id]?.parts} />
       {refused ? (
         <Alert
           type="warning"

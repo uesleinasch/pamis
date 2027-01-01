@@ -11,6 +11,7 @@ import type {
   AgentUsage,
   AgentSkill,
   ClaudeDiscovery,
+  ClaudeTool,
   ClaudeStatus,
   Team,
   TeamMember,
@@ -30,11 +31,16 @@ import type {
   WorkflowRunDetail,
   WorkflowRunOrigin,
   WorkflowRunSummary,
+  WorkflowRunTimes,
   WorkflowUsage
 } from '@shared/types'
-import { newMemberPosition, teamLeader } from '@shared/teamTree'
+import { newMemberPosition, TEAM_NEEDS_MODEL, teamLeader, teamModelRefusal } from '@shared/teamTree'
 import { effectiveRunSettings } from '@shared/workflowGraph'
-import { discoverInstalledClaude, isDiscoveredFile } from './claudeDiscovery'
+import {
+  discoverInstalledClaude,
+  discoverInstalledTools,
+  isDiscoveredFile
+} from './claudeDiscovery'
 import { addTaskHistory, afterCommit, getTask, workflowDb } from './database'
 import { isMcpRunning, mcpAddress } from './mcp/transport'
 import {
@@ -51,6 +57,7 @@ import {
 } from './workflowRunner'
 import { scheduleRestarts, scheduleSkipNotice, scheduleTick } from './workflowSchedule'
 import { readStepLogTail } from './stepLog'
+import { stepTime } from '@shared/stepTime'
 import {
   fullAccessDirChanges,
   isClaudeVersionOutput,
@@ -85,6 +92,7 @@ import {
   UPDATE_WORKFLOW
 } from './workflowSchemas'
 import { assertWorkingDir } from './protectedPaths'
+import { projectDeliveryRefusal, sweepProjectDeliveries } from './projectDeliveryService'
 
 const CLI_TIMEOUT_MS = 15_000
 const run = promisify(execFile)
@@ -306,10 +314,9 @@ export const getTeam = (id: unknown): Team =>
 export function createTeam(input: unknown): Team {
   const data = parseInput(CREATE_TEAM, input)
   assertWorkingDir(data.working_dir)
-  const team = tq.createTeam(workflowDb(), {
-    ...data,
-    default_model: settleModel(data.default_model)
-  })
+  const default_model = settleModel(data.default_model)
+  if (!default_model) throw new Error(TEAM_NEEDS_MODEL)
+  const team = tq.createTeam(workflowDb(), { ...data, default_model })
   refreshWorkflows()
   return team
 }
@@ -318,6 +325,7 @@ export function updateTeam(id: unknown, input: unknown): Team {
   const team = getTeam(id)
   const patch = parseInput(UPDATE_TEAM, input)
   assertWorkingDir(patch.working_dir, team.working_dir)
+  if (patch.default_model === null && team.default_model) throw new Error(TEAM_NEEDS_MODEL)
   tq.updateTeam(workflowDb(), team.id, {
     ...patch,
     default_model: settleModel(patch.default_model, [team.default_model])
@@ -327,7 +335,10 @@ export function updateTeam(id: unknown, input: unknown): Team {
 }
 
 export function deleteTeam(id: unknown): void {
-  tq.deleteTeam(workflowDb(), getTeam(id).id)
+  const team = getTeam(id)
+  const refusal = projectDeliveryRefusal({ kind: 'team', id: team.id })
+  if (refusal) throw new Error(refusal)
+  tq.deleteTeam(workflowDb(), team.id)
   refreshWorkflows()
 }
 
@@ -440,7 +451,10 @@ export function updateWorkflow(id: unknown, input: unknown): Workflow {
 }
 
 export function deleteWorkflow(id: unknown): void {
-  const runIds = wq.deleteWorkflow(workflowDb(), getWorkflow(id).id)
+  const workflow = getWorkflow(id)
+  const refusal = projectDeliveryRefusal({ kind: 'workflow', id: workflow.id })
+  if (refusal) throw new Error(refusal)
+  const runIds = wq.deleteWorkflow(workflowDb(), workflow.id)
   for (const runId of runIds)
     rmSync(join(runsDir(), String(runId)), { recursive: true, force: true })
   refreshWorkflows()
@@ -523,7 +537,10 @@ function checkSchedules(): void {
   }
   for (const id of tick.run) {
     const workflow = workflows.find((w) => w.id === id) as Workflow
-    const error = workflowGraphError(workflow.graph, workflow.team_id)
+    const error =
+      teamModelRefusal(
+        workflow.team_id == null ? null : tq.getTeam(workflowDb(), workflow.team_id)
+      ) ?? workflowGraphError(workflow.graph, workflow.team_id)
     if (error) {
       tellFeed(scheduleSkipNotice(workflow, `Vez pulada: ${error}`))
       continue
@@ -546,6 +563,11 @@ export function startWorkflowScheduler(): void {
     } catch (err) {
       console.error('[workflows] falha ao expirar as perguntas:', err)
     }
+    try {
+      sweepProjectDeliveries()
+    } catch (err) {
+      console.error('[workflows] falha na varredura das entregas de projeto:', err)
+    }
   }
   check()
   scheduleTimer = setInterval(check, SCHEDULE_CHECK_MS)
@@ -564,6 +586,7 @@ export function getRunDetail(id: unknown): WorkflowRunDetail {
   const found = required(wq.getRun(db, parseInput(ID, id)), 'Execução')
   return {
     ...found,
+    delivery_project: wq.runDeliveryProject(db, found.id),
     steps: wq.runStepTree(wq.listRunSteps(db, found.id)),
     parent_run_id:
       found.parent_step_id !== null
@@ -583,6 +606,20 @@ export function readStepLog(runId: unknown, stepId: unknown): Promise<string | n
   const step = wq.getRunStep(workflowDb(), parseInput(ID, stepId))
   if (!step || step.run_id !== parseInput(ID, runId)) throw new Error('Passo não encontrado.')
   return readStepLogTail(join(runsDir(), String(step.run_id), `${step.id}.jsonl`))
+}
+
+/** Lê o log inteiro, não só o fim: cortar o começo tiraria tempo da conta. */
+export async function getRunTimes(runId: unknown): Promise<WorkflowRunTimes> {
+  const run = parseInput(ID, runId)
+  const times: WorkflowRunTimes = {}
+  for (const step of wq.listRunSteps(workflowDb(), run)) {
+    const raw = await readStepLogTail(join(runsDir(), String(run), `${step.id}.jsonl`), Infinity)
+    if (!raw) continue
+    const live = step.status === 'rodando' || step.status === 'aguardando'
+    const time = stepTime(raw, live ? Date.now() : undefined)
+    times[step.id] = live ? time : { ...time, now: null }
+  }
+  return times
 }
 
 export function cancelWorkflowRun(id: unknown): void {
@@ -763,6 +800,12 @@ export async function chooseClaudeBinary(path: string): Promise<ClaudeStatus> {
 
 export const discoverClaudeItems = (): ClaudeDiscovery =>
   discoverInstalledClaude(wq.listClaudeProjectDirs(workflowDb()))
+
+export function discoverTools(projectId: unknown): ClaudeTool[] {
+  const project =
+    projectId == null ? undefined : wq.getClaudeProjectDir(workflowDb(), parseInput(ID, projectId))
+  return discoverInstalledTools(project ? [project] : [])
+}
 
 export function claudeItemFile(path: unknown): string {
   if (!isDiscoveredFile(discoverClaudeItems(), path))

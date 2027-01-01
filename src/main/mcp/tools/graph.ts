@@ -1,10 +1,13 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { dirname, isAbsolute, resolve } from 'node:path'
+import { isIdle } from '@shared/memory'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { getFileFindings, getLastCheckpointsFor, getTask, getTaskGraph } from '../../database'
 import { rankFindings } from '../../findingRules'
+import type { GraphNode } from '../../citationQueries'
 import {
+  citationsOf,
   findingsInScope,
   GRAPH_LIMITS,
   linkedTasks,
@@ -15,16 +18,27 @@ import {
   taskScopes,
   withoutFlood,
   type GraphTask,
+  type LinkedPage,
   type TaskGraph
 } from '../../taskGraphQueries'
+import { memoryOfProject } from '../../memoryService'
 import { pathInside, realPath, workFolder } from '../../workFiles'
 import { fail, ok } from '../reply'
 import { normalizeDir } from '../workDirMatch'
 import { currentIn } from './findings'
 import { resolveProject } from './tasks'
 
-const LIMITS = { tasks: 15, maxTasks: 50, findings: 10, files: 3, context: 140, name: 100 }
-const MAX_CHARS = { tasks: 4000, findings: 3000 }
+const LIMITS = {
+  tasks: 15,
+  maxTasks: 50,
+  findings: 10,
+  facts: 10,
+  fact: 240,
+  files: 3,
+  context: 140,
+  name: 100
+}
+const MAX_CHARS = { tasks: 4000, findings: 3000, pages: 3000, facts: 2000 }
 
 export const cut = (value: string | null | undefined, max: number): string => {
   const flat = value?.replace(/\s+/g, ' ').trim() ?? ''
@@ -61,6 +75,18 @@ function rows(entries: Entry[]): Record<string, unknown>[] {
       ...(context && { context })
     }
   })
+}
+
+function pageRow(graph: TaskGraph, { page, links }: LinkedPage): Record<string, unknown> {
+  const project = graph.projects.find(({ id }) => id === page.project_id)
+  return {
+    id: page.id,
+    name: cut(page.name, LIMITS.name),
+    notebook: cut(page.notebook, LIMITS.name),
+    section: cut(page.section, LIMITS.name),
+    ...(project && { project: cut(project.name, LIMITS.name) }),
+    ...(links.length > 0 && { links })
+  }
 }
 
 interface FileScope {
@@ -142,10 +168,11 @@ export function registerGraphTools(server: McpServer): void {
     {
       title: 'Grafo das tasks',
       description:
-        'O que já foi feito perto disto? Só leitura; tasks finalizadas entram. action=neighbors (task_id): as tasks ligadas a ela, da ligação mais forte para a mais fraca. links diz o que a task listada é para a consultada: pai, filha, requisito (a consultada depende dela), dependente (depende da consultada), citada (nas notas da consultada), cita (cita a consultada), mesmo_pr, mesma_branch, mesmo_arquivo (files diz quais), mesmo_marco, irma e mesmo_projeto; só com as duas últimas, no máximo 5 de cada. total e by_link contam todas. action=path (from, to): a cadeia mais curta entre duas tasks, até 5 ligações; links de cada passo é em relação ao anterior. action=file (file): as tasks que registraram o arquivo num checkpoint ou achado e os achados sobre ele, dos mais confiáveis para os menos, sem os contestados. O escopo vem de task_id, project ou directory, nesta ordem, ou do caminho completo em file; scope diz qual valeu. Para o detalhe, use get_task, task_history ou task_findings action=get.',
+        'O que já foi feito perto disto? Só leitura; tasks finalizadas entram. action=neighbors (task_id, page_id ou project, nesta ordem): com task_id, as tasks ligadas a ela, da ligação mais forte para a mais fraca. links diz o que a task listada é para a consultada: pai, filha, requisito (a consultada depende dela), dependente (depende da consultada), citada (nas notas da consultada), cita (cita a consultada), mesmo_pr, mesma_branch, mesmo_arquivo (files diz quais), mesmo_marco, irma e mesmo_projeto; só com as duas últimas, no máximo 5 de cada. total e by_link contam todas as tasks. pages traz as páginas de caderno que a task cita (citada) ou que a citam (cita), com caderno, seção e project quando a página fica num projeto só; sem pages, não há nenhuma. Com page_id ou project, tasks e pages trazem só citações. action=path (from, to): a cadeia mais curta entre duas tasks, até 5 ligações; links de cada passo é em relação ao anterior. action=file (file): as tasks que registraram o arquivo num checkpoint ou achado e os achados sobre ele, dos mais confiáveis para os menos, sem os contestados; facts traz os fatos da memória do projeto que citam o arquivo (state: sem prova, quando só um agente o disse; a conferir, quando um arquivo dele mudou ou sumiu, ou ninguém o achou útil em 90 dias). O escopo vem de task_id, project ou directory, nesta ordem, ou do caminho completo em file; scope diz qual valeu. Para o detalhe, use get_task, task_history ou task_findings action=get.',
       inputSchema: {
         action: z.enum(['neighbors', 'path', 'file']),
         task_id: ID.describe('neighbors: a task consultada. file: a task que dá o escopo.'),
+        page_id: ID.describe('neighbors: a página de caderno consultada.'),
         from: ID.describe('path: task de partida.'),
         to: ID.describe('path: task de chegada.'),
         file: z
@@ -158,7 +185,7 @@ export function registerGraphTools(server: McpServer): void {
         project: z
           .union([z.string(), z.number()])
           .optional()
-          .describe('file: escopo por projeto (nome ou id).'),
+          .describe('neighbors: o projeto consultado. file: escopo por projeto (nome ou id).'),
         directory: z
           .string()
           .trim()
@@ -172,12 +199,29 @@ export function registerGraphTools(server: McpServer): void {
           .min(1)
           .max(LIMITS.maxTasks)
           .optional()
-          .describe(`neighbors/file: teto de tasks. Padrão: ${LIMITS.tasks}.`),
+          .describe(
+            `neighbors/file: teto de tasks e, à parte, de páginas. Padrão: ${LIMITS.tasks}.`
+          ),
         include_archived: z.boolean().optional()
       }
     },
-    async ({ action, task_id, from, to, file, project, directory, limit, include_archived }) => {
-      const required = { neighbors: { task_id }, path: { from, to }, file: { file } }[action]
+    async ({
+      action,
+      task_id,
+      page_id,
+      from,
+      to,
+      file,
+      project,
+      directory,
+      limit,
+      include_archived
+    }) => {
+      const required = {
+        neighbors: { 'task_id, page_id ou project': task_id ?? page_id ?? project },
+        path: { from, to },
+        file: { file }
+      }[action]
       const missing = Object.entries(required).filter(([, value]) => value === undefined)
       if (missing.length > 0) {
         return fail('validation', `action=${action} exige ${missing.map(([k]) => k).join(' e ')}.`)
@@ -191,16 +235,41 @@ export function registerGraphTools(server: McpServer): void {
         fit(rows(entries.slice(0, limit ?? LIMITS.tasks)), MAX_CHARS.tasks)
 
       if (action === 'neighbors') {
-        const found = linkedTasks(graph, task_id!)
+        let node: GraphNode
+        let head: Record<string, unknown>
+        if (task_id !== undefined) {
+          node = { kind: 'task', id: task_id }
+          head = { task: rows([{ task: graph.tasks.get(task_id)!, links: [] }])[0] }
+        } else if (page_id !== undefined) {
+          const page = graph.pages.get(page_id)
+          if (!page) return fail('not_found', `Página ${page_id} não existe.`)
+          node = { kind: 'page', id: page_id }
+          head = { page: pageRow(graph, { page, links: [] }) }
+        } else {
+          const resolved = resolveProject(project!)
+          if (!resolved.ok) return resolved.response
+          node = { kind: 'project', id: resolved.id }
+          const { id, name } = graph.projects.find((item) => item.id === resolved.id)!
+          head = { project: { id, name } }
+        }
+        const cited = citationsOf(graph, node)
+        const found = node.kind === 'task' ? linkedTasks(graph, node.id) : cited.tasks
         const by_link: Record<string, number> = {}
         for (const link of found.flatMap((item) => item.links)) {
           by_link[link] = (by_link[link] ?? 0) + 1
         }
+        const pages = cited.pages
+          .slice(0, limit ?? LIMITS.tasks)
+          .map((item) => pageRow(graph, item))
         return ok({
-          task: rows([{ task: graph.tasks.get(task_id!)!, links: [] }])[0],
+          ...head,
           total: found.length,
           by_link,
-          tasks: shown(withoutFlood(found))
+          tasks: shown(withoutFlood(found)),
+          ...((node.kind !== 'task' || pages.length > 0) && {
+            pages_total: cited.pages.length,
+            pages: fit(pages, MAX_CHARS.pages)
+          })
         })
       }
 
@@ -231,6 +300,27 @@ export function registerGraphTools(server: McpServer): void {
         findingsInScope(graph, getFileFindings(path), scope.scopes),
         currentIn(scope.root)
       )
+      const isCurrent = currentIn(scope.root)
+      const now = new Date()
+      const facts = [
+        ...new Map(
+          graph.projects
+            .filter(({ id }) => scope.scopes.includes(`project:${id}`))
+            .flatMap(({ id }) => memoryOfProject(id))
+            .filter((fact) => fact.files.some((item) => item.path === path))
+            .map((fact) => [fact.id, fact] as const)
+        ).values()
+      ]
+      const factRows = facts.slice(0, LIMITS.facts).map((fact) => ({
+        id: fact.id,
+        kind: fact.kind,
+        state:
+          [
+            ...(fact.source === 'agente' ? ['sem prova'] : []),
+            ...(isIdle(fact, now) || !isCurrent(fact.files) ? ['a conferir'] : [])
+          ].join(', ') || 'sem aviso',
+        text: cut(fact.text, LIMITS.fact)
+      }))
       return ok({
         file: path,
         scope: {
@@ -248,7 +338,11 @@ export function registerGraphTools(server: McpServer): void {
             .slice(0, LIMITS.findings)
             .map(({ id, task_id, status, text }) => ({ id, task_id, status, text })),
           MAX_CHARS.findings
-        )
+        ),
+        ...(facts.length > 0 && {
+          facts_total: facts.length,
+          facts: fit(factRows, MAX_CHARS.facts)
+        })
       })
     }
   )

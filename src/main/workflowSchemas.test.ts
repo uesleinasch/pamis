@@ -4,8 +4,11 @@ import {
   CREATE_MEMBER,
   CREATE_TEAM,
   CREATE_WORKFLOW,
+  DELIVERY_RESUME,
+  DELIVERY_RESUME_OPTIONS,
   RESUME_ACTION,
   RUN_FILTERS,
+  START_DELIVERY,
   TEAM_ORG,
   UPDATE_TEAM,
   UPDATE_WORKFLOW,
@@ -180,5 +183,26 @@ describe('workflowSchemas', () => {
       true
     )
     expect(TEAM_ORG.safeParse([{ ...member, support_agents: support(9) }]).success).toBe(false)
+  })
+
+  it('valida a entrada da entrega de projeto', () => {
+    const start = {
+      project_id: 1,
+      target: { kind: 'team', id: 2 },
+      plan_first: false,
+      budget_usd: null,
+      confirmed_dirs: []
+    }
+    expect(START_DELIVERY.safeParse(start).success).toBe(true)
+    expect(START_DELIVERY.safeParse({ ...start, budget_usd: 0 }).success).toBe(false)
+    expect(START_DELIVERY.safeParse({ ...start, target: { kind: 'agente', id: 2 } }).success).toBe(
+      false
+    )
+    expect(START_DELIVERY.safeParse({ ...start, confirmed_dirs: [''] }).success).toBe(false)
+    expect(START_DELIVERY.safeParse({ ...start, confirmed_dirs: undefined }).success).toBe(false)
+    expect(DELIVERY_RESUME.safeParse('pular').success).toBe(true)
+    expect(DELIVERY_RESUME.safeParse('refazer').success).toBe(false)
+    expect(DELIVERY_RESUME_OPTIONS.safeParse({}).success).toBe(true)
+    expect(DELIVERY_RESUME_OPTIONS.safeParse({ budget_usd: -1 }).success).toBe(false)
   })
 })

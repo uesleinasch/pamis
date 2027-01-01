@@ -289,6 +289,33 @@ describe('delegação', () => {
     expect(done.cost_usd).toBeCloseTo(0.03)
   })
 
+  it('líder delega a dois membros ao mesmo tempo; o mesmo membro e o terceiro são recusados', async () => {
+    const t = await wf.team(teamName())
+    const l = await member(t, 'L')
+    for (const role of ['Ana', 'Bia', 'Caio']) await member(t, role, { reports_to_member_id: l })
+    const to = (role: string): [string, Json] => [
+      'delegate_to_member',
+      { member: role, instruction: 'DORMIR 3' }
+    ]
+    const prompt = `CHAMAR_JUNTOS ${JSON.stringify(['Ana', 'Bia', 'Ana', 'Caio'].map(to))}`
+    const w = await wf.write('Delega junto', ofMember(l, prompt), { team_id: t })
+    const id = await wf.run(w)
+
+    await until('os dois membros rodando juntos', async () => {
+      const children = (stepOf(await getRun(id), 'membro')?.children ?? []) as Json[]
+      return children.filter((c) => c.status === 'rodando').length === 2
+    })
+    const done = await waitRun(id, 'ok')
+    const step = stepOf(done, 'membro')
+    const status = (step.children as Json[]).map((c) => c.status).sort()
+    expect(status).toEqual(['ok', 'ok', 'recusada', 'recusada'])
+    const replies = toolReplies(step.output)
+    expect(replies.map((r) => r.ok)).toEqual([true, true, false, false])
+    expect(JSON.stringify(replies[2])).toContain('ainda está trabalhando')
+    expect(JSON.stringify(replies[3])).toContain('No máximo 2 membros')
+    expect(done.cost_usd).toBeCloseTo(0.03)
+  })
+
   it('recusas de delegação ficam registradas e não lançam processo', async () => {
     const t = await wf.team(teamName(), { max_delegations_per_run: 1, max_delegation_depth: 1 })
     const l = await member(t, 'L')
@@ -427,6 +454,44 @@ describe('recebimento de tarefa', () => {
     until(`a execução do workflow ${workflowId}`, async () =>
       (await runsOfTask(taskId)).find((r) => r.workflow_id === workflowId)
     )
+
+  it('fila do time pelo MCP: lista, cancela com confirmação, reenvia e lê o log', async () => {
+    const team = await teamWithEntry([
+      ['Lento', linear('DORMIR'), 'isolado'],
+      ['Depois', linear('segundo'), 'isolado']
+    ])
+    const k = await newTask('Fila pelo MCP')
+    await assign(k, team.name)
+    const first = await runOf(k, team.workflows[0])
+    await waitRun(first.id, 'rodando')
+
+    const queue = async (): Promise<string[]> =>
+      (await mcp('team_queue', { action: 'list', team: team.name })).runs.map((r: Json) => r.status)
+    expect((await queue()).sort()).toEqual(['fila', 'rodando'])
+    const busy = await fail('team_queue', { action: 'resend', task_id: k })
+    expect(JSON.stringify(busy)).toMatch(/envio|recebimento|execu/i)
+
+    const args = { action: 'cancel', team: team.name, task_id: k }
+    expect(await confirmed(mcp, fail, 'team_queue', args)).toMatchObject({ cancelled: 1 })
+    expect(await queue()).toEqual(['rodando'])
+    await wf.cancel(first.id)
+    await waitRun(first.id, 'cancelada')
+
+    await mcp('team_queue', { action: 'resend', task_id: k })
+    const again = await until('a execução do reenvio', async () =>
+      (await runsOfTask(k)).find(
+        (r) => r.workflow_id === team.workflows[0] && r.id !== first.id && r.status === 'rodando'
+      )
+    )
+    await confirmed(mcp, fail, 'team_queue', args)
+    await wf.cancel(again.id)
+
+    const w = await wf.write('Com log', linear('oi'))
+    const done = await waitRun(await wf.run(w), 'ok')
+    const step_id = (done.steps as Json[]).find((s) => s.output === 'ECO: oi')?.id
+    const { log } = await mcp('workflow_runs', { action: 'log', run_id: done.id, step_id })
+    expect(log).toContain('ECO: oi')
+  })
 
   it('entregar a tarefa ao time põe a entrada na fila, em cadeia', async () => {
     const team = await teamWithEntry([

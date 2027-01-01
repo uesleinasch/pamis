@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CAPSULE_LIMIT,
+  CAPSULE_MEMORY_LIMIT,
   SUBAGENT_CAPSULE_LIMIT,
   buildCapsule,
   buildSubagentCapsule,
@@ -10,21 +11,22 @@ import {
   type CapsuleNotes
 } from './capsule'
 import type { RankedFinding } from '../findingRules'
-import type { Fact } from '../projectMemory'
 
 const NO_NOTES: CapsuleNotes = { markdown: '', headings: [], decisions: [] }
 
 function input(patch: Partial<CapsuleInput> = {}): CapsuleInput {
   return {
     task: { id: 12, name: 'Exportar CSV', status: 'executando' },
+    tools: 'mcp:pamis (alta)',
     parent: null,
     notes: NO_NOTES,
     parentNotes: null,
     checkpoint: null,
     decisions: null,
+    corrections: null,
     files: null,
     findings: [],
-    memory: [],
+    memory: '',
     blockers: [],
     openSubtasks: [],
     mustRead: [],
@@ -47,13 +49,6 @@ const finding = (id: number, text: string): RankedFinding => ({
   checks: [],
   status: 'não conferido',
   score: 0
-})
-
-const fact = (index: number, text: string): Fact => ({
-  id: `f${index}`,
-  text,
-  task_id: 7,
-  date: '2026-12-29'
 })
 
 const titles = (text: string): string[] =>
@@ -132,7 +127,7 @@ describe('buildCapsule', () => {
 
   it('task vazia mostra o cabeçalho e diz que não há checkpoint', () => {
     expect(buildCapsule(input())).toBe(
-      '# Cápsula da task #12: Exportar CSV\nStatus: executando\n\n## Falta\nNenhum checkpoint gravado.'
+      '# Cápsula da task #12: Exportar CSV\nStatus: executando\nFerramentas recomendadas: mcp:pamis (alta)\n\n## Falta\nNenhum checkpoint gravado.'
     )
   })
 
@@ -161,6 +156,7 @@ describe('buildCapsule', () => {
         pr_url: text,
         notes_changed_at: '2026-12-28 10:00:00'
       },
+      tools: text,
       parent: { ...item(1), notes_changed_at: '2026-12-28 10:00:00' },
       notes,
       parentNotes: notes,
@@ -172,6 +168,7 @@ describe('buildCapsule', () => {
         created_at: '2026-12-28 11:00:00'
       },
       decisions: { task_id: 12, decisions: many(5, () => text.slice(0, 240)) },
+      corrections: { task_id: 12, corrections: many(5, () => text.slice(0, 240)) },
       files: {
         task_id: 12,
         items: many(10, (index) => ({
@@ -180,7 +177,7 @@ describe('buildCapsule', () => {
         }))
       },
       findings: many(100, (index) => finding(index, 'a'.repeat(240))),
-      memory: many(100, (index) => fact(index, text.slice(0, 240))),
+      memory: text.slice(0, 500),
       blockers: many(200, item),
       openSubtasks: many(200, item),
       mustRead: many(200, (index) => `get_task id=${index}`),
@@ -233,17 +230,15 @@ describe('buildCapsule', () => {
     )
   })
 
-  it('memória do projeto: um fato por linha, com teto próprio, e nunca no subagente', () => {
-    const few = input({ memory: [fact(1, 'O deploy sai só por tag')] })
-    expect(buildCapsule(few)).toContain(
-      '## Memória do projeto\n- O deploy sai só por tag (#7, 2026-12-29)'
+  it('memória do projeto: o bloco entra inteiro na cápsula, sem estourar o teto da seção', () => {
+    const memory = Array.from({ length: 9 }, (_, i) => `- #${i} [regra] ${'f'.repeat(40)}`).join(
+      '\n'
     )
+    const few = input({ memory })
+    expect(memory.length).toBeLessThanOrEqual(CAPSULE_MEMORY_LIMIT)
+    expect(buildCapsule(few)).toContain(`## Memória do projeto\n${memory}`)
     expect(buildSubagentCapsule(few, 'deploy')).not.toContain('Memória')
     expect(buildCapsule(input())).not.toContain('Memória')
-    const text = buildCapsule(input({ memory: many(20, (index) => fact(index, 'f'.repeat(90))) }))
-    const body = text.split('## Memória do projeto\n')[1].split('\n\n')[0]
-    expect(body.length).toBeLessThanOrEqual(500)
-    expect(body).toMatch(/\n- e mais \d+: project_memory action=search task_id=12$/)
   })
 
   it('corta no fim de linha', () => {
@@ -308,6 +303,13 @@ describe('campos do checkpoint na cápsula', () => {
       '## Decisões\n[#13, checkpoint]\n- Só UTF-8.\n- Uma linha por task.\n\n[#12, Decisões]\n- Sem cabeçalho.\n'
     )
     expect(text).not.toContain('Decisão velha')
+  })
+
+  it('correções do usuário abrem as decisões, também no subagente', () => {
+    const patch = { corrections: { task_id: 13, corrections: ['Lote vai de um em um.'] } }
+    const expected = '## Decisões\n[#13, correções do usuário]\n- Lote vai de um em um.\n'
+    expect(buildCapsule({ ...TYPICAL, ...patch })).toContain(expected)
+    expect(buildSubagentCapsule({ ...TYPICAL, ...patch }, '')).toContain(expected)
   })
 
   it('a versão do subagente também traz os campos', () => {
@@ -420,4 +422,11 @@ describe('buildSubagentCapsule', () => {
     expect(text.length).toBeLessThanOrEqual(SUBAGENT_CAPSULE_LIMIT)
     expect(titles(text)).toEqual(['Objetivo', 'Decisões', 'Arquivos citados'])
   })
+})
+
+it('traz as ferramentas recomendadas numa linha, cortada quando a lista é longa', () => {
+  expect(buildCapsule(input())).toContain('\nFerramentas recomendadas: mcp:pamis (alta)')
+  const long = buildCapsule(input({ tools: 'skill:nome-comprido (alta), '.repeat(100) }))
+  const line = long.split('\n').find((text) => text.startsWith('Ferramentas recomendadas: '))
+  expect(line?.length).toBeLessThanOrEqual('Ferramentas recomendadas: '.length + 400)
 })

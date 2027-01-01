@@ -10,6 +10,8 @@ export type NavKey =
   | 'horizons'
   | 'labels'
   | 'notebooks'
+  | 'memory'
+  | 'graph'
   | 'dashboard'
   | 'teams'
   | 'workflows'
@@ -51,6 +53,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Conhecimento',
     items: [
       { key: 'notebooks', label: 'Cadernos', route: '/notebooks' },
+      { key: 'memory', label: 'Memória', route: '/memory' },
+      { key: 'graph', label: 'Grafo', route: '/graph' },
       { key: 'dashboard', label: 'Dashboard', route: '/dashboard' }
     ]
   },

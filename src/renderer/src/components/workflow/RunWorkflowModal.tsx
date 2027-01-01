@@ -255,7 +255,10 @@ export function RunWorkflowModal({
                 key: 'model',
                 label: 'Modelo',
                 children: (
-                  <span style={mono}>{modelText(settings?.model) ?? 'padrão do Claude Code'}</span>
+                  <span style={mono}>
+                    {modelText(settings?.model) ??
+                      (team ? 'o time está sem modelo' : 'padrão do Claude Code')}
+                  </span>
                 )
               },
               {

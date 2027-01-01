@@ -1,6 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import {
   newQuickJSWASMModuleFromVariant,
+  newVariant,
   type QuickJSContext,
   type QuickJSHandle
 } from 'quickjs-emscripten-core'
@@ -36,6 +37,10 @@ export interface WorkerReply {
 }
 
 const FILENAME = 'script.js'
+
+const WASM_PAGE_BYTES = 64 * 1024
+// O bundle do QuickJS exige começar com 16 MB, que guardam a pilha e os dados do motor.
+const WASM_INITIAL_BYTES = 16 * 1024 * 1024
 
 // Roda dentro do QuickJS. Só texto cruza a fronteira: call e log são funções do host, presas no
 // fechamento e nunca expostas como global.
@@ -138,7 +143,13 @@ function threadCpuMs(): number {
 // Tempo, CPU, chamadas e logs são contados no main, que encerra o worker no prazo. O que vive até o
 // fim não é liberado: o worker é descartado inteiro ao fim de cada execução.
 async function run(input: WorkerInput, post: (m: WorkerMessage) => void): Promise<WorkerOutcome> {
-  const module = await newQuickJSWASMModuleFromVariant(variant)
+  // No Emscripten o setMemoryLimit só barra o bloco que sozinho passa do limite: o QuickJS não sabe
+  // o tamanho dos anteriores e não os soma. Quem limita o total é o teto da memória do wasm.
+  const wasmMemory = new WebAssembly.Memory({
+    initial: WASM_INITIAL_BYTES / WASM_PAGE_BYTES,
+    maximum: (WASM_INITIAL_BYTES + input.limits.memoryBytes) / WASM_PAGE_BYTES
+  })
+  const module = await newQuickJSWASMModuleFromVariant(newVariant(variant, { wasmMemory }))
   const rt = module.newRuntime()
   const ctx = rt.newContext()
   rt.setMemoryLimit(input.limits.memoryBytes)

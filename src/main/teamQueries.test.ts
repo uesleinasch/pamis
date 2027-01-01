@@ -115,20 +115,22 @@ describe('times', () => {
 
   it('recusa nome vazio e limites inválidos', () => {
     expect(() => createTeam(db, { name: ' ' })).toThrow(/vazio/)
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     expect(() => updateTeam(db, team.id, { max_delegation_depth: 0 })).toThrow(/profundidade/)
     expect(() => updateTeam(db, team.id, { max_delegations_per_run: 1.5 })).toThrow(/delegações/)
-    expect(() => updateTeam(db, team.id, { run_budget_usd: 0 })).toThrow(/teto/)
+    expect(() => updateTeam(db, team.id, { run_budget_usd: -1 })).toThrow(/teto/)
+    updateTeam(db, team.id, { run_budget_usd: 0 })
+    expect(getTeam(db, team.id)).toMatchObject({ run_budget_usd: 0 })
   })
 
   it('recusa apagar time com tarefa atrelada', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     raw.prepare("INSERT INTO tasks (name, team_id) VALUES ('t', ?)").run(team.id)
     expect(() => deleteTeam(db, team.id)).toThrow(/1 tarefa/)
   })
 
   it('recusa apagar time com workflow do time ou com nó de membro dele', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const wf = createWorkflow(db, { name: 'Do time', team_id: team.id })
     expect(() => deleteTeam(db, team.id)).toThrow(/Do time/)
     deleteWorkflow(db, wf.id)
@@ -139,7 +141,7 @@ describe('times', () => {
   })
 
   it('recusa apagar time com execução ativa', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const wf = createWorkflow(db, { name: 'Global' })
     const run = createRun(db, { workflow_id: wf.id, origin: 'time', team_id: team.id })
     updateRun(db, run.id, { status: 'rodando' })
@@ -150,7 +152,7 @@ describe('times', () => {
   })
 
   it('apagar o time apaga membros e solta agentes, skills e runs; a run guarda o organograma', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const agent = createAgent(db, { name: 'Dev', team_id: team.id })
     const skill = createSkill(db, { name: 'Revisar', team_id: team.id })
     const member = createMember(db, { team_id: team.id, role: 'CEO', agent_id: agent.id })
@@ -173,7 +175,7 @@ describe('times', () => {
 
 describe('membros', () => {
   it('o primeiro vira líder e os próximos respondem a ele', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const ceo = createMember(db, { team_id: team.id, role: 'CEO', workflow_ids: [] })
     const dev = createMember(db, { team_id: team.id, role: 'Dev' })
     expect(ceo.reports_to_member_id).toBeNull()
@@ -181,7 +183,7 @@ describe('membros', () => {
   })
 
   it('o modo iterativo nasce desligado e é gravado por create, update e saveOrg', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const ceo = createMember(db, { team_id: team.id, role: 'CEO' })
     expect(ceo.iterative).toBe(false)
     expect(createMember(db, { team_id: team.id, role: 'Dev', iterative: true }).iterative).toBe(
@@ -198,7 +200,7 @@ describe('membros', () => {
   })
 
   it('desligar do chefe deixa o membro líder do próprio ramo, com os subordinados', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const ceo = createMember(db, { team_id: team.id, role: 'CEO' })
     const arq = createMember(db, { team_id: team.id, role: 'Arquiteto' })
     createMember(db, { team_id: team.id, role: 'Dev', reports_to_member_id: arq.id })
@@ -209,7 +211,7 @@ describe('membros', () => {
   })
 
   it('recusa ciclo e chefe de outro time', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const other = createTeam(db, { name: 'Outro' })
     const ceo = createMember(db, { team_id: team.id, role: 'CEO' })
     const dev = createMember(db, { team_id: team.id, role: 'Dev' })
@@ -222,7 +224,7 @@ describe('membros', () => {
   })
 
   it('guarda os workflows que o membro pode disparar', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const w1 = createWorkflow(db, { name: 'A' })
     const w2 = createWorkflow(db, { name: 'B' })
     const ceo = createMember(db, { team_id: team.id, role: 'CEO', workflow_ids: [w2.id, w1.id] })
@@ -234,7 +236,7 @@ describe('membros', () => {
   })
 
   it('guarda os agentes de apoio na ordem e só troca a lista quando ela vem', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const [dev, rev, qa] = ['Dev', 'Revisor', 'QA'].map((name) => createAgent(db, { name }))
     const member = createMember(db, {
       team_id: team.id,
@@ -256,7 +258,7 @@ describe('membros', () => {
   })
 
   it('recusa apoio repetido, o principal como apoio e trocar o principal por um apoio', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const [dev, rev] = ['Dev', 'Revisor'].map((name) => createAgent(db, { name }))
     const support = (id: number): { agent_id: number; when_to_use: string } => ({
       agent_id: id,
@@ -290,7 +292,7 @@ describe('membros', () => {
   })
 
   it('recusa apoio de agente de outro time', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const other = createTeam(db, { name: 'Outro' })
     const alheio = createAgent(db, { name: 'Alheio', team_id: other.id })
     expect(() =>
@@ -303,7 +305,7 @@ describe('membros', () => {
   })
 
   it('apagar o membro apaga os agentes de apoio dele', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const rev = createAgent(db, { name: 'Revisor' })
     createMember(db, { team_id: team.id, role: 'CEO' })
     const dev = createMember(db, {
@@ -317,7 +319,7 @@ describe('membros', () => {
   })
 
   it('promove outro membro a líder', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     createMember(db, { team_id: team.id, role: 'CEO' })
     const dev = createMember(db, { team_id: team.id, role: 'Dev' })
     setTeamLeader(db, dev.id)
@@ -325,7 +327,7 @@ describe('membros', () => {
   })
 
   it('com dois líderes, Tornar líder junta os dois ramos sob o escolhido', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     createMember(db, { team_id: team.id, role: 'CEO' })
     const arq = createMember(db, {
       team_id: team.id,
@@ -338,7 +340,7 @@ describe('membros', () => {
   })
 
   it('apagar membro passa os subordinados ao chefe dele', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const ceo = createMember(db, { team_id: team.id, role: 'CEO' })
     const arq = createMember(db, { team_id: team.id, role: 'Arquiteto' })
     createMember(db, { team_id: team.id, role: 'Dev', reports_to_member_id: arq.id })
@@ -347,7 +349,7 @@ describe('membros', () => {
   })
 
   it('recusa apagar líder com subordinados e membro usado em nó', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const ceo = createMember(db, { team_id: team.id, role: 'CEO' })
     const dev = createMember(db, { team_id: team.id, role: 'Dev' })
     expect(() => deleteMember(db, ceo.id)).toThrow(/líder/)
@@ -360,7 +362,7 @@ describe('membros', () => {
   })
 
   it('recusa tirar membro do time com execução ativa, sozinho ou pelo organograma', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const ceo = createMember(db, { team_id: team.id, role: 'CEO' })
     const dev = createMember(db, { team_id: team.id, role: 'Dev', reports_to_member_id: ceo.id })
     const run = createRun(db, {
@@ -393,7 +395,7 @@ describe('membros', () => {
   })
 
   it('o agente usado por membro não pode ser apagado', () => {
-    const team = createTeam(db, { name: 'Produto' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'Produto' })
     const agent = createAgent(db, { name: 'Dev' })
     const member = createMember(db, { team_id: team.id, role: 'CEO', agent_id: agent.id })
     expect(agentMembers(db, agent.id)).toEqual([
@@ -435,7 +437,7 @@ describe('organograma inteiro', () => {
   })
 
   it('cria, troca o líder, apaga e devolve os ids novos', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const ceo = createMember(db, { team_id: team.id, role: 'CEO' })
     const dev = createMember(db, { team_id: team.id, role: 'Dev' })
     const wf = createWorkflow(db, { name: 'A' })
@@ -461,7 +463,7 @@ describe('organograma inteiro', () => {
   })
 
   it('devolve com o mesmo id o membro apagado que voltou', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const ceo = createMember(db, { team_id: team.id, role: 'CEO' })
     const dev = createMember(db, { team_id: team.id, role: 'Dev' })
     saveOrg(db, team.id, [draft(ceo.id, 'CEO', null)])
@@ -472,7 +474,7 @@ describe('organograma inteiro', () => {
   })
 
   it('grava membro desligado: dois sem chefe, cada um líder do seu ramo', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const ceo = createMember(db, { team_id: team.id, role: 'CEO' })
     const arq = createMember(db, { team_id: team.id, role: 'Arquiteto' })
     const dev = createMember(db, { team_id: team.id, role: 'Dev', reports_to_member_id: arq.id })
@@ -485,7 +487,7 @@ describe('organograma inteiro', () => {
   })
 
   it('grava e mantém os agentes de apoio de cada membro', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const [dev, rev] = ['Dev', 'Revisor'].map((name) => createAgent(db, { name }))
     const ceo = createMember(db, { team_id: team.id, role: 'CEO' })
     const support = [{ agent_id: rev.id, when_to_use: 'revisar' }]
@@ -510,7 +512,7 @@ describe('organograma inteiro', () => {
   })
 
   it('recusa organograma inválido, cargo vazio e membro usado em nó sem gravar nada', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const ceo = createMember(db, { team_id: team.id, role: 'CEO' })
     const dev = createMember(db, { team_id: team.id, role: 'Dev' })
     expect(() =>
@@ -527,7 +529,7 @@ describe('organograma inteiro', () => {
 
 describe('workflows de entrada', () => {
   it('troca a lista mantendo a ordem e recusa workflow repetido', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const w1 = createWorkflow(db, { name: 'Triagem' })
     const w2 = createWorkflow(db, { name: 'Revisão' })
     setEntryWorkflows(db, team.id, [
@@ -547,7 +549,11 @@ describe('workflows de entrada', () => {
 
 describe('resumo dos times', () => {
   it('conta membros, tarefas, execuções e custo de 7 dias só das execuções de topo', () => {
-    const team = createTeam(db, { name: 'Produto', color: '#2A62D6' })
+    const team = createTeam(db, {
+      default_model: 'claude-haiku-5-5',
+      name: 'Produto',
+      color: '#2A62D6'
+    })
     const agent = createAgent(db, { name: 'Arquiteto' })
     const lead = createMember(db, { team_id: team.id, role: 'Tech Lead', agent_id: agent.id })
     createMember(db, { team_id: team.id, role: 'Dev', reports_to_member_id: lead.id })

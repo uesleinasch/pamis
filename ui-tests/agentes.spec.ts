@@ -354,7 +354,7 @@ test.describe('agente do Claude Code', () => {
       await pamis.mcp('manage_teams', {
         entity: 'team',
         action: 'create',
-        fields: { name: 'Time Filtro' }
+        fields: { default_model: 'Haiku 5.5', name: 'Time Filtro' }
       })
     ).id as number
     await seedAgent(pamis, 'Global Filtro')

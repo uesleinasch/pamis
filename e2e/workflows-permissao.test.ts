@@ -75,6 +75,29 @@ describe('argumentos de permissão do passo', () => {
   })
 })
 
+describe('regra com curinga gravada no workflow', () => {
+  it('libera o comando no processo vivo sem ir ao Feed, menos o destrutivo', async () => {
+    const run = async (rules: string[], command: string): Promise<number> =>
+      wf.run(
+        await wf.write(`Curinga ${command}`, linear(`PERMISSAO_CMD ${command}`), {
+          allowed_tools: rules
+        })
+      )
+
+    const free = await run(['Bash(cd *)', 'Bash(git log *)'], 'cd src && git log -3')
+    const done = await waitRun(free, 'ok')
+    expect(decisionOf(stepOf(done, 'a').output)).toMatchObject({ behavior: 'allow' })
+    const items = (await mcp('feed', { action: 'list', run_id: free })).items as Json[]
+    expect(items.map((i) => i.kind)).toEqual(['informativo'])
+
+    const partial = await run(['Bash(cd *)'], 'cd src && git log -3')
+    expect((await question(partial)).permission_rule).toBe('Bash(cd src && git log -3)')
+
+    const danger = await run(['Bash(*)'], 'git push --force')
+    expect((await question(danger)).permission_rule).toBeNull()
+  })
+})
+
 describe('pedido de permissão com o processo morto', () => {
   const graph = {
     nodes: [
@@ -208,6 +231,24 @@ describe('duas permissões no mesmo passo', () => {
 })
 
 describe('"Sempre permitir"', () => {
+  it('pelo MCP, rules grava o curinga e get com times mostra a espera pelo usuário', async () => {
+    const w = await wf.write('Curinga pelo MCP', linear('PERMISSAO_CMD git log -3'), {
+      permission_mode: 'restrito'
+    })
+    const runId = await wf.run(w)
+    const item = await question(runId)
+    expect((await mcp('feed', { action: 'get', id: item.id })).suggested_rules).toEqual([
+      'Bash(git log *)'
+    ])
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    await mcp('feed', { action: 'answer', id: item.id, answer: 'sempre', rules: ['git log *'] })
+    await waitRun(runId, 'ok')
+    expect((await allowedTools(w)).map((t: Json) => t.rule)).toEqual(['Bash(git log *)'])
+
+    const run = await mcp('workflow_runs', { action: 'get', run_id: runId, times: true })
+    expect(run.time.user).toBeGreaterThanOrEqual(1)
+  })
+
   async function always(cmd: string): Promise<{ item: Json; saved: Json; runId: number }> {
     const w = await wf.write(`Sempre ${cmd}`, linear(`PERMISSAO_CMD ${cmd}`), {
       permission_mode: 'restrito'

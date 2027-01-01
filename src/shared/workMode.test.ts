@@ -31,10 +31,11 @@ describe('resolveWorkMode', () => {
 
   it('desligado próprio vence o ligado do projeto', () => {
     const mode = resolveWorkMode({
-      work_mode: '{"parallel":false}',
-      project_work_mode: '{"parallel":true}'
+      work_mode: '{"parallel":false,"portal":false}',
+      project_work_mode: '{"parallel":true,"portal":true}'
     })
     expect(mode.parallel).toEqual({ value: false, source: 'own' })
+    expect(mode.portal).toEqual({ value: false, source: 'own' })
   })
 
   it('valor gravado inválido volta a herdar', () => {

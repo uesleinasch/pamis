@@ -24,6 +24,8 @@ vi.mock('../../workflowService', () => ({
   workflowRunDir: vi.fn(),
   listRuns: vi.fn(),
   getRunDetail: vi.fn(),
+  getRunTimes: vi.fn(),
+  readStepLog: vi.fn(),
   cancelWorkflowRun: vi.fn(),
   resumeWorkflowRun: vi.fn(),
   setRunAutoMode: vi.fn(),
@@ -96,6 +98,7 @@ const detail = (extra: Partial<WorkflowRunDetail> = {}): WorkflowRunDetail => ({
     edges: []
   },
   team_snapshot: null,
+  delivery_project: null,
   steps: [
     step(10, {
       node_id: 'm',
@@ -263,6 +266,61 @@ describe('workflow_runs', () => {
     expect((root.children as Record<string, unknown>[])[0]).toMatchObject({
       id: 11,
       node_type: 'delegacao'
+    })
+  })
+
+  it('com times traz o tempo em segundos; a execução soma só os passos do grafo', async () => {
+    vi.mocked(service.getRunDetail).mockReturnValue(detail())
+    const parts = { model: 4000, tools: 1600, team: 9000, user: 0 }
+    vi.mocked(service.getRunTimes).mockResolvedValue({
+      10: {
+        parts,
+        model: null,
+        now: { kind: 'tools', tool: 'Bash', command: 'npm test', since: Date.now() - 5000 }
+      }
+    })
+    const handler = tools().get('workflow_runs')!
+    const view = body(await handler({ action: 'get', run_id: 1, times: true }))
+    const seconds = { model: 4, tools: 2, team: 9, user: 0 }
+    expect(view.time).toEqual(seconds)
+    const [root] = view.steps as Record<string, unknown>[]
+    expect(root.time).toEqual({
+      ...seconds,
+      now: { kind: 'tools', tool: 'Bash', command: 'npm test', seconds: 5 }
+    })
+    expect((root.children as Record<string, unknown>[])[0].time).toBeNull()
+
+    expect(body(await handler({ action: 'get', run_id: 1 }))).not.toHaveProperty('time')
+  })
+
+  it('log devolve o fim em linhas inteiras e recusa passo sem id ou sem log', async () => {
+    const handler = tools().get('workflow_runs')!
+    const read = (args: Record<string, unknown>): Promise<CallToolResult> =>
+      handler({ action: 'log', run_id: 1, ...args })
+    expect(body(await read({})).code).toBe('validation')
+
+    vi.mocked(service.readStepLog).mockResolvedValue(`${'a'.repeat(900)}\n${'b'.repeat(600)}\n`)
+    expect(body(await read({ step_id: 10, max_chars: 1000 }))).toMatchObject({
+      log: 'b'.repeat(600),
+      truncated: true
+    })
+    expect(body(await read({ step_id: 10 })).truncated).toBe(false)
+
+    vi.mocked(service.readStepLog).mockResolvedValue(null)
+    expect(body(await read({ step_id: 10 })).code).toBe('not_found')
+  })
+
+  it('mostra o projeto da entrega que criou a execução', async () => {
+    const handler = tools().get('workflow_runs')!
+    vi.mocked(service.getRunDetail).mockReturnValue(detail())
+    expect(body(await handler({ action: 'get', run_id: 1 })).delivery_project).toBeNull()
+
+    vi.mocked(service.getRunDetail).mockReturnValue(
+      detail({ delivery_project: { id: 7, name: 'Loja' } })
+    )
+    expect(body(await handler({ action: 'get', run_id: 1 })).delivery_project).toEqual({
+      id: 7,
+      name: 'Loja'
     })
   })
 

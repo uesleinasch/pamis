@@ -25,6 +25,10 @@ O servidor escuta só em `127.0.0.1` (não é acessível pela rede) e exige um t
     **Regenerar token** invalida o atual. A ponte registrada pelo comando lê o token a cada chamada
     e continua funcionando; só param os clientes configurados à mão por HTTP com o token antigo.
 
+!!! tip "Mais rápido"
+    Quando o Claude Code ainda não tem o `pamis`, o cartão **Ferramentas recomendadas**, na tarefa e no
+    projeto, mostra um aviso com o botão **Instalar**. Ele liga o servidor e faz o registro por você.
+
 ### Por que esse comando
 
 - **`--scope user`** registra o servidor para todos os projetos. No escopo padrão (`local`) ele
@@ -115,13 +119,13 @@ claude mcp add pamis --scope user --transport http http://127.0.0.1:<porta>/mcp/
 
 ## O que o assistente pode fazer
 
-São 51 ferramentas. Além de `server_info` (confirma que o app está respondendo), as principais se
+São 54 ferramentas. Além de `server_info` (confirma que o app está respondendo), as principais se
 agrupam em: tarefas (`search_tasks`, `get_task`, `create_task`, `update_task`,
 `bulk_update_tasks`, `delete_tasks`, `task_graph`), organização (`organize_overview`, `list_structure`,
 `manage_structure`), tempo (`timer`, `time_report`), notas e desenho (`read_notes`, `write_notes`,
-`read_drawing`), planejamento (`agenda`, `plan_day`, `weekly_review`) e cadernos
-(`list_notebooks`, `search_pages`, `read_page`, `create_page`, `write_page`, `delete_page`,
-`project_memory`). Lista completa em [Ferramentas MCP](../comandos/ferramentas-mcp.md).
+`read_drawing`), planejamento (`agenda`, `plan_day`, `weekly_review`), cadernos
+(`list_notebooks`, `search_pages`, `read_page`, `create_page`, `write_page`, `delete_page`) e
+memória (`project_memory`). Lista completa em [Ferramentas MCP](../comandos/ferramentas-mcp.md).
 
 ## Contexto automático da tarefa
 
@@ -130,9 +134,13 @@ O Claude Code pode receber da Pamis, sozinho, o contexto da tarefa em andamento:
 - ao abrir uma conversa numa pasta de projeto, a lista do que está em **executando** ali;
 - ao retomar ou compactar a conversa, o resumo da tarefa: o que falta, decisões e arquivos;
 - ao chamar um subagente, um resumo curto com objetivo, decisões, arquivos e os achados dos outros
-  agentes da mesma tarefa pai.
+  agentes da mesma tarefa pai;
+- ao abrir a conversa, os fatos fixados na Memória; ao ler ou editar um arquivo, os fatos que falam dele.
 
-Isso só lê: nenhum status, timer ou histórico muda. Se a Pamis estiver fechada ou o servidor MCP
+Cada fato chega uma vez por conversa. Só vão os que você escreveu ou aceitou e os comprovados: o que um agente
+gravou sem prova fica na tela Memória até você confirmar. Se um arquivo citado mudou, o fato vem com a marca "a conferir".
+
+Nenhum status, timer ou histórico muda: a Pamis só conta quantas vezes cada fato foi entregue. Se a Pamis estiver fechada ou o servidor MCP
 desligado, nada aparece e o Claude Code segue normal; a Pamis não é aberta por isso.
 
 Para ligar, use o botão **Contexto automático** em **Configurações → Servidor MCP** e abra uma sessão
