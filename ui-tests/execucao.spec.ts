@@ -1016,3 +1016,63 @@ test('[WF-11] UI-WF-74 sub-execução que pausa no laço não avisa "pausou" par
   await expect(runState(page, 'Pausada')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Encerrar' })).toBeVisible()
 })
+
+test('UI-WF-83 passo Comando: comando, código, duração e fim da saída', async () => {
+  const id = await runWorkflow(
+    pamis,
+    await seedWorkflow(pamis, name('Comando'), {
+      nodes: [
+        { id: 'inicio', type: 'inicio', position: at(0) },
+        {
+          id: 'testes',
+          type: 'comando',
+          title: 'Rodar testes',
+          command: 'echo "1 failed"; exit 2',
+          timeout_minutes: 5,
+          position: at(280)
+        },
+        {
+          id: 'c',
+          type: 'condicao',
+          title: 'Passou?',
+          condition: { type: 'regra', rule: 'deu_certo' },
+          position: at(560)
+        },
+        {
+          id: 'a',
+          type: 'agente',
+          agent_id: agent,
+          title: 'Corrigir',
+          prompt: '{{no.testes.saida}}',
+          position: at(840)
+        },
+        { id: 'fim', type: 'fim', result: 'ok', position: at(1120) }
+      ],
+      edges: [
+        edge('inicio', 'testes'),
+        edge('testes', 'c'),
+        edge('c', 'fim', 'sim'),
+        edge('c', 'a', 'nao'),
+        edge('a', 'fim')
+      ]
+    })
+  )
+  await waitRun(id, 'ok')
+  const page = await openRun(id)
+  await expect(stepButton(page, 'Rodar testes')).toHaveAccessibleName(/Rodar testes, Concluída/)
+  await expect(stepButton(page, 'Rodar testes')).toContainText('código 2')
+  await expect(page.getByLabel(/^Comando: Rodar testes/)).toContainText('Código 2 · falhou')
+
+  await stepButton(page, 'Rodar testes').click()
+  await expect(page.getByText('falhou; a Condição seguiu por Não', { exact: true })).toBeVisible()
+  await expect(page.getByText('de até 5 min')).toBeVisible()
+  await expect(page.getByText('Sem modelo, sem tokens', { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'O comando saiu com o código 2.' })
+  ).toHaveCount(0)
+  await expect(tab(page, 'Prompt')).toHaveCount(0)
+  await expect(page.getByRole('log')).toContainText('$ echo "1 failed"; exit 2')
+  await expect(page.getByRole('log')).toContainText('1 failed')
+  await tab(page, '{{no.testes.saida}}').click()
+  await expect(page.getByRole('tabpanel')).toHaveText('1 failed\n')
+})

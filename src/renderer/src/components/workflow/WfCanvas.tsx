@@ -90,8 +90,10 @@ const ICON = { size: 12, strokeWidth: 2, 'aria-hidden': true } as const
 const CONTROL_ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 const RELINK_TIP = 'Solte sobre um nó para religar · fora de um nó, a ligação fica como estava'
 
-const typeColor = (mode: ThemeMode, type: WorkflowNodeType): string =>
-  CHART_COLORS[mode].categorical[WORKFLOW_NODE_SLOT[type]]
+const typeColor = (mode: ThemeMode, type: WorkflowNodeType): string => {
+  const slot = WORKFLOW_NODE_SLOT[type]
+  return slot === 'muted' ? CHART_COLORS[mode].muted : CHART_COLORS[mode].categorical[slot]
+}
 
 const nodeAtPoint = (x: number, y: number): string | null =>
   document.elementFromPoint(x, y)?.closest('.react-flow__node')?.getAttribute('data-id') ?? null

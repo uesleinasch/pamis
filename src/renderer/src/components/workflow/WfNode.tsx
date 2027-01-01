@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Bell,
   Bot,
+  Braces,
   Check,
   CircleCheck,
   CircleSlash,
@@ -28,7 +29,12 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import type { Agent, AgentSkill, Team, TeamMember, Workflow, WorkflowNode } from '@shared/types'
-import { hasBranches, type WorkflowIssue } from '@shared/workflowGraph'
+import {
+  COMMAND_TIMEOUT_DEFAULT_MINUTES,
+  hasBranches,
+  outputKey,
+  type WorkflowIssue
+} from '@shared/workflowGraph'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import type { HandleSides } from './WfCanvas'
 import { RunStateChip } from './RunStateChip'
@@ -216,6 +222,29 @@ function nodeRows(node: WorkflowNode, view: WfView, runFacts?: ReactNode[]): Rea
     )
   if (node.type === 'pergunta')
     add('dl', <Row icon={Bell} text={deadlineText(node.deadline_minutes)} />)
+  if (node.type === 'comando') {
+    if (!runFacts) {
+      add(
+        'cm',
+        <Typography.Paragraph
+          ellipsis={{ rows: 2, tooltip: node.command }}
+          type="secondary"
+          className="ct-wf-mono"
+          style={{ margin: 0, overflowWrap: 'anywhere' }}
+        >
+          {node.command?.trim() || 'Sem comando'}
+        </Typography.Paragraph>
+      )
+      add(
+        'to',
+        <Row
+          icon={Timer}
+          text={`Até ${node.timeout_minutes ?? COMMAND_TIMEOUT_DEFAULT_MINUTES} min · sem modelo`}
+        />
+      )
+      add('va', <Row icon={Braces} text={`{{no.${outputKey(node)}.saida}}`} />)
+    }
+  }
   if (node.type === 'condicao')
     add(
       'cd',
@@ -237,6 +266,19 @@ function nodeRows(node: WorkflowNode, view: WfView, runFacts?: ReactNode[]): Rea
 }
 
 const SESSION_RUN = { nova: 'nova', continuar: 'continua', bifurcar: 'bifurcada' } as const
+
+function commandRows(node: WorkflowNode, run: NodeRun): ReactNode[] {
+  const output = <Row key="va" icon={Braces} text={`{{no.${outputKey(node)}.saida}}`} />
+  if (run.exitCode == null) return [output]
+  return [
+    output,
+    <Row
+      key="ex"
+      icon={run.exitCode === 0 ? CircleCheck : CircleX}
+      text={`Código ${run.exitCode} · ${run.exitCode === 0 ? 'deu certo' : 'falhou'}`}
+    />
+  ]
+}
 
 function runRows(run: NodeRun, view: WfView): ReactNode[] {
   const rows: ReactNode[] = []
@@ -351,7 +393,7 @@ export function WfNodeCard({
         data-testid={`handle-${node.id}-entrada`}
       />
       <div className="ct-wf-node-head">
-        <span className="ct-wf-ico">
+        <span className={node.type === 'comando' ? 'ct-wf-ico cmd' : 'ct-wf-ico'}>
           <Icon size={16} strokeWidth={1.75} aria-hidden />
         </span>
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -389,7 +431,13 @@ export function WfNodeCard({
         {nodeRows(
           node,
           view,
-          run && run.state !== 'nao_chegou' ? (isStep(node) ? runRows(run, view) : []) : undefined
+          run && run.state !== 'nao_chegou'
+            ? isStep(node)
+              ? runRows(run, view)
+              : node.type === 'comando'
+                ? commandRows(node, run)
+                : []
+            : undefined
         )}
         {run && <RunFacts run={run} />}
       </div>

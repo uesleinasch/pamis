@@ -2207,6 +2207,30 @@ button.ct-teamchip:focus-visible {
   color: var(--ant-color-text-secondary);
 }
 
+.ct-wf-longout {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.ct-wf-longout > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.ct-wf-longout > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ct-wf-ico.cmd {
+  background: var(--ant-color-bg-layout);
+  color: var(--ant-color-text-secondary);
+  box-shadow: inset 0 0 0 1px var(--ant-color-border);
+}
+
 .ct-wf-canvas {
   --xy-background-color: var(--ant-color-bg-layout);
   --xy-background-pattern-color: color-mix(in srgb, var(--ant-color-border) 50%, transparent);

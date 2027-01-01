@@ -604,3 +604,37 @@ test('UI-WF-47 ferramentas permitidas: adicionar, erro e remover', async () => {
   await expect.poll(rules).toEqual([])
   await closeOptions(page)
 })
+
+test('UI-WF-48 nó Comando: paleta, cartão e painel com comando, tempo limite e saída', async () => {
+  const id = await newWorkflow(pamis, 'Comando')
+  const page = await openEditor(pamis, id)
+  await addFromPalette(page, 'Comando', /^Comando /)
+  const card = canvasOf(page).getByLabel(/^Comando: Comando( · |$)/)
+  await expect(card).toContainText('Sem comando')
+  await expect(card).toContainText('Até 10 min · sem modelo')
+  await expect(card).toContainText(/\{\{no\.n\d+\.saida\}\}/)
+  const props = propsOf(page)
+  await expect(props.getByText('Roda sem modelo: não gasta tokens.')).toBeVisible()
+  await expect(props.getByText('Roda na pasta da execução:')).toBeVisible()
+  await expect(props.getByText('Comando que apaga pede confirmação')).toBeVisible()
+
+  await props.getByRole('textbox', { name: 'Comando' }).fill('rm -rf dist && npm run build')
+  await expect(props.getByText('Este comando apaga ou reescreve')).toBeVisible()
+  await props.getByRole('spinbutton', { name: 'Tempo limite em minutos' }).fill('15')
+  const output = props.getByRole('textbox', { name: 'Nome da variável que recebe a saída' })
+  await output.fill('Build X')
+  await expect(props.getByText('Use só letras minúsculas, números e hífen.')).toBeVisible()
+  await output.fill('build')
+  await expect(card).toContainText('{{no.build.saida}}')
+  await expect(card).toContainText('Até 15 min · sem modelo')
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect
+    .poll(async () =>
+      ((await graphOf(pamis, id)).graph.nodes as Json[]).find((n) => n.type === 'comando')
+    )
+    .toMatchObject({
+      command: 'rm -rf dist && npm run build',
+      timeout_minutes: 15,
+      output_var: 'build'
+    })
+})

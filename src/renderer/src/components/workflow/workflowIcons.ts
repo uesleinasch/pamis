@@ -12,6 +12,7 @@ import {
   Rocket,
   Split,
   SquarePlus,
+  SquareTerminal,
   UserRound,
   type LucideIcon
 } from 'lucide-react'
@@ -25,6 +26,7 @@ export const NODE_ICONS: Record<WorkflowNodeType, LucideIcon> = {
   instrucao: MessageSquareText,
   condicao: Split,
   pergunta: MessageCircleQuestion,
+  comando: SquareTerminal,
   fim: FlagTriangleRight
 }
 

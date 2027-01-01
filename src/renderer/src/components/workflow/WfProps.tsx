@@ -10,6 +10,7 @@ import {
   InputNumber,
   Segmented,
   Select,
+  Space,
   Tag,
   Tooltip,
   Typography
@@ -27,6 +28,7 @@ import {
   CopyPlus,
   Crown,
   ExternalLink,
+  Folder,
   Info,
   Keyboard,
   ListFilter,
@@ -44,6 +46,7 @@ import {
   Spline,
   TextCursorInput,
   Trash2,
+  TriangleAlert,
   UserRound,
   Waypoints,
   X,
@@ -66,11 +69,16 @@ import type {
 } from '@shared/types'
 import {
   canConnect,
+  COMMAND_TIMEOUT_DEFAULT_MINUTES,
+  COMMAND_TIMEOUT_MAX_MINUTES,
   effectiveRunSettings,
   hasBranches,
   MAX_LOOPS_LIMIT,
+  OUTPUT_VAR_PATTERN,
+  outputKey,
   type Connection
 } from '@shared/workflowGraph'
+import { dangerousCommand } from '@shared/dangerousCommand'
 import { Field, Section } from '@renderer/components/shell/SectionHeader'
 import { KeyCombo } from '@renderer/components/shell/Kbd'
 import { CLAUDE_AGENT, catalogRoute, claudeAgentOptions, type AgentOption } from './catalog'
@@ -263,6 +271,18 @@ function SkillsField({
   )
 }
 
+function workflowDir(view: WfView, projects: Project[]): [string, string] {
+  const { workflow: wf, team } = view
+  const project = projects.find((p) => p.id === wf.project_id)
+  return wf.working_dir
+    ? [wf.working_dir, '']
+    : project?.working_dir
+      ? [project.working_dir, 'do projeto']
+      : team?.working_dir
+        ? [team.working_dir, 'do time']
+        : ['~', 'padrão']
+}
+
 function Summary({
   view,
   projects,
@@ -270,13 +290,7 @@ function Summary({
 }: Pick<WfPropsProps, 'view' | 'projects' | 'onOptions'>): React.JSX.Element {
   const { workflow: wf, team } = view
   const project = projects.find((p) => p.id === wf.project_id)
-  const [dir, from] = wf.working_dir
-    ? [wf.working_dir, '']
-    : project?.working_dir
-      ? [project.working_dir, 'do projeto']
-      : team?.working_dir
-        ? [team.working_dir, 'do time']
-        : ['~', 'padrão']
+  const [dir, from] = workflowDir(view, projects)
   const model =
     modelText(wf.default_model) ??
     (team?.default_model
@@ -504,6 +518,7 @@ export function WfProps(props: WfPropsProps): React.JSX.Element | null {
           select={onSelect}
           open={(route) => void navigate(route)}
           onOptions={onOptions}
+          dir={workflowDir(view, props.projects)[0]}
         />
         {node.type !== 'fim' && (
           <NodeLinks graph={graph} node={node} locked={locked} onConnect={onConnect} />
@@ -610,6 +625,7 @@ interface NodeFormProps {
   select: (selection: Selection) => void
   open: (route: string) => void
   onOptions: () => void
+  dir: string
 }
 
 function NodeForm({
@@ -620,7 +636,8 @@ function NodeForm({
   setGraph,
   select,
   open,
-  onOptions
+  onOptions,
+  dir
 }: NodeFormProps): React.JSX.Element {
   const { message } = App.useApp()
   const { workflow: wf, team, agents, skills, members } = view
@@ -693,7 +710,9 @@ function NodeForm({
   )
 
   const vars = ['{{anterior}}', '{{entrada}}', '{{task.nome}}', '{{task.notas}}']
-  const refs = graph.nodes.filter((n) => (isStep(n) || n.type === 'pergunta') && n.id !== node.id)
+  const refs = graph.nodes.filter(
+    (n) => (isStep(n) || n.type === 'pergunta' || n.type === 'comando') && n.id !== node.id
+  )
   const insert = (v: string): void => {
     const p = node.prompt ?? ''
     set({ prompt: p + (!p || p.endsWith(' ') ? '' : ' ') + v })
@@ -726,9 +745,9 @@ function NodeForm({
             <Tag
               variant="filled"
               className="ct-wf-var"
-              onClick={() => insert(`{{no.${n.id}.saida}}`)}
+              onClick={() => insert(`{{no.${outputKey(n)}.saida}}`)}
             >
-              {`{{no.${n.id}.saida}}`}
+              {`{{no.${outputKey(n)}.saida}}`}
             </Tag>
           </Tooltip>
         ))}
@@ -1137,8 +1156,110 @@ function NodeForm({
     )
   }
 
+  if (node.type === 'comando') {
+    const key = outputKey(node)
+    const badKey = !OUTPUT_VAR_PATTERN.test(key)
+      ? 'Use só letras minúsculas, números e hífen.'
+      : graph.nodes.some((n) => n.id !== node.id && (n.id === key || outputKey(n) === key))
+        ? 'Outro nó já usa este nome.'
+        : null
+    const danger = !!node.command && dangerousCommand(node.command) !== null
+    return (
+      <Form layout="vertical" component="div">
+        {title}
+        <Typography.Text
+          type="secondary"
+          style={{ display: 'block', fontSize: 13, marginBottom: 14 }}
+        >
+          Roda sem modelo: não gasta tokens.
+        </Typography.Text>
+        <F
+          label="Comando"
+          extra={
+            <span className="ct-wf-longout">
+              <Folder {...ICON} />
+              <span>
+                Roda na pasta da execução: <span className="ct-wf-mono">{dir}</span>
+              </span>
+            </span>
+          }
+        >
+          <Input.TextArea
+            className="ct-wf-mono"
+            autoSize={{ minRows: 2, maxRows: 6 }}
+            value={node.command ?? ''}
+            status={!node.command?.trim() ? 'error' : danger ? 'warning' : undefined}
+            placeholder="npm run test"
+            aria-label="Comando"
+            onChange={(e) => set({ command: e.target.value })}
+          />
+        </F>
+        <Alert
+          type={danger ? 'warning' : 'info'}
+          showIcon
+          icon={danger ? <TriangleAlert {...ICON} /> : <ShieldCheck {...ICON} />}
+          style={{ marginBottom: 14, overflowWrap: 'anywhere' }}
+          title={danger ? 'Este comando apaga ou reescreve' : 'Comando que apaga pede confirmação'}
+          description={
+            danger
+              ? 'A execução para neste passo e pede sua confirmação no Feed, a cada vez, mesmo com acesso total.'
+              : 'rm -rf, git reset --hard, push forçado e parecidos param a execução e pedem sua confirmação no Feed.'
+          }
+        />
+        <F
+          label="Tempo limite"
+          extra="Passou do tempo, o comando é interrompido e conta como falhou."
+        >
+          <Space.Compact style={{ width: 150 }}>
+            <InputNumber
+              aria-label="Tempo limite em minutos"
+              min={1}
+              max={COMMAND_TIMEOUT_MAX_MINUTES}
+              precision={0}
+              value={node.timeout_minutes ?? COMMAND_TIMEOUT_DEFAULT_MINUTES}
+              onChange={(v) => set({ timeout_minutes: v ?? COMMAND_TIMEOUT_DEFAULT_MINUTES })}
+              style={{ width: '100%', fontVariantNumeric: 'tabular-nums' }}
+            />
+            <Space.Addon>min</Space.Addon>
+          </Space.Compact>
+        </F>
+        <F
+          label="Saída"
+          extra={badKey ?? 'Recebe o fim da saída do comando. Use nos próximos passos.'}
+        >
+          <Space.Compact style={{ width: '100%' }}>
+            <Space.Addon className="ct-wf-mono">{'{{no.'}</Space.Addon>
+            <Input
+              className="ct-wf-mono"
+              value={key}
+              status={badKey ? 'error' : undefined}
+              aria-label="Nome da variável que recebe a saída"
+              onChange={(e) => set({ output_var: e.target.value.trim() || undefined })}
+            />
+            <Space.Addon className="ct-wf-mono">{'.saida}}'}</Space.Addon>
+          </Space.Compact>
+        </F>
+        <F
+          label="Código de saída"
+          extra="Ligue a uma Condição por regra, “O passo anterior deu certo”, para seguir por Sim ou Não."
+        >
+          <Flex vertical gap={4}>
+            <span>
+              <CircleCheck {...ICON} style={{ verticalAlign: -2 }} /> 0: deu certo
+            </span>
+            <span>
+              <CircleX {...ICON} style={{ verticalAlign: -2 }} /> Outro: falhou
+            </span>
+          </Flex>
+        </F>
+      </Form>
+    )
+  }
+
   if (node.type === 'condicao') {
     const c: WorkflowCondition = node.condition ?? { type: 'regra', rule: null }
+    const inEdge = graph.edges.find((e) => e.target === node.id && e.max_loops === undefined)
+    const prevCommand = graph.nodes.find((n) => n.id === inEdge?.source && n.type === 'comando')
     return (
       <Form layout="vertical" component="div">
         {title}
@@ -1160,7 +1281,14 @@ function NodeForm({
         </F>
         {c.type === 'regra' ? (
           <>
-            <F label="Regra">
+            <F
+              label="Regra"
+              extra={
+                prevCommand && (c.rule === 'deu_certo' || c.rule === 'falhou')
+                  ? `Pelo código de saída de ${nodeTitle(prevCommand)}: 0 é deu certo, outro é falhou.`
+                  : undefined
+              }
+            >
               <Select
                 value={c.rule}
                 options={CONDITION_RULES}
