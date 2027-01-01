@@ -185,7 +185,20 @@ describe('agentes', () => {
     const done = await waitRun(await wf.run(w), 'ok')
     const args = callsOf(done.id)[0].args
     expect(argAfter(args, '--agent')).toBe('revisor')
-    expect(agentsJson(args)).not.toHaveProperty('revisor')
+    expect(argAfter(args, '--setting-sources')).toBe('project,local')
+    expect(agentsJson(args).revisor).toEqual({
+      description: 'revisor do teste.',
+      prompt: 'Faça revisor.'
+    })
+
+    const full = await wf.write('Revisa completo', ofMember(m, 'eco'), {
+      team_id: t,
+      lean_steps: false
+    })
+    const fullArgs = callsOf((await waitRun(await wf.run(full), 'ok')).id)[0].args
+    expect(argAfter(fullArgs, '--agent')).toBe('revisor')
+    expect(fullArgs).not.toContain('--setting-sources')
+    expect(agentsJson(fullArgs)).not.toHaveProperty('revisor')
 
     rmSync(join(home, '.claude', 'agents', 'revisor.md'))
     const gone = await waitRun(await wf.run(w), 'falhou')

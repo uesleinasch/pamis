@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest'
 import type { Agent, TeamMember, WorkflowNode } from '@shared/types'
 import {
   DELEGATE_TOOL,
+  LEAN_SETTING_SOURCES,
   MAX_ARG_BYTES,
   agentHandle,
   buildClaudeArgs,
   ownCostUsd,
   commandGuardCommand,
+  commandGuardSettings,
   closedAgentList,
   deniedAgents,
   memberIdentity,
@@ -659,6 +661,87 @@ describe('agentes de apoio', () => {
     it('quem pode delegar só nega os agentes', () => {
       expect(denied(buildClaudeArgs(closed))).toEqual(['Agent(outro)', 'Agent(meu-plugin:auditor)'])
     })
+  })
+})
+
+describe('passo enxuto (lean_steps)', () => {
+  const lean = { default_model: null, permission_mode: null, lean_steps: true }
+  const full = { default_model: null, permission_mode: null, lean_steps: false }
+  const reviewer = agent({ id: 11, source: 'claude', external_name: 'feature-dev:code-reviewer' })
+  const designer = agent({ id: 12, source: 'claude', external_name: 'design-reviewer' })
+  const files = {
+    'feature-dev:code-reviewer': {
+      description: 'Revisa código',
+      prompt: 'Você revisa.',
+      tools: ['Read', 'Grep'],
+      disallowedTools: ['Write']
+    },
+    'design-reviewer': { description: 'Revisa design', prompt: 'Você revisa o design.' }
+  }
+  const stepInput: ClaudeStepInput = {
+    ...base,
+    agent: designer,
+    member: ctx(),
+    node: node({ type: 'membro', member_id: 1 }),
+    pluginDir: '/run/1/plugin',
+    permissionPrompt: true,
+    commandGuard: 'guard'
+  }
+
+  it('ligado: só as fontes do projeto, sem mexer no plugin, no guarda nem na permissão', () => {
+    const args = buildClaudeArgs({ ...stepInput, workflow: lean })
+    expect(LEAN_SETTING_SOURCES).toBe('project,local')
+    expect(flag(args, '--setting-sources')).toBe('project,local')
+    expect(flag(args, '--plugin-dir')).toBe('/run/1/plugin')
+    expect(flag(args, '--permission-prompt-tool')).toBe('mcp__pamis__ask_permission')
+    expect(flag(args, '--settings')).toBe(commandGuardSettings('guard'))
+    expect(args).toContain('--strict-mcp-config')
+  })
+
+  it('desligado ou sem o campo: carrega a configuração do usuário, como antes', () => {
+    expect(buildClaudeArgs({ ...stepInput, workflow: full })).not.toContain('--setting-sources')
+    expect(buildClaudeArgs(stepInput)).not.toContain('--setting-sources')
+  })
+
+  it('condição por IA segue sem fonte nenhuma, com ou sem passo enxuto', () => {
+    const args = buildClaudeArgs({ ...base, node: node({ type: 'condicao' }), workflow: lean })
+    expect(args.filter((a) => a === '--setting-sources')).toHaveLength(1)
+    expect(flag(args, '--setting-sources')).toBe('')
+  })
+
+  it('agente principal e apoio do Claude Code vão no --agents, lidos do arquivo', () => {
+    const args = buildClaudeArgs({
+      ...stepInput,
+      workflow: lean,
+      claudeAgents: files,
+      supportAgents: [{ agent: reviewer, whenToUse: ' Para revisar ' }]
+    })
+    expect(flag(args, '--agent')).toBe('design-reviewer')
+    expect(JSON.parse(flag(args, '--agents')!)).toEqual({
+      'design-reviewer': { description: 'Revisa design', prompt: 'Você revisa o design.' },
+      'feature-dev:code-reviewer': {
+        description: 'Para revisar',
+        prompt: 'Você revisa.',
+        tools: ['Read', 'Grep'],
+        disallowedTools: [
+          'Write',
+          'Agent',
+          DELEGATE_TOOL,
+          'mcp__pamis__run_workflow',
+          'mcp__pamis__ask_user'
+        ]
+      }
+    })
+  })
+
+  it('sem o arquivo lido, o agente do Claude Code fica fora do JSON, como antes', () => {
+    const args = buildClaudeArgs({
+      ...stepInput,
+      workflow: full,
+      supportAgents: [{ agent: reviewer, whenToUse: 'Para revisar' }]
+    })
+    expect(args).not.toContain('--agents')
+    expect(flag(args, '--agent')).toBe('design-reviewer')
   })
 })
 

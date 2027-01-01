@@ -2,7 +2,15 @@ import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { ToolKind } from '@shared/recommendedTools'
-import type { ClaudeDiscovery, ClaudeItem, ClaudeItemSource, ClaudeTool } from '@shared/types'
+import { findClaudeAgent } from '@shared/claudeAgents'
+import { stripFrontmatter } from '@shared/catalogMarkdown'
+import type {
+  Agent,
+  ClaudeDiscovery,
+  ClaudeItem,
+  ClaudeItemSource,
+  ClaudeTool
+} from '@shared/types'
 
 export interface DiscoveryFs {
   /** Nomes dentro da pasta; [] se ela não existe. */
@@ -445,6 +453,43 @@ export const discoverInstalledTools = (projects: readonly ClaudeProjectDir[]): C
 
 export const discoverInstalledClaude = (projects: readonly ClaudeProjectDir[]): ClaudeDiscovery =>
   discoverClaude({ home: homedir(), projects, fs: diskFs })
+
+export interface ClaudeAgentDefinition {
+  description: string
+  prompt: string
+  tools?: string[]
+  disallowedTools?: string[]
+  model?: string
+}
+
+export function claudeAgentDefinition(text: string): ClaudeAgentDefinition {
+  const meta = parseFrontmatter(text)
+  const tools = parseToolList(meta.tools ?? '')
+  const disallowedTools = parseToolList(meta.disallowedTools ?? '')
+  const model = meta.model?.trim()
+  return {
+    description: meta.description?.trim() || meta.name?.trim() || '',
+    prompt: stripFrontmatter(text).trim(),
+    ...(tools.length ? { tools } : {}),
+    ...(disallowedTools.length ? { disallowedTools } : {}),
+    ...(model && model !== 'inherit' ? { model } : {})
+  }
+}
+
+/** Definições para o --agents dos agentes do Claude Code usados no passo, pelo nome do Claude Code. */
+export function claudeAgentDefinitions(
+  agents: readonly (Pick<Agent, 'source' | 'external_name'> | null | undefined)[],
+  found: readonly ClaudeItem[],
+  fs: DiscoveryFs
+): Record<string, ClaudeAgentDefinition> {
+  const definitions: Record<string, ClaudeAgentDefinition> = {}
+  for (const agent of agents) {
+    const item = findClaudeAgent(agent, found)
+    const text = item ? fs.readFile(item.path) : null
+    if (item && text !== null) definitions[item.name] = claudeAgentDefinition(text)
+  }
+  return definitions
+}
 
 export function isDiscoveredFile(found: ClaudeDiscovery, path: unknown): path is string {
   return typeof path === 'string' && [...found.agents, ...found.skills].some((i) => i.path === path)

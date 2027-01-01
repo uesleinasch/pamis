@@ -11,6 +11,7 @@ import { memberIdentity } from '@shared/teamTree'
 import { agentHandle } from '@shared/claudeAgents'
 import { PERMISSION_TOOL } from './permissionPrompt'
 import { ASK_USER_TOOL } from './askUser'
+import type { ClaudeAgentDefinition } from './claudeDiscovery'
 
 export { agentHandle, FULL_ACCESS, memberIdentity }
 
@@ -48,9 +49,14 @@ export interface ClaudeStepInput {
   agent?: Agent | null
   supportAgents?: { agent: Agent; whenToUse: string }[]
   installedAgents?: string[]
+  /** Arquivos dos agentes do Claude Code do passo; com lean_steps, o passo não os acha sozinho. */
+  claudeAgents?: Record<string, ClaudeAgentDefinition>
   member?: MemberContext | null
   workflow?:
-    | (Pick<Workflow, 'default_model' | 'permission_mode'> & { allowed_tools?: string[] })
+    | (Pick<Workflow, 'default_model' | 'permission_mode'> & {
+        allowed_tools?: string[]
+        lean_steps?: boolean
+      })
     | null
   team?: Pick<Team, 'default_model' | 'permission_mode'> | null
   taskModel?: string | null
@@ -114,9 +120,24 @@ function agentFlags(input: ClaudeStepInput): { name: string | null; json: string
       description: main.description.trim() || main.name,
       prompt: main.instructions
     }
+  } else if (name && input.claudeAgents?.[name]) {
+    definitions[name] = input.claudeAgents[name]
   }
   for (const { agent, whenToUse } of input.supportAgents ?? []) {
-    if (agent.source === 'claude') continue
+    if (agent.source === 'claude') {
+      const handle = agentHandle(agent)
+      const file = handle ? input.claudeAgents?.[handle] : undefined
+      if (handle && file) {
+        definitions[handle] = {
+          ...file,
+          description: whenToUse.trim() || file.description || agent.name,
+          disallowedTools: [
+            ...new Set([...(file.disallowedTools ?? []), ...SUPPORT_DISALLOWED_TOOLS])
+          ]
+        }
+      }
+      continue
+    }
     definitions[`crafytask-agent-${agent.id}`] = {
       description: whenToUse.trim() || agent.description.trim() || agent.name,
       prompt: agent.instructions,
@@ -167,6 +188,9 @@ export const CONDITION_ARGS = [
   'low'
 ]
 
+/** Sem user: tira plugins, skills, agentes, hooks e settings pessoais; os CLAUDE.md (global e do projeto) ficam. */
+export const LEAN_SETTING_SOURCES = 'project,local'
+
 export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   const args = ['-p', '--output-format', 'stream-json', '--verbose']
 
@@ -184,6 +208,8 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   // O runner grava o --mcp-config da condição sem servidores: o caminho fica só para orphanStepGroups.
   if (input.node?.type === 'condicao')
     return [...args, ...CONDITION_ARGS, ...budgetArgs(input.budget)]
+
+  if (input.workflow?.lean_steps) args.push('--setting-sources', LEAN_SETTING_SOURCES)
 
   const session = input.session
   if (session && session.mode !== 'nova' && session.id) {

@@ -208,14 +208,20 @@ describe('organograma', () => {
     const call = await argsOf(withSupport.member.id)
     const agents = JSON.parse(argAfter(call.args, '--agents'))
     expect(Object.keys(agents).sort()).toEqual(
-      [`crafytask-agent-${p}`, `crafytask-agent-${s1}`].sort()
+      [`crafytask-agent-${p}`, `crafytask-agent-${s1}`, 'cc-x'].sort()
     )
-    expect(agents[`crafytask-agent-${s1}`].disallowedTools).toEqual([
+    const supportOnly = [
       'Agent',
       'mcp__pamis__delegate_to_member',
       'mcp__pamis__run_workflow',
       'mcp__pamis__ask_user'
-    ])
+    ]
+    expect(agents[`crafytask-agent-${s1}`].disallowedTools).toEqual(supportOnly)
+    expect(agents['cc-x']).toEqual({
+      description: 'claude',
+      prompt: 'Faça cc-x.',
+      disallowedTools: supportOnly
+    })
     expect(argAfter(call.args, '--append-system-prompt')).toContain('Seus agentes de apoio')
     const disallowed = call.args.slice(call.args.indexOf('--disallowedTools') + 1)
     expect(disallowed).toContain('Agent(cc-fora)')
