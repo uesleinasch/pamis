@@ -324,6 +324,7 @@ export function buildPackage(
       schedule: w.schedule,
       schedule_enabled: w.schedule_enabled,
       by_task: w.by_task,
+      lean_steps: w.lean_steps,
       allowed_tools: w.allowed_tools.filter((t) => !t.origin).map((t) => t.rule)
     }
   }

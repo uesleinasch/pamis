@@ -60,7 +60,7 @@ import { resolveWorkMode } from '@shared/workMode'
 import { stepToolsPrompt } from './mcp/recommendedToolsGuide'
 import { createClaudeStreamParser, type ClaudeStreamEvent } from '@shared/claudeStream'
 import { stepTelemetry } from '@shared/stepTelemetry'
-import { discoverInstalledClaude } from './claudeDiscovery'
+import { claudeAgentDefinitions, discoverInstalledClaude, diskFs } from './claudeDiscovery'
 import { addTaskHistory, getTask, setTaskGitLink, workflowDb } from './database'
 import { runGit } from './git'
 import { taskWorktree, worktreeFolder } from './runWorktree'
@@ -661,6 +661,9 @@ async function startStep(
     agent: l.agent,
     supportAgents: l.support,
     installedAgents: installed.map((a) => a.name),
+    claudeAgents: workflow.lean_steps
+      ? claudeAgentDefinitions([l.agent, ...l.support.map((s) => s.agent)], installed, diskFs)
+      : undefined,
     member: l.member && {
       member: l.member,
       teamName: team?.name ?? '',

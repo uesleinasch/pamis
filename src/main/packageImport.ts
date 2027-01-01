@@ -387,6 +387,7 @@ function write(
         schedule: w.schedule,
         schedule_enabled: false,
         by_task: w.by_task,
+        lean_steps: w.lean_steps,
         allowed_tools: normalizeAllowedTools(tools(w.allowed_tools))
       })
     )

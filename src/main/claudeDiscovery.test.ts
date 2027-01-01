@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  claudeAgentDefinition,
+  claudeAgentDefinitions,
   discoverClaude,
   discoverClaudeTools,
   isDiscoveredFile,
@@ -323,5 +325,57 @@ describe('ferramentas para recomendar', () => {
         '/p/.claude/skills/boa/SKILL.md': skill('boa')
       })
     ).toEqual(['skill:boa', 'plugin:kit', 'command:kit:ok'])
+  })
+})
+
+describe('agentes do Claude Code no --agents do passo enxuto', () => {
+  const home = '/h'
+  const files = {
+    '/h/.claude/agents/design-reviewer.md':
+      '---\nname: design-reviewer\ndescription: Revisa design\ntools: Read, Grep, Bash(git diff:*)\nmodel: inherit\n---\n\nVocê revisa o design.\n',
+    '/h/.claude/plugins/installed_plugins.json': JSON.stringify({
+      version: 2,
+      plugins: { 'feature-dev@market': [{ scope: 'user', installPath: '/plug/fd' }] }
+    }),
+    '/h/.claude/settings.json': JSON.stringify({ enabledPlugins: { 'feature-dev@market': true } }),
+    '/plug/fd/agents/code-reviewer.md':
+      '---\nname: code-reviewer\ndescription: Revisa código\nmodel: sonnet\ndisallowedTools:\n  - Write\n  - Edit\n---\nVocê revisa código.'
+  }
+  const fs = memoryFs(files)
+  const found = discoverClaude({ home, projects: [], fs }).agents
+
+  it('lê o texto, as ferramentas e o modelo do arquivo; inherit não vira modelo', () => {
+    expect(claudeAgentDefinition(files['/h/.claude/agents/design-reviewer.md'])).toEqual({
+      description: 'Revisa design',
+      prompt: 'Você revisa o design.',
+      tools: ['Read', 'Grep', 'Bash(git diff:*)']
+    })
+  })
+
+  it('usuário e plugin entram pelo nome do Claude Code; local e sumido ficam fora', () => {
+    const defs = claudeAgentDefinitions(
+      [
+        { source: 'claude', external_name: 'design-reviewer' },
+        { source: 'claude', external_name: ' feature-dev:code-reviewer ' },
+        { source: 'claude', external_name: 'sumiu' },
+        { source: 'local', external_name: null },
+        null
+      ],
+      found,
+      fs
+    )
+    expect(defs).toEqual({
+      'design-reviewer': {
+        description: 'Revisa design',
+        prompt: 'Você revisa o design.',
+        tools: ['Read', 'Grep', 'Bash(git diff:*)']
+      },
+      'feature-dev:code-reviewer': {
+        description: 'Revisa código',
+        prompt: 'Você revisa código.',
+        disallowedTools: ['Write', 'Edit'],
+        model: 'sonnet'
+      }
+    })
   })
 })

@@ -148,6 +148,17 @@ describe('workflowSchemas', () => {
     expect(() => parseInput(CREATE_WORKFLOW, { name: '  ' })).toThrow(/name/)
   })
 
+  it('lean_steps do workflow: booleano opcional', () => {
+    expect(parseInput(CREATE_WORKFLOW, { name: 'W', lean_steps: false })).toMatchObject({
+      lean_steps: false
+    })
+    expect(parseInput(CREATE_WORKFLOW, { name: 'W' })).not.toHaveProperty('lean_steps')
+    expect(parseInput(UPDATE_WORKFLOW, { lean_steps: true })).toEqual({ lean_steps: true })
+    expect(() => parseInput(CREATE_WORKFLOW, { name: 'W', lean_steps: 'sim' })).toThrow(
+      /lean_steps/
+    )
+  })
+
   it('valida estados no filtro e a ação do laço', () => {
     expect(parseInput(RUN_FILTERS, { status: ['fila', 'ok'] })).toEqual({ status: ['fila', 'ok'] })
     expect(() => parseInput(RUN_FILTERS, { status: ['parada'] })).toThrow(/status\.0/)

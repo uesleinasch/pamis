@@ -94,6 +94,34 @@ Decisão: o runner herda a configuração do usuário por padrão (os agentes e 
 fazem parte do produto) e isola o MCP com `--strict-mcp-config`. Isolar o resto fica para quando
 houver pedido.
 
+### Passo enxuto (2027-01-01)
+
+A medição do #1587/#1614 mostrou o custo da herança: com 18 plugins, ~100 skills, 20 agentes e
+6 hooks pessoais, um "diga ok" no passo abriu com 44 mil tokens de entrada na primeira chamada, e o
+hook do modo pessoal ainda fez o modelo carregar uma skill (3 turnos, US$ 0,28). Com
+`--setting-sources project,local` (Claude Code 2.1.358), a mesma chamada abriu com 31,7 mil tokens,
+1 turno e US$ 0,14: somem os plugins do usuário (ficam os gerenciados pela organização), as skills
+e agentes de `~/.claude`, os hooks e o `settings.json` pessoais. Ficam o `CLAUDE.md` e as regras do
+projeto, o `.claude/` do projeto (skills, agentes, settings), a memória automática e o login
+OAuth. O `CLAUDE.md` global (`~/.claude/CLAUDE.md`) continua sendo lido: só o `--setting-sources ""`
+o tira, e esse também tira o do projeto.
+
+Conferido com o Claude Code real no mesmo modo: `--plugin-dir` (skills da Pamis), `--agents`,
+`--settings` (o guarda de comando bloqueou o Bash) e `--permission-prompt-tool` continuam valendo,
+porque vêm de flag, não de fonte de configuração.
+
+Decisão:
+
+- `workflows.lean_steps` (padrão ligado, inclusive nos workflows que já existiam): o passo de
+  trabalho roda com `--setting-sources project,local`. Desligar volta à herança completa.
+- Agente do Claude Code que é do usuário ou de plugin não aparece mais sozinho no passo: com o
+  campo ligado, o runner lê o arquivo dele (o mesmo da descoberta) e o entrega no `--agents`, tanto
+  o principal (`--agent`) quanto os de apoio. O de apoio passa então a receber o mesmo
+  `disallowedTools` dos apoios locais.
+- A execução guarda o workflow no retrato: uma retomada de execução de antes do campo segue com a
+  configuração do usuário.
+- A Condição por IA continua com `--setting-sources ""` (sem `CLAUDE.md` nenhum).
+
 ## Agentes e skills da pasta do projeto
 
 As abas Agentes e Skills mostram o que o Claude Code acha em `~/.claude`, nos plugins e em

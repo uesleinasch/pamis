@@ -163,6 +163,7 @@ function richDb(): { db: TestDb; team: number } {
     schedule: { type: 'semanal', days: [1, 3], time: '08:00' },
     schedule_enabled: true,
     by_task: true,
+    lean_steps: false,
     allowed_tools: [{ rule: 'WebFetch' }],
     graph: {
       nodes: [
@@ -297,6 +298,23 @@ describe('ida e volta', () => {
       ...first,
       workflows: first.workflows.map((w) => ({ ...w, schedule_enabled: false }))
     })
+  })
+
+  it('pacote de antes do lean_steps entra com o passo enxuto ligado', () => {
+    const { db, team } = richDb()
+    const first = exported(db, 'team', team)
+    expect(first.workflows.find((w) => w.name === 'Demanda')?.lean_steps).toBe(false)
+    const old = {
+      ...first,
+      workflows: first.workflows.map((w) => {
+        const legacy = { ...w }
+        delete legacy.lean_steps
+        return legacy
+      })
+    }
+    const target = emptyDb()
+    imported(target, old, {}, true)
+    expect(listWorkflows(target).map((w) => w.lean_steps)).toEqual([true, true, true])
   })
 
   it.each(['workflow', 'agent', 'skill'] as const)('vale para %s sozinho', (kind) => {
