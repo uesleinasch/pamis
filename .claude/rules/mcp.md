@@ -83,6 +83,9 @@ dinâmico (ele importa electron e o runner) e ele emite `workflows:refresh`. `wr
 grafo com `validateWorkflowGraph` antes de gravar e recusa com erro; membro passa por
 `checkReportsTo`/`checkMemberRemoval` nas queries. As tools de escrita não aparecem para o token de
 um passo.
+Cliente de passo: `initialize` leva `STEP_INSTRUCTIONS` (curtas, sem o ritual da sessão interativa) e o
+`tools/list` esconde `STEP_HIDDEN_TOOLS` (recusadas inteiras + `timer`; `hideStepTools` antes do primeiro
+`registerTool`); `work_session` só aceita `finish`, que a entrega de projeto usa.
 
 Entrega de projeto pelo MCP: `tools/projectDelivery.ts` (`project_delivery`), sobre
 `projectDeliveryService.ts` por import dinâmico. O token de um passo é recusado na tool inteira,

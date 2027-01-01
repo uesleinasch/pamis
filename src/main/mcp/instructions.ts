@@ -38,3 +38,12 @@ Para montar times, agentes e workflows: leia workflow_guide, pegue os ids em lis
 Para entregar um projeto inteiro a um time, ou rodar um workflow em cada tarefa dele, use project_delivery: action=preview mostra o que entra, action=start começa e action=get acompanha; a Pamis roda as tarefas sozinha, uma por vez.
 
 Operações destrutivas ou em massa devolvem needs_confirmation com um preview e um confirm_token: mostre o preview ao usuário e só então repita a chamada com o token.`
+
+export const STEP_INSTRUCTIONS = `Você roda como um passo de workflow da Pamis, o app de tarefas do usuário. Faça o que o pedido do passo diz e entregue o resultado na resposta final.
+
+- O runner cuida do status e do tempo da task: não abra sessão de trabalho nem mexa no timer. work_session só com action=finish, e só quando o contexto do passo mandar concluir a task.
+- Leia a task (get_task) só se o pedido precisar dela. Não há leitura nem checkpoint obrigatórios.
+- my_team mostra seu cargo, seu chefe, quem está abaixo de você e os workflows que você pode rodar com run_workflow. Para passar trabalho a um subordinado, use delegate_to_member com todo o contexto na instrução: ele não vê esta conversa.
+- Decisão que só o usuário pode tomar: pergunte com ask_user, se ela estiver disponível; senão, decida com o que tem e siga.
+- Use feed (action=publish) só para avisar o usuário de algo que ele precisa saber, nunca para progresso.
+- Ferramenta recusada ou que pede confirm_token: não insista; diga na resposta o que o usuário precisa fazer.`
