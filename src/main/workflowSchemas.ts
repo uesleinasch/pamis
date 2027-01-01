@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { MAX_LOOPS_LIMIT, MAX_QUESTION_DEADLINE_MINUTES } from '@shared/workflowGraph'
+import {
+  COMMAND_TIMEOUT_MAX_MINUTES,
+  MAX_LOOPS_LIMIT,
+  MAX_QUESTION_DEADLINE_MINUTES
+} from '@shared/workflowGraph'
 import { MAX_SUPPORT_AGENTS, MAX_WHEN_TO_USE } from '@shared/teamTree'
 
 const id = z.number().int().positive()
@@ -53,7 +57,16 @@ const workflowAllowedTools = z
 
 export const node = z.object({
   id: z.string().min(1).max(100),
-  type: z.enum(['inicio', 'membro', 'agente', 'instrucao', 'condicao', 'pergunta', 'fim']),
+  type: z.enum([
+    'inicio',
+    'membro',
+    'agente',
+    'instrucao',
+    'condicao',
+    'pergunta',
+    'comando',
+    'fim'
+  ]),
   position: z.object({ x: z.number().finite(), y: z.number().finite() }),
   title: z.string().max(200).optional(),
   prompt: text.optional(),
@@ -82,7 +95,10 @@ export const node = z.object({
     .max(MAX_QUESTION_DEADLINE_MINUTES)
     .nullable()
     .optional(),
-  max_turns: z.number().int().min(1).nullable().optional()
+  max_turns: z.number().int().min(1).nullable().optional(),
+  command: z.string().max(4000).optional(),
+  timeout_minutes: z.number().int().min(1).max(COMMAND_TIMEOUT_MAX_MINUTES).optional(),
+  output_var: z.string().max(100).optional()
 })
 
 export const edge = z.object({

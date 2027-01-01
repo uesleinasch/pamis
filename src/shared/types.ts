@@ -1036,6 +1036,7 @@ export type WorkflowNodeType =
   | 'instrucao'
   | 'condicao'
   | 'pergunta'
+  | 'comando'
   | 'fim'
 
 export type WorkflowSessionChoice = 'padrao' | 'continuar' | 'nova' | 'bifurcar'
@@ -1071,6 +1072,9 @@ export interface WorkflowNode {
   ask?: WorkflowAskKind
   deadline_minutes?: number | null
   max_turns?: number | null
+  command?: string
+  timeout_minutes?: number
+  output_var?: string
 }
 
 export interface WorkflowEdge {
@@ -1345,6 +1349,8 @@ export interface WorkflowRunStep {
   bash_seconds: number | null
   other_tool_seconds: number | null
   actual_model: string | null
+  /** Código de saída do nó Comando; null nos outros passos e no comando interrompido. */
+  exit_code: number | null
   started_at: string
   ended_at: string | null
 }
@@ -1370,6 +1376,7 @@ export interface UpdateWorkflowRunStepInput {
   output?: string | null
   error?: string | null
   cost_usd?: number
+  exit_code?: number | null
 }
 
 /** Evento `workflow:runEvent`: a run ou um passo dela mudou; `text` é o texto novo do passo. */
