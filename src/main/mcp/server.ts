@@ -1,10 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { McpCaller } from './auth'
 import type { ConfirmStore } from './confirmGuard'
-import { MCP_INSTRUCTIONS } from './instructions'
+import { MCP_INSTRUCTIONS, STEP_INSTRUCTIONS } from './instructions'
 import { registerPrompts } from './prompts'
 import { ok } from './reply'
-import { guardStepTools } from './stepPolicy'
+import { guardStepTools, hideStepTools } from './stepPolicy'
 import { registerAppTools } from './tools/app'
 import { registerBriefingTools } from './tools/briefing'
 import { registerDrawingTools } from './tools/drawing'
@@ -42,11 +42,14 @@ export function createMcpServer(
 ): McpServer {
   const server = new McpServer(
     { name: 'pamis', version: '1.0.0' },
-    { instructions: MCP_INSTRUCTIONS }
+    { instructions: caller.kind === 'step' ? STEP_INSTRUCTIONS : MCP_INSTRUCTIONS }
   )
   const ctx = { confirmStore, bulkThreshold, caller, client, listMaxChars }
   refuseUnknownParams(server)
-  if (caller.kind === 'step') guardStepTools(server, !!caller.iterative)
+  if (caller.kind === 'step') {
+    guardStepTools(server, !!caller.iterative)
+    hideStepTools(server)
+  }
 
   server.registerTool(
     'server_info',

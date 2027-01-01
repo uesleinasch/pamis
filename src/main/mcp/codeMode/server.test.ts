@@ -273,14 +273,14 @@ describe('createCodeModeServer', () => {
     expect(confirmed).toMatchObject({ isError: false, body: { result: { apagado: true } } })
   })
 
-  it('caller de passo direto: delete_tasks recusa e manage_agents não existe', async () => {
+  it('caller de passo direto: delete_tasks e manage_agents não existem e a ação recusada volta forbidden', async () => {
     const c = await connect(step, 'automatico')
     const { body } = await execute(
       c,
-      `const kinds = typeof pamis.manage_agents
-      try { await pamis.delete_tasks({ ids: [1] }) } catch (e) { return [kinds, e.code] }`
+      `const kinds = [typeof pamis.manage_agents, typeof pamis.delete_tasks]
+      try { await pamis.manage_structure({ entity: 'project', action: 'delete', target: 'x' }) } catch (e) { return [...kinds, e.code] }`
     )
-    expect(body.result).toEqual(['undefined', 'forbidden'])
+    expect(body.result).toEqual(['undefined', 'undefined', 'forbidden'])
   })
 
   it('timeout com tool em andamento avisa que ela pode ter sido concluída', async () => {

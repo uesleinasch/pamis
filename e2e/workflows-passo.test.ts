@@ -134,7 +134,15 @@ describe('token de passo', () => {
     'project_memory',
     'feed'
   ]
-  const HIDDEN = ['manage_agents', 'manage_teams', 'write_workflow']
+  const HIDDEN = [
+    'manage_agents',
+    'manage_teams',
+    'write_workflow',
+    'delete_tasks',
+    'integrations',
+    'project_delivery',
+    'timer'
+  ]
 
   it('o catálogo do passo mostra as tools de time e esconde as de escrita', async () => {
     const graphs = [
