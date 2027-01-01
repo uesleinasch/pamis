@@ -194,7 +194,13 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
 - **Condição leve e limite de turnos.** O passo de Condição por IA sai de `buildClaudeArgs` só com
   `CONDITION_ARGS` (sem ferramentas, skills, plugin nem config do usuário; `--max-turns 1`, `--effort low`) e
   o runner grava o `--mcp-config` dele vazio. `node.max_turns` (agente, instrução, membro) vira `--max-turns`;
-  `error_max_turns` é `failure: 'turns'` em `claudeStream.ts`. Editor visual do campo: pendente de mockup.
+  `error_max_turns` é `failure: 'turns'` em `claudeStream.ts`. `node.effort` (`baixo`/`medio`/`alto`) vira
+  `--effort low|medium|high`. No painel: Esforço, Limite de turnos e a sugestão de modelo (`suggestModel`,
+  `workflowEditor.ts`); no cartão, `tuningText`.
+- **Apoios da Pamis no passo.** Todo passo de trabalho (não a Condição) leva `HELPER_AGENTS` (`claudeArgs.ts`:
+  `pamis-coletor` e `pamis-resumidor`, Haiku 5.5, `effort: low`, só `Read`/`Grep`/`Glob`) no `--agents`, antes dos
+  agentes do passo. `HELPER_AGENTS_INSTRUCTION` (`teamTree.ts`) vai no `memberIdentity` e, fora de membro, sozinho no
+  `--append-system-prompt`: delegar coleta e resumo, nunca decisão, código ou revisão.
 - **Passo enxuto.** `workflows.lean_steps` (padrão 1, também nos antigos; ADR 0003 "Passo enxuto") põe
   `--setting-sources project,local` (`LEAN_SETTING_SOURCES`) no passo de trabalho: sem plugins, skills,
   agentes, hooks e settings pessoais; ficam o projeto, os `CLAUDE.md` (o global também) e o que vem por flag

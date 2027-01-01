@@ -191,6 +191,17 @@ descobertos no Claude Code, não só os já guardados.
 - **Limite de turnos**: `node.max_turns` (opcional) em agente, instrução e membro vira
   `--max-turns`. Ao chegar nele o Claude Code sai com `subtype: "error_max_turns"`,
   `terminal_reason: "max_turns"` e sem `result`; o passo falha (`failure: 'turns'`) como os outros.
+  Campo no painel do nó (2027-01-01): Limite de turnos, vazio sem limite.
+- **Esforço** (2027-01-01): `node.effort` (`baixo`, `medio`, `alto`; vazio usa o padrão do modelo) em
+  agente, instrução e membro vira `--effort low|medium|high`. A Condição segue com `--effort low`
+  fixo. O painel sugere o modelo pelo tipo de trabalho (`suggestModel`), sem gravar sozinho.
+- **Agentes de apoio da Pamis** (2027-01-01): todo passo de trabalho (não a Condição) leva no
+  `--agents` `pamis-coletor` e `pamis-resumidor` (`HELPER_AGENTS` em `claudeArgs.ts`), em
+  `claude-haiku-5-5`, com `effort: "low"` e só `Read`, `Grep` e `Glob`. O prompt de sistema diz
+  quando delegar a eles (coleta e resumo) e quando não (decisão, código, revisão):
+  `HELPER_AGENTS_INSTRUCTION` em `shared/teamTree.ts`, dentro do `memberIdentity` no membro e sozinho
+  nos outros passos. Não precisa de configuração: a coleta e o resumo saem do modelo caro do passo.
+  Eles não entram na lista fechada do membro com apoio (não são instalados, vêm pela flag).
 
 ## Agenda
 

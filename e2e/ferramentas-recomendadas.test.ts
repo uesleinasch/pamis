@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from 'vitest'
 import { api, linear } from './fixtures'
 import { e2eApp, type Json } from './harness'
+import { HELPER_AGENTS_INSTRUCTION } from '../src/shared/teamTree'
 
 const app = e2eApp()
 const { mcp, fail, calls, waitRun } = app
@@ -71,5 +72,5 @@ it('o passo com tarefa recebe a lista no prompt de sistema; sem tarefa, nada mud
   expect(await system({ workflow_id, task_id: created.created })).toContain(
     'mcp:pamis (alta), skill:tdd (alta)'
   )
-  expect(await system({ workflow_id, input: 'oi' })).toBeUndefined()
+  expect(await system({ workflow_id, input: 'oi' })).toBe(HELPER_AGENTS_INSTRUCTION)
 })

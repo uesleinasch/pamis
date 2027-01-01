@@ -10,6 +10,7 @@ import {
   LEAD_CHECK_INSTRUCTION,
   memberIdentity,
   TOOLSET_INSTRUCTION,
+  HELPER_AGENTS_INSTRUCTION,
   newMemberPosition,
   normalizeWhenToUse,
   teamLeader,
@@ -170,15 +171,17 @@ describe('memberIdentity com agentes de apoio', () => {
   ]
 
   it('sem apoio, o texto de sempre', () => {
-    expect(memberIdentity(base, false)).toBe([...head, TOOLSET_INSTRUCTION].join('\n'))
+    expect(memberIdentity(base, false)).toBe(
+      [...head, TOOLSET_INSTRUCTION, HELPER_AGENTS_INSTRUCTION].join('\n')
+    )
     expect(memberIdentity({ ...base, support: [] }, false)).toBe(
-      [...head, TOOLSET_INSTRUCTION].join('\n')
+      [...head, TOOLSET_INSTRUCTION, HELPER_AGENTS_INSTRUCTION].join('\n')
     )
   })
 
   it('lista os apoios e como chamar', () => {
     expect(memberIdentity({ ...base, support }, false)).toBe(
-      [...head, TOOLSET_INSTRUCTION, ...supportLines].join('\n')
+      [...head, TOOLSET_INSTRUCTION, HELPER_AGENTS_INSTRUCTION, ...supportLines].join('\n')
     )
   })
 
@@ -191,6 +194,7 @@ describe('memberIdentity com agentes de apoio', () => {
         'Para passar trabalho a um deles use `delegate_to_member`. Se não precisar, entregue a resposta.',
         LEAD_CHECK_INSTRUCTION,
         TOOLSET_INSTRUCTION,
+        HELPER_AGENTS_INSTRUCTION,
         ...supportLines
       ].join('\n')
     )

@@ -542,6 +542,52 @@ test('UI-WF-43 nó Pergunta: tipo de resposta, prazo e saídas', async () => {
   await expect(card).toContainText(/Expira em/)
 })
 
+test('UI-WF-97 nó de trabalho: esforço, limite de turnos e sugestão de modelo', async () => {
+  const id = await seedWorkflow(
+    pamis,
+    'Esforço',
+    line({ type: 'instrucao', title: 'Resumo', prompt: 'Resuma o diff da branch' })
+  )
+  const page = await openEditor(pamis, id)
+  const node = async (): Promise<Json> =>
+    ((await graphOf(pamis, id)).graph.nodes as Json[]).find((n) => n.id === 'p1')!
+  const card = canvasOf(page).getByLabel('Instrução: Resumo', { exact: true })
+  await card.click()
+  const props = propsOf(page)
+
+  await expect(props.getByText('Usa o esforço padrão do modelo.')).toBeVisible()
+  await props.getByText('Baixo', { exact: true }).click()
+  await expect(
+    props.getByText('Pensa pouco e responde rápido. Bom para coleta e resumo.')
+  ).toBeVisible()
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect.poll(async () => (await node()).effort).toBe('baixo')
+
+  const turns = props.getByRole('spinbutton', { name: 'Limite de turnos' })
+  await expect(props.getByText('Vazio, sem limite.')).toBeVisible()
+  await turns.fill('12')
+  await turns.blur()
+  await expect(props.getByText('No limite, o passo para e conta como falhou.')).toBeVisible()
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect.poll(async () => (await node()).max_turns).toBe(12)
+  await expect(card).toContainText('Esforço baixo · até 12 turnos')
+
+  await expect(props.getByText('Para coleta e resumo, sugerimos Haiku 5.5')).toBeVisible()
+  await props.getByRole('button', { name: 'Usar', exact: true }).click()
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect.poll(async () => (await node()).model).toBe('claude-haiku-5-5')
+  await expect(props.getByText('Para coleta e resumo, sugerimos Haiku 5.5')).toHaveCount(0)
+
+  await props.getByText('Padrão', { exact: true }).click()
+  await turns.fill('')
+  await turns.blur()
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect
+    .poll(async () => [(await node()).effort, (await node()).max_turns])
+    .toEqual([null, null])
+  await expect(card).not.toContainText('Esforço')
+})
+
 test('UI-WF-46 acesso total pede confirmação e mostra o selo', async () => {
   const id = await seedWorkflow(pamis, 'Permissão', ecoGraph(agent))
   const page = await openEditor(pamis, id)

@@ -4184,9 +4184,16 @@
     {
       "id": "P.3",
       "fase": "P",
-      "titulo": "Nó de trabalho tem limite de turnos opcional (a checagem automática entra com a tela) · #1624",
+      "titulo": "Nó de trabalho tem limite de turnos opcional · #1624",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/workflow/WfProps.tsx",
+        "padroes": [
+          "label=\"Limite de turnos\"",
+          "placeholder=\"Sem limite\"",
+          "No limite, o passo para e conta como falhou\\.",
+          "max_turns: v \\|\\| null"
+        ]
       }
     },
     {
@@ -4240,9 +4247,17 @@
     {
       "id": "P.10",
       "fase": "P",
-      "titulo": "Esforço do passo e sugestão de modelo pelo tipo de trabalho (a checagem automática entra com a tela) · #1630",
+      "titulo": "Esforço do passo e sugestão de modelo pelo tipo de trabalho · #1630",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/workflow/{WfProps,WfNode,workflowEditor}.{ts,tsx}",
+        "padroes": [
+          "label=\"Esforço\"",
+          "Usa o esforço padrão do modelo\\.",
+          "sugerimos \\{suggested\\}",
+          "coleta e resumo",
+          "icon=\\{Gauge\\}"
+        ]
       }
     },
     {

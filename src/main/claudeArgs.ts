@@ -3,11 +3,12 @@ import type {
   Team,
   TeamMember,
   Workflow,
+  WorkflowEffort,
   WorkflowNode,
   WorkflowStepSessionMode
 } from '@shared/types'
 import { effectiveRunSettings, FULL_ACCESS, resolveModel } from '@shared/workflowGraph'
-import { memberIdentity } from '@shared/teamTree'
+import { HELPER_AGENTS_INSTRUCTION, memberIdentity } from '@shared/teamTree'
 import { agentHandle } from '@shared/claudeAgents'
 import { PERMISSION_TOOL } from './permissionPrompt'
 import { ASK_USER_TOOL } from './askUser'
@@ -111,8 +112,32 @@ const SUPPORT_DISALLOWED_TOOLS = [
   `${MCP_SERVER_TOOLS}__${ASK_USER_TOOL}`
 ]
 
+const READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob']
+
+export const HELPER_AGENTS: Record<string, object> = {
+  'pamis-coletor': {
+    description:
+      'Busca e leitura com alvo claro: achar arquivos, ler trechos, procurar um texto com grep. Devolve só o que achou, com caminho e linha.',
+    prompt:
+      'Você coleta informação para outro agente. Faça só a busca ou a leitura pedida, sem decidir nem sugerir mudanças. Responda curto: o que achou, com caminho e linha, ou que não achou.',
+    tools: READ_ONLY_TOOLS,
+    model: 'claude-haiku-5-5',
+    effort: 'low'
+  },
+  'pamis-resumidor': {
+    description:
+      'Resume material longo já gravado ou colado (diff, log, saída de teste ou de comando) num texto curto com o que importa.',
+    prompt:
+      'Você resume material longo para outro agente. Leia o que foi pedido e devolva só o essencial: erros, números, arquivos e linhas que importam. Não opine sobre o que fazer.',
+    tools: READ_ONLY_TOOLS,
+    model: 'claude-haiku-5-5',
+    effort: 'low'
+  }
+}
+
 function agentFlags(input: ClaudeStepInput): { name: string | null; json: string | null } {
-  const definitions: Record<string, object> = {}
+  const definitions: Record<string, object> =
+    input.node?.type === 'condicao' ? {} : { ...HELPER_AGENTS }
   const main = input.agent
   const name = main ? agentHandle(main) : null
   if (main && name && main.source !== 'claude') {
@@ -188,6 +213,8 @@ export const CONDITION_ARGS = [
   'low'
 ]
 
+const EFFORT_FLAG: Record<WorkflowEffort, string> = { baixo: 'low', medio: 'medium', alto: 'high' }
+
 /** Sem user: tira plugins, skills, agentes, hooks e settings pessoais; os CLAUDE.md (global e do projeto) ficam. */
 export const LEAN_SETTING_SOURCES = 'project,local'
 
@@ -228,7 +255,7 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
 
   const delegate = canDelegate(input)
   const system = [
-    input.member && memberIdentity(input.member, delegate),
+    input.member ? memberIdentity(input.member, delegate) : HELPER_AGENTS_INSTRUCTION,
     input.taskTools,
     input.projectContext
   ]
@@ -259,6 +286,7 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   if (disallowed.length) args.push('--disallowedTools', ...disallowed)
 
   if (input.node?.max_turns) args.push('--max-turns', String(input.node.max_turns))
+  if (input.node?.effort) args.push('--effort', EFFORT_FLAG[input.node.effort])
 
   return [...args, ...budgetArgs(input.budget)]
 }

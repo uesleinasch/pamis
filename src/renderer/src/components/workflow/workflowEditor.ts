@@ -7,6 +7,7 @@ import type {
   WorkflowAskKind,
   WorkflowCondition,
   WorkflowEdge,
+  WorkflowEffort,
   WorkflowGraph,
   WorkflowNode,
   WorkflowNodeType,
@@ -495,3 +496,49 @@ export const visibleTo = (item: { team_id: number | null }, teamId: number | nul
 
 export const teamOf = (teams: readonly Team[], id: number | null): Team | null =>
   teams.find((t) => t.id === id) ?? null
+
+export const EFFORT_OPTIONS: { value: WorkflowEffort | 'padrao'; label: string }[] = [
+  { value: 'baixo', label: 'Baixo' },
+  { value: 'medio', label: 'Médio' },
+  { value: 'alto', label: 'Alto' },
+  { value: 'padrao', label: 'Padrão' }
+]
+
+export const EFFORT_HINT: Record<WorkflowEffort | 'padrao', string> = {
+  baixo: 'Pensa pouco e responde rápido. Bom para coleta e resumo.',
+  medio: 'Equilíbrio entre custo e cuidado.',
+  alto: 'Pensa mais antes de agir e custa mais. Para plano, código e revisão.',
+  padrao: 'Usa o esforço padrão do modelo.'
+}
+
+const MODEL_BY_WORK: { pattern: RegExp; model: string; kind: string }[] = [
+  {
+    pattern: /resum|colet|listar|liste|registr|inbox|triag/,
+    model: 'claude-haiku-5-5',
+    kind: 'coleta e resumo'
+  },
+  { pattern: /notas da release|document/, model: 'claude-sonnet-5-6', kind: 'documentação' },
+  {
+    pattern: /implement|corrij|corrig|revis|plano|diff/,
+    model: 'claude-opus-5-6',
+    kind: 'código, plano e revisão'
+  }
+]
+
+export function suggestModel(node: WorkflowNode): { model: string; kind: string } | null {
+  if (!isStep(node)) return null
+  const text = `${node.title ?? ''} ${node.prompt ?? ''}`.toLowerCase()
+  const hit = MODEL_BY_WORK.find((w) => w.pattern.test(text))
+  return hit ? { model: hit.model, kind: hit.kind } : null
+}
+
+export function tuningText(node: WorkflowNode): string {
+  if (!isStep(node)) return ''
+  const effort = EFFORT_OPTIONS.find((o) => o.value === node.effort)
+  const parts = [
+    effort && `Esforço ${effort.label.toLowerCase()}`,
+    node.max_turns && `até ${node.max_turns} turnos`
+  ].filter(Boolean)
+  const text = parts.join(' · ')
+  return text && text[0].toUpperCase() + text.slice(1)
+}

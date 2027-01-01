@@ -157,6 +157,9 @@ export const REPORT_CHECK_INSTRUCTION =
 export const TOOLSET_INSTRUCTION =
   'Rode checagens (typecheck, testes, lint, build) com `pamis-check <comando>` e resuma o diff com `pamis-diff`: voltam só os erros e os números.'
 
+export const HELPER_AGENTS_INSTRUCTION =
+  'Agentes de apoio da Pamis, em Haiku e só de leitura: pamis-coletor para busca e leitura com alvo claro (achar arquivos, ler trechos, grep) e pamis-resumidor para resumir diff, log ou saída longa que você já tem em arquivo ou no texto. Chame pela tool Agent com run_in_background false quando isso poupar seu contexto. Decisão, código e revisão ficam com você: não os passe a eles.'
+
 export function memberIdentity(
   ctx: {
     member: IdentityMember
@@ -184,7 +187,7 @@ export function memberIdentity(
     )
   }
   if (boss) lines.push(REPORT_CHECK_INSTRUCTION)
-  lines.push(TOOLSET_INSTRUCTION)
+  lines.push(TOOLSET_INSTRUCTION, HELPER_AGENTS_INSTRUCTION)
   if (member.iterative) lines.push(ITERATIVE_INSTRUCTION)
   if (support.length > 0) {
     lines.push('Seus agentes de apoio:')
