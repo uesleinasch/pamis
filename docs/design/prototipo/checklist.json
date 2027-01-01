@@ -20,7 +20,8 @@
     "K": "Memória do projeto",
     "T": "Ferramentas recomendadas",
     "E": "Entrega de projeto",
-    "X": "Teto e transparência das execuções"
+    "X": "Teto e transparência das execuções",
+    "P": "Eficiência dos workflows"
   },
   "itens": [
     {
@@ -4160,6 +4161,94 @@
       "fase": "X",
       "titulo": "Modelo obrigatório no time conferido no app, claro e escuro, de 400px a monitor largo · #1592",
       "validado": "2027-01-01",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.1",
+      "fase": "P",
+      "titulo": "Passo mostra tokens, cache, turnos, ferramentas, tempo em Bash e o modelo que rodou (a checagem automática entra com a tela) · #1622",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.2",
+      "fase": "P",
+      "titulo": "Execução soma o consumo de todos os passos (a checagem automática entra com a tela) · #1622",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.3",
+      "fase": "P",
+      "titulo": "Nó de trabalho tem limite de turnos opcional (a checagem automática entra com a tela) · #1624",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.4",
+      "fase": "P",
+      "titulo": "Opções do workflow ligam o passo enxuto e mostram o que ele liga (a checagem automática entra com a tela) · #1625",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.5",
+      "fase": "P",
+      "titulo": "Nó Comando na paleta, no canvas e no painel: comando, tempo limite, saída e código de saída (a checagem automática entra com a tela) · #1627",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.6",
+      "fase": "P",
+      "titulo": "Nó Comando com ícone próprio (SquareTerminal) e tom neutro no minimapa (a checagem automática entra com a tela) · #1627",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.7",
+      "fase": "P",
+      "titulo": "Passo Comando na execução: comando, código de saída, duração e fim da saída (a checagem automática entra com a tela) · #1627",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.8",
+      "fase": "P",
+      "titulo": "Sessão dos membros: nova com resumo ou continuar (a checagem automática entra com a tela) · #1628",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.9",
+      "fase": "P",
+      "titulo": "Formato da saída: texto curto ou JSON com esquema; material longo em arquivo (a checagem automática entra com a tela) · #1629",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.10",
+      "fase": "P",
+      "titulo": "Esforço do passo e sugestão de modelo pelo tipo de trabalho (a checagem automática entra com a tela) · #1630",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.11",
+      "fase": "P",
+      "titulo": "Telemetria, nó Comando e opções de eficiência conferidos no app, claro e escuro, de 400px a monitor largo: números, comando e nomes longos não vazam · #1622 #1624 #1625 #1627 #1628 #1629 #1630",
       "check": {
         "tipo": "manual"
       }

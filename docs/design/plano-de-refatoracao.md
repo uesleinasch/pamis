@@ -453,6 +453,25 @@ Task #1587. Regras em §8 do guia ("Teto de gasto do time" e "O que o passo est�
 | #1593     | Liberar comandos com `*` no pedido de permissão | mockup | X.4, X.5 |
 | #1592     | Modelo obrigatório no time | mockup | X.6, X.7 |
 
+## P — Eficiência dos workflows
+
+Épico #1614. Regras em §8 do guia ("Eficiência dos workflows"). Protótipo: `#no-de-trabalho`,
+`#no-comando`, `#opcoes-de-eficiencia`, `#telemetria-do-passo` e `#passo-comando` (workflow
+"Corrigir e testar", execução #68). P.1 a P.10 ficam manuais até a tela entrar: cada subtarefa troca o
+seu item por `contem-todos` com os textos do protótipo (ex.: "Consumo do passo", "Limite de turnos",
+"Passo enxuto", "Fim da saída", `comando: SquareTerminal` em `workflowIcons.ts`). P.11 é a conferência
+visual no app.
+
+| Subtarefa | Entrega | Depende de | Fecha |
+| --------- | ------- | ---------- | ----- |
+| #1622 P01 | Telemetria por passo e total da execução | mockup | P.1, P.2, P.11 |
+| #1624 P03 | Limite de turnos no nó de trabalho | mockup | P.3, P.11 |
+| #1625 P04 | Passo enxuto nas opções do workflow | mockup | P.4, P.11 |
+| #1627 P06 | Nó Comando no editor e na execução | mockup | P.5, P.6, P.7, P.11 |
+| #1628 P07 | Sessão dos membros nova com resumo | mockup | P.8, P.11 |
+| #1629 P08 | Formato da saída e material longo em arquivo | mockup | P.9, P.11 |
+| #1630 P09 | Esforço e sugestão de modelo | mockup | P.10, P.11 |
+
 ## Riscos
 
 | Risco                                            | Como tratar                                                                                                          |
