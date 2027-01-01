@@ -616,8 +616,8 @@ export async function getRunTimes(runId: unknown): Promise<WorkflowRunTimes> {
     const raw = await readStepLogTail(join(runsDir(), String(run), `${step.id}.jsonl`), Infinity)
     if (!raw) continue
     const live = step.status === 'rodando' || step.status === 'aguardando'
-    const { parts, model } = stepTime(raw, live ? Date.now() : undefined)
-    times[step.id] = { parts, model }
+    const time = stepTime(raw, live ? Date.now() : undefined)
+    times[step.id] = live ? time : { ...time, now: null }
   }
   return times
 }

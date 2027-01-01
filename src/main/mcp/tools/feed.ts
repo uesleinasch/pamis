@@ -7,11 +7,13 @@ import {
   feedAnswerError,
   isFeedDeletable
 } from '@shared/feed'
+import { asToolRule, suggestedCommands } from '@shared/commandRules'
 import type { FeedItem, FeedOrigin, FeedState, PublishFeedInput } from '@shared/types'
 import { feedDb, workflowDb } from '../../database'
 import { missingFeedLink } from '../../feedQueries'
 import { runRoute } from '../../teamIntake'
 import { getRun, runTreeIds } from '../../workflowQueries'
+import { TOOL_RULE } from '../../workflowSchemas'
 import { needsConfirmation } from '../confirmGuard'
 import { fail, ok } from '../reply'
 import { OUTSIDE_RUN_TREE } from '../stepPolicy'
@@ -60,10 +62,10 @@ export function registerFeedTools(server: McpServer, ctx: ToolContext): void {
 - publish: kind informativo (padrão), confirmar (Confirmar/Negar; resposta sim ou nao) ou texto (resposta livre); title, body, tone (aviso/erro), sub_origin (nome do cliente, ex. "Claude Code"; só vale quando a Pamis não sabe o cliente pela conexão, que tem precedência) e vínculos opcionais task_id, project_id, workflow_id, run_id. Mostra a notificação do sistema se a origem estiver ligada. Devolve o item.
 - list: filtros origin, state (${FEED_STATES.join(', ')}), unread, search, from/to (data ou data e hora), limit (até 200), offset; devolve items e counts.
 - counts: total, não lidos (unread) e perguntas aguardando (pending).
-- get: um item (id), com answer quando respondido.
+- get: um item (id), com answer quando respondido. Pedido de Bash aguardando traz suggested_rules, uma regra por parte do comando.
 - mark: ids ou all=true, read (padrão true). all acima de ${ctx.bulkThreshold} itens exige confirm_token.
 - wait: espera a resposta da pergunta id por até timeout_seconds (padrão ${WAIT_DEFAULT_SECONDS}, máximo ${WAIT_MAX_SECONDS}); devolve a resposta ou still_waiting=true.
-- answer: responde a pergunta id com answer (só quando o usuário pedir; confirmar: sim/nao, permissão: permitir/negar/sempre). Um passo de workflow não responde.
+- answer: responde a pergunta id com answer (só quando o usuário pedir; confirmar: sim/nao, permissão: permitir/negar/sempre). Com sempre, rules troca a regra exata do pedido pelas suas, que valem no workflow já na execução em curso: * casa qualquer trecho (ex.: ["git log *", "npm run *"]); comando composto precisa de uma regra por parte; sem rules, só o comando exato fica liberado. Um passo de workflow não responde.
 - delete: apaga de vez os itens ids (só quando o usuário pedir). Pergunta aguardando ligada a uma execução não apaga: responda ou cancele a execução antes. Sempre exige confirm_token: a primeira chamada devolve quantos apagam e quantos ficam bloqueados. Um passo de workflow não apaga.`,
       inputSchema: {
         action: z.enum(['publish', 'list', 'counts', 'get', 'mark', 'wait', 'answer', 'delete']),
@@ -90,6 +92,7 @@ export function registerFeedTools(server: McpServer, ctx: ToolContext): void {
         read: z.boolean().optional(),
         timeout_seconds: z.number().int().positive().max(WAIT_MAX_SECONDS).optional(),
         answer: z.string().max(FEED_ANSWER_LIMIT).optional(),
+        rules: z.array(z.string().trim().min(1).max(2000)).min(1).max(50).optional(),
         confirm_token: z.string().optional()
       }
     },
@@ -199,7 +202,15 @@ export function registerFeedTools(server: McpServer, ctx: ToolContext): void {
           return fail('forbidden', OUTSIDE_RUN_TREE)
         }
 
-        if (args.action === 'get') return ok({ item })
+        if (args.action === 'get') {
+          const command = /^Bash\((.+)\)$/s.exec(item.permission_rule ?? '')?.[1]
+          const suggested =
+            command && item.ask_state === 'aguardando' ? suggestedCommands(command) : []
+          return ok({
+            item,
+            ...(suggested.length ? { suggested_rules: suggested.map(asToolRule) } : {})
+          })
+        }
 
         if (args.action === 'wait') {
           if (!item.ask_state) return fail('validation', `O item ${item.id} não é uma pergunta.`)
@@ -223,7 +234,16 @@ export function registerFeedTools(server: McpServer, ctx: ToolContext): void {
         if (args.answer === undefined) return fail('validation', 'answer exige answer.')
         const error = feedAnswerError(item.kind, args.answer)
         if (error) return fail('validation', error)
-        return ok({ item: feed.answerFeed(item.id, args.answer) })
+        if (!args.rules) return ok({ item: feed.answerFeed(item.id, args.answer) })
+        if (args.answer !== 'sempre' || !item.permission_rule) {
+          return fail(
+            'validation',
+            'rules só vale com answer=sempre, num pedido de permissão que aceita "Sempre permitir".'
+          )
+        }
+        const rules = z.array(TOOL_RULE).safeParse(args.rules.map(asToolRule))
+        if (!rules.success) return fail('validation', rules.error.issues[0].message)
+        return ok({ item: feed.answerFeed(item.id, args.answer, rules.data) })
       } catch (error) {
         return fail('app_state', errorText(error))
       }

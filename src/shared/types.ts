@@ -1,7 +1,7 @@
 import type { TerminalTabIcon } from './terminalTab'
 import type { RecommendedTool, ToolKind } from './recommendedTools'
 import type { WorkModePatch } from './workMode'
-import type { TimeParts } from './stepTime'
+import type { StepTime } from './stepTime'
 
 // ===================== STATUS & CATEGORY =====================
 
@@ -1376,7 +1376,7 @@ export interface WorkflowRunInput {
 }
 
 /** Tempo de cada passo (milissegundos), pelo id do passo; sem log, o passo não aparece. */
-export type WorkflowRunTimes = Record<number, { parts: TimeParts; model: string | null }>
+export type WorkflowRunTimes = Record<number, StepTime>
 
 export interface WorkflowRunStepNode extends WorkflowRunStep {
   children: WorkflowRunStepNode[]

@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import type { WorkflowRunDetail, WorkflowRunStepNode } from '@shared/types'
+import { sumTime, type StepTime, type TimeParts } from '@shared/stepTime'
+import type { WorkflowRunDetail, WorkflowRunStepNode, WorkflowRunTimes } from '@shared/types'
 import { effectiveRunSettings, MAX_LOOPS_LIMIT } from '@shared/workflowGraph'
 import { workflowDb } from '../../database'
 import { listMembers } from '../../teamQueries'
@@ -45,7 +46,28 @@ export function confirmRisky(
   return consumed.ok ? null : fail(consumed.code, consumed.message)
 }
 
-function runView(detail: WorkflowRunDetail, runRoute: (id: number) => string): unknown {
+const secondsOf = (parts: TimeParts): TimeParts => ({
+  model: Math.round(parts.model / 1000),
+  tools: Math.round(parts.tools / 1000),
+  team: Math.round(parts.team / 1000),
+  user: Math.round(parts.user / 1000)
+})
+
+const timeView = ({ parts, now }: StepTime): unknown => ({
+  ...secondsOf(parts),
+  now: now && {
+    kind: now.kind,
+    tool: now.tool,
+    command: now.command,
+    seconds: Math.max(0, Math.round((Date.now() - now.since) / 1000))
+  }
+})
+
+function runView(
+  detail: WorkflowRunDetail,
+  runRoute: (id: number) => string,
+  times?: WorkflowRunTimes
+): unknown {
   const { graph_snapshot, steps, ...rest } = detail
   const run = { ...rest, team_snapshot: undefined }
   const titles = new Map(graph_snapshot.nodes.map((n) => [n.id, n.title ?? null]))
@@ -54,6 +76,7 @@ function runView(detail: WorkflowRunDetail, runRoute: (id: number) => string): u
     (detail.team_id != null ? listMembers(workflowDb(), detail.team_id) : [])
   const roles = new Map(members.map((m) => [m.id, m.role]))
   const view = (step: WorkflowRunStepNode): unknown => ({
+    ...(times ? { time: times[step.id] ? timeView(times[step.id]) : null } : {}),
     id: step.id,
     node_id: step.node_id,
     node_title: step.node_id ? (titles.get(step.node_id) ?? null) : null,
@@ -71,7 +94,13 @@ function runView(detail: WorkflowRunDetail, runRoute: (id: number) => string): u
     ended_at: step.ended_at,
     children: step.children.map(view)
   })
-  return { ...run, route: runRoute(run.id), steps: steps.map(view) }
+  const own = steps.flatMap((s) => times?.[s.id]?.parts ?? [])
+  return {
+    ...run,
+    ...(times ? { time: secondsOf(sumTime(own)) } : {}),
+    route: runRoute(run.id),
+    steps: steps.map(view)
+  }
 }
 
 export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void {
@@ -152,7 +181,7 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
     'workflow_runs',
     {
       title: 'Execuções de workflows',
-      description: `Execuções (runs) de workflows. action=list lista as mais recentes primeiro, com filtros opcionais. action=get lê uma execução: estado, saída, erro, custo e a árvore de passos (nó, membro, volta do laço, saída de cada um). action=cancel cancela uma execução na fila, rodando, pausada ou aguardando (as perguntas dela no Feed expiram). Status aguardando: a execução espera a resposta do usuário a uma Pergunta no Feed (tool feed, state aguardando) e segue sozinha quando ele responde. action=resume responde à pausa do laço (status pausada, pause_reason): resume=continuar dá mais "loops" voltas (1 a ${MAX_LOOPS_LIMIT}), resume=sair segue pela saída do laço, resume=encerrar cancela. action=auto_mode com on=true liga o auto mode da execução (vale para ela e as sub-execuções): os pedidos de permissão são permitidos e as perguntas Confirmar respondidas Sim sozinhos, os abertos na hora; comando destrutivo ou edição de arquivo fora da pasta da execução, git push forçado e pergunta de texto continuam esperando o usuário. on=false desliga.`,
+      description: `Execuções (runs) de workflows. action=list lista as mais recentes primeiro, com filtros opcionais. action=get lê uma execução: estado, saída, erro, custo e a árvore de passos (nó, membro, volta do laço, saída de cada um). Com times=true, get traz também onde foi o tempo, em segundos: time em cada passo (model, tools, team = esperando delegação ou sub-execução, user = esperando o usuário; now = o que o passo vivo faz agora, com ferramenta e comando) e time da execução, que soma só os passos do grafo; null em passo sem log (os logs somem em 7 dias). action=cancel cancela uma execução na fila, rodando, pausada ou aguardando (as perguntas dela no Feed expiram). Status aguardando: a execução espera a resposta do usuário a uma Pergunta no Feed (tool feed, state aguardando) e segue sozinha quando ele responde. action=resume responde à pausa do laço (status pausada, pause_reason): resume=continuar dá mais "loops" voltas (1 a ${MAX_LOOPS_LIMIT}), resume=sair segue pela saída do laço, resume=encerrar cancela. action=auto_mode com on=true liga o auto mode da execução (vale para ela e as sub-execuções): os pedidos de permissão são permitidos e as perguntas Confirmar respondidas Sim sozinhos, os abertos na hora; comando destrutivo ou edição de arquivo fora da pasta da execução, git push forçado e pergunta de texto continuam esperando o usuário. on=false desliga.`,
       inputSchema: {
         action: z.enum(['list', 'get', 'cancel', 'resume', 'auto_mode']),
         run_id: z.number().int().positive().optional(),
@@ -164,14 +193,16 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
         offset: z.number().int().min(0).optional(),
         resume: z.enum(['continuar', 'sair', 'encerrar']).optional(),
         loops: z.number().int().min(1).max(MAX_LOOPS_LIMIT).optional(),
-        on: z.boolean().optional()
+        on: z.boolean().optional(),
+        times: z.boolean().optional()
       }
     },
-    async ({ action, run_id, resume, loops, on, ...filters }) => {
+    async ({ action, run_id, resume, loops, on, times, ...filters }) => {
       try {
         const {
           cancelWorkflowRun,
           getRunDetail,
+          getRunTimes,
           listRuns,
           resumeWorkflowRun,
           runRoute,
@@ -186,7 +217,9 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
         if (run_id === undefined) return fail('validation', `action=${action} exige run_id.`)
         if (action === 'get') {
           if (tree && !tree.includes(run_id)) return fail('forbidden', OUTSIDE_RUN_TREE)
-          return ok(runView(getRunDetail(run_id), runRoute))
+          return ok(
+            runView(getRunDetail(run_id), runRoute, times ? await getRunTimes(run_id) : undefined)
+          )
         }
         if (fromStep) {
           return fail('app_state', 'Um passo de workflow não cancela nem retoma execuções.')
