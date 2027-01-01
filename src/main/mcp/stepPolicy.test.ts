@@ -33,6 +33,11 @@ describe('stepRefusal', () => {
     expect(stepRefusal('manage_structure', { action: 'create' })).toBeNull()
   })
 
+  it('recusa a fila do time e os pacotes, também a leitura', () => {
+    expect(stepRefusal('team_queue', { action: 'list' })).toContain('não está disponível')
+    expect(stepRefusal('workflow_packages', { action: 'preview' })).toContain('não está disponível')
+  })
+
   it('recusa a entrega de projeto inteira, também a leitura', () => {
     for (const action of ['preview', 'start', 'get', 'list', 'pause', 'resume', 'stop']) {
       expect(stepRefusal('project_delivery', { action, project: 1 })).toContain('project_delivery')

@@ -57,6 +57,8 @@ export const API_GROUPS: Record<string, string[]> = {
     'run_workflow',
     'workflow_runs',
     'project_delivery',
+    'team_queue',
+    'workflow_packages',
     'list_workflows',
     'workflow_guide',
     'manage_agents',

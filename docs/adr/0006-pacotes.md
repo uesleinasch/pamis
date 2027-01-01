@@ -148,6 +148,8 @@ caracteres, recusa a exportação e diz de qual item é. O que é gravado são o
   agentes de apoio passam por `checkOrg` e `checkSupportAgents`.
 - O renderer nunca manda caminho: o main abre o diálogo e guarda o pacote lido sob um `token`, só em
   memória. Abrir outro pacote vence o anterior.
+- Pelo MCP (`workflow_packages`) não há diálogo, então o caminho vem do cliente: completo, com `.pamis.json`, fora de
+  pasta protegida e sem trocar arquivo existente. Importar sempre pede `confirm_token`, preso ao conteúdo lido.
 - A gravação é uma transação só. Falhou no meio, nada fica.
 
 ### Permissões e agenda

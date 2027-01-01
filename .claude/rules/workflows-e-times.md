@@ -259,7 +259,7 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   ele usa; formato e regras em `docs/adr/0006-pacotes.md`, telas em `docs/ui/18-workflows.md`. Puros e
   testados: `shared/packageTypes.ts` (arquivo e canais), `main/packageExport.ts` (monta),
   `packageFile.ts` (lê e valida o arquivo hostil), `packageImport.ts` (prévia e gravação numa
-  transação). `packageIpc.ts` é o lado Electron: `package:preview`, `package:export`, `package:open`,
+  transação). `packageService.ts` junta isso ao banco, para a tela e o MCP (`mcp/tools/packages.ts`); `packageIpc.ts` tem os diálogos: `package:preview`, `package:export`, `package:open`,
   `package:import`; o renderer nunca manda caminho, só o `token` do pacote aberto. Renderer:
   `components/packages/` e `usePackages`. Regras: referências internas no lugar de ids; grava na ordem
   do arquivo (a ida e volta depende disso); item existente nunca muda; sem `keep_permissions`, nada

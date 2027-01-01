@@ -6,7 +6,9 @@ export const STEP_BLOCKED_TOOLS = [
   'delete_page',
   'bulk_update_tasks',
   'integrations',
-  'project_delivery'
+  'project_delivery',
+  'team_queue',
+  'workflow_packages'
 ]
 
 const BLOCKED_ACTIONS: Record<string, string[]> = {

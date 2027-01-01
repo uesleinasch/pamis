@@ -77,7 +77,7 @@ módulo (puro, executor injetado) também detecta os registros antigos `crafytas
 `BrandNoticeModal` compartilham o estado em `stores/mcpRegistrationStore.ts`.
 
 Workflows pelo MCP: `tools/workflows.ts` (rodar e acompanhar), `tools/teams.ts` (só com token de
-passo) e `tools/workflowCatalog.ts` (`list_workflows`, `workflow_guide` em `mcp/workflowGuide.ts`,
+passo), `tools/teamQueue.ts` (`team_queue`), `tools/packages.ts` (`workflow_packages`; as duas recusadas ao passo) e `tools/workflowCatalog.ts` (`list_workflows`, `workflow_guide` em `mcp/workflowGuide.ts`,
 `manage_agents`, `manage_teams`, `write_workflow`). Todas chamam `workflowService.ts` por import
 dinâmico (ele importa electron e o runner) e ele emite `workflows:refresh`. `write_workflow` valida o
 grafo com `validateWorkflowGraph` antes de gravar e recusa com erro; membro passa por

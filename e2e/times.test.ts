@@ -455,6 +455,44 @@ describe('recebimento de tarefa', () => {
       (await runsOfTask(taskId)).find((r) => r.workflow_id === workflowId)
     )
 
+  it('fila do time pelo MCP: lista, cancela com confirmação, reenvia e lê o log', async () => {
+    const team = await teamWithEntry([
+      ['Lento', linear('DORMIR'), 'isolado'],
+      ['Depois', linear('segundo'), 'isolado']
+    ])
+    const k = await newTask('Fila pelo MCP')
+    await assign(k, team.name)
+    const first = await runOf(k, team.workflows[0])
+    await waitRun(first.id, 'rodando')
+
+    const queue = async (): Promise<string[]> =>
+      (await mcp('team_queue', { action: 'list', team: team.name })).runs.map((r: Json) => r.status)
+    expect((await queue()).sort()).toEqual(['fila', 'rodando'])
+    const busy = await fail('team_queue', { action: 'resend', task_id: k })
+    expect(JSON.stringify(busy)).toMatch(/envio|recebimento|execu/i)
+
+    const args = { action: 'cancel', team: team.name, task_id: k }
+    expect(await confirmed(mcp, fail, 'team_queue', args)).toMatchObject({ cancelled: 1 })
+    expect(await queue()).toEqual(['rodando'])
+    await wf.cancel(first.id)
+    await waitRun(first.id, 'cancelada')
+
+    await mcp('team_queue', { action: 'resend', task_id: k })
+    const again = await until('a execução do reenvio', async () =>
+      (await runsOfTask(k)).find(
+        (r) => r.workflow_id === team.workflows[0] && r.id !== first.id && r.status === 'rodando'
+      )
+    )
+    await confirmed(mcp, fail, 'team_queue', args)
+    await wf.cancel(again.id)
+
+    const w = await wf.write('Com log', linear('oi'))
+    const done = await waitRun(await wf.run(w), 'ok')
+    const step_id = (done.steps as Json[]).find((s) => s.output === 'ECO: oi')?.id
+    const { log } = await mcp('workflow_runs', { action: 'log', run_id: done.id, step_id })
+    expect(log).toContain('ECO: oi')
+  })
+
   it('entregar a tarefa ao time põe a entrada na fila, em cadeia', async () => {
     const team = await teamWithEntry([
       ['E1', linear('um {{entrada}}'), 'cadeia'],
