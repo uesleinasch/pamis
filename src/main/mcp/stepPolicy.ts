@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { ListToolsRequestSchema, type ListToolsResult } from '@modelcontextprotocol/sdk/types.js'
 import { fail } from './reply'
 
 export const STEP_BLOCKED_TOOLS = [
@@ -10,6 +11,10 @@ export const STEP_BLOCKED_TOOLS = [
   'team_queue',
   'workflow_packages'
 ]
+
+export const STEP_HIDDEN_TOOLS = [...STEP_BLOCKED_TOOLS, 'timer']
+
+const RUNNER_OWNS_TIME = 'O runner cuida do status e do tempo da task do passo'
 
 const BLOCKED_ACTIONS: Record<string, string[]> = {
   manage_structure: ['delete', 'merge_tag'],
@@ -28,6 +33,10 @@ export function stepRefusal(tool: string, args: unknown, iterative = false): str
   const input = (args ?? {}) as Record<string, unknown>
   if (STEP_BLOCKED_TOOLS.includes(tool)) {
     return `${tool} não está disponível para um passo de workflow: peça ao usuário.`
+  }
+  if (tool === 'timer') return `${RUNNER_OWNS_TIME}: um passo de workflow não mexe no timer.`
+  if (tool === 'work_session' && input.action !== 'finish') {
+    return `${RUNNER_OWNS_TIME}: um passo de workflow não abre sessão de trabalho. Use work_session action=finish só quando o contexto do passo mandar concluir a task.`
   }
   if (BLOCKED_ACTIONS[tool]?.includes(String(input.action))) {
     return `${tool} action=${input.action} não está disponível para um passo de workflow: peça ao usuário.`
@@ -63,4 +72,28 @@ export function guardStepTools(server: McpServer, iterative = false): void {
       return refusal ? fail('forbidden', refusal) : handler(...params)
     })
   server.registerTool = guarded as unknown as McpServer['registerTool']
+}
+
+type ListHandler = (...params: unknown[]) => Promise<ListToolsResult>
+
+// O McpServer instala o handler de tools/list no primeiro registerTool: chame antes de registrar.
+export function hideStepTools(server: McpServer): void {
+  const inner = server.server
+  const setHandler = inner.setRequestHandler.bind(inner) as (
+    schema: unknown,
+    handler: ListHandler
+  ) => void
+  inner.setRequestHandler = ((schema: unknown, handler: ListHandler) =>
+    setHandler(
+      schema,
+      schema === ListToolsRequestSchema
+        ? async (...params) => {
+            const result = await handler(...params)
+            return {
+              ...result,
+              tools: result.tools.filter((tool) => !STEP_HIDDEN_TOOLS.includes(tool.name))
+            }
+          }
+        : handler
+    )) as typeof inner.setRequestHandler
 }

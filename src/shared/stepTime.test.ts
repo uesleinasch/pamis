@@ -40,6 +40,7 @@ describe('stepTime', () => {
       result(102, 'c')
     )
     expect(seconds(raw)).toEqual([12, 20, 60, 10])
+    expect(stepTime(raw).bash).toBe(20_000)
     expect(stepTime(raw).model).toBe('claude-opus-5-6')
   })
 

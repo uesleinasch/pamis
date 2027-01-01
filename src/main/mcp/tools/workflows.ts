@@ -101,6 +101,20 @@ function runView(
     output: step.output,
     error: step.error,
     cost_usd: step.cost_usd,
+    telemetry:
+      step.num_turns === null
+        ? null
+        : {
+            input_tokens: step.input_tokens,
+            output_tokens: step.output_tokens,
+            cache_read_tokens: step.cache_read_tokens,
+            cache_creation_tokens: step.cache_creation_tokens,
+            num_turns: step.num_turns,
+            tool_calls: step.tool_calls,
+            bash_seconds: step.bash_seconds,
+            other_tool_seconds: step.other_tool_seconds,
+            actual_model: step.actual_model
+          },
     started_at: step.started_at,
     ended_at: step.ended_at,
     children: step.children.map(view)

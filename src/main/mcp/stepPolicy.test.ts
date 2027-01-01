@@ -4,7 +4,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { guardStepTools, stepRefusal } from './stepPolicy'
+import type { McpCaller } from './auth'
+import { createConfirmStore } from './confirmGuard'
+import { MCP_INSTRUCTIONS, STEP_INSTRUCTIONS } from './instructions'
+import { createMcpServer } from './server'
+import { STEP_HIDDEN_TOOLS, guardStepTools, stepRefusal } from './stepPolicy'
 
 type Handler = (...params: unknown[]) => Promise<CallToolResult>
 
@@ -56,6 +60,18 @@ describe('stepRefusal', () => {
     }
     expect(stepRefusal('feed', { action: 'publish', kind: 'informativo', title: 'x' })).toBeNull()
     expect(stepRefusal('feed', { action: 'publish', title: 'x' })).toBeNull()
+  })
+
+  it('deixa o status e o tempo com o runner: sem timer e sem abrir sessão', () => {
+    for (const action of ['start', 'stop', 'status', 'add_manual_time']) {
+      expect(stepRefusal('timer', { action, task_id: 1 })).toContain('não mexe no timer')
+    }
+    for (const action of ['start', 'pause', 'status']) {
+      expect(stepRefusal('work_session', { action, task_id: 1 })).toContain(
+        'não abre sessão de trabalho'
+      )
+    }
+    expect(stepRefusal('work_session', { action: 'finish', task_id: 1, summary: 'x' })).toBeNull()
   })
 
   it('recusa entregar tarefa a time e qualquer confirm_token', () => {
@@ -113,5 +129,97 @@ describe('guardStepTools', () => {
       await handlers.get('feed')!(ask, {})
       expect(publish).toHaveBeenCalledTimes(iterative ? 1 : 0)
     }
+  })
+})
+
+const step = (iterative: boolean): McpCaller => ({
+  kind: 'step',
+  runId: 1,
+  stepId: 2,
+  memberId: 3,
+  teamId: 4,
+  depth: 0,
+  iterative
+})
+
+async function connect(caller: McpCaller): Promise<Client> {
+  const client = new Client({ name: 'teste', version: '1.0.0' })
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  await createMcpServer(5, createConfirmStore(), caller).connect(a)
+  await client.connect(b)
+  return client
+}
+
+const toolNames = async (client: Client): Promise<string[]> =>
+  (await client.listTools()).tools.map((tool) => tool.name)
+
+describe('servidor do passo', () => {
+  it('tools/list do passo esconde as recusadas e o timer e mantém as do passo', async () => {
+    for (const iterative of [false, true]) {
+      const client = await connect(step(iterative))
+      const names = await toolNames(client)
+      for (const hidden of [...STEP_HIDDEN_TOOLS, 'timer', 'delete_tasks', 'integrations']) {
+        expect(names).not.toContain(hidden)
+      }
+      for (const present of [
+        'my_team',
+        'delegate_to_member',
+        'get_task',
+        'feed',
+        'run_workflow',
+        'work_session'
+      ]) {
+        expect(names).toContain(present)
+      }
+      expect(names.includes('ask_user')).toBe(iterative)
+      await client.close()
+    }
+  })
+
+  it('a tool escondida continua recusada com forbidden se o passo chamar pelo nome', async () => {
+    const client = await connect(step(false))
+    for (const [name, args] of [
+      ['delete_tasks', { ids: [1] }],
+      ['timer', { action: 'start', task_id: 1 }],
+      ['work_session', { action: 'start', task_id: 1 }]
+    ] as const) {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult
+      expect(code(result), name).toBe('forbidden')
+    }
+    await client.close()
+  })
+
+  it('o passo recebe as instruções curtas, que só citam tools que ele vê', async () => {
+    const client = await connect(step(true))
+    expect(client.getInstructions()).toBe(STEP_INSTRUCTIONS)
+    expect(Buffer.byteLength(STEP_INSTRUCTIONS)).toBeLessThan(1500)
+    for (const ritual of [
+      'briefing',
+      'task_capsule',
+      'task_history',
+      'work_session com action=start'
+    ]) {
+      expect(STEP_INSTRUCTIONS).not.toContain(ritual)
+    }
+    const { tools } = await client.listTools()
+    const known = new Set(tools.map((tool) => tool.name))
+    tools.forEach((tool) =>
+      Object.keys(tool.inputSchema.properties ?? {}).forEach((p) => known.add(p))
+    )
+    const cited = STEP_INSTRUCTIONS.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []
+    expect(cited.length).toBeGreaterThan(0)
+    expect(cited.filter((name) => !known.has(name))).toEqual([])
+    await client.close()
+  })
+
+  it('o cliente comum continua com as instruções e o catálogo inteiros', async () => {
+    const client = await connect({ kind: 'user' })
+    expect(client.getInstructions()).toBe(MCP_INSTRUCTIONS)
+    const names = await toolNames(client)
+    for (const tool of [...STEP_HIDDEN_TOOLS, 'work_session']) expect(names).toContain(tool)
+    for (const stepOnly of ['my_team', 'delegate_to_member', 'ask_user']) {
+      expect(names).not.toContain(stepOnly)
+    }
+    await client.close()
   })
 })
