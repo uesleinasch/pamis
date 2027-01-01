@@ -556,7 +556,10 @@ test('UI-WF-97 nó de trabalho: esforço, limite de turnos e sugestão de modelo
   const props = propsOf(page)
 
   await expect(props.getByText('Usa o esforço padrão do modelo.')).toBeVisible()
-  await props.getByText('Baixo', { exact: true }).click()
+  await props
+    .getByRole('radiogroup', { name: 'Esforço' })
+    .getByText('Baixo', { exact: true })
+    .click()
   await expect(
     props.getByText('Pensa pouco e responde rápido. Bom para coleta e resumo.')
   ).toBeVisible()
@@ -573,7 +576,7 @@ test('UI-WF-97 nó de trabalho: esforço, limite de turnos e sugestão de modelo
   await expect(card).toContainText('Esforço baixo · até 12 turnos')
 
   await expect(props.getByText('Para coleta e resumo, sugerimos Haiku 5.5')).toBeVisible()
-  await props.getByRole('button', { name: 'Usar', exact: true }).click()
+  await props.getByRole('button', { name: 'Usar Haiku 5.5', exact: true }).click()
   await expect(saved(page)).toHaveText('Salvo')
   await expect.poll(async () => (await node()).model).toBe('claude-haiku-5-5')
   await expect(props.getByText('Para coleta e resumo, sugerimos Haiku 5.5')).toHaveCount(0)

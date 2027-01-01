@@ -770,6 +770,7 @@ function NodeForm({
           <Button
             size="small"
             type="link"
+            aria-label={`Usar ${suggested}`}
             style={{ padding: 0, height: 'auto', flex: 'none' }}
             onClick={() => {
               set({ model: suggestion.model })
@@ -787,6 +788,7 @@ function NodeForm({
       <F label="Esforço" extra={EFFORT_HINT[node.effort ?? 'padrao']}>
         <Segmented<WorkflowEffort | 'padrao'>
           block
+          aria-label="Esforço"
           value={node.effort ?? 'padrao'}
           options={EFFORT_OPTIONS}
           onChange={(v) => set({ effort: v === 'padrao' ? null : v })}
