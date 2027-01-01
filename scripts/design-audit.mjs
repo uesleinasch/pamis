@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const CHECKLIST = join(ROOT, 'docs/design/prototipo/checklist.json')
-const SKIP_DIRS = new Set(['node_modules', 'out', 'dist', '.git', 'graphify-out', 'site'])
+const SKIP_DIRS = new Set(['node_modules', 'out', 'dist', '.git', 'site'])
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 const SCHEMA = {
