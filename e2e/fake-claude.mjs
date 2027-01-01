@@ -173,6 +173,11 @@ const COMMANDS = {
       return `ERRO ${JSON.stringify({ code: 'rpc', message: error.message })}`
     }
   },
+  async CHAMAR_JUNTOS(rest) {
+    const calls = JSON.parse(rest)
+    const lines = calls.map(([name, args]) => COMMANDS.CHAMAR(`${name} ${JSON.stringify(args)}`))
+    return (await Promise.all(lines)).join('\n')
+  },
   async PERGUNTAR(rest) {
     const { text, mode } = giveUpMode(rest)
     const [, kind, question] = /^(confirmar|texto) (.+)$/.exec(text)

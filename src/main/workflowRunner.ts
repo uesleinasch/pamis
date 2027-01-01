@@ -179,7 +179,8 @@ interface StepTree {
   sessions: Record<number, MemberSession>
   touched: Record<number, MemberSession>
   holds: Map<number, () => () => void>
-  busy: Set<number>
+  /** Chamadas que cada passo espera: o membro delegado, ou null em sub-execução e pergunta. */
+  waitingFor: Map<number, (number | null)[]>
   /** Esperas abertas por passo: o passo só sai de aguardando quando a última acaba. */
   waits: Map<number, Set<string>>
   delegates: Set<number>
@@ -792,7 +793,7 @@ async function runStep(
     sessions: { ...req.memberSessions },
     touched: {},
     holds: new Map([[step.id, req.hold]]),
-    busy: new Set(),
+    waitingFor: new Map(),
     waits: new Map(),
     delegates: new Set(),
     signal: req.signal,
@@ -885,9 +886,12 @@ function waitForChild(
   tree: StepTree,
   stepId: number,
   opts: ChildCallOptions,
-  label: string
+  label: string,
+  memberId: number | null = null
 ): () => void {
-  tree.busy.add(stepId)
+  const waiting = tree.waitingFor.get(stepId) ?? []
+  tree.waitingFor.set(stepId, waiting)
+  waiting.push(memberId)
   const release = tree.holds.get(stepId)?.()
   const progress = setInterval(() => opts.onProgress(label), PROGRESS_INTERVAL_MS)
   const stopProgress = onAbort(opts.signal, () => clearInterval(progress))
@@ -895,7 +899,7 @@ function waitForChild(
     clearInterval(progress)
     stopProgress()
     release?.()
-    tree.busy.delete(stepId)
+    waiting.splice(waiting.indexOf(memberId), 1)
   }
 }
 
@@ -981,7 +985,7 @@ export async function delegateToMember(
     depth: caller.depth,
     delegations: wq.countDelegations(db, ctx.run.id),
     remainingUsd: remainingUsd(tree),
-    busy: tree.busy.has(caller.stepId),
+    waitingFor: tree.waitingFor.get(caller.stepId),
     blocked: !tree.delegates.has(caller.stepId)
   })
   const parent = wq.getRunStep(db, caller.stepId)
@@ -1047,7 +1051,13 @@ export async function delegateToMember(
     own.abort()
   })
   tree.holds.set(step.id, clock.hold)
-  const done = waitForChild(tree, caller.stepId, opts, `${target.role} está trabalhando.`)
+  const done = waitForChild(
+    tree,
+    caller.stepId,
+    opts,
+    `${target.role} está trabalhando.`,
+    target.id
+  )
   try {
     const result = await launchStep(ctx, entry, {
       step,
@@ -1126,7 +1136,7 @@ export async function runMemberWorkflow(
     depth: caller.depth,
     delegations: wq.countDelegations(db, ctx.run.id),
     remainingUsd: remainingUsd(tree),
-    busy: tree.busy.has(caller.stepId)
+    waitingFor: tree.waitingFor.get(caller.stepId)
   })
   if (refusal) throw new Error(refusal)
   const sub = wq.createRun(db, {
