@@ -1070,6 +1070,7 @@ export interface WorkflowNode {
   result?: WorkflowEndResult
   ask?: WorkflowAskKind
   deadline_minutes?: number | null
+  max_turns?: number | null
 }
 
 export interface WorkflowEdge {

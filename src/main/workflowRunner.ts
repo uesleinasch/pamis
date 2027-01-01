@@ -508,6 +508,9 @@ function failureText(result: ResultEvent, loginError: string | null): string {
     return `Erro de login no Claude Code${loginError ? `: ${loginError}` : ''}. Rode claude num terminal e faça /login.`
   }
   if (result.failure === 'budget') return 'O passo parou no teto de gasto (do passo ou da run).'
+  if (result.failure === 'turns') {
+    return 'O passo parou no limite de turnos do nó antes de terminar. Aumente o limite ou divida o trabalho.'
+  }
   return (
     result.text ||
     `O Claude Code terminou com erro (${result.terminalReason ?? result.subtype ?? 'sem detalhe'}).`
@@ -635,7 +638,8 @@ async function startStep(
   const toolTimeoutMs = Math.max(timeoutMs, PEOPLE_TOOL_TIMEOUT_MS)
   const grant = resumeGrants.get(l.step.id)
   resumeGrants.delete(l.step.id)
-  const mcpUp = isMcpRunning()
+  const condition = l.node.type === 'condicao'
+  const mcpUp = isMcpRunning() && !condition
   const sessionSpent =
     l.session.mode !== 'nova' && l.session.id ? wq.sessionCostUsd(workflowDb(), l.session.id) : 0
   const token = stepTokens.issue({
@@ -702,7 +706,7 @@ async function startStep(
       buildClaudeArgs({
         ...input,
         agentsFile: agentsJson ? agentsPath : null,
-        pluginDir: writeSkillPlugin(ctx, l)
+        pluginDir: condition ? null : writeSkillPlugin(ctx, l)
       }),
       l.prompt,
       join(dir, `${l.step.id}.jsonl`),

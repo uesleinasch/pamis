@@ -1,4 +1,4 @@
-export type ClaudeFailure = 'login' | 'budget' | 'error'
+export type ClaudeFailure = 'login' | 'budget' | 'turns' | 'error'
 
 export const STEP_NOTES = ['asked', 'permission', 'answered', 'denied', 'expired'] as const
 export type StepNoteKind = (typeof STEP_NOTES)[number]
@@ -88,7 +88,9 @@ export function parseClaudeEvent(e: Json, loginFailed = false): ClaudeStreamEven
           ? 'login'
           : e.subtype === 'error_max_budget_usd'
             ? 'budget'
-            : 'error'
+            : e.subtype === 'error_max_turns'
+              ? 'turns'
+              : 'error'
       return [
         {
           type: 'result',

@@ -52,6 +52,16 @@ describe('workflowSchemas', () => {
     expect(() => parseInput(WORKFLOW_GRAPH, bad)).toThrow(/deadline_minutes/)
   })
 
+  it('guarda o max_turns do nó ao salvar, e recusa o que não é inteiro positivo', () => {
+    const a = { id: 'a', type: 'agente', position: { x: 0, y: 0 }, prompt: 'faça', max_turns: 8 }
+    const ok = { nodes: [a, { ...a, id: 'b', max_turns: null }], edges: [] }
+    expect(parseInput(WORKFLOW_GRAPH, ok)).toEqual(ok)
+    for (const max_turns of [0, 1.5, '8']) {
+      const bad = { nodes: [{ ...a, max_turns }], edges: [] }
+      expect(() => parseInput(WORKFLOW_GRAPH, bad)).toThrow(/nodes\.0\.max_turns/)
+    }
+  })
+
   it('recusa laço acima do limite', () => {
     const bad = { ...graph, edges: [{ id: 'e', source: 'c', target: 'a', max_loops: 99 }] }
     expect(() => parseInput(WORKFLOW_GRAPH, bad)).toThrow(/edges\.0\.max_loops/)
