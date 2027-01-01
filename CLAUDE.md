@@ -227,3 +227,16 @@ gh pr create --base main --head production --title "chore(release): leva $V para
 
 Prefixe comandos de shell com `rtk` (ex.: `rtk git status`), também dentro de cadeias com `&&`. Sem
 filtro próprio, ele repassa o comando igual.
+
+## Grafo de código (codebase-memory-mcp)
+
+Perguntas estruturais sobre o código (quem chama, o que uma função chama, impacto de uma mudança,
+arquitetura) começam pelo MCP `codebase-memory-mcp`, antes de grep e leitura: `search_graph`,
+`trace_path`, `detect_changes`, `get_architecture`, `get_code_snippet`. O projeto se chama
+`home-uesleinac-Code-pessoal-crafytask` (`list_projects`).
+
+- O índice se atualiza sozinho com as mudanças dos arquivos. Se parecer velho, reindexe com
+  `codebase-memory-mcp cli index_repository --repo-path "$PWD"`.
+- Chamada por import com alias dentro de callback (ex.: `atomically(() => applyTaskStatusChange(...))`
+  em `src/main/index.ts`) pode não virar aresta. Antes de afirmar que só X chama Y, confira com grep.
+- O graphify foi removido; não o reinstale.
