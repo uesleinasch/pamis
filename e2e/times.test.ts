@@ -260,7 +260,7 @@ describe('organograma', () => {
 })
 
 describe('delegação', () => {
-  it('líder delega, o subordinado responde e a segunda delegação continua a sessão', async () => {
+  it('líder delega, o subordinado responde e a segunda delegação começa sessão nova com o resumo', async () => {
     const t = await wf.team(teamName())
     const l = await member(t, 'L')
     const a = await member(t, 'Analista', { reports_to_member_id: l })
@@ -279,17 +279,22 @@ describe('delegação', () => {
         node_type: 'delegacao',
         member_id: a,
         status: 'ok',
-        instruction: `parte ${i + 1}`,
-        output: `ECO: parte ${i + 1}`
+        instruction: `parte ${i + 1}`
       })
     })
+    const recap = [
+      '## O que você já entregou nesta execução',
+      'Esta é uma sessão nova. Seus passos anteriores nesta execução terminaram com estas saídas:',
+      `### Passo ${children[0].id}\nECO: parte 1`,
+      '## Pedido de agora',
+      'parte 2'
+    ].join('\n\n')
+    expect(children[0].output).toBe('ECO: parte 1')
+    expect(children[1].output).toBe(`ECO: ${recap}`)
     const launches = callsOf(done.id)
     expect(launches).toHaveLength(3)
-    const firstSession = (await import('node:fs')).readFileSync(
-      join(dir, 'sessions', `passo-${done.id}-${children[0].id}`),
-      'utf8'
-    )
-    expect(launches[2].resumed).toBe(firstSession)
+    expect(launches[1]).toMatchObject({ resumed: null, prompt: 'parte 1' })
+    expect(launches[2]).toMatchObject({ resumed: null, prompt: recap })
     const [, , view] = toolReplies(stepOf(done, 'membro').output)
     expect(view.delegations.used).toBe(2)
     expect(done.cost_usd).toBeCloseTo(0.03)
