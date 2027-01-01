@@ -221,7 +221,7 @@ describe('agentes e skills', () => {
       edges: []
     }
     const wf = createWorkflow(db, { name: 'Deploy', graph: twice })
-    const team = createTeam(db, { name: 'Core' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'Core' })
     const member = createMember(db, { team_id: team.id, role: 'Executor', agent_id: dev.id })
 
     const usage = listAgentUsage(db)
@@ -246,7 +246,7 @@ describe('agentes e skills', () => {
 
   it('agente usado só como apoio aparece no uso e não pode ser apagado', () => {
     const rev = createAgent(db, { name: 'Revisor' })
-    const team = createTeam(db, { name: 'Core' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'Core' })
     const member = createMember(db, {
       team_id: team.id,
       role: 'Dev',
@@ -276,7 +276,7 @@ describe('agentes e skills', () => {
   it('workflow com nó Membro conta para o agente principal do membro', () => {
     const dev = createAgent(db, { name: 'Dev' })
     const rev = createAgent(db, { name: 'Revisor' })
-    const team = createTeam(db, { name: 'Core' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'Core' })
     const member = createMember(db, {
       team_id: team.id,
       role: 'Executor',
@@ -381,6 +381,18 @@ describe('workflows', () => {
 })
 
 describe('runs', () => {
+  it('time sem modelo padrão não cria execução; com modelo, cria', () => {
+    const team = createTeam(db, { name: 'Sem modelo' })
+    const wf = createWorkflow(db, { name: 'W', team_id: team.id })
+    const start = (): unknown => createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    expect(start).toThrow(/Sem modelo está sem modelo/)
+    db.prepare('UPDATE agent_teams SET default_model = ? WHERE id = ?').run(
+      'claude-haiku-5-5',
+      team.id
+    )
+    expect(start).not.toThrow()
+  })
+
   it('copia o grafo e herda o time do workflow', () => {
     const agent = createAgent(db, { name: 'Dev' })
     const wf = createWorkflow(db, { name: 'W', team_id: 7, graph: graphWith(agent.id) })
@@ -398,7 +410,7 @@ describe('runs', () => {
   })
 
   it('copia o organograma do time, com agente e instruções, e não acompanha mudanças', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const agent = createAgent(db, { name: 'Dev', instructions: 'Programe.' })
     const lead = createMember(db, { team_id: team.id, role: 'CEO', agent_id: agent.id })
     const wf = createWorkflow(db, { name: 'W', team_id: team.id })
@@ -421,7 +433,7 @@ describe('runs', () => {
   })
 
   it('a cópia do organograma leva os agentes de apoio com o nome da época', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     const rev = createAgent(db, { name: 'Revisor' })
     createMember(db, {
       team_id: team.id,
@@ -438,7 +450,7 @@ describe('runs', () => {
   })
 
   it('cópia antiga, sem agentes de apoio, sai com a lista vazia', () => {
-    const team = createTeam(db, { name: 'T' })
+    const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'T' })
     createMember(db, { team_id: team.id, role: 'Dev' })
     const wf = createWorkflow(db, { name: 'W', team_id: team.id })
     const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })

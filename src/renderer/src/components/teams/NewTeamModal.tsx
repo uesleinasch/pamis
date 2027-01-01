@@ -3,6 +3,7 @@ import { App, Form, Input, Modal } from 'antd'
 import type { Team } from '@shared/types'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { ColorSwatches } from '@renderer/components/color/ColorSwatches'
+import { ModelField } from '@renderer/components/tasks/ModelField'
 import { DEFAULT_TEAM_COLOR } from './teamMeta'
 
 export function NewTeamModal({
@@ -16,22 +17,25 @@ export function NewTeamModal({
 }): React.JSX.Element {
   const { message } = App.useApp()
   const nameId = useId()
+  const modelId = useId()
   const [name, setName] = useState('')
   const [color, setColor] = useState(DEFAULT_TEAM_COLOR)
+  const [model, setModel] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!open) return
     setName('')
     setColor(DEFAULT_TEAM_COLOR)
+    setModel(null)
   }, [open])
 
   async function submit(): Promise<void> {
     const trimmed = name.trim()
-    if (!trimmed || saving) return
+    if (!trimmed || !model || saving) return
     setSaving(true)
     try {
-      const team = await window.api.createTeam({ name: trimmed, color })
+      const team = await window.api.createTeam({ name: trimmed, color, default_model: model })
       message.success(`Time criado: ${team.name}. Monte o organograma.`)
       onCreated(team)
     } catch (error) {
@@ -50,7 +54,7 @@ export function NewTeamModal({
       width={420}
       onCancel={onCancel}
       onOk={() => void submit()}
-      okButtonProps={{ disabled: !name.trim(), loading: saving }}
+      okButtonProps={{ disabled: !name.trim() || !model, loading: saving }}
       destroyOnHidden
     >
       <Form layout="vertical" requiredMark={false} component="div">
@@ -63,6 +67,19 @@ export function NewTeamModal({
             placeholder="Ex.: Squad do app"
             onChange={(e) => setName(e.target.value)}
             onPressEnter={() => void submit()}
+          />
+        </Form.Item>
+        <Form.Item
+          label="Modelo padrão"
+          htmlFor={modelId}
+          required
+          extra="Vale para todo membro sem modelo próprio."
+        >
+          <ModelField
+            id={modelId}
+            value={model}
+            placeholder="Escolha o modelo"
+            onCommit={setModel}
           />
         </Form.Item>
         <Form.Item label="Cor" style={{ marginBottom: 0 }}>

@@ -8320,7 +8320,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
           <//>
           <${Section} icon=${lu('Cpu')} title="Execução">
             <div>
-              ${F('Modelo padrão', html`<${ModelField} key=${wf.model || ''} value=${wf.model || ''} placeholder=${team && team.model ? 'Herdar: ' + team.model + ' do time' : 'Herdar: padrão do Claude Code'} onCommit=${v => setWf({ model: v || null })} />`, modelHint(wf.model, 'O nó, o agente e a tarefa podem trocar.'))}
+              ${F('Modelo padrão', html`<${ModelField} key=${wf.model || ''} value=${wf.model || ''} placeholder=${team && team.model ? 'Herdar: ' + team.model + ' do time' : team ? 'O time está sem modelo' : 'Herdar: padrão do Claude Code'} onCommit=${v => setWf({ model: v || null })} />`, modelHint(wf.model, 'O nó, o agente e a tarefa podem trocar.'))}
               ${F('Sessão padrão', html`<${Flex} vertical gap=${8} role="radiogroup" aria-label="Sessão padrão">
                 <${OptCard} on=${wf.session !== 'nova'} icon="MessagesSquare" title="Sessão única" desc="Cada passo continua a conversa do anterior. Bom para executor e revisor que precisam do mesmo contexto." onClick=${() => setWf({ session: 'unica' })} />
                 <${OptCard} on=${wf.session === 'nova'} icon="SquarePlus" title="Nova sessão por passo" desc="Cada passo começa limpo; a saída anterior chega por {{anterior}}." onClick=${() => setWf({ session: 'nova' })} />

@@ -65,7 +65,11 @@ export async function seedTeam(
   name = 'Squad E2E'
 ): Promise<{ team: number; lead: number; engineer: number }> {
   const team = (
-    await app.mcp('manage_teams', { entity: 'team', action: 'create', fields: { name } })
+    await app.mcp('manage_teams', {
+      entity: 'team',
+      action: 'create',
+      fields: { default_model: 'Haiku 5.5', name }
+    })
   ).id as number
   const member = async (fields: Json): Promise<number> =>
     (

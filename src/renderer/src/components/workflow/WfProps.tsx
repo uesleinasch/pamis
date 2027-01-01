@@ -279,7 +279,11 @@ function Summary({
         : ['~', 'padrão']
   const model =
     modelText(wf.default_model) ??
-    (team?.default_model ? `${modelLabel(team.default_model)} · do time` : 'padrão do Claude Code')
+    (team?.default_model
+      ? `${modelLabel(team.default_model)} · do time`
+      : team
+        ? 'o time está sem modelo'
+        : 'padrão do Claude Code')
   const total = effectiveRunSettings(wf, team).fullAccess
   return (
     <>

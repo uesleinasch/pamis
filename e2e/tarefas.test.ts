@@ -477,7 +477,7 @@ describe('Tarefas, status e tempo', () => {
         const team = await mcp('manage_teams', {
           entity: 'team',
           action: 'create',
-          fields: { name: 'Dev' }
+          fields: { default_model: 'Haiku 5.5', name: 'Dev' }
         })
         await mcp('manage_teams', {
           entity: 'member',

@@ -4,6 +4,16 @@ export const CHAIN_BROKEN = 'Cadeia interrompida: uma execução anterior da cad
 export const BLOCKED_FOR_TEAM =
   'Tarefa bloqueada por dependências não concluídas: foi recusada e não entrou na fila do time.'
 
+export const TEAM_NEEDS_MODEL =
+  'O time precisa de um modelo padrão, com a versão (ex.: Sonnet 5.6).'
+
+export function teamModelRefusal(
+  team: { name: string; default_model: string | null } | null | undefined
+): string | null {
+  if (!team || team.default_model?.trim()) return null
+  return `O time ${team.name} está sem modelo. Escolha o modelo padrão na Configuração do time.`
+}
+
 export const TEAM_DEFAULT_LIMITS = {
   max_delegation_depth: 3,
   max_delegations_per_run: 10,

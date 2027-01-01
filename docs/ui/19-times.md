@@ -23,12 +23,12 @@ Os dados vêm de `useTeams` (`team:list`, relido em `workflows:refresh` e nos ev
   [18-workflows.md](18-workflows.md#exportar-e-importar-pacotes-componentspackages). O time leva
   organograma, agentes, skills, entrada e workflows; a descrição dele na prévia é um resumo, como
   "8 membros e 1 workflow de entrada".
-- **Novo time** (`NewTeamModal`): nome e cor (`ColorSwatches`, que lê o nome da cor ao leitor de
+- **Novo time** (`NewTeamModal`): nome, modelo padrão (obrigatório) e cor (`ColorSwatches`, que lê o nome da cor ao leitor de
   tela). Salvar cria e abre o time.
 
 O estado da fila sai das execuções de topo do time (`teamQueueState` em `teamMeta.ts`): alguma
 pausada é "Fila parada"; alguma na fila ou rodando, "Trabalhando" (com ponto ao vivo); senão, "Sem
-fila". O custo de 7 dias soma só as execuções de topo, que já incluem as sub-execuções dos membros
+modelo" (sem modelo padrão) ou "Sem fila". O custo de 7 dias soma só as execuções de topo, que já incluem as sub-execuções dos membros
 (`listTeamSummaries` em `teamQueries.ts`).
 
 ## Tela do time (`/teams/:id`)
@@ -171,11 +171,17 @@ Paleta à esquerda e painel à direita a partir de `xl`; abaixo, "Adicionar memb
   cancelado e se os isolados rodaram (`chainNote`).
 - Vazio: "Nada na fila."
 
+## Time sem modelo
+
+Time antigo ou importado sem modelo padrão ganha o chip "Sem modelo" no lugar de "Sem fila" e o aviso
+"Este time está sem modelo", com "Escolher modelo", em toda aba menos a Configuração. Nenhuma execução
+nova dele começa até escolher (`teamModelRefusal`, em `createRun`); a agenda pula a vez e avisa no Feed.
+
 ## Aba Configuração (`TeamConfigTab`)
 
 - **Geral**: Nome, Cor (`ColorSwatches`), Pasta de trabalho (campo + "Escolher pasta", o mesmo
-  seletor do workflow), Modelo padrão (com a versão exata, como Opus 5.6; vazio = padrão do
-  Claude Code; ver "Modelo e versão" em `18-workflows.md`).
+  seletor do workflow), Modelo padrão (com a versão exata, como Opus 5.6; obrigatório, não aceita
+  ficar vazio; ver "Modelo e versão" em `18-workflows.md`).
 - **Permissões**: Restrita (padrão) ou Acesso total. Acesso total pede confirmação ("Dar acesso
   total ao time?") e deixa um aviso fixo na aba.
 - **Limites por execução**: profundidade (1–5 níveis), delegações (1–50) e teto de gasto (US$ 0,50 a

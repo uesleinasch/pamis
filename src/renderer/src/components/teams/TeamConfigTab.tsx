@@ -131,16 +131,28 @@ export function TeamConfigTab({
           </F>
           <F
             label="Modelo padrão"
-            extra={modelHint(
-              team.default_model,
-              'O workflow, a tarefa, o agente e o nó podem trocar.'
-            )}
+            extra={
+              team.default_model ? (
+                modelHint(
+                  team.default_model,
+                  'Vale para todo membro sem modelo próprio. O workflow, a tarefa, o agente e o nó podem trocar.'
+                )
+              ) : (
+                <Typography.Text type="warning" style={{ fontSize: 'inherit' }}>
+                  Sem modelo, o time não começa execução nova.
+                </Typography.Text>
+              )
+            }
           >
             <ModelField
               value={team.default_model}
-              placeholder="Padrão do Claude Code"
+              placeholder="Escolha o modelo"
               width={240}
-              onCommit={(default_model) => onChange({ default_model })}
+              onCommit={(default_model) =>
+                default_model
+                  ? onChange({ default_model })
+                  : message.error('O time precisa de um modelo. Escolha outro no lugar.')
+              }
             />
           </F>
         </Card>
