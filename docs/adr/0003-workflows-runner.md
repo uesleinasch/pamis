@@ -363,6 +363,10 @@ caracteres, porque o relatório fica no fim (`memberRecap.ts`, `memberDeliveries
   `continuar`.
 - O resumo entra só no prompt enviado ao Claude Code; `workflow_run_steps.instruction` guarda a
   instrução original.
+- O workflow pode voltar ao comportamento antigo: `workflows.member_session_mode` (`nova`, o
+  padrão em todos, inclusive nos que já existiam, ou `continuar`) troca o padrão do nó Membro
+  por "continuar a sessão do membro, sem resumo". A escolha feita no nó vence; a
+  `delegate_to_member` segue sempre em sessão nova.
 
 ## Fixtures
 

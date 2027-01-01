@@ -505,6 +505,12 @@ describe('resolução', () => {
     expect(resolveSessionMode(membro('m', 10, { session: 'bifurcar' }), 'nova')).toBe('bifurcar')
     expect(resolveSessionMode(membro('m', 10, { session: 'nova' }), 'unica')).toBe('nova')
     expect(resolveSessionMode(condicao('c'), 'unica')).toBe('nova')
+    expect(resolveSessionMode(membro('m', 10), 'nova', 'continuar')).toBe('continuar')
+    expect(resolveSessionMode(membro('m', 10), 'unica', 'nova')).toBe('nova')
+    expect(resolveSessionMode(membro('m', 10, { session: 'nova' }), 'nova', 'continuar')).toBe(
+      'nova'
+    )
+    expect(resolveSessionMode(agente('a'), 'nova', 'continuar')).toBe('nova')
   })
 })
 

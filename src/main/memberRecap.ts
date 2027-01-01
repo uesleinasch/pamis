@@ -1,4 +1,4 @@
-import type { WorkflowNode } from '@shared/types'
+import type { WorkflowMemberSessionMode, WorkflowNode } from '@shared/types'
 
 export const MEMBER_RECAP_CHARS = 4000
 export const MEMBER_RECAP_MAX_STEPS = 3
@@ -8,9 +8,14 @@ export interface DeliveredStep {
   output: string
 }
 
-/** Nó Membro no padrão começa sessão nova e recebe o resumo; a escolha explícita fica como está. */
-export function takesMemberRecap(node: WorkflowNode): boolean {
-  return node.type === 'membro' && (node.session ?? 'padrao') === 'padrao'
+/** Nó Membro no padrão começa sessão nova e recebe o resumo, salvo com o workflow em continuar; a escolha do nó fica como está. */
+export function takesMemberRecap(
+  node: WorkflowNode,
+  memberMode?: WorkflowMemberSessionMode
+): boolean {
+  return (
+    node.type === 'membro' && (node.session ?? 'padrao') === 'padrao' && memberMode !== 'continuar'
+  )
 }
 
 /** Fica com o fim do texto, onde está o relatório final do passo. */

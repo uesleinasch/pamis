@@ -479,6 +479,7 @@ export function duplicateWorkflow(id: unknown): Workflow {
     schedule_enabled: false,
     by_task: source.by_task,
     lean_steps: source.lean_steps,
+    member_session_mode: source.member_session_mode,
     allowed_tools: source.allowed_tools
   })
   refreshWorkflows()

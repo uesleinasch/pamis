@@ -77,13 +77,15 @@ const packageWorkflow = CREATE_WORKFLOW.omit({
   working_dir: true,
   graph: true,
   allowed_tools: true,
-  lean_steps: true
+  lean_steps: true,
+  member_session_mode: true
 })
   .required()
   .extend({
     ref: PACKAGE_REF,
     team,
     lean_steps: z.boolean().optional(),
+    member_session_mode: CREATE_WORKFLOW.shape.member_session_mode,
     graph: z.object({
       nodes: z.array(packageNode).max(500).superRefine(uniqueIds),
       edges: z.array(edge).max(2000).superRefine(uniqueIds)
