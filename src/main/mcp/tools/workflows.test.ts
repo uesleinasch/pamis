@@ -67,6 +67,15 @@ const step = (id: number, extra: Partial<WorkflowRunStepNode> = {}): WorkflowRun
   output: 'saída',
   error: null,
   cost_usd: 0.01,
+  input_tokens: null,
+  output_tokens: null,
+  cache_read_tokens: null,
+  cache_creation_tokens: null,
+  num_turns: null,
+  tool_calls: null,
+  bash_seconds: null,
+  other_tool_seconds: null,
+  actual_model: null,
   started_at: '2026-12-04 10:00:00',
   ended_at: '2026-12-04 10:01:00',
   children: [],
@@ -269,12 +278,36 @@ describe('workflow_runs', () => {
     })
   })
 
+  it('traz a telemetria do passo, ou null no passo que ainda não a gravou', async () => {
+    const telemetry = {
+      input_tokens: 6,
+      output_tokens: 182,
+      cache_read_tokens: 80978,
+      cache_creation_tokens: 22211,
+      num_turns: 3,
+      tool_calls: { Bash: 2, Read: 1 },
+      bash_seconds: 12.5,
+      other_tool_seconds: 0.3,
+      actual_model: 'claude-haiku-5-5'
+    }
+    vi.mocked(service.getRunDetail).mockReturnValue(
+      detail({
+        steps: [step(10, { ...telemetry, children: [step(11, { parent_step_id: 10 })] })]
+      })
+    )
+    const view = body(await tools().get('workflow_runs')!({ action: 'get', run_id: 1 }))
+    const [root] = view.steps as Record<string, unknown>[]
+    expect(root.telemetry).toEqual(telemetry)
+    expect((root.children as Record<string, unknown>[])[0].telemetry).toBeNull()
+  })
+
   it('com times traz o tempo em segundos; a execução soma só os passos do grafo', async () => {
     vi.mocked(service.getRunDetail).mockReturnValue(detail())
     const parts = { model: 4000, tools: 1600, team: 9000, user: 0 }
     vi.mocked(service.getRunTimes).mockResolvedValue({
       10: {
         parts,
+        bash: 1000,
         model: null,
         now: { kind: 'tools', tool: 'Bash', command: 'npm test', since: Date.now() - 5000 }
       }

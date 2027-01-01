@@ -11,6 +11,8 @@ export interface StepActivity {
 
 export interface StepTime {
   parts: TimeParts
+  /** Parte de `parts.tools` com o Bash aberto na frente. */
+  bash: number
   model: string | null
   now: StepActivity | null
 }
@@ -46,6 +48,7 @@ export function stepTime(raw: string, until?: number): StepTime {
   const parts = noTime()
   const open = new Map<string, { tool: string; command: string | null }>()
   let waiting = 0
+  let bash = 0
   let model: string | null = null
   let last: number | null = null
   let since = 0
@@ -60,7 +63,11 @@ export function stepTime(raw: string, until?: number): StepTime {
     return first ? { kind: 'tools', ...first } : { kind: 'model', tool: null, command: null }
   }
   const advance = (at: number): void => {
-    if (last !== null && at > last) parts[current().kind] += at - last
+    if (last !== null && at > last) {
+      const now = current()
+      parts[now.kind] += at - last
+      if (now.tool === 'Bash') bash += at - last
+    }
     last = Math.max(last ?? at, at)
   }
 
@@ -94,5 +101,5 @@ export function stepTime(raw: string, until?: number): StepTime {
     if (!since || before !== JSON.stringify(current())) since = at
   }
   if (last !== null && until !== undefined) advance(until)
-  return { parts, model, now: last === null ? null : { ...current(), since } }
+  return { parts, bash, model, now: last === null ? null : { ...current(), since } }
 }

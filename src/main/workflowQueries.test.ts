@@ -43,6 +43,7 @@ import {
   runStepTree,
   setStepPid,
   setStepSessionCost,
+  setStepTelemetry,
   sessionCostUsd,
   updateAgent,
   updateRun,
@@ -104,6 +105,28 @@ describe('ensureWorkflowSchema', () => {
     ensureWorkflowSchema(db)
     const columns = raw.prepare("PRAGMA table_info('tasks')").all() as { name: string }[]
     expect(columns.filter((c) => c.name === 'workflow_id')).toHaveLength(1)
+  })
+
+  it('banco antigo ganha as colunas de telemetria do passo, vazias nos passos que já existiam', () => {
+    const wf = createWorkflow(db, { name: 'W' })
+    const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    const old = createRunStep(db, { run_id: run.id, node_id: 'n', node_type: 'agente' })
+    for (const name of ['input_tokens', 'tool_calls', 'actual_model']) {
+      raw.prepare(`ALTER TABLE workflow_run_steps DROP COLUMN ${name}`).run()
+    }
+    ensureWorkflowSchema(db)
+    ensureWorkflowSchema(db)
+    const columns = raw.prepare("PRAGMA table_info('workflow_run_steps')").all() as {
+      name: string
+    }[]
+    for (const name of ['input_tokens', 'tool_calls', 'actual_model']) {
+      expect(columns.filter((c) => c.name === name)).toHaveLength(1)
+    }
+    expect(getRunStep(db, old.id)).toMatchObject({
+      input_tokens: null,
+      tool_calls: null,
+      actual_model: null
+    })
   })
 
   it('acrescenta workflow_runs.working_dir num banco antigo', () => {
@@ -666,6 +689,28 @@ describe('runs', () => {
     updateRunStep(db, done.id, { status: 'ok' })
 
     expect(liveStepProcesses(db)).toEqual([{ id: live.id, run_id: run.id, pid: 4242 }])
+  })
+
+  it('telemetria do passo: regravada inteira e lida com as ferramentas como objeto', () => {
+    const wf = createWorkflow(db, { name: 'W' })
+    const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    const step = createRunStep(db, { run_id: run.id, node_id: 'n', node_type: 'agente' })
+    const telemetry = {
+      input_tokens: 4,
+      output_tokens: 147,
+      cache_read_tokens: 46867,
+      cache_creation_tokens: 8121,
+      num_turns: 2,
+      tool_calls: { Bash: 3, mcp__pamis__get_task: 1 },
+      bash_seconds: 10,
+      other_tool_seconds: 4.5,
+      actual_model: 'claude-haiku-5-5'
+    }
+    setStepTelemetry(db, step.id, { ...telemetry, num_turns: 1, tool_calls: {} })
+    setStepTelemetry(db, step.id, telemetry)
+
+    expect(getRunStep(db, step.id)).toMatchObject(telemetry)
+    expect(listRunSteps(db, run.id)[0]).toMatchObject(telemetry)
   })
 
   it('gasto da sessão: o maior acumulado gravado, ou o cost_usd dos passos de antes da coluna', () => {

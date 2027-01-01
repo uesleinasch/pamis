@@ -33,6 +33,7 @@ import type {
 import { RUN_RETENTION_DAYS } from '@shared/workflowGraph'
 import { teamModelRefusal } from '@shared/teamTree'
 import { keepOrigins, normalizeAllowedTools } from '@shared/allowedTools'
+import type { StepTelemetry } from '@shared/stepTelemetry'
 import type { SqliteLike, SqliteParam } from './tagQueries'
 import { insertId, setFields } from './notebookQueries'
 
@@ -143,6 +144,15 @@ const SCHEMA = [
     error TEXT,
     cost_usd REAL NOT NULL DEFAULT 0,
     session_cost_usd REAL,
+    input_tokens INTEGER,
+    output_tokens INTEGER,
+    cache_read_tokens INTEGER,
+    cache_creation_tokens INTEGER,
+    num_turns INTEGER,
+    tool_calls TEXT,
+    bash_seconds REAL,
+    other_tool_seconds REAL,
+    actual_model TEXT,
     started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     ended_at DATETIME,
     FOREIGN KEY (run_id) REFERENCES workflow_runs(id) ON DELETE CASCADE,
@@ -150,6 +160,18 @@ const SCHEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_workflow_run_steps_run ON workflow_run_steps(run_id, id)`
 ]
+
+const TELEMETRY_COLUMNS = [
+  ['input_tokens', 'INTEGER'],
+  ['output_tokens', 'INTEGER'],
+  ['cache_read_tokens', 'INTEGER'],
+  ['cache_creation_tokens', 'INTEGER'],
+  ['num_turns', 'INTEGER'],
+  ['tool_calls', 'TEXT'],
+  ['bash_seconds', 'REAL'],
+  ['other_tool_seconds', 'REAL'],
+  ['actual_model', 'TEXT']
+] as const
 
 export function ensureWorkflowSchema(db: SqliteLike): void {
   for (const sql of SCHEMA) db.prepare(sql).run()
@@ -199,6 +221,11 @@ export function ensureWorkflowSchema(db: SqliteLike): void {
   }
   if (!stepColumns.some((c) => c.name === 'session_cost_usd')) {
     db.prepare('ALTER TABLE workflow_run_steps ADD COLUMN session_cost_usd REAL').run()
+  }
+  for (const [name, type] of TELEMETRY_COLUMNS) {
+    if (!stepColumns.some((c) => c.name === name)) {
+      db.prepare(`ALTER TABLE workflow_run_steps ADD COLUMN ${name} ${type}`).run()
+    }
   }
   renameLegacyMcpTools(db)
 }
@@ -1064,16 +1091,26 @@ export function orphanRunDirs(db: SqliteLike, names: string[]): string[] {
 
 const ENDED_STEP_STATUSES: WorkflowStepStatus[] = ['ok', 'falhou', 'cancelada', 'recusada']
 
+type StepRow = Omit<WorkflowRunStep, 'tool_calls'> & { tool_calls: string | null }
+
+const stepOf = (row: StepRow): WorkflowRunStep => ({
+  ...row,
+  tool_calls: row.tool_calls ? (JSON.parse(row.tool_calls) as Record<string, number>) : null
+})
+
 export function getRunStep(db: SqliteLike, id: number): WorkflowRunStep | undefined {
-  return db.prepare('SELECT * FROM workflow_run_steps WHERE id = ?').get(id) as
-    | WorkflowRunStep
+  const row = db.prepare('SELECT * FROM workflow_run_steps WHERE id = ?').get(id) as
+    | StepRow
     | undefined
+  return row && stepOf(row)
 }
 
 export function listRunSteps(db: SqliteLike, runId: number): WorkflowRunStep[] {
-  return db
-    .prepare('SELECT * FROM workflow_run_steps WHERE run_id = ? ORDER BY id')
-    .all(runId) as WorkflowRunStep[]
+  return (
+    db
+      .prepare('SELECT * FROM workflow_run_steps WHERE run_id = ? ORDER BY id')
+      .all(runId) as StepRow[]
+  ).map(stepOf)
 }
 
 // A árvore da execução raiz da run `?`: ela, as sub-runs e as sub-runs delas.
@@ -1163,6 +1200,25 @@ export function setStepPid(db: SqliteLike, id: number, pid: number): void {
 
 export function setStepSessionCost(db: SqliteLike, id: number, usd: number): void {
   db.prepare('UPDATE workflow_run_steps SET session_cost_usd = ? WHERE id = ?').run(usd, id)
+}
+
+export function setStepTelemetry(db: SqliteLike, id: number, t: StepTelemetry): void {
+  db.prepare(
+    `UPDATE workflow_run_steps SET input_tokens = ?, output_tokens = ?, cache_read_tokens = ?,
+       cache_creation_tokens = ?, num_turns = ?, tool_calls = ?, bash_seconds = ?,
+       other_tool_seconds = ?, actual_model = ? WHERE id = ?`
+  ).run(
+    t.input_tokens,
+    t.output_tokens,
+    t.cache_read_tokens,
+    t.cache_creation_tokens,
+    t.num_turns,
+    JSON.stringify(t.tool_calls),
+    t.bash_seconds,
+    t.other_tool_seconds,
+    t.actual_model,
+    id
+  )
 }
 
 /** Quanto a sessão do Claude Code já tinha gasto. Passo de antes da coluna guardava o acumulado em cost_usd. */
