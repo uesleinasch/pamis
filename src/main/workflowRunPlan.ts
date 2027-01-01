@@ -157,17 +157,30 @@ export function withSupportSkills(
   return { skill_ids: [...(agent?.skill_ids ?? []), ...support.flatMap((s) => s.agent.skill_ids)] }
 }
 
+export const COMMAND_STEP_ENV = 'PAMIS_COMMAND_STEP'
+
+export const commandStepMark = (runsDir: string, runId: number, stepId: number): string =>
+  join(runsDir, String(runId), `${stepId}.cmd`)
+
 /**
  * Grupos de processo de passos que ficaram vivos depois de um crash. O PID pode ter sido reusado:
- * só conta o processo cuja linha de comando ainda traz o --mcp-config daquele passo.
+ * só conta o processo cuja linha de comando ainda traz o --mcp-config daquele passo, ou, no nó
+ * Comando, cujo ambiente traz a marca do passo (o sh pode ter virado o comando por exec).
  */
 export function orphanStepGroups(
   steps: { id: number; run_id: number; pid: number }[],
   runsDir: string,
-  cmdline: (pid: number) => string | null
+  processText: (pid: number) => string | null
 ): number[] {
   return steps
-    .filter((s) => cmdline(s.pid)?.includes(join(runsDir, String(s.run_id), `${s.id}.mcp.json`)))
+    .filter((s) => {
+      const text = processText(s.pid)
+      return (
+        !!text &&
+        (text.includes(join(runsDir, String(s.run_id), `${s.id}.mcp.json`)) ||
+          text.includes(`${COMMAND_STEP_ENV}=${commandStepMark(runsDir, s.run_id, s.id)}\0`))
+      )
+    })
     .map((s) => s.pid)
 }
 

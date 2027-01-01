@@ -35,6 +35,7 @@ import { toolRules, withTool } from '@shared/allowedTools'
 import { commandAllowed } from '@shared/commandRules'
 import { directReports, teamModelRefusal } from '@shared/teamTree'
 import {
+  commandFeedsCondition,
   effectiveRunSettings,
   resolveModel,
   validateWorkflowGraph,
@@ -121,6 +122,7 @@ import {
 import * as wq from './workflowQueries'
 import { MEMBER_RECAP_MAX_STEPS, takesMemberRecap, withMemberRecap } from './memberRecap'
 import { openStepLog, readStepLogTail } from './stepLog'
+import { runCommand } from './stepCommand'
 import { askedNote, replyNote, stepNoteLine, type StepNote } from './stepNotes'
 import { askUserRefusal, askUserReply, type AskUserReply } from './askUser'
 import {
@@ -139,6 +141,8 @@ import {
   loginShellPath,
   loginShellPathCommand,
   stepPath,
+  COMMAND_STEP_ENV,
+  commandStepMark,
   orphanStepGroups,
   questionFeedText,
   readRunDirs,
@@ -773,6 +777,7 @@ async function runStep(
   entry: LiveRun,
   req: EngineStepRequest
 ): Promise<EngineStepOutcome> {
+  if (req.kind === 'comando') return runCommandStep(ctx, entry, req)
   const db = workflowDb()
   const { run, workflow, team, members } = ctx
   const { node } = req
@@ -878,6 +883,97 @@ async function runStep(
     const costUsd = result.costUsd + tree.childCostUsd
     warnBudget(ctx, req.runCostUsd + tree.childCostUsd, req.runCostUsd + costUsd)
     return { ...result, error, costUsd, memberSessions: tree.touched }
+  } finally {
+    entry.tree = null
+  }
+}
+
+/** Nó Comando: roda na pasta da execução sem o Claude Code; destrutivo pede permissão no Feed. */
+async function runCommandStep(
+  ctx: RunContext,
+  entry: LiveRun,
+  req: EngineStepRequest
+): Promise<EngineStepOutcome> {
+  const db = workflowDb()
+  const { run } = ctx
+  const command = req.prompt
+  const step = wq.createRunStep(db, {
+    run_id: run.id,
+    node_id: req.node.id,
+    node_type: 'comando',
+    depth: ctx.baseDepth,
+    instruction: command,
+    iteration: req.iteration
+  })
+  emit({ run_id: run.id, status: 'rodando', step_id: step.id })
+  const tree: StepTree = {
+    budgetUsd: req.budgetUsd,
+    runCostUsd: req.runCostUsd,
+    childCostUsd: 0,
+    touched: {},
+    holds: new Map([[step.id, req.hold]]),
+    waitingFor: new Map(),
+    waits: new Map(),
+    delegates: new Set(),
+    signal: req.signal,
+    root: { stepId: step.id, state: req.state, nodeId: req.node.id, iteration: req.iteration }
+  }
+  entry.tree = tree
+  const end = (
+    ok: boolean,
+    output: string | null,
+    error: string | null,
+    exitCode: number | null
+  ): EngineStepOutcome => {
+    if (stopping) return { ok, output, error }
+    const cancelled = entry.controller.signal.aborted
+    const reason = cancelled ? 'Execução cancelada.' : error
+    const decided = exitCode !== null && commandFeedsCondition(req.state.graph, req.node.id)
+    wq.updateRunStep(db, step.id, {
+      status: ok || decided ? 'ok' : cancelled ? 'cancelada' : 'falhou',
+      output,
+      error: ok ? null : reason,
+      exit_code: exitCode
+    })
+    emit({ run_id: run.id, status: 'rodando', step_id: step.id })
+    return { ok, output, error: ok ? null : reason, costUsd: 0 }
+  }
+  try {
+    if (dangerousCommand(command)) {
+      const caller: StepIdentity = {
+        runId: run.id,
+        stepId: step.id,
+        memberId: null,
+        teamId: ctx.team?.id ?? null,
+        depth: ctx.baseDepth
+      }
+      const decision = await askPermission(
+        caller,
+        'Bash',
+        { command },
+        { signal: req.signal, onProgress: () => {} }
+      )
+      if (decision.behavior !== 'allow') {
+        return end(false, null, 'Você negou o comando.', null)
+      }
+    }
+    await (loginShellProbe ??= probeLoginShell())
+    const result = await runCommand({
+      command,
+      cwd: ctx.cwd,
+      env: {
+        ...process.env,
+        PATH: stepPath(loginShellPathEnv, process.env.PATH ?? ''),
+        PAMIS_STEP: '1',
+        [COMMAND_STEP_ENV]: commandStepMark(runsDir(), run.id, step.id)
+      },
+      signal: req.signal,
+      onSpawn: (pid) => wq.setStepPid(db, step.id, pid)
+    })
+    const error = req.signal.aborted ? timeoutText(req.timeoutSeconds) : result.error
+    return end(result.exitCode === 0, result.output, error, result.exitCode)
+  } catch (err) {
+    return end(false, null, message(err), null)
   } finally {
     entry.tree = null
   }
@@ -2039,16 +2135,17 @@ export function resumeLoop(runId: number, action: ResumeAction): void {
   )
 }
 
-function readCmdline(pid: number): string | null {
+function readProcess(pid: number): string | null {
   try {
-    return readFileSync(`/proc/${pid}/cmdline`, 'utf8')
+    const environ = readFileSync(`/proc/${pid}/environ`, 'utf8')
+    return `${readFileSync(`/proc/${pid}/cmdline`, 'utf8')}\0${environ}`
   } catch {
     return null
   }
 }
 
 function killOrphanSteps(): void {
-  const groups = orphanStepGroups(wq.liveStepProcesses(workflowDb()), runsDir(), readCmdline)
+  const groups = orphanStepGroups(wq.liveStepProcesses(workflowDb()), runsDir(), readProcess)
   for (const pgid of groups) {
     try {
       process.kill(-pgid, 'SIGKILL')
