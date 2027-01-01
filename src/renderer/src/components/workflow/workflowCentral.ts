@@ -1,7 +1,11 @@
 import type {
+  Agent,
+  AgentSkill,
   ClaudeStatus,
   Team,
+  TeamMember,
   Workflow,
+  WorkflowGraph,
   WorkflowRunFilters,
   WorkflowRunStatus,
   WorkflowRunSummary,
@@ -266,4 +270,39 @@ export function runOriginText(
     return [teamName ?? 'Time', task].filter(Boolean).join(' · ') + position
   }
   return [RUN_ORIGINS[run.origin].label, task].filter(Boolean).join(' · ')
+}
+
+export interface LeanItem {
+  key: string
+  kind: 'mcp' | 'agent' | 'skill'
+  name: string
+}
+
+export function leanItems(
+  graph: WorkflowGraph,
+  members: Pick<TeamMember, 'id' | 'agent_id'>[],
+  agents: Pick<Agent, 'id' | 'name' | 'skill_ids'>[],
+  skills: Pick<AgentSkill, 'id' | 'name'>[]
+): LeanItem[] {
+  const agentIds = new Set<number>()
+  const skillIds = new Set<number>()
+  for (const node of graph.nodes) {
+    const agentId =
+      node.type === 'membro'
+        ? members.find((m) => m.id === node.member_id)?.agent_id
+        : node.type === 'agente'
+          ? node.agent_id
+          : null
+    if (agentId != null) agentIds.add(agentId)
+    node.skill_ids?.forEach((id) => skillIds.add(id))
+  }
+  const used = agents.filter((a) => agentIds.has(a.id))
+  used.forEach((a) => a.skill_ids.forEach((id) => skillIds.add(id)))
+  return [
+    { key: 'mcp', kind: 'mcp' as const, name: 'MCP da Pamis' },
+    ...used.map((a) => ({ key: `a${a.id}`, kind: 'agent' as const, name: a.name })),
+    ...skills
+      .filter((k) => skillIds.has(k.id))
+      .map((k) => ({ key: `s${k.id}`, kind: 'skill' as const, name: k.name }))
+  ]
 }
