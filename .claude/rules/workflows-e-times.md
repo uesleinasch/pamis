@@ -206,6 +206,12 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
 - **Delegação em paralelo.** Até `MAX_PARALLEL_DELEGATIONS` (2) membros diferentes por passo (`tree.waitingFor`);
   `run_workflow` e pergunta seguem sozinhos. `delegate_to_member` leva `readOnlyHint`: o Claude Code só chama em
   paralelo ferramenta MCP com essa marca. Os dois dividem a pasta, e o teto pode passar: cada um sai com a sobra inteira.
+- **Delegação estacionada** (ADR 0003, 2027-01-01). Passados `DELEGATION_PARK_MS` (50 min, `stepWaiting.ts`; o e2e
+  encurta com `PAMIS_E2E_DELEGATION_PARK_MS`, só fora do app empacotado), `delegateToMember` devolve `parked: true` e o
+  filho segue, fora do sinal da chamada (`dropped`), em `tree.parked`. `launchSettled` (nó Membro e delegação) espera
+  o processo acabar e todas as estacionadas terminarem e relança o mesmo passo com `--resume` e
+  `delegationReplyPrompt`; falha ou parada cancela as estacionadas (`resumesAfterDelegations`). Passo e run ficam
+  `rodando`, na memória: crash e saída seguem `closeInterruptedRuns`. Não confundir com o `aguardando` no banco.
 - **Checagem pesada.** `memberIdentity` (`shared/teamTree.ts`) manda quem delega rodar suíte inteira, e2e e build uma vez,
   no fim da rodada, e o subordinado checar só a parte dele. É instrução, não trava.
 - **Toolset do passo.** Todo passo (menos Condição) recebe o plugin `<run>/<passo>.plugin` mesmo sem skill
