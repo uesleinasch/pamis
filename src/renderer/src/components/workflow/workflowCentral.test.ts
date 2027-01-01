@@ -6,6 +6,7 @@ import {
   filterWorkflows,
   fetchWorkflowRuns,
   formatUsd,
+  leanItems,
   runBlockedReason,
   runModalSettings,
   runOriginText,
@@ -315,5 +316,48 @@ describe('runModalSettings', () => {
   it('não libera rodar enquanto o time do workflow não carregou', () => {
     expect(runModalSettings(workflow({ team_id: 3 }), undefined).ready).toBe(false)
     expect(runModalSettings(workflow(), undefined).ready).toBe(true)
+  })
+})
+
+describe('leanItems', () => {
+  const pos = { x: 0, y: 0 }
+  it('lista o MCP, os agentes dos nós e dos membros e as skills deles, sem repetir', () => {
+    const graph = {
+      nodes: [
+        { id: 'i', type: 'inicio' as const, position: pos },
+        { id: 'a', type: 'agente' as const, position: pos, agent_id: 1, skill_ids: [12] },
+        { id: 'm', type: 'membro' as const, position: pos, member_id: 7 },
+        { id: 'm2', type: 'membro' as const, position: pos, member_id: 8 },
+        { id: 'x', type: 'instrucao' as const, position: pos, skill_ids: [11] }
+      ],
+      edges: []
+    }
+    const members = [
+      { id: 7, agent_id: 2 },
+      { id: 8, agent_id: 1 }
+    ]
+    const agents = [
+      { id: 1, name: 'Executor', skill_ids: [11] },
+      { id: 2, name: 'Revisor', skill_ids: [] },
+      { id: 3, name: 'Fora', skill_ids: [13] }
+    ]
+    const skills = [
+      { id: 11, name: 'testes' },
+      { id: 12, name: 'git' },
+      { id: 13, name: 'docs' }
+    ]
+    expect(leanItems(graph, members, agents, skills).map((i) => i.key)).toEqual([
+      'mcp',
+      'a1',
+      'a2',
+      's11',
+      's12'
+    ])
+  })
+
+  it('grafo sem passo de trabalho fica só com o MCP', () => {
+    expect(leanItems({ nodes: [], edges: [] }, [], [], [])).toEqual([
+      { key: 'mcp', kind: 'mcp', name: 'MCP da Pamis' }
+    ])
   })
 })

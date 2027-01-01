@@ -5,6 +5,7 @@ import type {
   WorkflowGraph,
   WorkflowNode,
   WorkflowRunStatus,
+  WorkflowRunStep,
   WorkflowRunStepNode,
   WorkflowRun,
   WorkflowRunSummary,
@@ -289,6 +290,44 @@ export function runCounters(steps: WorkflowRunStepNode[]): RunCounters {
     delegations: delegated.length,
     depth: Math.max(0, ...delegated.map((s) => s.depth)),
     sessions: new Set(all.map((s) => s.claude_session_id).filter(Boolean)).size
+  }
+}
+
+export interface StepUsage {
+  input: number
+  output: number
+  cacheRead: number
+  cacheWrite: number
+  turns: number
+  bashSeconds: number
+  otherSeconds: number
+  models: string[]
+  tools: [string, number][]
+}
+
+/** Soma a telemetria dos passos que a têm; null quando nenhum tem (passo antigo ou sem Claude Code). */
+export function sumUsage(steps: WorkflowRunStep[]): StepUsage | null {
+  const measured = steps.filter((s) => s.input_tokens != null)
+  if (!measured.length) return null
+  const tools = new Map<string, number>()
+  const models: string[] = []
+  const total = (pick: (s: WorkflowRunStep) => number | null): number =>
+    measured.reduce((sum, s) => sum + (pick(s) ?? 0), 0)
+  for (const s of measured) {
+    for (const [name, count] of Object.entries(s.tool_calls ?? {}))
+      tools.set(name, (tools.get(name) ?? 0) + count)
+    if (s.actual_model && !models.includes(s.actual_model)) models.push(s.actual_model)
+  }
+  return {
+    input: total((s) => s.input_tokens),
+    output: total((s) => s.output_tokens),
+    cacheRead: total((s) => s.cache_read_tokens),
+    cacheWrite: total((s) => s.cache_creation_tokens),
+    turns: total((s) => s.num_turns),
+    bashSeconds: total((s) => s.bash_seconds),
+    otherSeconds: total((s) => s.other_tool_seconds),
+    models,
+    tools: [...tools].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   }
 }
 

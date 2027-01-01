@@ -25,14 +25,20 @@ import {
 import dayjs from 'dayjs'
 import {
   ArrowDownToLine,
+  Bot,
+  Cable,
   CalendarClock,
   CircleCheck,
   CircleX,
+  CornerDownRight,
   Cpu,
+  Feather,
   FolderOpen,
   ListTodo,
   MessagesSquare,
   MousePointerClick,
+  Puzzle,
+  ScrollText,
   Shield,
   ShieldAlert,
   ShieldCheck,
@@ -42,7 +48,16 @@ import {
   Zap,
   type LucideIcon
 } from 'lucide-react'
-import type { Project, Team, Workflow, WorkflowGraph, WorkflowSchedule } from '@shared/types'
+import type {
+  Agent,
+  AgentSkill,
+  Project,
+  Team,
+  TeamMember,
+  Workflow,
+  WorkflowGraph,
+  WorkflowSchedule
+} from '@shared/types'
 import { effectiveRunSettings, type WorkflowIssue } from '@shared/workflowGraph'
 import { Section } from '@renderer/components/shell/SectionHeader'
 import { nodeTitle } from './workflowEditor'
@@ -53,6 +68,8 @@ import {
   DEFAULT_SCHEDULE,
   WEEKDAYS,
   inheritedDirText,
+  leanItems,
+  type LeanItem,
   scheduleLabel,
   toggleScheduleDay,
   withScheduleKind
@@ -76,6 +93,8 @@ export type WorkflowPatch = Partial<
     | 'schedule'
     | 'schedule_enabled'
     | 'by_task'
+    | 'lean_steps'
+    | 'member_session_mode'
     | 'allowed_tools'
   >
 >
@@ -124,6 +143,71 @@ export function OptCard({
         </Typography.Text>
       </div>
     </div>
+  )
+}
+
+const LEAN_ICONS = { mcp: Cable, agent: Bot, skill: Puzzle } as const
+const LEAN_TIPS = { mcp: 'Tarefas, notas e o Feed', agent: 'Agente', skill: 'Skill' } as const
+
+function LeanStep({
+  on,
+  items,
+  onChange
+}: {
+  on: boolean
+  items: LeanItem[]
+  onChange: (on: boolean) => void
+}): React.JSX.Element {
+  const { token } = theme.useToken()
+  return (
+    <Flex vertical gap={8} style={{ minWidth: 0 }}>
+      <Flex gap={10} align="start" justify="space-between">
+        <Flex gap={10} align="start" style={{ minWidth: 0 }}>
+          <Feather
+            {...ICON}
+            color={token.colorTextTertiary}
+            style={{ flex: 'none', marginTop: 3 }}
+          />
+          <div style={{ minWidth: 0 }}>
+            <label htmlFor="wf-lean">Passo enxuto</label>
+            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+              O passo não carrega seus plugins, skills e hooks pessoais. Só entra o que este
+              workflow liga.
+            </Typography.Text>
+          </div>
+        </Flex>
+        <Switch id="wf-lean" size="small" checked={on} onChange={onChange} />
+      </Flex>
+      {on ? (
+        <div className="ct-wf-lean-list" aria-label="O que este workflow liga">
+          {items.map((item) => {
+            const Icon = LEAN_ICONS[item.kind]
+            const tip = item.kind === 'mcp' ? LEAN_TIPS.mcp : `${LEAN_TIPS[item.kind]} ${item.name}`
+            return (
+              <Tooltip key={item.key} title={tip}>
+                <Tag
+                  variant="filled"
+                  style={{
+                    margin: 0,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    maxWidth: '100%'
+                  }}
+                >
+                  <Icon {...ICON} style={{ flex: 'none' }} />
+                  <span className="ct-wf-tag-text">{item.name}</span>
+                </Tag>
+              </Tooltip>
+            )
+          })}
+        </div>
+      ) : (
+        <Typography.Text type="secondary" style={{ fontSize: 12, paddingInlineStart: 26 }}>
+          Desligado, o passo carrega tudo o que o seu Claude Code tem.
+        </Typography.Text>
+      )}
+    </Flex>
   )
 }
 
@@ -230,6 +314,9 @@ export function WfOptions({
   teams,
   projects,
   entry,
+  members,
+  agents,
+  skills,
   onChange
 }: {
   open: boolean
@@ -238,6 +325,9 @@ export function WfOptions({
   teams: Team[]
   projects: Project[]
   entry: TeamEntryRef | null
+  members: TeamMember[]
+  agents: Agent[]
+  skills: AgentSkill[]
   onChange: (patch: WorkflowPatch) => void
 }): React.JSX.Element {
   const { modal, message } = App.useApp()
@@ -388,6 +478,26 @@ export function WfOptions({
                   />
                 </Flex>
               </F>
+              {wf.team_id !== null && (
+                <F label="Sessão dos membros" extra="Vale para todos os nós Membro deste workflow.">
+                  <Flex vertical gap={8} role="radiogroup" aria-label="Sessão dos membros">
+                    <OptCard
+                      on={wf.member_session_mode !== 'continuar'}
+                      icon={ScrollText}
+                      title="Nova, com resumo do que veio antes"
+                      desc="Cada vez que o membro roda, começa limpo e recebe um resumo curto dos passos anteriores. Gasta menos por volta."
+                      onClick={() => onChange({ member_session_mode: 'nova' })}
+                    />
+                    <OptCard
+                      on={wf.member_session_mode === 'continuar'}
+                      icon={CornerDownRight}
+                      title="Continuar"
+                      desc="Numa volta do laço, o membro continua a própria conversa. Lembra tudo, mas cada volta custa mais."
+                      onClick={() => onChange({ member_session_mode: 'continuar' })}
+                    />
+                  </Flex>
+                </F>
+              )}
               <Flex gap={12} wrap="wrap">
                 <F label="Tempo limite por passo">
                   <InputNumber
@@ -419,6 +529,11 @@ export function WfOptions({
                   />
                 </F>
               </Flex>
+              <LeanStep
+                on={wf.lean_steps}
+                items={leanItems(wf.graph, members, agents, skills)}
+                onChange={(lean_steps) => onChange({ lean_steps })}
+              />
             </div>
           </Section>
           <Section icon={Shield} title="Permissões">

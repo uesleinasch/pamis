@@ -847,7 +847,7 @@ async function runStep(
   const agentId = member ? member.agent_id : node.agent_id
   const agent = agentId != null ? (wq.getAgent(db, agentId) ?? null) : null
   const prompt =
-    member && req.resumeStepId == null && takesMemberRecap(node)
+    member && req.resumeStepId == null && takesMemberRecap(node, workflow.member_session_mode)
       ? withMemberRecap(
           req.prompt,
           wq.memberDeliveries(db, run.id, member.id, MEMBER_RECAP_MAX_STEPS)
@@ -1410,6 +1410,7 @@ function engineOptions(ctx: RunContext, entry: LiveRun): StepOptions {
     runStep: (req) => runStep(ctx, entry, req),
     recordCondition: (rec) => recordCondition(run.id, rec),
     sessionMode: workflow.session_mode,
+    memberSessionMode: workflow.member_session_mode,
     stepTimeoutSeconds: workflow.step_timeout_seconds,
     budgetUsd: ctx.budgetUsd,
     variables: {

@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { setupPamis, type Json, type Pamis } from './app'
-import { at, ecoGraph, edge, line, seedAgent, seedWorkflow } from './seeds'
+import { at, ecoGraph, edge, line, seedAgent, seedTeam, seedWorkflow } from './seeds'
 
 const pamis = setupPamis()
 let agent = 0
@@ -617,6 +617,57 @@ test('UI-WF-46 acesso total pede confirmação e mostra o selo', async () => {
   await expect(saved(page)).toHaveText('Salvo')
   expect((await graphOf(pamis, id)).permission_mode).toBe('total')
   await closeOptions(page)
+})
+
+test('UI-WF-94 passo enxuto mostra o que o workflow liga e salva ao desligar', async () => {
+  const id = await seedWorkflow(pamis, 'Enxuto', ecoGraph(agent))
+  const page = await openEditor(pamis, id)
+  await expect(propsOf(page).getByText('Enxuto', { exact: true })).toBeVisible()
+  const drawer = await openOptions(page)
+  const lean = drawer.getByRole('switch', { name: 'Passo enxuto' })
+  const list = drawer.getByLabel('O que este workflow liga')
+
+  await expect(lean).toBeChecked()
+  await expect(list.getByText('MCP da Pamis', { exact: true })).toBeVisible()
+  await expect(list.getByText('Revisor E2E', { exact: true })).toBeVisible()
+  await expect(drawer.getByRole('radiogroup', { name: 'Sessão dos membros' })).toHaveCount(0)
+
+  await lean.click()
+  await expect(list).toHaveCount(0)
+  await expect(
+    drawer.getByText('Desligado, o passo carrega tudo o que o seu Claude Code tem.')
+  ).toBeVisible()
+  await expect(saved(page)).toHaveText('Salvo')
+  expect((await graphOf(pamis, id)).lean_steps).toBe(false)
+  await closeOptions(page)
+  await expect(propsOf(page).getByText('Com a sua configuração', { exact: true })).toBeVisible()
+})
+
+test('UI-WF-95 sessão dos membros: nova com resumo por padrão, continuar salva', async () => {
+  const { team, lead } = await seedTeam(pamis, agent, 'Squad Sessão')
+  const id = await seedWorkflow(
+    pamis,
+    'Sessão dos membros',
+    line({ type: 'membro', member_id: lead, title: 'Liderar', prompt: 'faça' }),
+    { team_id: team }
+  )
+  const page = await openEditor(pamis, id)
+  await expect(propsOf(page).getByText('Sessão nova, com resumo', { exact: true })).toBeVisible()
+  const drawer = await openOptions(page)
+  const group = drawer.getByRole('radiogroup', { name: 'Sessão dos membros' })
+
+  await expect(
+    group.getByRole('radio', { name: /^Nova, com resumo do que veio antes/ })
+  ).toHaveAttribute('aria-checked', 'true')
+  await group.getByRole('radio', { name: /^Continuar/ }).click()
+  await expect(group.getByRole('radio', { name: /^Continuar/ })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  )
+  await expect(saved(page)).toHaveText('Salvo')
+  expect((await graphOf(pamis, id)).member_session_mode).toBe('continuar')
+  await closeOptions(page)
+  await expect(propsOf(page).getByText('Continuam a própria sessão', { exact: true })).toBeVisible()
 })
 
 test('UI-WF-47 ferramentas permitidas: adicionar, erro e remover', async () => {

@@ -53,7 +53,7 @@ Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganh
 {{entrada}} (texto da execução), {{anterior}} (saída do passo anterior), {{no.<id>.saida}} (saída de um nó), {{task.nome}}, {{task.notas}} (rodando pela task), {{time.nome}}, {{membro.cargo}}.
 
 ## Sessão do Claude Code (session)
-- padrao: o nó Membro começa uma sessão nova e o prompt dele abre com "O que você já entregou nesta execução" (o fim da saída dos últimos passos ok desse membro na execução, com o id de cada um); Agente e Instrução seguem o workflow (session_mode "unica" continua a sessão do passo anterior, "nova" começa outra).
+- padrao: o nó Membro começa uma sessão nova e o prompt dele abre com "O que você já entregou nesta execução" (o fim da saída dos últimos passos ok desse membro na execução, com o id de cada um), ou segue a sessão do membro sem o resumo quando o workflow tem member_session_mode "continuar"; Agente e Instrução seguem o workflow (session_mode "unica" continua a sessão do passo anterior, "nova" começa outra).
 - continuar, nova ou bifurcar (retoma a anterior numa cópia) forçam a escolha; no nó Membro, continuar e bifurcar partem da sessão do próprio membro, e nova vem sem o resumo.
 
 ## Workflow
@@ -62,6 +62,7 @@ Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganh
 - Permissão restrita: o passo usa o MCP da Pamis, as ferramentas do agente e as do workflow (allowed_tools do workflow, regras do --allowedTools como "Bash(npm test:*)", somadas em todos os passos). Uma ferramenta fora da lista vira pedido de permissão no Feed (ask_permission); "Sempre permitir … neste workflow" grava a regra em allowed_tools do workflow. Cada item de allowed_tools é { rule, origin? } (origin = run_id, feed_item_id e at do pedido); em write_workflow a regra pode ir como string, e regra repetida ou começando com "-" é recusada.
 - by_task: true faz o workflow aparecer no campo Workflow das tarefas e no Rodar pela task.
 - lean_steps (padrão true): o passo roda sem a configuração pessoal do Claude Code do usuário (plugins, skills, agentes, hooks e settings de ~/.claude); ficam a configuração do projeto, os CLAUDE.md, as skills e os agentes que a Pamis entrega. false volta a carregar tudo.
+- member_session_mode ("nova", o padrão, ou "continuar"): como o nó Membro no padrão abre a sessão. "nova" começa limpo, com um resumo do que o membro já entregou na execução; "continuar" segue a conversa do membro (lembra tudo, cada volta custa mais). O session do nó Membro vence.
 - Agenda: schedule = { "type": "diario", "time": "08:00" } | { "type": "semanal", "days": [1, 3, 5], "time": "08:00" } (0 = domingo) | { "type": "intervalo", "minutes": 120 }, com schedule_enabled: true. Só roda com o app aberto; horários perdidos rodam uma vez ao abrir.
 - Agente do Claude Code de um projeto só existe na pasta daquele projeto: fora dela o passo falha.
 

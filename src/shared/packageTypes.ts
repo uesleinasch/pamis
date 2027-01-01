@@ -1,6 +1,7 @@
 import type {
   TeamIntakeMode,
   WorkflowEdge,
+  WorkflowMemberSessionMode,
   WorkflowNode,
   WorkflowSchedule,
   WorkflowSessionMode
@@ -67,6 +68,7 @@ export interface PackageWorkflow {
   schedule_enabled: boolean
   by_task: boolean
   lean_steps?: boolean
+  member_session_mode?: WorkflowMemberSessionMode
   allowed_tools: string[]
 }
 

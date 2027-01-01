@@ -26,6 +26,8 @@ describe('takesMemberRecap', () => {
     expect(takesMemberRecap(node('membro', 'nova'))).toBe(false)
     expect(takesMemberRecap(node('agente'))).toBe(false)
     expect(takesMemberRecap(node('instrucao'))).toBe(false)
+    expect(takesMemberRecap(node('membro'), 'nova')).toBe(true)
+    expect(takesMemberRecap(node('membro'), 'continuar')).toBe(false)
   })
 })
 

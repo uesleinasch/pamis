@@ -1042,6 +1042,8 @@ export type WorkflowSessionChoice = 'padrao' | 'continuar' | 'nova' | 'bifurcar'
 
 export type WorkflowSessionMode = 'unica' | 'nova'
 
+export type WorkflowMemberSessionMode = 'nova' | 'continuar'
+
 export type WorkflowConditionRule = 'deu_certo' | 'falhou' | 'contem' | 'regex'
 
 export type WorkflowCondition =
@@ -1179,6 +1181,7 @@ export interface Workflow {
   last_scheduled_at: string | null
   by_task: boolean
   lean_steps: boolean
+  member_session_mode: WorkflowMemberSessionMode
   allowed_tools: WorkflowAllowedTool[]
   created_at: string
   updated_at: string
@@ -1200,6 +1203,7 @@ export interface CreateWorkflowInput {
   schedule_enabled?: boolean
   by_task?: boolean
   lean_steps?: boolean
+  member_session_mode?: WorkflowMemberSessionMode
   allowed_tools?: WorkflowAllowedTool[]
 }
 

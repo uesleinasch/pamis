@@ -177,6 +177,19 @@ describe('workflowSchemas', () => {
     )
   })
 
+  it('member_session_mode do workflow: nova ou continuar', () => {
+    expect(
+      parseInput(CREATE_WORKFLOW, { name: 'W', member_session_mode: 'continuar' })
+    ).toMatchObject({ member_session_mode: 'continuar' })
+    expect(parseInput(CREATE_WORKFLOW, { name: 'W' })).not.toHaveProperty('member_session_mode')
+    expect(parseInput(UPDATE_WORKFLOW, { member_session_mode: 'nova' })).toEqual({
+      member_session_mode: 'nova'
+    })
+    expect(() =>
+      parseInput(CREATE_WORKFLOW, { name: 'W', member_session_mode: 'bifurcar' })
+    ).toThrow(/member_session_mode/)
+  })
+
   it('valida estados no filtro e a ação do laço', () => {
     expect(parseInput(RUN_FILTERS, { status: ['fila', 'ok'] })).toEqual({ status: ['fila', 'ok'] })
     expect(() => parseInput(RUN_FILTERS, { status: ['parada'] })).toThrow(/status\.0/)

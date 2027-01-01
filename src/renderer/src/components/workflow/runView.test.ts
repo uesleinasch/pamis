@@ -21,6 +21,7 @@ import {
   runMembers,
   stepBranch,
   stepTitle,
+  sumUsage,
   supportAgentCall,
   takenEdges
 } from './runView'
@@ -193,6 +194,69 @@ describe('runCounters', () => {
       delegations: 0,
       depth: 0,
       sessions: 0
+    })
+  })
+})
+
+describe('sumUsage', () => {
+  const measured = (p: Partial<WorkflowRunStepNode>): WorkflowRunStepNode =>
+    step({
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_read_tokens: 0,
+      cache_creation_tokens: 0,
+      num_turns: 0,
+      tool_calls: {},
+      bash_seconds: 0,
+      other_tool_seconds: 0,
+      actual_model: null,
+      ...p
+    })
+
+  it('passo sem telemetria não conta; nenhum com telemetria dá null', () => {
+    expect(sumUsage([step({}), step({ input_tokens: null })])).toBeNull()
+    expect(sumUsage([])).toBeNull()
+  })
+
+  it('soma tokens, turnos e tempos, junta ferramentas e modelos sem repetir', () => {
+    const total = sumUsage([
+      measured({
+        input_tokens: 1200,
+        output_tokens: 300,
+        cache_read_tokens: 50000,
+        cache_creation_tokens: 4000,
+        num_turns: 12,
+        tool_calls: { Bash: 5, Read: 9 },
+        bash_seconds: 40,
+        other_tool_seconds: 7,
+        actual_model: 'claude-opus-5-5'
+      }),
+      step({ input_tokens: null, output_tokens: 999 }),
+      measured({
+        input_tokens: 800,
+        output_tokens: 100,
+        num_turns: 3,
+        tool_calls: { Bash: 4, Edit: 2, mcp__pamis__delegate_to_member: 2 },
+        bash_seconds: 5,
+        actual_model: 'claude-haiku-5-5'
+      }),
+      measured({ input_tokens: 10, actual_model: 'claude-opus-5-5' })
+    ])
+    expect(total).toEqual({
+      input: 2010,
+      output: 400,
+      cacheRead: 50000,
+      cacheWrite: 4000,
+      turns: 15,
+      bashSeconds: 45,
+      otherSeconds: 7,
+      models: ['claude-opus-5-5', 'claude-haiku-5-5'],
+      tools: [
+        ['Bash', 9],
+        ['Read', 9],
+        ['Edit', 2],
+        ['mcp__pamis__delegate_to_member', 2]
+      ]
     })
   })
 })

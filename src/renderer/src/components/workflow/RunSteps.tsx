@@ -38,7 +38,7 @@ import { stepTime } from '@shared/stepTime'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { useStepLog } from '@renderer/hooks/useWorkflowRun'
 import { RunStateChip } from './RunStateChip'
-import { StepNow, StepTimeBlock } from './RunTime'
+import { StepNow, StepTimeBlock, StepUsageBlock } from './RunTime'
 import { RUN_STATES, type RunChipState } from './runStateMeta'
 import { NODE_ICONS } from './workflowIcons'
 import { conditionText } from './workflowEditor'
@@ -585,6 +585,7 @@ export function RunStepDetail({
         />
       )}
       <StepTimeBlock parts={times[step.id]?.parts} />
+      {!refused && <StepUsageBlock step={step} maxTurns={delegated ? null : node?.max_turns} />}
       {refused ? (
         <Alert
           type="warning"

@@ -27,6 +27,7 @@ import {
   CopyPlus,
   Crown,
   ExternalLink,
+  Feather,
   Info,
   Keyboard,
   ListFilter,
@@ -325,6 +326,24 @@ function Summary({
             </Field>
             <Field label="Sessão">
               {wf.session_mode === 'nova' ? 'Nova sessão por passo' : 'Sessão única'}
+            </Field>
+            {team && (
+              <Field label="Membros">
+                <Typography.Text ellipsis>
+                  {wf.member_session_mode === 'continuar'
+                    ? 'Continuam a própria sessão'
+                    : 'Sessão nova, com resumo'}
+                </Typography.Text>
+              </Field>
+            )}
+            <Field label="Passo">
+              {wf.lean_steps ? (
+                <span>
+                  <Feather {...ICON} style={{ verticalAlign: -2 }} /> Enxuto
+                </span>
+              ) : (
+                'Com a sua configuração'
+              )}
             </Field>
             <Field label="Permissão">
               <PermissionLabel total={total} />

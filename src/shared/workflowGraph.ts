@@ -6,6 +6,7 @@ import type {
   WorkflowNode,
   WorkflowNodeType,
   WorkflowSessionMode,
+  WorkflowMemberSessionMode,
   WorkflowStepSessionMode
 } from './types'
 
@@ -484,10 +485,11 @@ export type ResolvedSession = WorkflowStepSessionMode
 
 export function resolveSessionMode(
   node: WorkflowNode,
-  workflowMode: WorkflowSessionMode
+  workflowMode: WorkflowSessionMode,
+  memberMode?: WorkflowMemberSessionMode
 ): ResolvedSession {
   if (node.type === 'condicao') return 'nova'
   if (node.session && node.session !== 'padrao') return node.session
-  if (node.type === 'membro') return 'nova'
+  if (node.type === 'membro') return memberMode === 'continuar' ? 'continuar' : 'nova'
   return workflowMode === 'unica' ? 'continuar' : 'nova'
 }

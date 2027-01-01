@@ -4168,17 +4168,38 @@
     {
       "id": "P.1",
       "fase": "P",
-      "titulo": "Passo mostra tokens, cache, turnos, ferramentas, tempo em Bash e o modelo que rodou (a checagem automática entra com a tela) · #1622",
+      "titulo": "Passo mostra tokens, cache, turnos, ferramentas, tempo em Bash e o modelo que rodou · #1622",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/RunTime.tsx"
+        ],
+        "padroes": [
+          "Consumo do passo",
+          "Consumo da delegação",
+          "Cache lido",
+          "Cache gravado",
+          "Modelo que rodou",
+          "Em Bash",
+          "Ferramentas mais usadas"
+        ]
       }
     },
     {
       "id": "P.2",
       "fase": "P",
-      "titulo": "Execução soma o consumo de todos os passos (a checagem automática entra com a tela) · #1622",
+      "titulo": "Execução soma o consumo de todos os passos · #1622",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/RunTime.tsx",
+          "src/renderer/src/pages/WorkflowRunPage.tsx"
+        ],
+        "padroes": [
+          "Consumo da execução inteira",
+          "sumUsage",
+          "Tokens da execução, com as delegações"
+        ]
       }
     },
     {
@@ -4199,9 +4220,18 @@
     {
       "id": "P.4",
       "fase": "P",
-      "titulo": "Opções do workflow ligam o passo enxuto e mostram o que ele liga (a checagem automática entra com a tela) · #1625",
+      "titulo": "Opções do workflow ligam o passo enxuto e mostram o que ele liga · #1625",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/WfOptions.tsx"
+        ],
+        "padroes": [
+          "Passo enxuto",
+          "O que este workflow liga",
+          "lean_steps",
+          "Desligado, o passo carrega tudo"
+        ]
       }
     },
     {
@@ -4231,9 +4261,17 @@
     {
       "id": "P.8",
       "fase": "P",
-      "titulo": "Sessão dos membros: nova com resumo ou continuar (a checagem automática entra com a tela) · #1628",
+      "titulo": "Sessão dos membros: nova com resumo ou continuar · #1628",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/workflow/WfOptions.tsx"
+        ],
+        "padroes": [
+          "Sessão dos membros",
+          "Nova, com resumo do que veio antes",
+          "member_session_mode: 'continuar'"
+        ]
       }
     },
     {
