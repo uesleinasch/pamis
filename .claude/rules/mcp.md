@@ -40,7 +40,11 @@ finish` writes the status and the checkpoint in one `atomically`, so the suggest
 `action=words` (`fillWords`) only fills empty synonyms and must not touch `updated_at`: it is not an edit. `finish` asks for the
 missing ones in `without_words`. See
 `docs/mcp-server.md` for the tool list and known limitations. `recommendedToolsGuide.ts` (pure, tested) turns the resolved list
-into `recommended_tools` (`work_session start`, `get_task`), the capsule line and the step text; `mcp:pamis` is in every answer. Every tool refuses an unknown parameter at one point
+into `recommended_tools` (`work_session start`, `get_task`), the capsule line and the step text; `mcp:pamis` is in every answer.
+`workModeSummary` (`workModeGuide.ts`, pure, tested) is the work mode in one line, model first. It comes from the same `modeRules` as
+`work_mode.instructions`: a new option gets its `summary` and its `instructions` there. It must stay the **first** field of
+`work_session start` and `get_task` (agents cut long answers), and is also the second line of the capsule, under each task in the
+`SessionStart` list and in `briefing` (`executando`). The subagent context never carries it: only the main session delegates. Every tool refuses an unknown parameter at one point
 (`unknownParams.ts`, before any handler), so a new tool needs nothing for it. A list that can grow goes through
 `capList` with `ctx.listMaxChars` (unset in code mode) and says the total and how to get the rest.
 

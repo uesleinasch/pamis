@@ -21,6 +21,7 @@ function sources(opened: HookTask[], here: HookTask[], project: unknown = null):
     openedBySession: () => opened,
     ofDirectory: () => ({ tasks: here, project }),
     capsule: (id, sessionId) => `CÁPSULA ${id} ${sessionId}`,
+    workMode: () => '',
     subagentCapsule: (id) => `MÍNIMA ${id}`,
     findings: () => '',
     memory: () => ''
@@ -83,6 +84,18 @@ describe('hookText', () => {
     expect(text).toContain('- #2 Task 2 (executando)')
     expect(text).not.toMatch(/#1|#3|CÁPSULA/)
     expect(text).toMatch(SESSION_LINE)
+  })
+
+  it('a lista da sessão traz o modo de cada task; a do subagente, não', () => {
+    const tasks = [task(2), task(4)]
+    const withMode = {
+      ...sources(tasks, tasks),
+      workMode: (id: number) => (id === 2 ? 'Modelo: Fable 5.2.' : '')
+    }
+    const expected = '- #2 Task 2 (executando)\n  Modelo: Fable 5.2.\n- #4 Task 4 (executando)\n\n'
+    expect(hookText(start('startup'), withMode)).toContain(expected)
+    expect(hookText(start('resume'), withMode)).toContain(expected)
+    expect(hookText(SUBAGENT, withMode)).not.toContain('Fable')
   })
 
   it('pasta conhecida sem nada em executando: só a linha da sessão; subagente, nada', () => {

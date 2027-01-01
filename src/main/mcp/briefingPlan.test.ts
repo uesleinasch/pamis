@@ -52,6 +52,7 @@ function input(overrides: Partial<BriefingInput> = {}): BriefingInput {
     running: [],
     executando: [],
     checkpoints: new Map(),
+    workModes: new Map(),
     today: [],
     timeBlocks: [],
     overdue: { total: 0, sample: [] },

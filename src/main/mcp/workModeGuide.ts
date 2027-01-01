@@ -46,9 +46,11 @@ export interface ParallelSubtasks {
   waiting: { id: number; name: string; waits_for: number[] }[]
 }
 
+type SubtaskModel = { id: number; model: string; agent: string }
+
 export interface WorkModeView {
   settings: Partial<ResolvedWorkMode>
-  subtask_models?: { id: number; model: string; agent: string }[]
+  subtask_models?: SubtaskModel[]
   parallel_subtasks?: ParallelSubtasks
   instructions: string[]
 }
@@ -56,6 +58,12 @@ export interface WorkModeView {
 function modelInstruction(model: string): string {
   const agent = modelAgentName(model)
   return `Modelo: ${modelLabel(model)} (${model}). Se esta sessão já roda nele, siga. Senão, delegue a execução ao agente ${agent} pela ferramenta Agent (subagent_type ${agent}), sem passar o parâmetro model, que só aceita apelido. Se o agente não existir nesta sessão, avise o usuário: ele passa a valer numa sessão nova, ou a sessão pode ser aberta com claude --model ${model}. Não troque por outra versão sem dizer.`
+}
+
+// A cápsula também chega a subagentes: a delegação cabe só à sessão principal.
+function modelSummary(model: string): string {
+  const agent = modelAgentName(model)
+  return `Modelo: ${modelLabel(model)}. Se a sessão principal não roda nele, ela delega a execução ao agente ${agent} (subagent_type ${agent}), sem o parâmetro model.`
 }
 
 function orchestration(max: number, parallel: boolean): string[] {
@@ -109,45 +117,115 @@ const METHOD_TEXT = {
   sdd: 'Método SDD: escreva primeiro a especificação (comportamento, limites e critérios de aceite) nas notas da task e só implemente depois que o usuário aprovar.'
 }
 
+interface ModeRule {
+  summary?: string
+  instructions: string[]
+}
+
+function subtaskModelsOf(model: string | null, openSubtasks: ModeTask[]): SubtaskModel[] {
+  return openSubtasks.flatMap((subtask) => {
+    const own = resolveWorkMode(subtask).model.value
+    return own && own !== model ? [{ id: subtask.id, model: own, agent: modelAgentName(own) }] : []
+  })
+}
+
+function modeRules(
+  task: ModeTask,
+  mode: ResolvedWorkMode,
+  subtaskModels: SubtaskModel[],
+  showQueue: boolean
+): ModeRule[] {
+  const model = mode.model.value
+  const max = mode.max_subagents.value
+  const method = mode.method.value
+  const rules: ModeRule[] = [
+    ...(model ? [{ summary: modelSummary(model), instructions: [modelInstruction(model)] }] : []),
+    ...(mode.parallel.value || mode.subagents.value
+      ? [
+          {
+            instructions: [
+              'Leia parallel_guide antes da primeira mudança: ele detalha as instruções abaixo.'
+            ]
+          }
+        ]
+      : []),
+    ...(mode.subagents.value
+      ? [
+          {
+            summary: `No máximo ${max} ${max === 1 ? 'subagente' : 'subagentes'} ao mesmo tempo. Commit, push e merge na sessão principal.`,
+            instructions: orchestration(max, mode.parallel.value)
+          }
+        ]
+      : []),
+    ...(mode.portal.value
+      ? [
+          {
+            summary: `Portal: leitura pesada com ${PORTAL_READER}, código repetitivo com ${PORTAL_WRITER}.`,
+            instructions: PORTAL_INSTRUCTIONS
+          }
+        ]
+      : []),
+    ...(mode.parallel.value
+      ? [
+          {
+            summary: 'Trabalho paralelo: worktree só desta task.',
+            instructions: parallelInstructions(task)
+          }
+        ]
+      : []),
+    ...(showQueue
+      ? [
+          {
+            instructions: [
+              'Em parallel_subtasks, free pode andar ao mesmo tempo, cada uma no próprio worktree; a que está em executando já tem alguém nela. waiting só começa quando as de waits_for forem finalizadas.'
+            ]
+          }
+        ]
+      : []),
+    ...(method === 'auto'
+      ? []
+      : [{ summary: `Método ${method.toUpperCase()}.`, instructions: [METHOD_TEXT[method]] }]),
+    ...(subtaskModels.length > 0
+      ? [
+          {
+            summary: `Subtarefas com modelo próprio: ${subtaskModels.map(({ id, agent }) => `#${id} no agente ${agent}`).join(', ')}.`,
+            instructions: [
+              'As subtarefas em subtask_models têm modelo próprio: delegue cada uma ao agente indicado, sem o parâmetro model.'
+            ]
+          }
+        ]
+      : [])
+  ]
+  if (rules.length > 0 || mode.method.source === 'default') return rules
+  return [
+    {
+      summary: 'Método automático.',
+      instructions: ['Método automático: escolha o método e diga ao usuário qual usou.']
+    }
+  ]
+}
+
+/** O modo de trabalho numa linha; vazio sem modo definido. */
+export function workModeSummary(task: ModeTask, openSubtasks: ModeTask[] = []): string {
+  const mode = resolveWorkMode(task)
+  return modeRules(task, mode, subtaskModelsOf(mode.model.value, openSubtasks), false)
+    .flatMap(({ summary }) => summary ?? [])
+    .join(' ')
+}
+
 export function workModeView(
   task: ModeTask,
   openSubtasks: ModeTask[],
   openSiblings: ModeTask[] = []
 ): WorkModeView | null {
   const mode = resolveWorkMode(task)
-  const model = mode.model.value
-  const subtaskModels = openSubtasks.flatMap((subtask) => {
-    const own = resolveWorkMode(subtask).model.value
-    return own && own !== model ? [{ id: subtask.id, model: own, agent: modelAgentName(own) }] : []
-  })
-
+  const subtaskModels = subtaskModelsOf(mode.model.value, openSubtasks)
   const queue = openSubtasks.length > 0 ? openSubtasks : openSiblings
   const showQueue = mode.parallel.value && queue.length > 0
-
-  const instructions = [
-    ...(mode.parallel.value || mode.subagents.value
-      ? ['Leia parallel_guide antes da primeira mudança: ele detalha as instruções abaixo.']
-      : []),
-    ...(mode.subagents.value ? orchestration(mode.max_subagents.value, mode.parallel.value) : []),
-    ...(mode.portal.value ? PORTAL_INSTRUCTIONS : []),
-    ...(mode.parallel.value ? parallelInstructions(task) : []),
-    ...(showQueue
-      ? [
-          'Em parallel_subtasks, free pode andar ao mesmo tempo, cada uma no próprio worktree; a que está em executando já tem alguém nela. waiting só começa quando as de waits_for forem finalizadas.'
-        ]
-      : []),
-    ...(mode.method.value === 'auto' ? [] : [METHOD_TEXT[mode.method.value]]),
-    ...(model ? [modelInstruction(model)] : []),
-    ...(subtaskModels.length > 0
-      ? [
-          'As subtarefas em subtask_models têm modelo próprio: delegue cada uma ao agente indicado, sem o parâmetro model.'
-        ]
-      : [])
-  ]
-  if (instructions.length === 0) {
-    if (mode.method.source === 'default') return null
-    instructions.push('Método automático: escolha o método e diga ao usuário qual usou.')
-  }
+  const instructions = modeRules(task, mode, subtaskModels, showQueue).flatMap(
+    (rule) => rule.instructions
+  )
+  if (instructions.length === 0) return null
 
   return {
     settings: Object.fromEntries(

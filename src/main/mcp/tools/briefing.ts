@@ -6,6 +6,7 @@ import type { TaskListFilters } from '@shared/types'
 import {
   countTasks,
   getLastCheckpointsFor,
+  getTask,
   getTasksForDate,
   getTimeBlocksForDate,
   listOpenTasksWithWorkingDir,
@@ -17,6 +18,7 @@ import {
 import { BRIEFING_SECTION_LIMIT, buildBriefing } from '../briefingPlan'
 import { ok } from '../reply'
 import { matchByDirectory } from '../workDirMatch'
+import { workModeSummary } from '../workModeGuide'
 
 export function registerBriefingTools(server: McpServer): void {
   server.registerTool(
@@ -24,7 +26,7 @@ export function registerBriefingTools(server: McpServer): void {
     {
       title: 'Briefing de início de sessão',
       description:
-        'Uma chamada com o retrato do momento: timers ligados (running), tasks em executando com o último checkpoint de cada uma, o que é de hoje (tasks e blocos de tempo), atrasadas, aguardando (com há quantos dias), tamanho do inbox e warnings de incoerência. Com directory, traz também here: o projeto e as tasks daquela pasta. Cada seção vem com total e até 10 itens no formato compacto. Chame no começo da sessão.',
+        'Uma chamada com o retrato do momento: timers ligados (running), tasks em executando com o último checkpoint e o modo de trabalho (work_mode_summary) de cada uma, o que é de hoje (tasks e blocos de tempo), atrasadas, aguardando (com há quantos dias), tamanho do inbox e warnings de incoerência. Com directory, traz também here: o projeto e as tasks daquela pasta. Cada seção vem com total e até 10 itens no formato compacto. Chame no começo da sessão.',
       inputSchema: {
         directory: z
           .string()
@@ -50,6 +52,7 @@ export function registerBriefingTools(server: McpServer): void {
         excludeStatus: ['finalizada']
       }
       const executando = listTasksInProgress()
+      const shown = executando.slice(0, BRIEFING_SECTION_LIMIT).map((task) => task.id)
 
       let here
       if (directory) {
@@ -72,9 +75,8 @@ export function registerBriefingTools(server: McpServer): void {
           now,
           running: listRunningTasks(),
           executando,
-          checkpoints: getLastCheckpointsFor(
-            executando.slice(0, BRIEFING_SECTION_LIMIT).map((task) => task.id)
-          ),
+          checkpoints: getLastCheckpointsFor(shown),
+          workModes: new Map(shown.map((id) => [id, workModeSummary(getTask(id)!)])),
           today: getTasksForDate(day),
           timeBlocks: getTimeBlocksForDate(day),
           overdue: {

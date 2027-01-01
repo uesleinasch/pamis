@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { tempDir } from './fixtures'
 import { e2eApp, type Json } from './harness'
 
 const app = e2eApp()
@@ -44,6 +45,20 @@ it('o modo de trabalho herda do projeto, chega ao agente e cria o agente do mode
   ])
   expect(existsSync(agent('pamis-opus-5-5.md'))).toBe(true)
 
+  const summary = started.work_mode_summary as string
+  expect(Object.keys(started)[0]).toBe('work_mode_summary')
+  expect(summary).toMatch(/^Modelo: Opus 5\.6\..*pamis-opus-5-6.*No máximo 2 subagentes/)
+  expect(started.work_mode.instructions[0]).toMatch(/^Modelo: Opus 5\.6/)
+  const full = await mcp('get_task', { id })
+  expect(Object.keys(full)[0]).toBe('work_mode_summary')
+  expect(full.work_mode_summary).toBe(summary)
+  const { capsule } = await mcp('task_capsule', { task_id: id })
+  expect(capsule.split('\n')[1]).toBe(`Modo de trabalho: ${summary}`)
+  const inProgress = (await mcp('briefing', {})).executando.items as Json[]
+  expect(inProgress.find((item) => item.id === id)?.work_mode_summary).toMatch(
+    /^Modelo: Opus 5\.6.*No máximo 2 subagentes/
+  )
+
   await mcp('update_task', { id, work_mode: { subagents: null, max_subagents: null } })
   const read = await mcp('get_task', { id })
   expect(Object.keys(read.reading.work_mode.settings)).toEqual(['method', 'model'])
@@ -53,6 +68,31 @@ it('o modo de trabalho herda do projeto, chega ao agente e cria o agente do mode
   expect(existsSync(agent('pamis-opus-5-5.md'))).toBe(false)
   expect(existsSync(agent('pamis-opus-5-6.md'))).toBe(true)
   expect(readFileSync(agent('pamis-meu.md'), 'utf8')).toBe('do usuário')
+})
+
+it('o início da sessão do Claude Code diz o modelo, o agente e o limite de cada task', async () => {
+  const dir = tempDir()
+  await mcp('manage_structure', {
+    entity: 'project',
+    action: 'create',
+    name: 'Com pasta',
+    fields: {
+      working_dir: dir,
+      work_mode: { model: 'Fable 5.2', subagents: true, max_subagents: 2 }
+    }
+  })
+  const id = (await mcp('create_task', { name: 'Análise', project: 'Com pasta' })).created as number
+  const started = await mcp('work_session', { action: 'start', task_id: id, timer: false })
+
+  const { stdout } = app.hook({
+    hook_event_name: 'SessionStart',
+    source: 'startup',
+    session_id: 'sessao-modo',
+    cwd: dir
+  })
+  const text = JSON.parse(stdout).hookSpecificOutput.additionalContext as string
+  expect(started.work_mode_summary).toMatch(/^Modelo: Fable 5\.2.*pamis-fable-5-2.*No máximo 2/)
+  expect(text).toContain(`- #${id} Análise (executando)\n  ${started.work_mode_summary}\n`)
 })
 
 it('o Portal chega ao agente e grava os agentes de leitura e escrita só enquanto está em uso', async () => {
@@ -84,6 +124,7 @@ it('recusa apelido de modelo e não acrescenta nada à task sem modo', async () 
   expect((await fail('manage_structure', bad)).code).toBe('validation')
   const started = await mcp('work_session', { action: 'start', task_id: id })
   expect(started).not.toHaveProperty('work_mode')
+  expect(started).not.toHaveProperty('work_mode_summary')
 })
 
 it('no trabalho paralelo, diz o que está livre e a sessão seguinte volta ao worktree', async () => {
