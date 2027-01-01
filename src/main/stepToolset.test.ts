@@ -16,7 +16,8 @@ import {
   TOOLSET_SKILL
 } from './stepToolset'
 import { dangerousCommand } from '@shared/dangerousCommand'
-import { skillPluginFiles } from './workflowRunPlan'
+import { skillPluginFiles, toolsetPath } from './workflowRunPlan'
+import { runCommand } from './stepCommand'
 
 const fixture = (name: string): string =>
   readFileSync(join(__dirname, '__fixtures__', 'step-toolset', `${name}.txt`), 'utf8')
@@ -230,6 +231,26 @@ describe('scripts de verdade', () => {
     const r = run('pamis-check', ['node', script])
     expect(r.status).toBe(3)
     expect(r.stdout.split('\n').slice(2)).toEqual(['x.ts(1,1): error TS2304: nome', ''])
+  })
+
+  it('o nó Comando acha pamis-check e pamis-diff pelo PATH do passo', async () => {
+    const command = (text: string): ReturnType<typeof runCommand> =>
+      runCommand({
+        command: text,
+        cwd: dir,
+        env: { ...process.env, PATH: toolsetPath(plugin, process.env.PATH ?? '') },
+        signal: new AbortController().signal
+      })
+
+    const found = await command('command -v pamis-check; command -v pamis-diff')
+    expect(found.output).toBe(
+      `${join(plugin, 'bin', 'pamis-check')}\n${join(plugin, 'bin', 'pamis-diff')}\n`
+    )
+    const checked = await command(
+      'pamis-check node -e "console.error(\'x.ts(1,1): error TS1: y\'); process.exit(4)"'
+    )
+    expect(checked.exitCode).toBe(4)
+    expect(checked.output).toContain('x.ts(1,1): error TS1: y')
   })
 
   it('pamis-check não passa ELECTRON_RUN_AS_NODE ao comando', () => {

@@ -243,6 +243,10 @@ export function loginShellPath(stdout: string): string {
 export const stepPath = (loginPath: string, appPath: string): string =>
   [...new Set(`${loginPath}:${appPath}`.split(':').filter(Boolean))].join(':')
 
+/** `pamis-check` e `pamis-diff` ficam em `<plugin>/bin`, na frente do PATH do passo. */
+export const toolsetPath = (pluginDir: string, path: string): string =>
+  `${join(pluginDir, 'bin')}:${path}`
+
 export const isClaudeVersionOutput = (stdout: string): boolean => /\(Claude Code\)/.test(stdout)
 
 export function slug(text: string): string {

@@ -430,7 +430,8 @@ execução, sem modelo. Rodar testes, lint ou build num passo do Claude Code cus
 inteira para ler uma saída que não pede julgamento; o comando direto não gasta tokens.
 
 - **Processo.** `stepCommand.ts` (testado com processos reais) lança o comando num grupo próprio,
-  com o PATH do passo (`stepPath`), `PAMIS_STEP=1` e a marca `PAMIS_COMMAND_STEP` no ambiente. A
+  com o PATH do passo (`stepPath`, com o `bin` do plugin do passo na frente: `pamis-check` e
+  `pamis-diff`, apagados no fim), `PAMIS_STEP=1` e a marca `PAMIS_COMMAND_STEP` no ambiente. A
   marca existe porque o `sh` faz `exec` no último comando e a linha de comando muda: é pelo
   `/proc/<pid>/environ` que `orphanStepGroups` reconhece o órfão. Cancelar e o tempo limite do nó
   (`timeout_minutes`, 1 a 120, padrão 10; o do workflow não vale aqui) matam o grupo, e o fim do

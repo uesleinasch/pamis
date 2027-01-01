@@ -141,6 +141,8 @@ import {
   loginShellPath,
   loginShellPathCommand,
   stepPath,
+  toolsetPath,
+  type PluginFile,
   COMMAND_STEP_ENV,
   commandStepMark,
   orphanStepGroups,
@@ -403,6 +405,18 @@ function endGroup(child: ChildProcess): void {
   setTimeout(() => killGroup(child, 'SIGKILL'), KILL_GRACE_MS).unref()
 }
 
+function writePlugin(runId: number, stepId: number, files: PluginFile[]): string {
+  const dir = skillPluginDir(runsDir(), runId, stepId)
+  rmSync(dir, { recursive: true, force: true })
+  for (const file of files) {
+    mkdirSync(dirname(join(dir, file.path)), { recursive: true })
+    writeFileSync(join(dir, file.path), file.content, { mode: file.mode })
+  }
+  return dir
+}
+
+const toolsetFiles = (): PluginFile[] => toolsetPluginFiles(process.execPath, stepToolsetCliPath)
+
 function writeSkillPlugin(ctx: RunContext, l: StepLaunch): string {
   const skills = stepSkills(
     wq.listSkills(workflowDb()),
@@ -410,14 +424,7 @@ function writeSkillPlugin(ctx: RunContext, l: StepLaunch): string {
     l.node,
     ctx.team?.id ?? null
   )
-  const files = skillPluginFiles(skills, toolsetPluginFiles(process.execPath, stepToolsetCliPath))
-  const dir = skillPluginDir(runsDir(), ctx.run.id, l.step.id)
-  rmSync(dir, { recursive: true, force: true })
-  for (const file of files) {
-    mkdirSync(dirname(join(dir, file.path)), { recursive: true })
-    writeFileSync(join(dir, file.path), file.content, { mode: file.mode })
-  }
-  return dir
+  return writePlugin(ctx.run.id, l.step.id, skillPluginFiles(skills, toolsetFiles()))
 }
 
 export function workflowGraphError(
@@ -794,7 +801,7 @@ async function startStep(
       l.signal,
       {
         ...process.env,
-        PATH: pluginDir ? `${join(pluginDir, 'bin')}:${path}` : path,
+        PATH: pluginDir ? toolsetPath(pluginDir, path) : path,
         MCP_TOOL_TIMEOUT: String(toolTimeoutMs),
         PAMIS_STEP: '1',
         ...(ctx.taskMode?.max_subagents
@@ -1026,12 +1033,18 @@ async function runCommandStep(
       }
     }
     await (loginShellProbe ??= probeLoginShell())
+    mkdirSync(join(runsDir(), String(run.id)), { recursive: true })
+    const pluginDir = writePlugin(
+      run.id,
+      step.id,
+      toolsetFiles().filter((f) => f.path.startsWith('bin/'))
+    )
     const result = await runCommand({
       command,
       cwd: ctx.cwd,
       env: {
         ...process.env,
-        PATH: stepPath(loginShellPathEnv, process.env.PATH ?? ''),
+        PATH: toolsetPath(pluginDir, stepPath(loginShellPathEnv, process.env.PATH ?? '')),
         PAMIS_STEP: '1',
         [COMMAND_STEP_ENV]: commandStepMark(runsDir(), run.id, step.id)
       },
@@ -1044,6 +1057,7 @@ async function runCommandStep(
     return end(false, null, message(err), null)
   } finally {
     entry.tree = null
+    rmSync(skillPluginDir(runsDir(), run.id, step.id), { recursive: true, force: true })
   }
 }
 

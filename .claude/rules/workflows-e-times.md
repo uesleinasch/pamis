@@ -198,7 +198,8 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
 - **Nó Comando.** `type: 'comando'` (`command`, `timeout_minutes` 1–120, padrão 10, `output_var`; ADR 0003
   "Nó Comando") roda sem o Claude Code: `runNode` → `runCommandNode` (motor, tempo limite do nó) → `runCommandStep`
   (runner) → `runCommand` (`stepCommand.ts`, testado com processos reais: `/bin/sh -c` em grupo próprio, PATH do
-  passo, `PAMIS_COMMAND_STEP` no ambiente para `orphanStepGroups`, que lê também `/proc/<pid>/environ`; fim do
+  passo com o `bin` do plugin na frente (`toolsetPath`: `pamis-check` e `pamis-diff`, como nos passos Claude; o
+  runner grava só o `bin/` em `<run>/<passo>.plugin` e apaga no fim), `PAMIS_COMMAND_STEP` no ambiente para `orphanStepGroups`, que lê também `/proc/<pid>/environ`; fim do
   stdout+stderr em `COMMAND_OUTPUT_MAX_CHARS`). Destrutivo (`dangerousCommand`, agora em `src/shared`) passa por
   `askPermission` com `Bash` antes de rodar: Feed sem "Sempre permitir", auto mode como nos passos. Saída vira
   `{{anterior}}` e `{{no.<outputKey>.saida}}`; o comando não leva variáveis. `exit_code` em `workflow_run_steps`;

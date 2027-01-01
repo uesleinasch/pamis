@@ -45,7 +45,7 @@ Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganh
 - Quem responde é o usuário, no Feed (ou feed action=answer quando ele pedir). Num workflow rodado por run_workflow de um membro, a sub-execução também espera a resposta e o run_workflow só devolve quando ela termina; o passo que a rodou fica aguardando, sem contar o tempo.
 
 ## Comando
-- Roda com o PATH do shell do usuário. A saída (stdout e stderr juntos, só o fim, até 20 mil caracteres) vira {{anterior}} e {{no.<output_var>.saida}}; o comando não aceita variáveis.
+- Roda com o PATH do shell do usuário, mais pamis-check e pamis-diff (ex.: "pamis-check npm run typecheck" deixa só as linhas de erro). A saída (stdout e stderr juntos, só o fim, até 20 mil caracteres) vira {{anterior}} e {{no.<output_var>.saida}}; o comando não aceita variáveis.
 - Código 0 é deu certo. Outro código falha o passo e para a execução, a menos que a próxima ligação leve a uma Condição: aí o passo conta como concluído e a Condição decide (regra "deu_certo"/"falhou" lê o código; "contem", "regex" e IA leem a saída). Passou do tempo, o comando é interrompido e conta como falhou.
 - Comando que apaga ou reescreve (rm -r, git reset --hard, push forçado e parecidos) para a execução e pede permissão no Feed a cada vez; o auto mode da execução responde como nos outros passos.
 - workflow_runs get mostra exit_code e instruction (o comando) no passo.

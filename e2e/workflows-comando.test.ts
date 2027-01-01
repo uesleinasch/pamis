@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { api, tempDir } from './fixtures'
 import { at, e2eApp, edge, isAlive, stepOf, until, type Json } from './harness'
@@ -55,6 +55,29 @@ describe('nó Comando', () => {
     const launched = calls().slice(before)
     expect(launched).toHaveLength(1)
     expect(launched[0].prompt).toBe(`Leia: ${dir}\nTests 3 passed\n`)
+  })
+
+  it('tem pamis-check e pamis-diff no PATH e apaga o plugin do passo no fim', async () => {
+    const dir = tempDir()
+    const w = await write(
+      'Comando com toolset',
+      [
+        comando(
+          'command -v pamis-check; command -v pamis-diff; pamis-check sh -c "exit 0"; echo "codigo $?"'
+        ),
+        { id: 'fim', type: 'fim', position: at(560) }
+      ],
+      [edge('inicio', 'testes'), edge('testes', 'fim')],
+      dir
+    )
+    const runId = await wf.run(w)
+    const step = stepOf(await waitRun(runId, 'ok'), 'testes')
+
+    const lines = String(step.output).split('\n')
+    expect(lines[0]).toMatch(/\/workflow-runs\/\d+\/\d+\.plugin\/bin\/pamis-check$/)
+    expect(lines[1]).toMatch(/\/workflow-runs\/\d+\/\d+\.plugin\/bin\/pamis-diff$/)
+    expect(lines.at(-2)).toBe('codigo 0')
+    expect(existsSync(dirname(dirname(lines[0])))).toBe(false)
   })
 
   it('código diferente de zero seguido de Condição: passo concluído e a Condição decide', async () => {
