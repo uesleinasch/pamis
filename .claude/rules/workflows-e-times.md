@@ -220,6 +220,13 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   Claude Code contam a sessão inteira. `startStep` lê o que a sessão já gastou (`sessionCostUsd`, o
   maior `workflow_run_steps.session_cost_usd` dela), soma isso ao teto do passo e devolve só a
   diferença (`ownCostUsd`, `claudeArgs.ts`); `cost_usd` do passo e da run são sempre o gasto próprio.
+- **Sessão do membro.** Nó Membro no padrão e `delegate_to_member` começam sessão nova
+  (`resolveSessionMode` em `shared/workflowGraph.ts`; ADR 0003, 2027-01-01). Com passo `ok` do mesmo
+  membro na árvore da execução raiz, o prompt abre com "O que você já entregou nesta execução"
+  (`withMemberRecap` em `memberRecap.ts`, puro: últimos `MEMBER_RECAP_MAX_STEPS`, cada saída cortada
+  no começo em `MEMBER_RECAP_CHARS`; dados de `memberDeliveries`). `continuar`/`bifurcar` no nó
+  seguem da sessão do membro, sem resumo. Retomar o mesmo passo (`resumeStepId`, `subRunReplyPrompt`)
+  não passa por aqui. `instruction` do passo guarda o prompt sem o resumo.
 - **PATH do passo.** O app aberto pelo menu não tem o PATH do shell (o `node` do nvm some). `startStep` espera
   a leitura do shell de login (uma por abertura do app) e lança o passo com `stepPath`: o do shell na frente.
 - **Hooks da Pamis no passo.** Todo passo roda com `PAMIS_STEP=1`: o `mcp-bridge.js hook` do usuário, herdado

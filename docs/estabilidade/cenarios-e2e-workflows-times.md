@@ -652,14 +652,16 @@ Viabilidade: **sim** = roda no harness atual; **precisa X** = depende do item X 
 
 ### 2.2 Delegação
 
-#### E2E-TIME-07 — Líder delega, o subordinado responde e a segunda delegação continua a sessão
-- **Regra:** `delegate_to_member`: "Uma segunda delegação ao mesmo membro continua a sessão dele";
-  passo filho `node_type = 'delegacao'`.
+#### E2E-TIME-07 — Líder delega, o subordinado responde e a segunda delegação começa sessão nova com o resumo
+- **Regra:** `delegate_to_member`: cada delegação começa uma sessão nova do membro, com o resumo do
+  que ele já entregou na execução (`withMemberRecap`, `memberRecap.ts`); passo filho
+  `node_type = 'delegacao'`.
 - **Passos:** `L → A`; `ofMember(L, …)` com dois `CHAMAR delegate_to_member {"member":"<cargo de A>","instruction":"parte 1"}`
   e `"parte 2"`.
 - **Esperado:** run `ok`. O passo `membro` tem 2 `children` com `node_type: 'delegacao'`,
-  `member_id = A`, `status: 'ok'`, `instruction` e `output` (`ECO: parte 1`). `calls()`: 3
-  lançamentos; o terceiro tem `--resume <sessão do segundo>`. `my_team` depois:
+  `member_id = A`, `status: 'ok'` e `instruction` (`parte 1`). `calls()`: 3
+  lançamentos, nenhum com `--resume`; o terceiro recebe o bloco "O que você já entregou nesta
+  execução" com `### Passo <id do primeiro filho>` e `ECO: parte 1`, e depois `parte 2`. `my_team` depois:
   `delegations.used = 2`. Custo da run = soma dos três.
 - **Prioridade:** P0 · **Harness:** precisa `CHAMAR`
 

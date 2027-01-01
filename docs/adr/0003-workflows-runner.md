@@ -306,6 +306,32 @@ com `-`, para nenhum virar flag do Claude Code.
   É só exibição: para delegar e retomar, o runner usa o retrato `settings_snapshot` (workflow, time
   e membros gravados quando a execução começa, `runSettingsFor`).
 
+## Sessão do membro: nova, com o resumo do que ele já entregou
+
+Decisão (2027-01-01): o nó Membro no padrão (`session` vazio ou `padrao`) e toda
+`delegate_to_member` começam uma sessão nova do Claude Code. Antes, os dois continuavam a sessão
+do próprio membro (`--resume`). Medido nos logs da execução 6 (análise da task #1614): o passo
+retomado começava com 107 a 357 mil tokens de contexto, lia de 2,8 a 21 milhões de tokens de
+cache por passo e cada delegação custava US$ 15–23.
+
+Para não perder a memória do que o membro fez (as rodadas de correção depois de revisão ou QA),
+quando ele já tem passo `ok` na árvore da execução raiz o prompt abre com o bloco "O que você já
+entregou nesta execução": a saída final dos últimos `MEMBER_RECAP_MAX_STEPS` (3) passos dele,
+cada uma com o id do passo e cortada no começo para caber em `MEMBER_RECAP_CHARS` (4000)
+caracteres, porque o relatório fica no fim (`memberRecap.ts`, `memberDeliveries` em
+`workflowQueries.ts`). Sem passo anterior, o prompt fica igual.
+
+- `continuar` e `bifurcar` escolhidos no nó Membro seguem partindo da sessão do membro, sem o
+  resumo; `nova` escolhido no nó segue sem resumo. O `session_mode` do workflow nunca valeu para o
+  nó Membro e continua sem valer, então nenhum workflow que pediu continuar no nó muda.
+- Retomar o **mesmo** passo não muda: resposta a pergunta, permissão, `--resume` do passo
+  (`resumeStepId`) e entrega de sub-run (`subRunReplyPrompt`, `deliverToParent`) continuam na
+  sessão dele, sem resumo.
+- A sessão de cada membro continua registrada no estado do motor, para um nó seguinte com
+  `continuar`.
+- O resumo entra só no prompt enviado ao Claude Code; `workflow_run_steps.instruction` guarda a
+  instrução original.
+
 ## Fixtures
 
 `src/main/__fixtures__/claude-stream/`: `sucesso`, `tool-use` (ToolSearch + tool MCP), `resume`
