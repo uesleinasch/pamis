@@ -374,13 +374,22 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   e de onde vem, sessão (abre, continua, nova, bifurca; "· no nó" quando o nó troca o padrão), aviso
   "Agente muda: instruções no prompt", chips de skill, prompt da Instrução em 2 linhas, regra da
   Condição, tipo de resposta, pergunta ("Sem pergunta" quando vazia) e prazo da Pergunta (`Bell`,
-  "Expira em …" ou "Sem prazo: espera você", `deadlineText`) e resultado do Fim. Erro: borda vermelha e `CircleX` com a lista na dica; aviso:
+  "Expira em …" ou "Sem prazo: espera você", `deadlineText`), esforço e limite de turnos dos nós de
+  trabalho (`Gauge`, "Esforço baixo · até 12 turnos", `tuningText`; some quando os dois estão
+  vazios) e resultado do Fim. Erro: borda vermelha e `CircleX` com a lista na dica; aviso:
   `TriangleAlert`.
 - **Propriedades** (direita, `WfProps.tsx`): sem seleção, o resumo do workflow e os atalhos;
   ligação, o campo Destino (todos os nós; os que recusam ficam desabilitados com o motivo ao lado;
   travado junto com o canvas, com a dica "Edição travada: destrave o canvas para mudar o destino.")
   e, no laço, o limite de voltas (1 a 10); nó, o formulário do tipo (agente, prompt com
-  variáveis, modelo herdado, sessão, skills; membro com o alerta "Membro, não Agente", o agente principal
+  variáveis, modelo herdado, sessão, skills; nos nós de trabalho (Agente, Membro, Instrução), abaixo
+  do Modelo, a sugestão "Para <tipo de trabalho>, sugerimos <modelo>" com "Usar" (`WandSparkles`,
+  `suggestModel` em `workflowEditor.ts`: coleta e resumo sugerem Haiku 5.5, documentação Sonnet 5.6,
+  código, plano e revisão Opus 5.6, pelas palavras do título e do prompt; some quando o modelo do
+  passo, ou o herdado, já é o sugerido), o Esforço (Segmented Baixo, Médio, Alto, Padrão, com a dica
+  de cada um; Padrão grava `null`) e o Limite de turnos (1 a 500, vazio "Sem limite"; a dica diz que
+  no limite o passo para e conta como falhou); no Membro, a Sessão do Claude Code explica que numa
+  volta do laço ele começa uma sessão nova com o resumo do que já entregou; membro com o alerta "Membro, não Agente", o agente principal
   (abre a tela dele), os agentes de apoio ("Apoio", nomes com reticências e a lista na dica), chefe, quem está abaixo, os limites de delegação do time e as skills; Condição por regra
   ou por IA (critério e modelo, gravado em `node.model`; vazio usa o Haiku 5.5), com as saídas; Pergunta
   com o alerta "A execução para e pergunta a você", Tipo de resposta (Confirmar ou negar / Texto;

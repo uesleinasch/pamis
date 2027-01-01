@@ -210,7 +210,13 @@ describe('organograma', () => {
     const call = await argsOf(withSupport.member.id)
     const agents = JSON.parse(argAfter(call.args, '--agents'))
     expect(Object.keys(agents).sort()).toEqual(
-      [`crafytask-agent-${p}`, `crafytask-agent-${s1}`, 'cc-x'].sort()
+      [
+        `crafytask-agent-${p}`,
+        `crafytask-agent-${s1}`,
+        'cc-x',
+        'pamis-coletor',
+        'pamis-resumidor'
+      ].sort()
     )
     const supportOnly = [
       'Agent',

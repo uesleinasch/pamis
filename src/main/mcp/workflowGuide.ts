@@ -14,20 +14,21 @@ Cada passo do workflow roda o Claude Code (claude -p) na máquina do usuário. O
 - id curto e único; position em pixels (colunas a cada 280 px, linhas a cada 160 px).
 - title é opcional (o canvas mostra o tipo quando falta).
 - max_turns (opcional, inteiro maior que zero) limita os turnos do Claude Code em agente, instrucao e membro; vazio não limita. O passo que chega ao limite falha com essa mensagem e pode ser retomado como qualquer falha.
+- effort (opcional: "baixo", "medio" ou "alto") vira o --effort do Claude Code em agente, instrucao e membro; vazio usa o padrão do modelo. Baixo serve para coleta e resumo; alto, para plano, código e revisão.
 - model (opcional) troca o modelo só deste passo; vazio usa o do agente, da task, do workflow e do time, nesta ordem. Sempre com a versão: "Opus 5.6" ou "claude-opus-5-6"; apelido (opus) é recusado.
 
 | type | Faz | Campos |
 | --- | --- | --- |
 | inicio | Ponto de entrada; exatamente um por workflow. | nenhum |
-| agente | Roda um agente com o prompt. | agent_id, prompt, skill_ids (skills locais extras deste passo, somadas às do agente), model, session, max_turns |
-| instrucao | Roda o Claude Code sem agente: uma instrução solta ("use a skill X"). | prompt, model, session, max_turns |
-| membro | Chama um membro do time (o agente dele, com cargo e responsabilidade). Só em workflow de time. | member_id, prompt, can_delegate (false impede este passo de delegar aos subordinados), model, session, max_turns |
+| agente | Roda um agente com o prompt. | agent_id, prompt, skill_ids (skills locais extras deste passo, somadas às do agente), model, session, max_turns, effort |
+| instrucao | Roda o Claude Code sem agente: uma instrução solta ("use a skill X"). | prompt, model, session, max_turns, effort |
+| membro | Chama um membro do time (o agente dele, com cargo e responsabilidade). Só em workflow de time. | member_id, prompt, can_delegate (false impede este passo de delegar aos subordinados), model, session, max_turns, effort |
 | condicao | Escolhe a saída sim ou nao olhando o passo anterior. | condition, model (só na condição por IA; vazio usa o Haiku 5.5). A condição por IA responde em um turno, sem ferramentas, MCP nem skills: só lê o critério e a saída anterior. |
 | pergunta | Para a execução e pergunta ao usuário pelo Feed, sem chamar o Claude Code. | prompt (a pergunta; aceita variáveis), ask ("confirmar", padrão, ou "texto"), deadline_minutes (opcional, 1 a 43200) |
 | fim | Encerra a execução. | result: "ok" (padrão) ou "falhou" |
 
 ## Membro: agente principal e agentes de apoio
-O membro tem um agente principal, que conduz o passo, e pode ter agentes de apoio, cada um com um "quando usar" (support_agents em manage_teams). O membro decide sozinho quando chamar cada apoio, no mesmo passo; isso não conta no limite de delegações. Para trabalho que precisa de outro cargo, use um subordinado e delegate_to_member.
+O membro tem um agente principal, que conduz o passo, e pode ter agentes de apoio, cada um com um "quando usar" (support_agents em manage_teams). O membro decide sozinho quando chamar cada apoio, no mesmo passo; isso não conta no limite de delegações. Além desses, todo passo de trabalho já recebe dois apoios da Pamis, em Haiku e só de leitura: pamis-coletor (busca e leitura com alvo claro) e pamis-resumidor (resumo de diff, log ou saída longa). Para trabalho que precisa de outro cargo, use um subordinado e delegate_to_member.
 Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganha a tool ask_user e pergunta ao usuário pelo Feed (confirmar ou texto) quando faltar uma decisão que só ele pode tomar; o passo espera a resposta sem contar no limite de tempo. Desligado, o membro trabalha sozinho até o fim.
 
 ## Condição

@@ -62,6 +62,24 @@ describe('workflowSchemas', () => {
     }
   })
 
+  it('guarda o esforço do nó ao salvar, e recusa valor fora de baixo, médio e alto', () => {
+    const a = { id: 'a', type: 'agente', position: { x: 0, y: 0 }, prompt: 'faça', effort: 'baixo' }
+    const ok = {
+      nodes: [
+        a,
+        { ...a, id: 'b', effort: 'medio' },
+        { ...a, id: 'c', effort: 'alto' },
+        { ...a, id: 'd', effort: null }
+      ],
+      edges: []
+    }
+    expect(parseInput(WORKFLOW_GRAPH, ok)).toEqual(ok)
+    for (const effort of ['low', 'padrao', 'max', 1]) {
+      const bad = { nodes: [{ ...a, effort }], edges: [] }
+      expect(() => parseInput(WORKFLOW_GRAPH, bad)).toThrow(/nodes\.0\.effort/)
+    }
+  })
+
   it('recusa laço acima do limite', () => {
     const bad = { ...graph, edges: [{ id: 'e', source: 'c', target: 'a', max_loops: 99 }] }
     expect(() => parseInput(WORKFLOW_GRAPH, bad)).toThrow(/edges\.0\.max_loops/)

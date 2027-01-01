@@ -82,7 +82,8 @@ export const node = z.object({
     .max(MAX_QUESTION_DEADLINE_MINUTES)
     .nullable()
     .optional(),
-  max_turns: z.number().int().min(1).nullable().optional()
+  max_turns: z.number().int().min(1).nullable().optional(),
+  effort: z.enum(['baixo', 'medio', 'alto']).nullable().optional()
 })
 
 export const edge = z.object({

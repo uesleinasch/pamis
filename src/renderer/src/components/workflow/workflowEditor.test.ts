@@ -20,7 +20,9 @@ import {
   stepSessions,
   setQuestionAsk,
   deadlineText,
-  freeSpot
+  freeSpot,
+  suggestModel,
+  tuningText
 } from './workflowEditor'
 
 const at = { x: 0, y: 0 }
@@ -341,5 +343,63 @@ describe('freeSpot', () => {
 
   it('ignora nó em outra altura', () => {
     expect(freeSpot({ x: 0, y: 0 }, size, [box(0, 200)])).toEqual({ x: 0, y: 0 })
+  })
+})
+
+describe('sugestão de modelo pelo tipo de trabalho', () => {
+  const step = (over: Partial<WorkflowNode>): WorkflowNode => ({
+    id: 'n',
+    type: 'instrucao',
+    position: { x: 0, y: 0 },
+    ...over
+  })
+
+  it('coleta e resumo sugerem Haiku 5.5', () => {
+    for (const prompt of [
+      'Resuma o diff',
+      'Colete os erros do log',
+      'Liste os PRs',
+      'Triagem do Inbox'
+    ])
+      expect(suggestModel(step({ prompt }))).toEqual({
+        model: 'claude-haiku-5-5',
+        kind: 'coleta e resumo'
+      })
+  })
+
+  it('documentação sugere Sonnet 5.6; código, plano e revisão sugerem Opus 5.6', () => {
+    expect(suggestModel(step({ title: 'Notas da release' }))?.model).toBe('claude-sonnet-5-6')
+    expect(suggestModel(step({ prompt: 'Atualize a documentação' }))?.kind).toBe('documentação')
+    for (const prompt of ['Implemente a tela', 'Corrija o bug', 'Revise o PR', 'Monte o plano'])
+      expect(suggestModel(step({ type: 'agente', prompt }))).toEqual({
+        model: 'claude-opus-5-6',
+        kind: 'código, plano e revisão'
+      })
+  })
+
+  it('sem pista no título nem no prompt, ou fora de passo de trabalho, não sugere', () => {
+    expect(suggestModel(step({ prompt: 'Rode npm run test' }))).toBeNull()
+    expect(suggestModel(step({}))).toBeNull()
+    expect(suggestModel(step({ type: 'condicao', title: 'Resumo aprovado?' }))).toBeNull()
+    expect(suggestModel(step({ type: 'pergunta', prompt: 'Liste o que falta' }))).toBeNull()
+  })
+})
+
+describe('tuningText', () => {
+  const step = (over: Partial<WorkflowNode>): WorkflowNode => ({
+    id: 'n',
+    type: 'agente',
+    position: { x: 0, y: 0 },
+    ...over
+  })
+
+  it('junta esforço e limite de turnos; sem nenhum, fica vazio', () => {
+    expect(tuningText(step({ effort: 'baixo', max_turns: 12 }))).toBe(
+      'Esforço baixo · até 12 turnos'
+    )
+    expect(tuningText(step({ effort: 'alto' }))).toBe('Esforço alto')
+    expect(tuningText(step({ max_turns: 30 }))).toBe('Até 30 turnos')
+    expect(tuningText(step({ effort: null, max_turns: null }))).toBe('')
+    expect(tuningText(step({ type: 'condicao', max_turns: 3 }))).toBe('')
   })
 })

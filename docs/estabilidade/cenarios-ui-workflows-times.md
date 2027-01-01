@@ -539,6 +539,19 @@ UI com Playwright". Resumo do que estes cenários supõem:
   sem prazo, "Sem prazo: espera você".
 - **Prioridade:** P1.
 
+### UI-WF-97 — Nó de trabalho: esforço, limite de turnos e sugestão de modelo
+
+- **Regra:** doc 18, "Propriedades" (Esforço, Limite de turnos, sugestão de modelo); ADR 0003,
+  "Esforço e limite de turnos".
+- **Dados:** workflow com um nó Instrução "Resumo" que pede para resumir o diff.
+- **Passos:** selecionar o nó; escolher Esforço Baixo; pôr 12 em Limite de turnos; clicar "Usar"
+  na sugestão; voltar Esforço para Padrão e apagar o limite.
+- **Espera:** a dica do Esforço muda com a escolha; o limite vazio diz "Vazio, sem limite." e,
+  preenchido, "No limite, o passo para e conta como falhou."; o cartão mostra "Esforço baixo · até
+  12 turnos"; a sugestão "Para coleta e resumo, sugerimos Haiku 5.5" some depois de "Usar", e o nó
+  grava `claude-haiku-5-5`; Padrão e limite vazio gravam `null` e a linha some do cartão.
+- **Prioridade:** P1.
+
 ### UI-WF-44 — Laço pela Condição nasce com "até 3×" e limite editável
 
 - **Regra:** doc 18, "Canvas" (laço tracejado "até 3×"; limite 1 a 10).

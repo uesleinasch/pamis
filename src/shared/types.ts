@@ -1054,6 +1054,8 @@ export type WorkflowBranch = 'sim' | 'nao'
 
 export type WorkflowAskKind = 'confirmar' | 'texto'
 
+export type WorkflowEffort = 'baixo' | 'medio' | 'alto'
+
 export interface WorkflowNode {
   id: string
   type: WorkflowNodeType
@@ -1071,6 +1073,7 @@ export interface WorkflowNode {
   ask?: WorkflowAskKind
   deadline_minutes?: number | null
   max_turns?: number | null
+  effort?: WorkflowEffort | null
 }
 
 export interface WorkflowEdge {

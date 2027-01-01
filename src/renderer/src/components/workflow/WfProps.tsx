@@ -45,6 +45,7 @@ import {
   TextCursorInput,
   Trash2,
   UserRound,
+  WandSparkles,
   Waypoints,
   X,
   type LucideIcon
@@ -60,6 +61,7 @@ import type {
   Project,
   WorkflowAskKind,
   WorkflowCondition,
+  WorkflowEffort,
   WorkflowEndResult,
   WorkflowGraph,
   WorkflowNode
@@ -90,6 +92,9 @@ import {
   setQuestionAsk,
   deadlineText,
   DEADLINE_OPTIONS,
+  EFFORT_HINT,
+  EFFORT_OPTIONS,
+  suggestModel,
   visibleTo,
   type Selection
 } from './workflowEditor'
@@ -741,18 +746,72 @@ function NodeForm({
     { agent: agent?.model, workflow: wf.default_model, team: team?.default_model },
     false
   )
+  const suggestion = suggestModel(node)
+  const suggested = suggestion && modelLabel(suggestion.model)
+  const showSuggestion =
+    !!suggestion && suggested !== (node.model ? modelLabel(node.model) : inherited.model)
   const model = isStep(node) && (
     <F
       label="Modelo"
       extra={modelHint(node.model, 'Vazio herda na ordem: agente, tarefa, workflow, time.')}
     >
       <ModelField
-        key={node.id}
+        key={`${node.id}${node.model ?? ''}`}
         value={node.model ?? null}
         placeholder={`Herdar: ${inherited.model} ${inherited.from}`}
         onCommit={(model) => set({ model })}
       />
+      {showSuggestion && (
+        <div className="ct-wf-sug">
+          <WandSparkles {...ICON} size={13} />
+          <span title={`Para ${suggestion.kind}, sugerimos ${suggested}`}>
+            Para {suggestion.kind}, sugerimos {suggested}
+          </span>
+          <Button
+            size="small"
+            type="link"
+            aria-label={`Usar ${suggested}`}
+            style={{ padding: 0, height: 'auto', flex: 'none' }}
+            onClick={() => {
+              set({ model: suggestion.model })
+              message.success(`Modelo do passo: ${suggested}`)
+            }}
+          >
+            Usar
+          </Button>
+        </div>
+      )}
     </F>
+  )
+  const tuning = isStep(node) && (
+    <>
+      <F label="Esforço" extra={EFFORT_HINT[node.effort ?? 'padrao']}>
+        <Segmented<WorkflowEffort | 'padrao'>
+          block
+          aria-label="Esforço"
+          value={node.effort ?? 'padrao'}
+          options={EFFORT_OPTIONS}
+          onChange={(v) => set({ effort: v === 'padrao' ? null : v })}
+        />
+      </F>
+      <F
+        label="Limite de turnos"
+        extra={
+          node.max_turns ? 'No limite, o passo para e conta como falhou.' : 'Vazio, sem limite.'
+        }
+      >
+        <InputNumber
+          min={1}
+          max={500}
+          precision={0}
+          value={node.max_turns ?? null}
+          placeholder="Sem limite"
+          suffix="turnos"
+          onChange={(v) => set({ max_turns: v || null })}
+          style={{ width: 180 }}
+        />
+      </F>
+    </>
   )
 
   const owner = session?.owner ? nodeTitle(session.owner) : ''
@@ -854,6 +913,7 @@ function NodeForm({
         </F>
         {prompt}
         {model}
+        {tuning}
         {sessionField}
         {agentNote}
         <SkillsField
@@ -977,11 +1037,13 @@ function NodeForm({
         {title}
         {prompt}
         {model}
+        {tuning}
         <F label="Sessão do Claude Code">
           <Typography.Text type="secondary" style={{ fontSize: 13 }}>
             <MessagesSquare {...ICON} style={{ verticalAlign: -2 }} /> Cada membro tem a própria
-            sessão na execução. Numa volta do laço, ele continua a dele; o contexto entre membros
-            passa pelo texto.
+            sessão na execução. Numa volta do laço, ele começa uma sessão nova e recebe um resumo do
+            que já entregou; só continua a dele se você escolher. O contexto entre membros passa
+            pelo texto.
           </Typography.Text>
         </F>
         <SkillsField
@@ -1010,6 +1072,7 @@ function NodeForm({
         />
         {prompt}
         {model}
+        {tuning}
         {sessionField}
       </Form>
     )
