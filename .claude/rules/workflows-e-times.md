@@ -205,6 +205,12 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `pamis`, que por isso levam `timestamp`). O main lê os logs inteiros (`workflowRun:times`); a linha de agora
   (`StepNow`) sai do fim do log que a tela já carrega. O total da execução soma só os passos do grafo: a
   delegação já está no tempo de equipe de quem delegou.
+- **Telemetria do passo.** Ao fim de cada lançamento, `startStep` relê o log inteiro do passo e grava em
+  `workflow_run_steps` o que `shared/stepTelemetry.ts` (puro, testado, sobre `stepTime`) tira dele: tokens e
+  `num_turns` somados de todos os `result` (o `usage` é da rodada, não da sessão, ao contrário do custo), chamadas
+  por ferramenta (`tool_calls`, JSON), segundos em Bash e nas outras ferramentas e o modelo do `init`
+  (`actual_model`). `spawnClaude` só resolve depois de o log terminar de gravar. Sai no `workflow_runs get`
+  (`telemetry`) e vai embora com a execução na poda de 7 dias.
 - **Custo de sessão retomada.** No `--resume` (e no fork), o `total_cost_usd` e o `--max-budget-usd` do
   Claude Code contam a sessão inteira. `startStep` lê o que a sessão já gastou (`sessionCostUsd`, o
   maior `workflow_run_steps.session_cost_usd` dela), soma isso ao teto do passo e devolve só a

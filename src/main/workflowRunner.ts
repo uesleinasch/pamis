@@ -13,6 +13,7 @@ import {
 } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { finished } from 'node:stream/promises'
 import { app, BrowserWindow } from 'electron'
 import type {
   Agent,
@@ -58,6 +59,7 @@ import { staysInProject } from './projectScope'
 import { resolveWorkMode } from '@shared/workMode'
 import { stepToolsPrompt } from './mcp/recommendedToolsGuide'
 import { createClaudeStreamParser, type ClaudeStreamEvent } from '@shared/claudeStream'
+import { stepTelemetry } from '@shared/stepTelemetry'
 import { discoverInstalledClaude } from './claudeDiscovery'
 import { addTaskHistory, getTask, setTaskGitLink, workflowDb } from './database'
 import { runGit } from './git'
@@ -115,7 +117,7 @@ import {
   type ResumeAction
 } from './workflowEngine'
 import * as wq from './workflowQueries'
-import { openStepLog } from './stepLog'
+import { openStepLog, readStepLogTail } from './stepLog'
 import { askedNote, replyNote, stepNoteLine, type StepNote } from './stepNotes'
 import { askUserRefusal, askUserReply, type AskUserReply } from './askUser'
 import {
@@ -586,20 +588,22 @@ function spawnClaude(
       if (stepLogs.get(stepId) === log) stepLogs.delete(stepId)
       log.end()
       const r = result as ResultEvent | null
-      if (r) {
-        resolve({
-          ok: r.ok,
-          output: r.text,
-          error: r.ok ? null : failureText(r, loginError),
-          sessionId: r.sessionId ?? sessionId,
-          costUsd: r.costUsd
-        })
-        return
-      }
       const failure = spawnError
         ? `Não consegui iniciar o Claude Code: ${spawnError.message}`
         : stderr.trim() || `O Claude Code saiu com código ${code ?? '?'} sem resultado.`
-      resolve({ ok: false, output: null, error: failure, sessionId, costUsd: 0 })
+      const outcome: SpawnResult = r
+        ? {
+            ok: r.ok,
+            output: r.text,
+            error: r.ok ? null : failureText(r, loginError),
+            sessionId: r.sessionId ?? sessionId,
+            costUsd: r.costUsd
+          }
+        : { ok: false, output: null, error: failure, sessionId, costUsd: 0 }
+      // A telemetria relê o log logo depois: só com o arquivo já gravado ela vê o último result.
+      void finished(log)
+        .catch(() => {})
+        .then(() => resolve(outcome))
     }
     child.on('error', (err) => {
       spawnError = err
@@ -631,6 +635,7 @@ async function startStep(
   const dir = join(runsDir(), String(run.id))
   const mcpConfigPath = join(dir, `${l.step.id}.mcp.json`)
   const agentsPath = join(dir, `${l.step.id}.agents.json`)
+  const logPath = join(dir, `${l.step.id}.jsonl`)
   const timeoutMs = l.timeoutSeconds * 1000
   const toolTimeoutMs = Math.max(timeoutMs, PEOPLE_TOOL_TIMEOUT_MS)
   const grant = resumeGrants.get(l.step.id)
@@ -705,7 +710,7 @@ async function startStep(
         pluginDir: writeSkillPlugin(ctx, l)
       }),
       l.prompt,
-      join(dir, `${l.step.id}.jsonl`),
+      logPath,
       l.signal,
       {
         ...process.env,
@@ -720,6 +725,8 @@ async function startStep(
       (text) => emit({ run_id: run.id, status: 'rodando', step_id: l.step.id, text })
     )
     if (!stopping) wq.setStepSessionCost(workflowDb(), l.step.id, result.costUsd)
+    const raw = await readStepLogTail(logPath, Infinity)
+    if (raw && !stopping) wq.setStepTelemetry(workflowDb(), l.step.id, stepTelemetry(raw))
     return {
       ...result,
       costUsd: ownCostUsd(result.costUsd, sessionSpent),

@@ -1332,6 +1332,16 @@ export interface WorkflowRunStep {
   output: string | null
   error: string | null
   cost_usd: number
+  /** Telemetria do log do passo, regravada ao fim de cada lançamento; null antes do primeiro. */
+  input_tokens: number | null
+  output_tokens: number | null
+  cache_read_tokens: number | null
+  cache_creation_tokens: number | null
+  num_turns: number | null
+  tool_calls: Record<string, number> | null
+  bash_seconds: number | null
+  other_tool_seconds: number | null
+  actual_model: string | null
   started_at: string
   ended_at: string | null
 }
