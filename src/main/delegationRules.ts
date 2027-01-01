@@ -2,6 +2,7 @@ import { directReports, type OrgMember } from '@shared/teamTree'
 
 export const DELIVER_WHAT_YOU_HAVE = 'Entregue o resultado com o que você tem.'
 export const BUDGET_WARNING_RATIO = 0.8
+export const MAX_PARALLEL_DELEGATIONS = 2
 
 export interface DelegationLimits {
   max_delegation_depth: number
@@ -13,7 +14,8 @@ export interface DelegationUsage {
   depth: number
   delegations: number
   remainingUsd: number | null
-  busy?: boolean
+  /** O que o passo já espera: o id do membro, ou null em sub-execução e pergunta. */
+  waitingFor?: (number | null)[]
   /** O passo rodou sem a tool (pode delegar desligado ou último nível). */
   blocked?: boolean
 }
@@ -21,6 +23,8 @@ export interface DelegationUsage {
 export interface ReportMember extends OrgMember {
   role: string
 }
+
+const WAIT_PREVIOUS = 'Espere a resposta da chamada anterior.'
 
 const refuse = (reason: string): string => `${reason} ${DELIVER_WHAT_YOU_HAVE}`
 
@@ -42,7 +46,6 @@ export function findReport<T extends ReportMember>(
 }
 
 function limitRefusal(limits: DelegationLimits, usage: DelegationUsage): string | null {
-  if (usage.busy) return refuse('Uma delegação por vez: espere a resposta da anterior.')
   if (!canDelegateBelow(usage.depth, limits)) {
     return refuse(`O time permite no máximo ${limits.max_delegation_depth} saltos de delegação.`)
   }
@@ -65,12 +68,23 @@ export function delegationRefusal(
 ): string | null {
   if (fromId === null) return refuse('Só um membro de time pode delegar.')
   if (usage.blocked) return refuse('Este passo roda sem delegação.')
-  if (!findReport(members, fromId, ref)) {
+  const target = findReport(members, fromId, ref)
+  if (!target) {
     const names = directReports(members, fromId).map((m) => `${m.role} (membro ${m.id})`)
     return refuse(
       names.length
         ? `"${ref}" não é subordinado direto seu. Você pode delegar a: ${names.join(', ')}.`
         : 'Você não tem subordinados diretos.'
+    )
+  }
+  const waitingFor = usage.waitingFor ?? []
+  if (waitingFor.includes(null)) return refuse(WAIT_PREVIOUS)
+  if (waitingFor.includes(target.id)) {
+    return refuse(`${target.role} ainda está trabalhando: espere a resposta antes de delegar mais.`)
+  }
+  if (waitingFor.length >= MAX_PARALLEL_DELEGATIONS) {
+    return refuse(
+      `No máximo ${MAX_PARALLEL_DELEGATIONS} membros ao mesmo tempo: espere uma resposta.`
     )
   }
   return limitRefusal(limits, usage)
@@ -91,6 +105,7 @@ export function subRunRefusal(
         : 'Você não tem workflows na sua lista.'
     )
   }
+  if (usage.waitingFor?.length) return refuse(WAIT_PREVIOUS)
   return limitRefusal(limits, usage)
 }
 

@@ -192,6 +192,11 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   membro; só o texto muda, nunca permissão ou `--mcp-config`, e ficam fora do `stepIdentity`.
 - **Teto do time.** `agent_teams.run_budget_usd` = 0 é sem teto (campo vazio na tela); o runner passa
   `null` ao motor e o passo sai sem `--max-budget-usd`.
+- **Delegação em paralelo.** Até `MAX_PARALLEL_DELEGATIONS` (2) membros diferentes por passo (`tree.waitingFor`);
+  `run_workflow` e pergunta seguem sozinhos. `delegate_to_member` leva `readOnlyHint`: o Claude Code só chama em
+  paralelo ferramenta MCP com essa marca. Os dois dividem a pasta, e o teto pode passar: cada um sai com a sobra inteira.
+- **Checagem pesada.** `memberIdentity` (`shared/teamTree.ts`) manda quem delega rodar suíte inteira, e2e e build uma vez,
+  no fim da rodada, e o subordinado checar só a parte dele. É instrução, não trava.
 - **Modelo do time.** Todo time precisa de `default_model`: criar sem ele ou apagá-lo é recusado (`workflowService.ts`), e
   `createRun` recusa execução de time sem modelo (`teamModelRefusal`). Importação de pacote aceita vazio: o time entra
   parado e a tela avisa.

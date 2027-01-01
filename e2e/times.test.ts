@@ -289,6 +289,33 @@ describe('delegação', () => {
     expect(done.cost_usd).toBeCloseTo(0.03)
   })
 
+  it('líder delega a dois membros ao mesmo tempo; o mesmo membro e o terceiro são recusados', async () => {
+    const t = await wf.team(teamName())
+    const l = await member(t, 'L')
+    for (const role of ['Ana', 'Bia', 'Caio']) await member(t, role, { reports_to_member_id: l })
+    const to = (role: string): [string, Json] => [
+      'delegate_to_member',
+      { member: role, instruction: 'DORMIR 3' }
+    ]
+    const prompt = `CHAMAR_JUNTOS ${JSON.stringify(['Ana', 'Bia', 'Ana', 'Caio'].map(to))}`
+    const w = await wf.write('Delega junto', ofMember(l, prompt), { team_id: t })
+    const id = await wf.run(w)
+
+    await until('os dois membros rodando juntos', async () => {
+      const children = (stepOf(await getRun(id), 'membro')?.children ?? []) as Json[]
+      return children.filter((c) => c.status === 'rodando').length === 2
+    })
+    const done = await waitRun(id, 'ok')
+    const step = stepOf(done, 'membro')
+    const status = (step.children as Json[]).map((c) => c.status).sort()
+    expect(status).toEqual(['ok', 'ok', 'recusada', 'recusada'])
+    const replies = toolReplies(step.output)
+    expect(replies.map((r) => r.ok)).toEqual([true, true, false, false])
+    expect(JSON.stringify(replies[2])).toContain('ainda está trabalhando')
+    expect(JSON.stringify(replies[3])).toContain('No máximo 2 membros')
+    expect(done.cost_usd).toBeCloseTo(0.03)
+  })
+
   it('recusas de delegação ficam registradas e não lançam processo', async () => {
     const t = await wf.team(teamName(), { max_delegations_per_run: 1, max_delegation_depth: 1 })
     const l = await member(t, 'L')

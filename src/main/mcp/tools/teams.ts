@@ -63,11 +63,13 @@ export function registerTeamTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Delegar a um subordinado',
       description:
-        'Passa trabalho a um subordinado direto seu (id ou cargo, veja my_team) e espera a resposta: devolve a saída final dele. Ele não vê a sua conversa, então a instrução precisa trazer o contexto. Uma delegação por vez. Uma segunda delegação ao mesmo membro continua a sessão dele. Cada delegação conta no limite da execução; se recusada, entregue o resultado com o que você tem.',
+        'Passa trabalho a um subordinado direto seu (id ou cargo, veja my_team) e espera a resposta: devolve a saída final dele. Ele não vê a sua conversa, então a instrução precisa trazer o contexto. Até 2 membros diferentes ao mesmo tempo: chame duas vezes na mesma resposta quando os trabalhos não dependem um do outro e não mexem nos mesmos arquivos (todos usam a mesma pasta); senão, um de cada vez. Uma segunda delegação ao mesmo membro continua a sessão dele. Cada delegação conta no limite da execução; se recusada, entregue o resultado com o que você tem.',
       inputSchema: {
         member: z.union([z.number().int().positive(), z.string().min(1)]),
         instruction: z.string().min(1).max(100_000)
-      }
+      },
+      // O Claude Code só chama em paralelo a ferramenta MCP marcada assim; sem isto, as delegações viram fila.
+      annotations: { readOnlyHint: true }
     },
     async ({ member, instruction }, extra) => {
       try {

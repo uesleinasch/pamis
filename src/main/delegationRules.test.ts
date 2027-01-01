@@ -80,14 +80,21 @@ describe('delegationRefusal', () => {
     )
   })
 
-  it('recusa uma segunda delegação em paralelo', () => {
-    expect(delegationRefusal(members, 1, 2, limits, usage({ busy: true }))).toContain(
-      'Uma delegação por vez'
-    )
+  it('aceita dois membros diferentes ao mesmo tempo; recusa o mesmo membro e o terceiro', () => {
+    const refusal = (waitingFor: (number | null)[]): string | null =>
+      delegationRefusal(members, 1, 2, limits, usage({ waitingFor }))
+    expect(refusal([99])).toBeNull()
+    expect(refusal([2])).toContain('ainda está trabalhando')
+    expect(refusal([98, 99])).toContain('No máximo 2 membros')
+    expect(refusal([null])).toContain('chamada anterior')
   })
 })
 
 describe('subRunRefusal', () => {
+  it('sub-execução não corre junto com outra espera', () => {
+    expect(subRunRefusal([5], 5, limits, usage({ waitingFor: [2] }))).toContain('chamada anterior')
+  })
+
   it('só os workflows da lista do membro', () => {
     expect(subRunRefusal([5, 6], 6, limits, usage())).toBeNull()
     expect(subRunRefusal([5], 6, limits, usage())).toContain('Seus workflows: 5')
