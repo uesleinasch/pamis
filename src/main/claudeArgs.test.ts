@@ -335,6 +335,57 @@ describe('buildClaudeArgs', () => {
     expect(buildClaudeArgs(base)).not.toContain('--max-budget-usd')
   })
 
+  it('max_turns do nó vira --max-turns; sem valor, não limita', () => {
+    for (const type of ['membro', 'agente', 'instrucao'] as const) {
+      expect(
+        flag(buildClaudeArgs({ ...base, node: node({ type, max_turns: 12 }) }), '--max-turns')
+      ).toBe('12')
+    }
+    expect(buildClaudeArgs({ ...base, node: node() })).not.toContain('--max-turns')
+    expect(buildClaudeArgs({ ...base, node: node({ max_turns: null }) })).not.toContain(
+      '--max-turns'
+    )
+  })
+
+  it('condição por IA: um turno, esforço baixo, sem ferramentas, plugin, skills nem config do usuário', () => {
+    const args = buildClaudeArgs({
+      ...base,
+      node: node({ type: 'condicao', model: 'claude-haiku-5-5', max_turns: 30 }),
+      agent: agent({ allowed_tools: ['Bash'] }),
+      member: ctx(),
+      workflow: { default_model: null, permission_mode: 'total', allowed_tools: ['Edit'] },
+      pluginDir: '/run/1/2.plugin',
+      permissionPrompt: true,
+      commandGuard: 'guard',
+      taskTools: 'use a skill X',
+      budget: { stepUsd: 0.5 }
+    })
+    expect(flag(args, '--model')).toBe('claude-haiku-5-5')
+    expect(flag(args, '--mcp-config')).toBe('/run/1/mcp.json')
+    expect(args).toContain('--strict-mcp-config')
+    expect(flag(args, '--max-turns')).toBe('1')
+    expect(flag(args, '--effort')).toBe('low')
+    expect(flag(args, '--tools')).toBe('')
+    expect(flag(args, '--setting-sources')).toBe('')
+    expect(args).toContain('--disable-slash-commands')
+    expect(flag(args, '--max-budget-usd')).toBe('0.5')
+    for (const absent of [
+      '--plugin-dir',
+      '--agents',
+      '--agent',
+      '--append-system-prompt',
+      '--allowedTools',
+      '--dangerously-skip-permissions',
+      '--permission-prompt-tool',
+      '--settings',
+      '--disallowedTools',
+      '--resume'
+    ]) {
+      expect(args).not.toContain(absent)
+    }
+    expect(args.filter((a) => a === '--max-turns')).toHaveLength(1)
+  })
+
   it('sessão retomada: o teto soma o que a sessão já gastou, e o custo do passo é só a diferença', () => {
     expect(
       flag(

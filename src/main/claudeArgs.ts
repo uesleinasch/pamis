@@ -150,6 +150,23 @@ function stepBudget(budget: ClaudeStepInput['budget']): number | null {
 export const ownCostUsd = (reportedUsd: number, sessionSpentUsd: number): number =>
   reportedUsd >= sessionSpentUsd ? reportedUsd - sessionSpentUsd : reportedUsd
 
+const budgetArgs = (budget: ClaudeStepInput['budget']): string[] => {
+  const usd = stepBudget(budget)
+  return usd === null ? [] : ['--max-budget-usd', String(usd)]
+}
+
+export const CONDITION_ARGS = [
+  '--setting-sources',
+  '',
+  '--tools',
+  '',
+  '--disable-slash-commands',
+  '--max-turns',
+  '1',
+  '--effort',
+  'low'
+]
+
 export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   const args = ['-p', '--output-format', 'stream-json', '--verbose']
 
@@ -163,6 +180,10 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   if (model) args.push('--model', model)
 
   args.push('--mcp-config', input.mcpConfigPath, '--strict-mcp-config')
+
+  // O runner grava o --mcp-config da condição sem servidores: o caminho fica só para orphanStepGroups.
+  if (input.node?.type === 'condicao')
+    return [...args, ...CONDITION_ARGS, ...budgetArgs(input.budget)]
 
   const session = input.session
   if (session && session.mode !== 'nova' && session.id) {
@@ -211,10 +232,9 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   ]
   if (disallowed.length) args.push('--disallowedTools', ...disallowed)
 
-  const budget = stepBudget(input.budget)
-  if (budget !== null) args.push('--max-budget-usd', String(budget))
+  if (input.node?.max_turns) args.push('--max-turns', String(input.node.max_turns))
 
-  return args
+  return [...args, ...budgetArgs(input.budget)]
 }
 
 const singleQuote = (text: string): string => `'${text.replace(/'/g, `'\\''`)}'`

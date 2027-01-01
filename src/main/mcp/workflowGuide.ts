@@ -13,15 +13,16 @@ Cada passo do workflow roda o Claude Code (claude -p) na máquina do usuário. O
 { "id": "revisar", "type": "agente", "position": { "x": 280, "y": 0 }, "title": "Revisar", "prompt": "Revise: {{anterior}}", "agent_id": 3 }
 - id curto e único; position em pixels (colunas a cada 280 px, linhas a cada 160 px).
 - title é opcional (o canvas mostra o tipo quando falta).
+- max_turns (opcional, inteiro maior que zero) limita os turnos do Claude Code em agente, instrucao e membro; vazio não limita. O passo que chega ao limite falha com essa mensagem e pode ser retomado como qualquer falha.
 - model (opcional) troca o modelo só deste passo; vazio usa o do agente, da task, do workflow e do time, nesta ordem. Sempre com a versão: "Opus 5.6" ou "claude-opus-5-6"; apelido (opus) é recusado.
 
 | type | Faz | Campos |
 | --- | --- | --- |
 | inicio | Ponto de entrada; exatamente um por workflow. | nenhum |
-| agente | Roda um agente com o prompt. | agent_id, prompt, skill_ids (skills locais extras deste passo, somadas às do agente), model, session |
-| instrucao | Roda o Claude Code sem agente: uma instrução solta ("use a skill X"). | prompt, model, session |
-| membro | Chama um membro do time (o agente dele, com cargo e responsabilidade). Só em workflow de time. | member_id, prompt, can_delegate (false impede este passo de delegar aos subordinados), model, session |
-| condicao | Escolhe a saída sim ou nao olhando o passo anterior. | condition, model (só na condição por IA; vazio usa o Haiku 5.5) |
+| agente | Roda um agente com o prompt. | agent_id, prompt, skill_ids (skills locais extras deste passo, somadas às do agente), model, session, max_turns |
+| instrucao | Roda o Claude Code sem agente: uma instrução solta ("use a skill X"). | prompt, model, session, max_turns |
+| membro | Chama um membro do time (o agente dele, com cargo e responsabilidade). Só em workflow de time. | member_id, prompt, can_delegate (false impede este passo de delegar aos subordinados), model, session, max_turns |
+| condicao | Escolhe a saída sim ou nao olhando o passo anterior. | condition, model (só na condição por IA; vazio usa o Haiku 5.5). A condição por IA responde em um turno, sem ferramentas, MCP nem skills: só lê o critério e a saída anterior. |
 | pergunta | Para a execução e pergunta ao usuário pelo Feed, sem chamar o Claude Code. | prompt (a pergunta; aceita variáveis), ask ("confirmar", padrão, ou "texto"), deadline_minutes (opcional, 1 a 43200) |
 | fim | Encerra a execução. | result: "ok" (padrão) ou "falhou" |
 

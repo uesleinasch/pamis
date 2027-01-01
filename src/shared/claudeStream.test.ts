@@ -89,6 +89,17 @@ describe('createClaudeStreamParser', () => {
     })
   })
 
+  it('limite de turnos: resultado com falha de turnos, sem texto', () => {
+    expect(ofType(parse(fixture('erro-max-turns')), 'result')[0]).toMatchObject({
+      ok: false,
+      failure: 'turns',
+      subtype: 'error_max_turns',
+      text: null,
+      terminalReason: 'max_turns',
+      numTurns: 2
+    })
+  })
+
   it('fork traz o session_id novo no init e no resultado', () => {
     const events = parse(fixture('fork'))
     const init = ofType(events, 'init')[0]

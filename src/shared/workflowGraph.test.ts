@@ -145,6 +145,19 @@ describe('validateWorkflowGraph', () => {
     expect(codes(m, TEAM)).toEqual(['prompt_vazio'])
   })
 
+  it('erro: max_turns que não é inteiro positivo; vazio ou positivo passa', () => {
+    const g = (n: WorkflowNode, ctx = GLOBAL): string[] =>
+      codes({ nodes: [inicio, n, fim('f')], edges: [edge('ini', 'a'), edge('a', 'f')] }, ctx)
+    for (const bad of [0, -3, 2.5]) {
+      expect(g(agente('a', { max_turns: bad }))).toEqual(['max_turns_invalido'])
+      expect(g(instrucao('a', { max_turns: bad }))).toEqual(['max_turns_invalido'])
+      expect(g(membro('a', 10, { max_turns: bad }), TEAM)).toEqual(['max_turns_invalido'])
+    }
+    expect(g(agente('a', { max_turns: 20 }))).toEqual([])
+    expect(g(agente('a', { max_turns: null }))).toEqual([])
+    expect(g(agente('a'))).toEqual([])
+  })
+
   it('erro: Membro em workflow global ou de outro time', () => {
     const g = (m: WorkflowNode): WorkflowGraph => ({
       nodes: [inicio, m, fim('f')],

@@ -31,6 +31,7 @@ export type WorkflowIssueCode =
   | 'pergunta_vazia'
   | 'pergunta_saida_solta'
   | 'prazo_invalido'
+  | 'max_turns_invalido'
   | 'ciclo_sem_condicao'
   | 'laco_sem_limite'
   | 'variavel_no_inexistente'
@@ -294,6 +295,13 @@ export function validateWorkflowGraph(
         node.session === 'bifurcar' || (node.session === 'continuar' && node.type !== 'membro')
       if (resumes && !hasSessionBefore({ nodes: graph.nodes, edges: valid }, node)) {
         aviso('sessao_sem_anterior', `${name}: não há passo anterior com sessão para retomar.`, at)
+      }
+      if (node.max_turns != null && !(Number.isInteger(node.max_turns) && node.max_turns > 0)) {
+        erro(
+          'max_turns_invalido',
+          `${name}: o limite de turnos é um número inteiro maior que zero.`,
+          at
+        )
       }
     }
     if (node.type === 'condicao') {

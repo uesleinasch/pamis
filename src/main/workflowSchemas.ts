@@ -75,7 +75,14 @@ export const node = z.object({
     .optional(),
   result: z.enum(['ok', 'falhou']).optional(),
   ask: z.enum(['confirmar', 'texto']).optional(),
-  deadline_minutes: z.number().int().min(1).max(MAX_QUESTION_DEADLINE_MINUTES).nullable().optional()
+  deadline_minutes: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_QUESTION_DEADLINE_MINUTES)
+    .nullable()
+    .optional(),
+  max_turns: z.number().int().min(1).nullable().optional()
 })
 
 export const edge = z.object({
