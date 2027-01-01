@@ -154,6 +154,9 @@ export const LEAD_CHECK_INSTRUCTION =
 export const REPORT_CHECK_INSTRUCTION =
   'Quando o trabalho vier do seu chefe, rode só a checagem que prova a sua parte (os testes do que você mudou) e diga o que rodou e o que não rodou. A checagem pesada fica para o fim da rodada, a não ser que ele peça a você.'
 
+export const TOOLSET_INSTRUCTION =
+  'Rode checagens (typecheck, testes, lint, build) com `pamis-check <comando>` e resuma o diff com `pamis-diff`: voltam só os erros e os números.'
+
 export function memberIdentity(
   ctx: {
     member: IdentityMember
@@ -181,6 +184,7 @@ export function memberIdentity(
     )
   }
   if (boss) lines.push(REPORT_CHECK_INSTRUCTION)
+  lines.push(TOOLSET_INSTRUCTION)
   if (member.iterative) lines.push(ITERATIVE_INSTRUCTION)
   if (support.length > 0) {
     lines.push('Seus agentes de apoio:')
