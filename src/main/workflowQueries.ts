@@ -31,6 +31,7 @@ import type {
   WorkflowUsage
 } from '@shared/types'
 import { RUN_RETENTION_DAYS } from '@shared/workflowGraph'
+import { teamModelRefusal } from '@shared/teamTree'
 import { keepOrigins, normalizeAllowedTools } from '@shared/allowedTools'
 import type { SqliteLike, SqliteParam } from './tagQueries'
 import { insertId, setFields } from './notebookQueries'
@@ -743,6 +744,14 @@ export function createRun(db: SqliteLike, input: CreateWorkflowRunInput): Workfl
     .prepare('SELECT COALESCE(?, team_id) AS team_id FROM workflows WHERE id = ?')
     .get(input.team_id ?? null, input.workflow_id) as { team_id: number | null } | undefined
   if (!workflow) throw new Error('Workflow não encontrado.')
+  if (workflow.team_id != null) {
+    const refusal = teamModelRefusal(
+      db
+        .prepare('SELECT name, default_model FROM agent_teams WHERE id = ?')
+        .get(workflow.team_id) as Pick<Team, 'name' | 'default_model'> | undefined
+    )
+    if (refusal) throw new Error(refusal)
+  }
   const result = db
     .prepare(
       `INSERT INTO workflow_runs (workflow_id, graph_snapshot, team_snapshot, origin, task_id,

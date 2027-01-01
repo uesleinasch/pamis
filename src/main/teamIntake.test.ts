@@ -79,7 +79,7 @@ function teamWith(
   name: string,
   entries: { name: string; mode?: 'cadeia' | 'isolado'; enabled?: boolean }[]
 ): number {
-  const team = createTeam(db, { name })
+  const team = createTeam(db, { default_model: 'claude-haiku-5-5', name })
   setEntryWorkflows(
     db,
     team.id,

@@ -201,7 +201,7 @@ describe('grafo e gravação', () => {
       const asTeam = await fail('manage_teams', {
         entity: 'team',
         action: 'create',
-        fields: { name: 'Protegido', working_dir }
+        fields: { default_model: 'Haiku 5.5', name: 'Protegido', working_dir }
       })
       for (const refused of [asWorkflow, asTeam]) {
         expect(refused.code, working_dir).toBe('validation')

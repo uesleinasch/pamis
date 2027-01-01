@@ -48,6 +48,10 @@ test.describe('lista vazia', () => {
     await expect(dialog).toBeVisible()
 
     await name.fill('Squad do app')
+    await expect(save).toBeDisabled()
+    await dialog.getByRole('combobox', { name: 'Modelo padrão' }).fill('Haiku 5.5')
+    await name.click()
+    await expect(save).toBeEnabled()
     await dialog.getByRole('radio', { name: 'Cor violeta' }).click()
     await save.click()
     await expect(page.getByText('Time criado: Squad do app. Monte o organograma.')).toBeVisible()
@@ -76,7 +80,11 @@ test.describe('organograma', () => {
   test('UI-TIME-03 montar o organograma pela paleta: líder, membros e chefe', async () => {
     const { page } = pamis
     const team = (
-      await pamis.mcp('manage_teams', { entity: 'team', action: 'create', fields: { name: 'Org' } })
+      await pamis.mcp('manage_teams', {
+        entity: 'team',
+        action: 'create',
+        fields: { default_model: 'Haiku 5.5', name: 'Org' }
+      })
     ).id as number
     await pamis.goto(`/teams/${team}`, 'Time')
     const paletteAgent = page
@@ -315,7 +323,7 @@ test.describe('organograma', () => {
       await pamis.mcp('manage_teams', {
         entity: 'team',
         action: 'create',
-        fields: { name: 'Time Vazio' }
+        fields: { default_model: 'Haiku 5.5', name: 'Time Vazio' }
       })
     ).id as number
     await pamis.goto('/teams', 'Times')
@@ -489,7 +497,7 @@ test.describe('lista, organograma e configuração', () => {
     await pamis.mcp('manage_teams', {
       entity: 'team',
       action: 'create',
-      fields: { name: 'Sem Gente' }
+      fields: { default_model: 'Haiku 5.5', name: 'Sem Gente' }
     })
     await pamis.goto('/teams', 'Times')
     const main = page.getByRole('main')
@@ -535,7 +543,11 @@ test.describe('lista, organograma e configuração', () => {
     const { page } = pamis
     const name = 'Squad do Teclado com Nome Bem Comprido'
     const team = (
-      await pamis.mcp('manage_teams', { entity: 'team', action: 'create', fields: { name } })
+      await pamis.mcp('manage_teams', {
+        entity: 'team',
+        action: 'create',
+        fields: { default_model: 'Haiku 5.5', name }
+      })
     ).id as number
     await pamis.goto('/teams', 'Times')
     const link = page.getByRole('link', { name, exact: true })
@@ -792,6 +804,36 @@ test.describe('lista, organograma e configuração', () => {
     await expect(main.getByRole('combobox', { name: 'Modelo padrão' })).toBeVisible()
     await expect(main.getByRole('spinbutton', { name: /Profundidade máxima/ })).toBeVisible()
     await expect(main.getByRole('spinbutton', { name: /Delegações/ })).toBeVisible()
+  })
+
+  test('UI-TIME-30 time sem modelo avisa, não roda e volta a rodar com o modelo escolhido', async () => {
+    const { page } = pamis
+    const t = await richTeam('Squad Modelo')
+    const stored = (): unknown =>
+      pamis.sql('SELECT default_model FROM agent_teams WHERE id = ?', t.team)
+    const wf = await seedWorkflow(pamis, 'Do time sem modelo', memberGraph(t.lead, 'oi'), {
+      team_id: t.team
+    })
+    pamis.sql('UPDATE agent_teams SET default_model = NULL WHERE id = ?', t.team)
+    await expect(pamis.mcp('run_workflow', { workflow_id: wf })).rejects.toThrow(/está sem modelo/)
+
+    await pamis.goto(`/teams/${t.team}?tab=entrada`, 'Time')
+    const main = page.getByRole('main')
+    await expect(main.getByText('Este time está sem modelo')).toBeVisible()
+    await main.getByRole('button', { name: 'Escolher modelo' }).click()
+    await expect(main.getByText('Sem modelo, o time não começa execução nova.')).toBeVisible()
+    const field = main.getByRole('combobox', { name: 'Modelo padrão' })
+    await field.fill('Haiku 5.5')
+    await field.blur()
+    await until('modelo gravado', async () => JSON.stringify(stored()).includes('claude-haiku-5-5'))
+
+    await field.fill('')
+    await field.blur()
+    await expect(
+      page.getByText('O time precisa de um modelo. Escolha outro no lugar.')
+    ).toBeVisible()
+    await expect(field).toHaveValue('Haiku 5.5')
+    expect(JSON.stringify(stored())).toContain('claude-haiku-5-5')
   })
 
   test('UI-TIME-24 abas do time pela URL e falha isolada na Fila', async () => {

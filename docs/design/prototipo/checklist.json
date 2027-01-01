@@ -4109,6 +4109,7 @@
       "id": "X.3",
       "fase": "X",
       "titulo": "Teto opcional e tempo do passo conferidos no app, claro e escuro, de 400px a monitor largo: comando longo não vaza · #1589 #1590",
+      "validado": "2027-01-01",
       "check": {
         "tipo": "manual"
       }
@@ -4132,6 +4133,32 @@
       "id": "X.5",
       "fase": "X",
       "titulo": "Liberar comandos no pedido conferido no app, claro e escuro, de 400px a monitor largo: regra longa não vaza · #1593",
+      "validado": "2027-01-01",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "X.6",
+      "fase": "X",
+      "titulo": "Time exige modelo padrão e avisa quando está sem · #1592",
+      "check": {
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/components/teams/*.ts*",
+          "src/renderer/src/pages/TeamPage.tsx"
+        ],
+        "padroes": [
+          "Escolha o modelo",
+          "Sem modelo",
+          "Este time está sem modelo"
+        ]
+      }
+    },
+    {
+      "id": "X.7",
+      "fase": "X",
+      "titulo": "Modelo obrigatório no time conferido no app, claro e escuro, de 400px a monitor largo · #1592",
       "check": {
         "tipo": "manual"
       }

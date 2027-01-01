@@ -192,12 +192,14 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   membro; só o texto muda, nunca permissão ou `--mcp-config`, e ficam fora do `stepIdentity`.
 - **Teto do time.** `agent_teams.run_budget_usd` = 0 é sem teto (campo vazio na tela); o runner passa
   `null` ao motor e o passo sai sem `--max-budget-usd`.
+- **Modelo do time.** Todo time precisa de `default_model`: criar sem ele ou apagá-lo é recusado (`workflowService.ts`), e
+  `createRun` recusa execução de time sem modelo (`teamModelRefusal`). Importação de pacote aceita vazio: o time entra
+  parado e a tela avisa.
 - **Tempo do passo.** `shared/stepTime.ts` (puro, testado) reparte o relógio do `stream-json` em modelo,
   ferramentas, equipe (`delegate_to_member`, `run_workflow`) e usuário (`ask_user` e a espera entre as notas
   `pamis`, que por isso levam `timestamp`). O main lê os logs inteiros (`workflowRun:times`); a linha de agora
   (`StepNow`) sai do fim do log que a tela já carrega. O total da execução soma só os passos do grafo: a
   delegação já está no tempo de equipe de quem delegou.
-||||||| b0f0833
 - **Custo de sessão retomada.** No `--resume` (e no fork), o `total_cost_usd` e o `--max-budget-usd` do
   Claude Code contam a sessão inteira. `startStep` lê o que a sessão já gastou (`sessionCostUsd`, o
   maior `workflow_run_steps.session_cost_usd` dela), soma isso ao teto do passo e devolve só a

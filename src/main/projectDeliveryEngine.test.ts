@@ -120,7 +120,7 @@ function finish(runId: number, status: 'ok' | 'falhou' | 'cancelada' = 'ok', cos
 }
 
 function team(name: string, entries: ('cadeia' | 'isolado')[] = ['isolado'], fields = {}): number {
-  const created = createTeam(db, { name, ...fields })
+  const created = createTeam(db, { default_model: 'claude-haiku-5-5', name, ...fields })
   setEntryWorkflows(
     db,
     created.id,
@@ -741,7 +741,7 @@ describe('acesso total (critério 11)', () => {
 describe('recusas e exclusões (critério 12)', () => {
   it('segunda entrega, projeto não ativo e time sem workflow de entrada', () => {
     const t = team('Squad')
-    const vazio = createTeam(db, { name: 'Vazio' }).id
+    const vazio = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'Vazio' }).id
     newTask('A')
     const target = { kind: 'team' as const, id: t }
 

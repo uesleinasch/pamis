@@ -144,7 +144,11 @@ export function api(mcp: Mcp, fail: Mcp): Api {
       ).id
     },
     async team(name: string, fields: Json = {}): Promise<number> {
-      const args = { entity: 'team', action: 'create', fields: { name, ...fields } }
+      const args = {
+        entity: 'team',
+        action: 'create',
+        fields: { default_model: 'Haiku 5.5', name, ...fields }
+      }
       const risky = fields.permission_mode === 'total' || fields.working_dir !== undefined
       return (
         risky ? await confirmed(mcp, fail, 'manage_teams', args) : await mcp('manage_teams', args)

@@ -1668,10 +1668,12 @@ Concluída e Só marcada.
   workflow", ferramentas), Skills vinculadas, Usado em e Usado pelos membros (ou Agentes que usam).
   Os do Claude Code abrem só para leitura: o texto lido do arquivo, o caminho dele e Abrir pasta
   (`FolderOpen`); os de projeto dizem que só valem quando o passo roda na pasta do projeto.
+- **Modelo do time:** obrigatório em Novo time e na Configuração, para membro nenhum cair no modelo da
+  sessão do usuário. Time sem modelo mostra aviso com "Escolher modelo" e não começa execução nova.
 - **Times:** lista em Cards ou Tabela (só cards abaixo de `md`) com líder (com mais de um, "+N" em
   mono e os outros na dica), membros, entrada, fila, em curso e 7 dias; vazio que explica o que é
   um time. O cabeçalho da tela do time tem o nome
-  editável, o chip da fila do time (Trabalhando, Fila parada, Sem fila), Desfazer, Refazer, o
+  editável, o chip da fila do time (Trabalhando, Fila parada, Sem modelo, Sem fila), Desfazer, Refazer, o
   indicador de salvamento, Problemas do organograma (sem líder, mais de um líder, cargo vazio, sem agente, níveis acima do limite de delegação),
   Salvar e `⋯` (Ver workflows do time, Excluir time…, recusado com tarefas, workflows ou entrega de projeto aberta no time; workflow com entrega aberta também não se exclui). A
   cor fica na aba Configuração, na paleta fixa de dez dos cadernos, cada amostra com nome. Abas Organograma (`Network`), Tarefas (`ListTodo`), Entrada

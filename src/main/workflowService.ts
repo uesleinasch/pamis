@@ -34,7 +34,7 @@ import type {
   WorkflowRunTimes,
   WorkflowUsage
 } from '@shared/types'
-import { newMemberPosition, teamLeader } from '@shared/teamTree'
+import { newMemberPosition, TEAM_NEEDS_MODEL, teamLeader, teamModelRefusal } from '@shared/teamTree'
 import { effectiveRunSettings } from '@shared/workflowGraph'
 import {
   discoverInstalledClaude,
@@ -314,10 +314,9 @@ export const getTeam = (id: unknown): Team =>
 export function createTeam(input: unknown): Team {
   const data = parseInput(CREATE_TEAM, input)
   assertWorkingDir(data.working_dir)
-  const team = tq.createTeam(workflowDb(), {
-    ...data,
-    default_model: settleModel(data.default_model)
-  })
+  const default_model = settleModel(data.default_model)
+  if (!default_model) throw new Error(TEAM_NEEDS_MODEL)
+  const team = tq.createTeam(workflowDb(), { ...data, default_model })
   refreshWorkflows()
   return team
 }
@@ -326,6 +325,7 @@ export function updateTeam(id: unknown, input: unknown): Team {
   const team = getTeam(id)
   const patch = parseInput(UPDATE_TEAM, input)
   assertWorkingDir(patch.working_dir, team.working_dir)
+  if (patch.default_model === null && team.default_model) throw new Error(TEAM_NEEDS_MODEL)
   tq.updateTeam(workflowDb(), team.id, {
     ...patch,
     default_model: settleModel(patch.default_model, [team.default_model])
@@ -537,7 +537,10 @@ function checkSchedules(): void {
   }
   for (const id of tick.run) {
     const workflow = workflows.find((w) => w.id === id) as Workflow
-    const error = workflowGraphError(workflow.graph, workflow.team_id)
+    const error =
+      teamModelRefusal(
+        workflow.team_id == null ? null : tq.getTeam(workflowDb(), workflow.team_id)
+      ) ?? workflowGraphError(workflow.graph, workflow.team_id)
     if (error) {
       tellFeed(scheduleSkipNotice(workflow, `Vez pulada: ${error}`))
       continue

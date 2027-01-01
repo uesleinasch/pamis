@@ -32,7 +32,7 @@ import type {
 import { claudeAgentRefusal } from '@shared/claudeAgents'
 import { toolRules, withTool } from '@shared/allowedTools'
 import { commandAllowed } from '@shared/commandRules'
-import { directReports } from '@shared/teamTree'
+import { directReports, teamModelRefusal } from '@shared/teamTree'
 import {
   effectiveRunSettings,
   resolveModel,
@@ -462,6 +462,8 @@ function prepare(run: WorkflowRun, sub?: SubRunOptions): RunContext {
     team: liveTeam,
     members: liveTeam ? listMembers(db, liveTeam.id) : []
   })
+  const refusal = saved ? null : teamModelRefusal(team)
+  if (refusal) throw new Error(refusal)
   const issue = workflowGraphError(
     run.graph_snapshot,
     team?.id ?? null,

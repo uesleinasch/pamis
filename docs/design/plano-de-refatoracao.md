@@ -451,6 +451,7 @@ Task #1587. Regras em §8 do guia ("Teto de gasto do time" e "O que o passo est�
 | #1589     | Teto de gasto do time opcional | mockup | X.1, X.3 |
 | #1590     | O que o passo faz agora e onde foi o tempo | mockup | X.2, X.3 |
 | #1593     | Liberar comandos com `*` no pedido de permissão | mockup | X.4, X.5 |
+| #1592     | Modelo obrigatório no time | mockup | X.6, X.7 |
 
 ## Riscos
 

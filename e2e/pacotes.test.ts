@@ -31,7 +31,7 @@ describe('Exportar e importar pacotes', () => {
       `createAgent({ name: "Dev", instructions: "Programe.", skill_ids: [${skill.id}] })`
     )
     const team = await api(
-      `createTeam({ name: "Squad Full-stack", working_dir: ${JSON.stringify(dir)} })`
+      `createTeam({ name: "Squad Full-stack", default_model: "claude-haiku-5-5", working_dir: ${JSON.stringify(dir)} })`
     )
     await api(
       `saveTeamOrg(${team.id}, [{ id: -1, role: "Tech Lead", responsibility: "Planeja", agent_id: ${agent.id},

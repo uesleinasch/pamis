@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  Alert,
   Button,
   Dropdown,
   Flex,
@@ -15,6 +16,7 @@ import {
 import {
   ArrowDownToLine,
   ArrowLeft,
+  CircleAlert,
   Ellipsis,
   ListOrdered,
   ListTodo,
@@ -250,6 +252,20 @@ function TeamView({ initial, onGone }: { initial: Team; onGone: () => void }): R
   )
 
   const queue = summary ? teamQueueState(summary) : 'vazia'
+  const modelAlert = !team.default_model && tab !== 'config' && (
+    <Alert
+      type="warning"
+      showIcon
+      icon={<CircleAlert size={16} strokeWidth={1.75} aria-hidden />}
+      title="Este time está sem modelo"
+      description="Nenhuma execução nova começa até você escolher."
+      action={
+        <Button size="small" onClick={() => setTab('config')}>
+          Escolher modelo
+        </Button>
+      }
+    />
+  )
   const counts: Partial<Record<TeamTab, number>> = {
     org: org.members?.length ?? summary?.member_count,
     tarefas: summary?.task_count,
@@ -407,6 +423,7 @@ function TeamView({ initial, onGone }: { initial: Team; onGone: () => void }): R
     return (
       <div className={`ct-wf-editor h-full${screens.md ? '' : ' narrow'}`}>
         {head}
+        {modelAlert}
         {conflictAlert}
         <RegionBoundary region="aba Organograma" resetKeys={[team.id]}>
           <TeamOrgTab team={team} org={org} />
@@ -420,6 +437,7 @@ function TeamView({ initial, onGone }: { initial: Team; onGone: () => void }): R
       <PageContainer>
         <Flex vertical gap={12}>
           {head}
+          {modelAlert}
           {conflictAlert}
           <RegionBoundary region={`aba ${TAB_META[tab].label}`} resetKeys={[team.id, tab]}>
             {tab === 'tarefas' && <TeamTasksTab team={team} members={org.members} />}
