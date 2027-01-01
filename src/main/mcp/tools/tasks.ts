@@ -81,7 +81,7 @@ import { describeElements } from './drawing'
 import { notesToMarkdown } from './notes'
 import { confirmRisky } from './workflows'
 import { protectedDirError } from '../../protectedPaths'
-import { startCommandError } from '../../dangerousCommand'
+import { startCommandError } from '@shared/dangerousCommand'
 
 const STATUS = z.enum(['inbox', 'aguardando', 'proximas', 'executando', 'finalizada', 'someday'])
 const CATEGORY = z.enum(['urgente', 'prioridade', 'normal', 'time_leak'])

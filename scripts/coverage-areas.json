@@ -44,7 +44,7 @@
         "src/main/permissionPrompt.ts",
         "src/main/askUser.ts",
         "src/main/commandGuardHook.ts",
-        "src/main/dangerousCommand.ts",
+        "src/shared/dangerousCommand.ts",
         "src/main/stepLog.ts",
         "src/main/stepNotes.ts",
         "src/main/mcp/tools/workflows.ts",

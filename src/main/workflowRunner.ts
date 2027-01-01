@@ -56,7 +56,7 @@ import {
 import commandGuardHookPath from './commandGuardHook?modulePath'
 import stepToolsetCliPath from './stepToolsetCli?modulePath'
 import { toolsetPluginFiles } from './stepToolset'
-import { dangerousCommand } from './dangerousCommand'
+import { dangerousCommand } from '@shared/dangerousCommand'
 import { staysInProject } from './projectScope'
 import { resolveWorkMode } from '@shared/workMode'
 import { stepToolsPrompt } from './mcp/recommendedToolsGuide'

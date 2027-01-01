@@ -15,7 +15,7 @@ import {
   toolsetPluginFiles,
   TOOLSET_SKILL
 } from './stepToolset'
-import { dangerousCommand } from './dangerousCommand'
+import { dangerousCommand } from '@shared/dangerousCommand'
 import { skillPluginFiles } from './workflowRunPlan'
 
 const fixture = (name: string): string =>
