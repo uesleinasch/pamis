@@ -80,6 +80,33 @@ describe('workflowSchemas', () => {
     }
   })
 
+  it('guarda o formato da saída e o campo da condição; recusa tipo desconhecido e campos demais', () => {
+    const a = {
+      id: 'a',
+      type: 'agente',
+      position: { x: 0, y: 0 },
+      prompt: 'faça',
+      output: { kind: 'json', fields: [{ name: 'veredito', type: 'texto' }] }
+    }
+    const c = {
+      id: 'c',
+      type: 'condicao',
+      position: { x: 0, y: 0 },
+      condition: { type: 'regra', rule: 'contem', value: 'OK', field: 'veredito' }
+    }
+    const ok = { nodes: [a, { ...a, id: 'b', output: { kind: 'texto' } }, c], edges: [] }
+    expect(parseInput(WORKFLOW_GRAPH, ok)).toEqual(ok)
+    const bad = (output: unknown): unknown => ({ nodes: [{ ...a, output }], edges: [] })
+    expect(() => parseInput(WORKFLOW_GRAPH, bad({ kind: 'xml' }))).toThrow(/nodes\.0\.output/)
+    expect(() =>
+      parseInput(WORKFLOW_GRAPH, bad({ kind: 'json', fields: [{ name: 'a', type: 'data' }] }))
+    ).toThrow(/nodes\.0\.output/)
+    const many = Array.from({ length: 21 }, (_, i) => ({ name: `c${i}`, type: 'texto' }))
+    expect(() => parseInput(WORKFLOW_GRAPH, bad({ kind: 'json', fields: many }))).toThrow(
+      /nodes\.0\.output/
+    )
+  })
+
   it('recusa laço acima do limite', () => {
     const bad = { ...graph, edges: [{ id: 'e', source: 'c', target: 'a', max_loops: 99 }] }
     expect(() => parseInput(WORKFLOW_GRAPH, bad)).toThrow(/edges\.0\.max_loops/)

@@ -455,6 +455,16 @@ describe('evaluateRule', () => {
     expect(evaluateRule({ type: 'regra', rule: 'regex', value: '(a+)+$' }, slow)).toBeNull()
     expect(Date.now() - started).toBeLessThan(2000)
   })
+  it('contém e regex leem só o campo pedido quando a saída é JSON', () => {
+    const json = { ok: true, output: '{"veredito":"REPROVADO","notas":"nada APROVADO aqui"}' }
+    const rule = (r: 'contem' | 'regex', value: string, field?: string): string | null =>
+      evaluateRule({ type: 'regra', rule: r, value, field }, json)
+    expect(rule('contem', 'aprovado')).toBe('sim')
+    expect(rule('contem', 'aprovado', 'veredito')).toBe('nao')
+    expect(rule('contem', 'reprovado', 'veredito')).toBe('sim')
+    expect(rule('regex', '^REPROVADO$', 'veredito')).toBe('sim')
+    expect(rule('regex', '^REPROVADO$', 'falta')).toBe('nao')
+  })
   it('avalia deu certo e falhou pelo passo anterior', () => {
     expect(evaluateRule({ type: 'regra', rule: 'deu_certo' }, prev)).toBe('sim')
     expect(evaluateRule({ type: 'regra', rule: 'falhou' }, prev)).toBe('nao')

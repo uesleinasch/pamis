@@ -25,6 +25,7 @@ import {
   runWorkingDir,
   runsToStart,
   skillPluginDir,
+  longOutputFile,
   stepLeftovers,
   runSettingsFor,
   skillPluginFiles,
@@ -147,6 +148,21 @@ describe('stepLeftovers', () => {
       stepLeftovers(['3.jsonl', '3.mcp.json', '3.agents.json', '3.plugin', '4.jsonl'])
     ).toEqual(['3.mcp.json', '3.agents.json', '3.plugin'])
     expect(stepLeftovers(['3.jsonl'])).toEqual([])
+  })
+
+  it('o material longo dos passos fica até a poda apagar a execução', () => {
+    expect(stepLeftovers(['3.jsonl', 'passos', '3.mcp.json'])).toEqual(['3.mcp.json'])
+  })
+})
+
+describe('longOutputFile', () => {
+  it('um arquivo por nó em passos/, dentro da pasta da execução', () => {
+    expect(longOutputFile('/d/workflow-runs', 7, 'rev')).toBe(
+      join('/d/workflow-runs', '7', 'passos', 'rev.md')
+    )
+    expect(longOutputFile('/d/workflow-runs', 7, '../x y')).toBe(
+      join('/d/workflow-runs', '7', 'passos', '___x_y.md')
+    )
   })
 })
 

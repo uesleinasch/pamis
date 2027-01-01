@@ -14,6 +14,7 @@ import {
   agentHandle,
   buildClaudeArgs,
   ownCostUsd,
+  outputInstruction,
   commandGuardCommand,
   commandGuardSettings,
   closedAgentList,
@@ -395,6 +396,63 @@ describe('buildClaudeArgs', () => {
     })
     expect(flag(condition, '--effort')).toBe('low')
     expect(condition.filter((a) => a === '--effort')).toHaveLength(1)
+  })
+
+  it('saída JSON do nó vira --json-schema com os campos; texto curto não passa esquema', () => {
+    const output = {
+      kind: 'json' as const,
+      fields: [
+        { name: 'veredito', type: 'texto' as const },
+        { name: 'falhas', type: 'numero' as const }
+      ]
+    }
+    for (const type of ['membro', 'agente', 'instrucao'] as const) {
+      const schema = flag(
+        buildClaudeArgs({ ...base, node: node({ type, output }) }),
+        '--json-schema'
+      )
+      expect(JSON.parse(schema!)).toEqual({
+        type: 'object',
+        properties: { veredito: { type: 'string' }, falhas: { type: 'number' } },
+        required: ['veredito', 'falhas'],
+        additionalProperties: false
+      })
+    }
+    expect(
+      buildClaudeArgs({ ...base, node: node({ output: { ...output, kind: 'texto' } }) })
+    ).not.toContain('--json-schema')
+    expect(buildClaudeArgs({ ...base, node: node({ type: 'condicao', output }) })).not.toContain(
+      '--json-schema'
+    )
+  })
+
+  it('material longo: instrução com o arquivo, --add-dir da pasta e escrita liberada só nela', () => {
+    const file = '/data/workflow-runs/7/passos/rev.md'
+    const args = buildClaudeArgs({
+      ...base,
+      longOutputFile: file,
+      agent: agent({ allowed_tools: ['Read'] })
+    })
+    expect(flag(args, '--append-system-prompt')).toBe(
+      `${HELPER_AGENTS_INSTRUCTION}\n\n${outputInstruction(file)}`
+    )
+    expect(outputInstruction(file)).toContain(file)
+    expect(flag(args, '--add-dir')).toBe('/data/workflow-runs/7/passos')
+    const from = args.indexOf('--allowedTools') + 1
+    expect(args.slice(from, from + 4)).toEqual([
+      'mcp__pamis',
+      'Read',
+      'Write(//data/workflow-runs/7/passos/**)',
+      'Edit(//data/workflow-runs/7/passos/**)'
+    ])
+    const full = buildClaudeArgs({
+      ...base,
+      longOutputFile: file,
+      workflow: { default_model: null, permission_mode: 'total' }
+    })
+    expect(flag(full, '--add-dir')).toBe('/data/workflow-runs/7/passos')
+    expect(full).not.toContain('--allowedTools')
+    expect(buildClaudeArgs(base)).not.toContain('--add-dir')
   })
 
   it('max_turns do nó vira --max-turns; sem valor, não limita', () => {

@@ -14,15 +14,16 @@ Cada passo do workflow roda o Claude Code (claude -p) na máquina do usuário. O
 - id curto e único; position em pixels (colunas a cada 280 px, linhas a cada 160 px).
 - title é opcional (o canvas mostra o tipo quando falta).
 - max_turns (opcional, inteiro maior que zero) limita os turnos do Claude Code em agente, instrucao e membro; vazio não limita. O passo que chega ao limite falha com essa mensagem e pode ser retomado como qualquer falha.
+- output (opcional) é o formato da saída em agente, instrucao e membro: { "kind": "texto" } (padrão, resposta curta) ou { "kind": "json", "fields": [{ "name": "veredito", "type": "texto" }] }, com type "texto", "numero", "booleano" ou "lista" (de textos) e nome em letras minúsculas, números e _ (até 20 campos). No JSON, o Claude Code devolve exatamente esses campos (--json-schema) e os próximos passos leem cada um por {{no.<id>.saida.<campo>}}. Em todo passo, o material longo vai para um arquivo da pasta da execução e a resposta traz o caminho.
 - effort (opcional: "baixo", "medio" ou "alto") vira o --effort do Claude Code em agente, instrucao e membro; vazio usa o padrão do modelo. Baixo serve para coleta e resumo; alto, para plano, código e revisão.
 - model (opcional) troca o modelo só deste passo; vazio usa o do agente, da task, do workflow e do time, nesta ordem. Sempre com a versão: "Opus 5.6" ou "claude-opus-5-6"; apelido (opus) é recusado.
 
 | type | Faz | Campos |
 | --- | --- | --- |
 | inicio | Ponto de entrada; exatamente um por workflow. | nenhum |
-| agente | Roda um agente com o prompt. | agent_id, prompt, skill_ids (skills locais extras deste passo, somadas às do agente), model, session, max_turns, effort |
-| instrucao | Roda o Claude Code sem agente: uma instrução solta ("use a skill X"). | prompt, model, session, max_turns, effort |
-| membro | Chama um membro do time (o agente dele, com cargo e responsabilidade). Só em workflow de time. | member_id, prompt, can_delegate (false impede este passo de delegar aos subordinados), model, session, max_turns, effort |
+| agente | Roda um agente com o prompt. | agent_id, prompt, skill_ids (skills locais extras deste passo, somadas às do agente), model, session, max_turns, effort, output |
+| instrucao | Roda o Claude Code sem agente: uma instrução solta ("use a skill X"). | prompt, model, session, max_turns, effort, output |
+| membro | Chama um membro do time (o agente dele, com cargo e responsabilidade). Só em workflow de time. | member_id, prompt, can_delegate (false impede este passo de delegar aos subordinados), model, session, max_turns, effort, output |
 | condicao | Escolhe a saída sim ou nao olhando o passo anterior. | condition, model (só na condição por IA; vazio usa o Haiku 5.5). A condição por IA responde em um turno, sem ferramentas, MCP nem skills: só lê o critério e a saída anterior. |
 | pergunta | Para a execução e pergunta ao usuário pelo Feed, sem chamar o Claude Code. | prompt (a pergunta; aceita variáveis), ask ("confirmar", padrão, ou "texto"), deadline_minutes (opcional, 1 a 43200) |
 | fim | Encerra a execução. | result: "ok" (padrão) ou "falhou" |
@@ -33,6 +34,7 @@ Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganh
 
 ## Condição
 - Por regra: { "type": "regra", "rule": "deu_certo" | "falhou" | "contem" | "regex", "value": "texto ou expressão" } (value em contem e regex).
+- field (opcional, com "contem" e "regex"): lê só esse campo da saída JSON do passo anterior, em vez da saída inteira. Ex.: { "type": "regra", "rule": "contem", "value": "APROVADO", "field": "veredito" }.
 - Por IA: { "type": "ia", "criterion": "A revisão aprovou o código?" }.
 - As duas saídas (sim e nao) precisam estar ligadas.
 
@@ -50,7 +52,7 @@ Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganh
 - Laço: uma ligação que volta a um nó anterior precisa passar por uma Condição e ter "max_loops" (1 a 10). No limite, a execução pausa e pergunta (workflow_runs action=resume).
 
 ## Variáveis no prompt
-{{entrada}} (texto da execução), {{anterior}} (saída do passo anterior), {{no.<id>.saida}} (saída de um nó), {{task.nome}}, {{task.notas}} (rodando pela task), {{time.nome}}, {{membro.cargo}}.
+{{entrada}} (texto da execução), {{anterior}} (saída do passo anterior), {{no.<id>.saida}} (saída de um nó), {{no.<id>.saida.<campo>}} (um campo da saída JSON do nó; lista vem uma por linha), {{task.nome}}, {{task.notas}} (rodando pela task), {{time.nome}}, {{membro.cargo}}.
 
 ## Sessão do Claude Code (session)
 - padrao: o nó Membro começa uma sessão nova e o prompt dele abre com "O que você já entregou nesta execução" (o fim da saída dos últimos passos ok desse membro na execução, com o id de cada um); Agente e Instrução seguem o workflow (session_mode "unica" continua a sessão do passo anterior, "nova" começa outra).

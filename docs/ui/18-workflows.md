@@ -375,8 +375,8 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   "Agente muda: instruções no prompt", chips de skill, prompt da Instrução em 2 linhas, regra da
   Condição, tipo de resposta, pergunta ("Sem pergunta" quando vazia) e prazo da Pergunta (`Bell`,
   "Expira em …" ou "Sem prazo: espera você", `deadlineText`), esforço e limite de turnos dos nós de
-  trabalho (`Gauge`, "Esforço baixo · até 12 turnos", `tuningText`; some quando os dois estão
-  vazios) e resultado do Fim. Erro: borda vermelha e `CircleX` com a lista na dica; aviso:
+  trabalho (`Gauge`, "Esforço baixo · até 12 turnos · saída JSON", `tuningText`; some quando
+  não há nenhum) e resultado do Fim. Erro: borda vermelha e `CircleX` com a lista na dica; aviso:
   `TriangleAlert`.
 - **Propriedades** (direita, `WfProps.tsx`): sem seleção, o resumo do workflow e os atalhos;
   ligação, o campo Destino (todos os nós; os que recusam ficam desabilitados com o motivo ao lado;
@@ -388,7 +388,12 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   código, plano e revisão Opus 5.6, pelas palavras do título e do prompt; some quando o modelo do
   passo, ou o herdado, já é o sugerido), o Esforço (Segmented Baixo, Médio, Alto, Padrão, com a dica
   de cada um; Padrão grava `null`) e o Limite de turnos (1 a 500, vazio "Sem limite"; a dica diz que
-  no limite o passo para e conta como falhou); no Membro, a Sessão do Claude Code explica que numa
+  no limite o passo para e conta como falhou), o Formato da saída (Segmented Texto curto ou JSON;
+  no JSON, a lista de campos com nome em fonte mono, tipo Texto, Número, Sim ou não e Lista de
+  textos, e "Tirar campo", desligado quando sobra um; nasce com `resumo`; nome fora de
+  `OUTPUT_FIELD_NAME` ou repetido fica vermelho com a regra abaixo; nome até 64 letras; "Adicionar
+  campo" usa o primeiro `campo_N` livre e desliga em 20 campos, `MAX_OUTPUT_FIELDS`) e a linha "O material
+  longo vai para `passos/<id>.md`, na pasta da execução"; no Membro, a Sessão do Claude Code explica que numa
   volta do laço ele começa uma sessão nova com o resumo do que já entregou; membro com o alerta "Membro, não Agente", o agente principal
   (abre a tela dele), os agentes de apoio ("Apoio", nomes com reticências e a lista na dica), chefe, quem está abaixo, os limites de delegação do time e as skills; Condição por regra
   ou por IA (critério e modelo, gravado em `node.model`; vazio usa o Haiku 5.5), com as saídas; Pergunta

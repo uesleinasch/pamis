@@ -15,6 +15,7 @@ import {
   Typography
 } from 'antd'
 import {
+  AlignLeft,
   ArrowRight,
   Bot,
   BotMessageSquare,
@@ -27,11 +28,13 @@ import {
   CopyPlus,
   Crown,
   ExternalLink,
+  FileText,
   Info,
   Keyboard,
   ListFilter,
   MessagesSquare,
   Network,
+  Plus,
   Puzzle,
   Repeat,
   Settings2,
@@ -63,6 +66,8 @@ import type {
   WorkflowCondition,
   WorkflowEffort,
   WorkflowEndResult,
+  WorkflowNodeOutput,
+  WorkflowOutputField,
   WorkflowGraph,
   WorkflowNode
 } from '@shared/types'
@@ -71,6 +76,8 @@ import {
   effectiveRunSettings,
   hasBranches,
   MAX_LOOPS_LIMIT,
+  MAX_OUTPUT_FIELDS,
+  OUTPUT_FIELD_NAME,
   type Connection
 } from '@shared/workflowGraph'
 import { Field, Section } from '@renderer/components/shell/SectionHeader'
@@ -94,6 +101,8 @@ import {
   DEADLINE_OPTIONS,
   EFFORT_HINT,
   EFFORT_OPTIONS,
+  OUTPUT_FIELD_TYPES,
+  freeFieldName,
   suggestModel,
   visibleTo,
   type Selection
@@ -783,6 +792,16 @@ function NodeForm({
       )}
     </F>
   )
+  const output: WorkflowNodeOutput = node.output ?? { kind: 'texto' }
+  const fields: WorkflowOutputField[] = output.fields?.length
+    ? output.fields
+    : [{ name: 'resumo', type: 'texto' }]
+  const setOutput = (patch: Partial<WorkflowNodeOutput>): void =>
+    set({ output: { ...output, ...patch } })
+  const fieldOk = (f: WorkflowOutputField, i: number): boolean =>
+    OUTPUT_FIELD_NAME.test(f.name) && fields.findIndex((g) => g.name === f.name) === i
+  const setField = (i: number, patch: Partial<WorkflowOutputField>): void =>
+    setOutput({ fields: fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) })
   const tuning = isStep(node) && (
     <>
       <F label="Esforço" extra={EFFORT_HINT[node.effort ?? 'padrao']}>
@@ -810,6 +829,99 @@ function NodeForm({
           onChange={(v) => set({ max_turns: v || null })}
           style={{ width: 180 }}
         />
+      </F>
+      <F
+        label="Formato da saída"
+        extra={
+          output.kind === 'json'
+            ? 'O próximo passo recebe só estes campos.'
+            : 'Uma resposta curta para o próximo passo.'
+        }
+      >
+        <Flex vertical gap={8} style={{ minWidth: 0 }}>
+          <Segmented<WorkflowNodeOutput['kind']>
+            block
+            aria-label="Formato da saída"
+            value={output.kind}
+            onChange={(kind) => setOutput({ kind, fields })}
+            options={[
+              { value: 'texto', icon: <AlignLeft {...ICON} />, label: 'Texto curto' },
+              { value: 'json', icon: <Braces {...ICON} />, label: 'JSON' }
+            ]}
+          />
+          {output.kind === 'json' && (
+            <div className="ct-wf-schema" role="group" aria-label="Campos do JSON">
+              {fields.map((f, i) => (
+                <div key={i} className="ct-wf-schema-row">
+                  <Input
+                    size="small"
+                    className="ct-wf-mono"
+                    value={f.name}
+                    maxLength={64}
+                    placeholder="campo"
+                    status={fieldOk(f, i) ? undefined : 'error'}
+                    aria-label={`Nome do campo ${i + 1}`}
+                    onChange={(e) => setField(i, { name: e.target.value })}
+                  />
+                  <Select
+                    size="small"
+                    value={f.type}
+                    options={OUTPUT_FIELD_TYPES}
+                    aria-label={`Tipo do campo ${f.name || i + 1}`}
+                    onChange={(type) => setField(i, { type })}
+                    popupMatchSelectWidth={false}
+                  />
+                  <Tooltip
+                    title={fields.length === 1 ? 'O JSON precisa de um campo' : 'Tirar campo'}
+                  >
+                    <Button
+                      size="small"
+                      type="text"
+                      aria-label={`Tirar o campo ${f.name || i + 1}`}
+                      icon={<X {...ICON} />}
+                      disabled={fields.length === 1}
+                      onClick={() => setOutput({ fields: fields.filter((_, j) => j !== i) })}
+                    />
+                  </Tooltip>
+                </div>
+              ))}
+              {fields.some((f) => fields.filter((g) => g.name === f.name).length > 1) && (
+                <Typography.Text type="danger" style={{ fontSize: 12 }}>
+                  Cada campo precisa de um nome diferente.
+                </Typography.Text>
+              )}
+              {fields.some((f) => !OUTPUT_FIELD_NAME.test(f.name)) && (
+                <Typography.Text type="danger" style={{ fontSize: 12 }}>
+                  Nome de campo: letras minúsculas, números e _, sem começar por número.
+                </Typography.Text>
+              )}
+              <Button
+                size="small"
+                type="dashed"
+                icon={<Plus {...ICON} />}
+                style={{ alignSelf: 'start' }}
+                disabled={fields.length >= MAX_OUTPUT_FIELDS}
+                title={
+                  fields.length >= MAX_OUTPUT_FIELDS
+                    ? `O JSON vai até ${MAX_OUTPUT_FIELDS} campos`
+                    : undefined
+                }
+                onClick={() =>
+                  setOutput({ fields: [...fields, { name: freeFieldName(fields), type: 'texto' }] })
+                }
+              >
+                Adicionar campo
+              </Button>
+            </div>
+          )}
+          <div className="ct-wf-longout">
+            <FileText {...ICON} />
+            <span>
+              O material longo vai para <span className="ct-wf-mono">passos/{node.id}.md</span>, na
+              pasta da execução.
+            </span>
+          </div>
+        </Flex>
       </F>
     </>
   )
