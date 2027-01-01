@@ -2942,6 +2942,40 @@ button.ct-teamchip:focus-visible {
   white-space: nowrap;
 }
 
+.ct-wf-schema {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ct-wf-schema-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 124px 24px;
+  gap: 6px;
+  align-items: center;
+}
+
+.ct-wf-longout {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
+}
+
+.ct-wf-longout > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ant-color-text-tertiary);
+}
+
+.ct-wf-longout > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .ct-sup-list {
   display: flex;
   flex-direction: column;

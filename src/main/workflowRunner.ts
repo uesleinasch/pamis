@@ -148,6 +148,7 @@ import {
   runsToStart,
   skillPluginDir,
   stepLeftovers,
+  longOutputFile,
   runSettingsFor,
   skillPluginFiles,
   stepSkills,
@@ -747,6 +748,7 @@ async function startStep(
     taskModel: ctx.taskMode?.model,
     taskTools: ctx.taskMode?.tools,
     projectContext: ctx.projectContext,
+    longOutputFile: condition ? null : longOutputFile(runsDir(), run.id, l.node.id),
     permissionPrompt: mcpUp,
     commandGuard: commandGuardCommand(process.execPath, commandGuardHookPath),
     session: l.session,
@@ -760,7 +762,7 @@ async function startStep(
   const agentsJson = oversizedAgentsJson(input)
 
   try {
-    mkdirSync(dir, { recursive: true })
+    mkdirSync(input.longOutputFile ? dirname(input.longOutputFile) : dir, { recursive: true })
     if (agentsJson) writeFileSync(agentsPath, agentsJson, { mode: 0o600 })
     writeFileSync(
       mcpConfigPath,

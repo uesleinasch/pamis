@@ -591,6 +591,58 @@ test('UI-WF-97 nó de trabalho: esforço, limite de turnos e sugestão de modelo
   await expect(card).not.toContainText('Esforço')
 })
 
+test('UI-WF-98 nó de trabalho: formato da saída em texto curto ou JSON com campos', async () => {
+  const id = await seedWorkflow(
+    pamis,
+    'Formato',
+    line({ type: 'instrucao', title: 'Revisão', prompt: 'Revise a branch' })
+  )
+  const page = await openEditor(pamis, id)
+  const output = async (): Promise<Json> =>
+    ((await graphOf(pamis, id)).graph.nodes as Json[]).find((n) => n.id === 'p1')!.output
+  const card = canvasOf(page).getByLabel('Instrução: Revisão', { exact: true })
+  await card.click()
+  const props = propsOf(page)
+  const format = props.getByRole('radiogroup', { name: 'Formato da saída' })
+
+  await expect(props.getByText('Uma resposta curta para o próximo passo.')).toBeVisible()
+  await expect(props.getByText('passos/p1.md', { exact: true })).toBeVisible()
+  await format.getByText('JSON', { exact: true }).click()
+  await expect(props.getByText('O próximo passo recebe só estes campos.')).toBeVisible()
+  await expect(props.getByRole('textbox', { name: 'Nome do campo 1' })).toHaveValue('resumo')
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect.poll(output).toEqual({ kind: 'json', fields: [{ name: 'resumo', type: 'texto' }] })
+  await expect(card).toContainText('Saída JSON')
+  await expect(props.getByRole('button', { name: 'Tirar o campo resumo' })).toBeDisabled()
+
+  await props.getByRole('button', { name: 'Adicionar campo' }).click()
+  const second = props.getByRole('textbox', { name: 'Nome do campo 2' })
+  await second.fill('Falhas')
+  await expect(
+    props.getByText('Nome de campo: letras minúsculas, números e _, sem começar por número.')
+  ).toBeVisible()
+  await second.fill('falhas')
+  await expect(props.getByText(/^Nome de campo:/)).toHaveCount(0)
+  await props.getByRole('combobox', { name: 'Tipo do campo falhas' }).click()
+  await page.getByRole('option', { name: 'Número' }).click()
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect.poll(output).toEqual({
+    kind: 'json',
+    fields: [
+      { name: 'resumo', type: 'texto' },
+      { name: 'falhas', type: 'numero' }
+    ]
+  })
+
+  await props.getByRole('button', { name: 'Tirar o campo resumo' }).click()
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect.poll(output).toEqual({ kind: 'json', fields: [{ name: 'falhas', type: 'numero' }] })
+  await format.getByText('Texto curto', { exact: true }).click()
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect.poll(async () => (await output()).kind).toBe('texto')
+  await expect(card).not.toContainText('Saída JSON')
+})
+
 test('UI-WF-46 acesso total pede confirmação e mostra o selo', async () => {
   const id = await seedWorkflow(pamis, 'Permissão', ecoGraph(agent))
   const page = await openEditor(pamis, id)

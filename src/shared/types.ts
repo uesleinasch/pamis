@@ -1047,7 +1047,7 @@ export type WorkflowMemberSessionMode = 'nova' | 'continuar'
 export type WorkflowConditionRule = 'deu_certo' | 'falhou' | 'contem' | 'regex'
 
 export type WorkflowCondition =
-  | { type: 'regra'; rule: WorkflowConditionRule | null; value?: string }
+  | { type: 'regra'; rule: WorkflowConditionRule | null; value?: string; field?: string }
   | { type: 'ia'; criterion: string }
 
 export type WorkflowEndResult = 'ok' | 'falhou'
@@ -1057,6 +1057,18 @@ export type WorkflowBranch = 'sim' | 'nao'
 export type WorkflowAskKind = 'confirmar' | 'texto'
 
 export type WorkflowEffort = 'baixo' | 'medio' | 'alto'
+
+export type WorkflowOutputFieldType = 'texto' | 'numero' | 'booleano' | 'lista'
+
+export interface WorkflowOutputField {
+  name: string
+  type: WorkflowOutputFieldType
+}
+
+export interface WorkflowNodeOutput {
+  kind: 'texto' | 'json'
+  fields?: WorkflowOutputField[]
+}
 
 export interface WorkflowNode {
   id: string
@@ -1076,6 +1088,7 @@ export interface WorkflowNode {
   deadline_minutes?: number | null
   max_turns?: number | null
   effort?: WorkflowEffort | null
+  output?: WorkflowNodeOutput | null
 }
 
 export interface WorkflowEdge {

@@ -5,6 +5,8 @@ import type {
   WorkflowGraph,
   WorkflowNode,
   WorkflowNodeType,
+  WorkflowOutputField,
+  WorkflowOutputFieldType,
   WorkflowSessionMode,
   WorkflowMemberSessionMode,
   WorkflowStepSessionMode
@@ -15,6 +17,8 @@ export const MAX_LOOPS_LIMIT = 10
 export const RUN_RETENTION_DAYS = 7
 export const MAX_CONCURRENT_RUNS = 2
 export const MAX_QUESTION_DEADLINE_MINUTES = 30 * 24 * 60
+export const MAX_OUTPUT_FIELDS = 20
+export const OUTPUT_FIELD_NAME = /^[a-z_][a-z0-9_]*$/
 
 const STEP_TYPES: WorkflowNodeType[] = ['membro', 'agente', 'instrucao']
 
@@ -33,6 +37,8 @@ export type WorkflowIssueCode =
   | 'pergunta_saida_solta'
   | 'prazo_invalido'
   | 'max_turns_invalido'
+  | 'saida_json_invalida'
+  | 'variavel_campo_inexistente'
   | 'ciclo_sem_condicao'
   | 'laco_sem_limite'
   | 'variavel_no_inexistente'
@@ -154,7 +160,7 @@ export function canConnect(graph: WorkflowGraph, conn: Connection): ConnectionCh
 }
 
 const VARIABLE = /\{\{\s*([\w.-]+)\s*\}\}/g
-const NODE_OUTPUT = /^no\.([\w-]+)\.saida$/
+const NODE_OUTPUT = /^no\.([\w-]+)\.saida(?:\.([a-z_][a-z0-9_]*))?$/
 const FIXED_VARIABLES = [
   'anterior',
   'entrada',
@@ -170,10 +176,71 @@ export function referencedNodeIds(text: string): string[] {
     .filter((id): id is string => id !== undefined)
 }
 
+export function referencedNodeFields(text: string): { id: string; field: string }[] {
+  return [...text.matchAll(VARIABLE)].flatMap((m) => {
+    const ref = NODE_OUTPUT.exec(m[1])
+    return ref?.[2] ? [{ id: ref[1], field: ref[2] }] : []
+  })
+}
+
+/** Campo do JSON que um passo com saída JSON devolveu; lista vira uma linha por item. */
+export function outputField(output: string, field: string): string {
+  let data: unknown
+  try {
+    data = JSON.parse(output)
+  } catch {
+    return ''
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !Object.hasOwn(data, field))
+    return ''
+  const value = (data as Record<string, unknown>)[field]
+  if (value === null || value === undefined) return ''
+  if (Array.isArray(value))
+    return value.map((v) => (typeof v === 'string' ? v : JSON.stringify(v))).join('\n')
+  return typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
+
 export function substituteVariables(text: string, values: Record<string, string>): string {
-  return text.replace(VARIABLE, (whole, name: string) =>
-    FIXED_VARIABLES.includes(name) || NODE_OUTPUT.test(name) ? (values[name] ?? '') : whole
-  )
+  return text.replace(VARIABLE, (whole, name: string) => {
+    if (FIXED_VARIABLES.includes(name)) return values[name] ?? ''
+    const ref = NODE_OUTPUT.exec(name)
+    if (!ref) return whole
+    const output = values[`no.${ref[1]}.saida`] ?? ''
+    return ref[2] ? outputField(output, ref[2]) : output
+  })
+}
+
+export function jsonOutputFields(
+  node: WorkflowNode | null | undefined
+): WorkflowOutputField[] | null {
+  if (!node || !STEP_TYPES.includes(node.type) || node.output?.kind !== 'json') return null
+  return node.output.fields?.length ? node.output.fields : null
+}
+
+const JSON_TYPES: Record<WorkflowOutputFieldType, object> = {
+  texto: { type: 'string' },
+  numero: { type: 'number' },
+  booleano: { type: 'boolean' },
+  lista: { type: 'array', items: { type: 'string' } }
+}
+
+export function outputJsonSchema(fields: WorkflowOutputField[]): object {
+  return {
+    type: 'object',
+    properties: Object.fromEntries(fields.map((f) => [f.name, JSON_TYPES[f.type]])),
+    required: fields.map((f) => f.name),
+    additionalProperties: false
+  }
+}
+
+function outputProblem(node: WorkflowNode): string | null {
+  if (node.output?.kind !== 'json') return null
+  const fields = node.output.fields ?? []
+  if (!fields.length) return 'o JSON da saída precisa de pelo menos um campo.'
+  if (fields.some((f) => !OUTPUT_FIELD_NAME.test(f.name)))
+    return 'um campo do JSON da saída tem nome inválido (letras minúsculas, números e _, sem começar por número).'
+  const twin = fields.find((f, i) => fields.findIndex((g) => g.name === f.name) !== i)
+  return twin ? `o campo "${twin.name}" do JSON da saída está repetido.` : null
 }
 
 const NODE_NAMES: Record<WorkflowNodeType, string> = {
@@ -195,6 +262,8 @@ function conditionProblem(node: WorkflowNode): string | null {
   if (!c) return 'Condição sem regra.'
   if (c.type === 'ia') return c.criterion.trim() ? null : 'Escreva o critério da Condição por IA.'
   if (!c.rule) return 'Condição sem regra.'
+  if (c.field && !OUTPUT_FIELD_NAME.test(c.field))
+    return 'O campo que a Condição lê tem nome inválido (letras minúsculas, números e _).'
   if (c.rule === 'contem' && !c.value?.trim()) return 'Diga o texto que a saída deve conter.'
   if (c.rule === 'regex') {
     if (!c.value) return 'Escreva a expressão regular.'
@@ -297,6 +366,8 @@ export function validateWorkflowGraph(
       if (resumes && !hasSessionBefore({ nodes: graph.nodes, edges: valid }, node)) {
         aviso('sessao_sem_anterior', `${name}: não há passo anterior com sessão para retomar.`, at)
       }
+      const output = outputProblem(node)
+      if (output) erro('saida_json_invalida', `${name}: ${output}`, at)
       if (node.max_turns != null && !(Number.isInteger(node.max_turns) && node.max_turns > 0)) {
         erro(
           'max_turns_invalido',
@@ -339,6 +410,16 @@ export function validateWorkflowGraph(
         erro(
           'variavel_no_inexistente',
           `${name}: a variável {{no.${ref}.saida}} aponta para um nó que não existe.`,
+          at
+        )
+      }
+    }
+    for (const { id, field } of texts.flatMap(referencedNodeFields)) {
+      const source = nodes.get(id)
+      if (source && !jsonOutputFields(source)?.some((f) => f.name === field)) {
+        aviso(
+          'variavel_campo_inexistente',
+          `${name}: {{no.${id}.saida.${field}}} lê um campo que ${label(source)} não devolve em JSON.`,
           at
         )
       }

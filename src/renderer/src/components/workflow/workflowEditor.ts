@@ -9,6 +9,7 @@ import type {
   WorkflowEdge,
   WorkflowEffort,
   WorkflowGraph,
+  WorkflowOutputFieldType,
   WorkflowNode,
   WorkflowNodeType,
   WorkflowSessionMode
@@ -504,6 +505,19 @@ export const EFFORT_OPTIONS: { value: WorkflowEffort | 'padrao'; label: string }
   { value: 'padrao', label: 'Padrão' }
 ]
 
+export const OUTPUT_FIELD_TYPES: { value: WorkflowOutputFieldType; label: string }[] = [
+  { value: 'texto', label: 'Texto' },
+  { value: 'numero', label: 'Número' },
+  { value: 'booleano', label: 'Sim ou não' },
+  { value: 'lista', label: 'Lista de textos' }
+]
+
+export function freeFieldName(fields: { name: string }[]): string {
+  let n = fields.length + 1
+  while (fields.some((f) => f.name === `campo_${n}`)) n++
+  return `campo_${n}`
+}
+
 export const EFFORT_HINT: Record<WorkflowEffort | 'padrao', string> = {
   baixo: 'Pensa pouco e responde rápido. Bom para coleta e resumo.',
   medio: 'Equilíbrio entre custo e cuidado.',
@@ -537,7 +551,8 @@ export function tuningText(node: WorkflowNode): string {
   const effort = EFFORT_OPTIONS.find((o) => o.value === node.effort)
   const parts = [
     effort && `Esforço ${effort.label.toLowerCase()}`,
-    node.max_turns && `até ${node.max_turns} turnos`
+    node.max_turns && `até ${node.max_turns} turnos`,
+    node.output?.kind === 'json' && 'saída JSON'
   ].filter(Boolean)
   const text = parts.join(' · ')
   return text && text[0].toUpperCase() + text.slice(1)

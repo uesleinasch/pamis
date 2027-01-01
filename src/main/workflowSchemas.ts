@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { MAX_LOOPS_LIMIT, MAX_QUESTION_DEADLINE_MINUTES } from '@shared/workflowGraph'
+import {
+  MAX_LOOPS_LIMIT,
+  MAX_OUTPUT_FIELDS,
+  MAX_QUESTION_DEADLINE_MINUTES
+} from '@shared/workflowGraph'
 import { MAX_SUPPORT_AGENTS, MAX_WHEN_TO_USE } from '@shared/teamTree'
 
 const id = z.number().int().positive()
@@ -68,7 +72,8 @@ export const node = z.object({
       z.object({
         type: z.literal('regra'),
         rule: z.enum(['deu_certo', 'falhou', 'contem', 'regex']).nullable(),
-        value: z.string().max(1000).optional()
+        value: z.string().max(1000).optional(),
+        field: z.string().max(64).optional()
       }),
       z.object({ type: z.literal('ia'), criterion: z.string().max(4000) })
     ])
@@ -83,7 +88,22 @@ export const node = z.object({
     .nullable()
     .optional(),
   max_turns: z.number().int().min(1).nullable().optional(),
-  effort: z.enum(['baixo', 'medio', 'alto']).nullable().optional()
+  effort: z.enum(['baixo', 'medio', 'alto']).nullable().optional(),
+  output: z
+    .object({
+      kind: z.enum(['texto', 'json']),
+      fields: z
+        .array(
+          z.object({
+            name: z.string().max(64),
+            type: z.enum(['texto', 'numero', 'booleano', 'lista'])
+          })
+        )
+        .max(MAX_OUTPUT_FIELDS)
+        .optional()
+    })
+    .nullable()
+    .optional()
 })
 
 export const edge = z.object({

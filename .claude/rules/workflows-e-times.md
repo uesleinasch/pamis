@@ -201,6 +201,12 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `pamis-coletor` e `pamis-resumidor`, Haiku 5.5, `effort: low`, só `Read`/`Grep`/`Glob`) no `--agents`, antes dos
   agentes do passo. `HELPER_AGENTS_INSTRUCTION` (`teamTree.ts`) vai no `memberIdentity` e, fora de membro, sozinho no
   `--append-system-prompt`: delegar coleta e resumo, nunca decisão, código ou revisão.
+- **Formato da saída.** `node.output` JSON vira `--json-schema` (`jsonOutputFields`/`outputJsonSchema` em
+  `shared/workflowGraph.ts`); o `result` já é o JSON. `{{no.<id>.saida.<campo>}}` e `condition.field` (regra `contem`/`regex`,
+  `evaluateRule`) leem um campo por `outputField`. Todo passo de trabalho recebe `longOutputFile`
+  (`workflowRunPlan.ts`: `<run>/passos/<nó>.md`), com `outputInstruction` no prompt de sistema, `--add-dir` da pasta e, no
+  restrito, `Write`/`Edit` dela no `--allowedTools`; `stepLeftovers` não apaga `passos/`. Campo da condição sem tela: só pelo
+  MCP (falta mockup).
 - **Passo enxuto.** `workflows.lean_steps` (padrão 1, também nos antigos; ADR 0003 "Passo enxuto") põe
   `--setting-sources project,local` (`LEAN_SETTING_SOURCES`) no passo de trabalho: sem plugins, skills,
   agentes, hooks e settings pessoais; ficam o projeto, os `CLAUDE.md` (o global também) e o que vem por flag
