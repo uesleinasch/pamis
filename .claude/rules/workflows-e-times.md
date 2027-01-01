@@ -205,17 +205,31 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   código ≠ 0 com Condição logo depois (`commandFeedsCondition`, também em `nextStep`) deixa o passo `ok` e a Condição
   decide; sem Condição, falha. App fechado com o pedido aberto: a resposta falha a execução. A prévia do pacote
   avisa cada comando. e2e em `e2e/workflows-comando.test.ts`.
+  `error_max_turns` é `failure: 'turns'` em `claudeStream.ts`. `node.effort` (`baixo`/`medio`/`alto`) vira
+  `--effort low|medium|high`. No painel: Esforço, Limite de turnos e a sugestão de modelo (`suggestModel`,
+  `workflowEditor.ts`); no cartão, `tuningText`.
+- **Apoios da Pamis no passo.** Todo passo de trabalho (não a Condição) leva `HELPER_AGENTS` (`claudeArgs.ts`:
+  `pamis-coletor` e `pamis-resumidor`, Haiku 5.5, `effort: low`, só `Read`/`Grep`/`Glob`) no `--agents`, antes dos
+  agentes do passo. `HELPER_AGENTS_INSTRUCTION` (`teamTree.ts`) vai no `memberIdentity` e, fora de membro, sozinho no
+  `--append-system-prompt`: delegar coleta e resumo, nunca decisão, código ou revisão.
 - **Passo enxuto.** `workflows.lean_steps` (padrão 1, também nos antigos; ADR 0003 "Passo enxuto") põe
   `--setting-sources project,local` (`LEAN_SETTING_SOURCES`) no passo de trabalho: sem plugins, skills,
   agentes, hooks e settings pessoais; ficam o projeto, os `CLAUDE.md` (o global também) e o que vem por flag
   (`--plugin-dir`, `--agents`, `--settings`, `--permission-prompt-tool`). Agente de source `claude` (principal e
   apoio) vai no `--agents`, lido do arquivo por `claudeAgentDefinitions` (`claudeDiscovery.ts`) no
-  `claudeAgents` do `ClaudeStepInput`. Vale o workflow do retrato da execução. Editor visual: pendente de mockup.
+  `claudeAgents` do `ClaudeStepInput`. Vale o workflow do retrato da execução. Tela: Opções do workflow →
+  Execução, interruptor Passo enxuto com a lista de `leanItems` (`workflowCentral.ts`).
 - **Teto do time.** `agent_teams.run_budget_usd` = 0 é sem teto (campo vazio na tela); o runner passa
   `null` ao motor e o passo sai sem `--max-budget-usd`.
 - **Delegação em paralelo.** Até `MAX_PARALLEL_DELEGATIONS` (2) membros diferentes por passo (`tree.waitingFor`);
   `run_workflow` e pergunta seguem sozinhos. `delegate_to_member` leva `readOnlyHint`: o Claude Code só chama em
   paralelo ferramenta MCP com essa marca. Os dois dividem a pasta, e o teto pode passar: cada um sai com a sobra inteira.
+- **Delegação estacionada** (ADR 0003, 2027-01-01). Passados `DELEGATION_PARK_MS` (50 min, `stepWaiting.ts`; o e2e
+  encurta com `PAMIS_E2E_DELEGATION_PARK_MS`, só fora do app empacotado), `delegateToMember` devolve `parked: true` e o
+  filho segue, fora do sinal da chamada (`dropped`), em `tree.parked`. `launchSettled` (nó Membro e delegação) espera
+  o processo acabar e todas as estacionadas terminarem e relança o mesmo passo com `--resume` e
+  `delegationReplyPrompt`; falha ou parada cancela as estacionadas (`resumesAfterDelegations`). Passo e run ficam
+  `rodando`, na memória: crash e saída seguem `closeInterruptedRuns`. Não confundir com o `aguardando` no banco.
 - **Checagem pesada.** `memberIdentity` (`shared/teamTree.ts`) manda quem delega rodar suíte inteira, e2e e build uma vez,
   no fim da rodada, e o subordinado checar só a parte dele. É instrução, não trava.
 - **Toolset do passo.** Todo passo (menos Condição) recebe o plugin `<run>/<passo>.plugin` mesmo sem skill
@@ -242,7 +256,9 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `num_turns` somados de todos os `result` (o `usage` é da rodada, não da sessão, ao contrário do custo), chamadas
   por ferramenta (`tool_calls`, JSON), segundos em Bash e nas outras ferramentas e o modelo do `init`
   (`actual_model`). `spawnClaude` só resolve depois de o log terminar de gravar. Sai no `workflow_runs get`
-  (`telemetry`) e vai embora com a execução na poda de 7 dias.
+  (`telemetry`) e vai embora com a execução na poda de 7 dias. Na tela (`RunTime.tsx`), o bloco Consumo do
+  passo/da delegação e o total da execução somam por `sumUsage` (`runView.ts`, testado): passo sem
+  telemetria (`input_tokens` nulo) fica fora; o total e os "N tokens" do cabeçalho contam as delegações.
 - **Custo de sessão retomada.** No `--resume` (e no fork), o `total_cost_usd` e o `--max-budget-usd` do
   Claude Code contam a sessão inteira. `startStep` lê o que a sessão já gastou (`sessionCostUsd`, o
   maior `workflow_run_steps.session_cost_usd` dela), soma isso ao teto do passo e devolve só a
@@ -253,7 +269,10 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   (`withMemberRecap` em `memberRecap.ts`, puro: últimos `MEMBER_RECAP_MAX_STEPS`, cada saída cortada
   no começo em `MEMBER_RECAP_CHARS`; dados de `memberDeliveries`). `continuar`/`bifurcar` no nó
   seguem da sessão do membro, sem resumo. Retomar o mesmo passo (`resumeStepId`, `subRunReplyPrompt`)
-  não passa por aqui. `instruction` do passo guarda o prompt sem o resumo.
+  não passa por aqui. `instruction` do passo guarda o prompt sem o resumo. `workflows.member_session_mode`
+  (`nova`, padrão, ou `continuar`; Opções → Sessão dos membros, `write_workflow`, pacote) troca o padrão do
+  nó Membro: com `continuar`, `resolveSessionMode` e `takesMemberRecap` seguem a sessão do membro sem
+  resumo. A escolha do nó vence; `delegate_to_member` não muda.
 - **PATH do passo.** O app aberto pelo menu não tem o PATH do shell (o `node` do nvm some). `startStep` espera
   a leitura do shell de login (uma por abertura do app) e lança o passo com `stepPath`: o do shell na frente.
 - **Hooks da Pamis no passo.** Todo passo roda com `PAMIS_STEP=1`: o `mcp-bridge.js hook` do usuário, herdado

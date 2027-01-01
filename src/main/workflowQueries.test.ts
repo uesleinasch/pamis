@@ -156,6 +156,16 @@ describe('ensureWorkflowSchema', () => {
     expect(getWorkflow(db, wf.id)?.lean_steps).toBe(true)
   })
 
+  it('banco antigo ganha workflows.member_session_mode em nova', () => {
+    const wf = createWorkflow(db, { name: 'Antigo', member_session_mode: 'continuar' })
+    raw.prepare('ALTER TABLE workflows DROP COLUMN member_session_mode').run()
+    ensureWorkflowSchema(db)
+    ensureWorkflowSchema(db)
+    const columns = raw.prepare("PRAGMA table_info('workflows')").all() as { name: string }[]
+    expect(columns.filter((c) => c.name === 'member_session_mode')).toHaveLength(1)
+    expect(getWorkflow(db, wf.id)?.member_session_mode).toBe('nova')
+  })
+
   it('banco antigo ganha workflows.by_task ligado em quem usa {{task.*}}', () => {
     const plain = createWorkflow(db, { name: 'Sem task' })
     const graph = {
@@ -365,6 +375,7 @@ describe('workflows', () => {
     expect(wf.step_budget_usd).toBeNull()
     expect(wf.by_task).toBe(false)
     expect(wf.lean_steps).toBe(true)
+    expect(wf.member_session_mode).toBe('nova')
     expect(wf.allowed_tools).toEqual([])
     const origin = { run_id: 57, feed_item_id: 18, at: '2026-12-10 14:10:00' }
     updateWorkflow(db, wf.id, {
@@ -373,6 +384,7 @@ describe('workflows', () => {
       step_budget_usd: 1.5,
       by_task: true,
       lean_steps: false,
+      member_session_mode: 'continuar',
       allowed_tools: [{ rule: 'WebSearch', origin }]
     })
     expect(getWorkflow(db, wf.id)).toMatchObject({
@@ -381,6 +393,7 @@ describe('workflows', () => {
       step_budget_usd: 1.5,
       by_task: true,
       lean_steps: false,
+      member_session_mode: 'continuar',
       allowed_tools: [{ rule: 'WebSearch', origin }]
     })
   })

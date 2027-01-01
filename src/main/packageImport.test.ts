@@ -164,6 +164,7 @@ function richDb(): { db: TestDb; team: number } {
     schedule_enabled: true,
     by_task: true,
     lean_steps: false,
+    member_session_mode: 'continuar',
     allowed_tools: [{ rule: 'WebFetch' }],
     graph: {
       nodes: [
@@ -315,6 +316,32 @@ describe('ida e volta', () => {
     const target = emptyDb()
     imported(target, old, {}, true)
     expect(listWorkflows(target).map((w) => w.lean_steps)).toEqual([true, true, true])
+  })
+
+  it('pacote leva a sessão dos membros, e o de antes dela entra com sessão nova', () => {
+    const { db, team } = richDb()
+    const first = exported(db, 'team', team)
+    expect(first.workflows.find((w) => w.name === 'Demanda')?.member_session_mode).toBe('continuar')
+    const copy = emptyDb()
+    imported(copy, first, {}, true)
+    expect(listWorkflows(copy).find((w) => w.name === 'Demanda')?.member_session_mode).toBe(
+      'continuar'
+    )
+    const old = {
+      ...first,
+      workflows: first.workflows.map((w) => {
+        const legacy = { ...w }
+        delete legacy.member_session_mode
+        return legacy
+      })
+    }
+    const target = emptyDb()
+    imported(target, old, {}, true)
+    expect(listWorkflows(target).map((w) => w.member_session_mode)).toEqual([
+      'nova',
+      'nova',
+      'nova'
+    ])
   })
 
   it.each(['workflow', 'agent', 'skill'] as const)('vale para %s sozinho', (kind) => {

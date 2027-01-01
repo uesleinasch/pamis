@@ -7,6 +7,7 @@ import type {
   WorkflowNode,
   WorkflowRunStatus,
   WorkflowSessionMode,
+  WorkflowMemberSessionMode,
   WorkflowStepSessionMode
 } from '@shared/types'
 import {
@@ -74,6 +75,7 @@ export interface EngineOptions {
   runStep: (req: EngineStepRequest) => Promise<EngineStepOutcome>
   recordCondition?: (rec: EngineConditionRecord) => void
   sessionMode: WorkflowSessionMode
+  memberSessionMode?: WorkflowMemberSessionMode
   stepTimeoutSeconds: number
   budgetUsd?: number | null
   variables?: Record<string, string>
@@ -425,7 +427,7 @@ async function runNode(s: EngineState, nodeId: string, opts: EngineOptions): Pro
     }
   }
 
-  const session = sessionFor(s, node, opts.sessionMode)
+  const session = sessionFor(s, node, opts.sessionMode, opts.memberSessionMode)
   return runStepNode(s, node, iteration, session, fill(node.prompt ?? '', s, node, opts), opts)
 }
 
@@ -527,9 +529,10 @@ async function runCommandNode(
 function sessionFor(
   s: EngineState,
   node: WorkflowNode,
-  mode: WorkflowSessionMode
+  mode: WorkflowSessionMode,
+  memberMode?: WorkflowMemberSessionMode
 ): EngineStepRequest['session'] {
-  const wanted = resolveSessionMode(node, mode)
+  const wanted = resolveSessionMode(node, mode, memberMode)
   const source =
     node.type === 'membro'
       ? node.member_id != null

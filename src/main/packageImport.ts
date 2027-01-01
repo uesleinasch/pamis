@@ -396,6 +396,7 @@ function write(
         schedule_enabled: false,
         by_task: w.by_task,
         lean_steps: w.lean_steps,
+        member_session_mode: w.member_session_mode,
         allowed_tools: normalizeAllowedTools(tools(w.allowed_tools))
       })
     )

@@ -1,4 +1,5 @@
 import {
+  HELPER_AGENTS_INSTRUCTION,
   LEAD_CHECK_INSTRUCTION,
   REPORT_CHECK_INSTRUCTION,
   TOOLSET_INSTRUCTION
@@ -7,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import type { Agent, TeamMember, WorkflowNode } from '@shared/types'
 import {
   DELEGATE_TOOL,
+  HELPER_AGENTS,
   LEAN_SETTING_SOURCES,
   MAX_ARG_BYTES,
   agentHandle,
@@ -133,6 +135,7 @@ describe('buildClaudeArgs', () => {
     const args = buildClaudeArgs({ ...base, agent: agent() })
     expect(flag(args, '--agent')).toBe('crafytask-agent-7')
     expect(JSON.parse(flag(args, '--agents')!)).toEqual({
+      ...HELPER_AGENTS,
       'crafytask-agent-7': { description: 'Escreve código', prompt: 'Você escreve código limpo.' }
     })
   })
@@ -150,13 +153,33 @@ describe('buildClaudeArgs', () => {
     expect(flag(args, '--agent')).toBe('crafytask-agent-7')
   })
 
-  it('agente instalado no Claude Code vai só por --agent', () => {
+  it('agente instalado no Claude Code vai só por --agent; o --agents leva só os apoios da Pamis', () => {
     const args = buildClaudeArgs({
       ...base,
       agent: agent({ source: 'claude', external_name: 'code-reviewer' })
     })
     expect(flag(args, '--agent')).toBe('code-reviewer')
-    expect(args).not.toContain('--agents')
+    expect(JSON.parse(flag(args, '--agents')!)).toEqual(HELPER_AGENTS)
+  })
+
+  it('todo passo de trabalho leva os apoios da Pamis em Haiku, só leitura e esforço baixo; a condição não', () => {
+    const helpers = JSON.parse(flag(buildClaudeArgs(base), '--agents')!)
+    expect(Object.keys(helpers)).toEqual(['pamis-coletor', 'pamis-resumidor'])
+    for (const def of Object.values(helpers) as Record<string, unknown>[]) {
+      expect(def).toMatchObject({
+        model: 'claude-haiku-5-5',
+        effort: 'low',
+        tools: ['Read', 'Grep', 'Glob']
+      })
+    }
+    for (const type of ['agente', 'instrucao', 'membro'] as const) {
+      expect(flag(buildClaudeArgs({ ...base, node: node({ type }) }), '--agents')).toBeDefined()
+    }
+    expect(buildClaudeArgs({ ...base, node: node({ type: 'condicao' }) })).not.toContain('--agents')
+    expect(flag(buildClaudeArgs(base), '--append-system-prompt')).toBe(HELPER_AGENTS_INSTRUCTION)
+    expect(HELPER_AGENTS_INSTRUCTION).toMatch(
+      /pamis-coletor[^]*pamis-resumidor[^]*Decisão, código e revisão ficam com você/
+    )
   })
 
   it('skills locais por --plugin-dir', () => {
@@ -177,17 +200,22 @@ describe('buildClaudeArgs', () => {
       member: ctx({ member: engineer, boss: leader, reports: [] })
     })
     expect(flag(args, '--append-system-prompt')).toBe(
-      `Você é Engenheiro do time Produto.\nSua responsabilidade: Implementa\nVocê responde a CEO.\n${REPORT_CHECK_INSTRUCTION}\n${TOOLSET_INSTRUCTION}`
+      `Você é Engenheiro do time Produto.\nSua responsabilidade: Implementa\nVocê responde a CEO.\n${REPORT_CHECK_INSTRUCTION}\n${TOOLSET_INSTRUCTION}\n${HELPER_AGENTS_INSTRUCTION}`
     )
-    expect(buildClaudeArgs(base)).not.toContain('--append-system-prompt')
   })
 
   it('ferramentas da tarefa entram no prompt de sistema, sem mudar permissão nem MCP', () => {
     const plain = buildClaudeArgs(base)
     const args = buildClaudeArgs({ ...base, taskTools: 'Use skill:tdd.' })
-    expect(flag(args, '--append-system-prompt')).toBe('Use skill:tdd.')
+    expect(flag(args, '--append-system-prompt')).toBe(
+      `${HELPER_AGENTS_INSTRUCTION}\n\nUse skill:tdd.`
+    )
     const at = args.indexOf('--append-system-prompt')
-    expect([...args.slice(0, at), ...args.slice(at + 2)]).toEqual(plain)
+    const plainAt = plain.indexOf('--append-system-prompt')
+    expect([...args.slice(0, at), ...args.slice(at + 2)]).toEqual([
+      ...plain.slice(0, plainAt),
+      ...plain.slice(plainAt + 2)
+    ])
 
     const member = ctx({ member: engineer, boss: leader, reports: [] })
     const both = flag(
@@ -200,9 +228,15 @@ describe('buildClaudeArgs', () => {
   it('contexto do projeto entra por último no prompt de sistema, sem mudar o resto nem a identidade', () => {
     const plain = buildClaudeArgs(base)
     const args = buildClaudeArgs({ ...base, projectContext: 'Projeto: Loja' })
-    expect(flag(args, '--append-system-prompt')).toBe('Projeto: Loja')
+    expect(flag(args, '--append-system-prompt')).toBe(
+      `${HELPER_AGENTS_INSTRUCTION}\n\nProjeto: Loja`
+    )
     const at = args.indexOf('--append-system-prompt')
-    expect([...args.slice(0, at), ...args.slice(at + 2)]).toEqual(plain)
+    const plainAt = plain.indexOf('--append-system-prompt')
+    expect([...args.slice(0, at), ...args.slice(at + 2)]).toEqual([
+      ...plain.slice(0, plainAt),
+      ...plain.slice(plainAt + 2)
+    ])
 
     const member = ctx({ member: engineer, boss: leader, reports: [] })
     const input = { ...base, member, taskTools: 'Use skill:tdd.' }
@@ -341,6 +375,28 @@ describe('buildClaudeArgs', () => {
     expect(buildClaudeArgs(base)).not.toContain('--max-budget-usd')
   })
 
+  it('esforço do nó vira --effort low, medium ou high; vazio usa o padrão do modelo', () => {
+    const effort = { baixo: 'low', medio: 'medium', alto: 'high' } as const
+    for (const type of ['membro', 'agente', 'instrucao'] as const) {
+      for (const [value, cli] of Object.entries(effort)) {
+        const args = buildClaudeArgs({
+          ...base,
+          node: node({ type, effort: value as keyof typeof effort })
+        })
+        expect(flag(args, '--effort')).toBe(cli)
+        expect(args.filter((a) => a === '--effort')).toHaveLength(1)
+      }
+    }
+    expect(buildClaudeArgs({ ...base, node: node() })).not.toContain('--effort')
+    expect(buildClaudeArgs({ ...base, node: node({ effort: null }) })).not.toContain('--effort')
+    const condition = buildClaudeArgs({
+      ...base,
+      node: node({ type: 'condicao', effort: 'alto' })
+    })
+    expect(flag(condition, '--effort')).toBe('low')
+    expect(condition.filter((a) => a === '--effort')).toHaveLength(1)
+  })
+
   it('max_turns do nó vira --max-turns; sem valor, não limita', () => {
     for (const type of ['membro', 'agente', 'instrucao'] as const) {
       expect(
@@ -477,7 +533,7 @@ describe('agentes de apoio', () => {
     budget: { stepUsd: 1 }
   }
 
-  it('membro sem apoio gera os mesmos argumentos de antes', () => {
+  it('membro sem apoio gera os mesmos argumentos de antes, mais os apoios da Pamis', () => {
     const input = { ...noSupport, supportAgents: [], installedAgents: ['general-purpose', 'x:y'] }
     expect(closedAgentList(input)).toBe(false)
     expect(buildClaudeArgs(input)).toEqual([
@@ -490,6 +546,7 @@ describe('agentes de apoio', () => {
       '--strict-mcp-config',
       '--agents',
       JSON.stringify({
+        ...HELPER_AGENTS,
         'crafytask-agent-7': { description: 'Escreve código', prompt: 'Você escreve código limpo.' }
       }),
       '--agent',
@@ -525,6 +582,7 @@ describe('agentes de apoio', () => {
       'mcp__pamis__ask_user'
     ]
     expect(JSON.parse(flag(args, '--agents')!)).toEqual({
+      ...HELPER_AGENTS,
       'crafytask-agent-7': { description: 'Escreve código', prompt: 'Você escreve código limpo.' },
       'crafytask-agent-9': {
         description: 'Para escrever testes',
@@ -559,17 +617,20 @@ describe('agentes de apoio', () => {
 
   it('membro sem principal e com apoio local: --agents sem --agent', () => {
     const args = buildClaudeArgs({ ...base, supportAgents: [{ agent: tester, whenToUse: '' }] })
-    expect(Object.keys(JSON.parse(flag(args, '--agents')!))).toEqual(['crafytask-agent-9'])
+    expect(Object.keys(JSON.parse(flag(args, '--agents')!))).toEqual([
+      ...Object.keys(HELPER_AGENTS),
+      'crafytask-agent-9'
+    ])
     expect(args).not.toContain('--agent')
   })
 
-  it('principal instalado com apoio do Claude Code: sem --agents', () => {
+  it('principal instalado com apoio do Claude Code: --agents só com os apoios da Pamis', () => {
     const args = buildClaudeArgs({
       ...base,
       agent: agent({ source: 'claude', external_name: 'chefe' }),
       supportAgents: [{ agent: installed, whenToUse: '' }]
     })
-    expect(args).not.toContain('--agents')
+    expect(JSON.parse(flag(args, '--agents')!)).toEqual(HELPER_AGENTS)
     expect(flag(args, '--agent')).toBe('chefe')
   })
 
@@ -624,6 +685,7 @@ describe('agentes de apoio', () => {
     }
     const json = oversizedAgentsJson(input)
     expect(json && Object.keys(JSON.parse(json))).toEqual([
+      ...Object.keys(HELPER_AGENTS),
       'crafytask-agent-7',
       'crafytask-agent-13'
     ])
@@ -722,6 +784,7 @@ describe('passo enxuto (lean_steps)', () => {
     })
     expect(flag(args, '--agent')).toBe('design-reviewer')
     expect(JSON.parse(flag(args, '--agents')!)).toEqual({
+      ...HELPER_AGENTS,
       'design-reviewer': { description: 'Revisa design', prompt: 'Você revisa o design.' },
       'feature-dev:code-reviewer': {
         description: 'Para revisar',
@@ -744,7 +807,7 @@ describe('passo enxuto (lean_steps)', () => {
       workflow: full,
       supportAgents: [{ agent: reviewer, whenToUse: 'Para revisar' }]
     })
-    expect(args).not.toContain('--agents')
+    expect(JSON.parse(flag(args, '--agents')!)).toEqual(HELPER_AGENTS)
     expect(flag(args, '--agent')).toBe('design-reviewer')
   })
 })
@@ -760,7 +823,8 @@ describe('memberIdentity', () => {
         '- Engenheiro (membro 2): Implementa',
         'Para passar trabalho a um deles use `delegate_to_member`. Se não precisar, entregue a resposta.',
         LEAD_CHECK_INSTRUCTION,
-        TOOLSET_INSTRUCTION
+        TOOLSET_INSTRUCTION,
+        HELPER_AGENTS_INSTRUCTION
       ].join('\n')
     )
   })

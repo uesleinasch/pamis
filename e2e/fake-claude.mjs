@@ -37,7 +37,13 @@ const finish = (result, isError = false) => {
       result,
       session_id: sessionId,
       total_cost_usd: total,
-      num_turns: 1
+      num_turns: 1,
+      usage: {
+        input_tokens: 1200,
+        output_tokens: 340,
+        cache_read_input_tokens: 15000,
+        cache_creation_input_tokens: 2000
+      }
     })}\n`,
     () => process.exit(isError ? 1 : 0)
   )

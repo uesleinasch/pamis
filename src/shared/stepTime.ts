@@ -48,6 +48,9 @@ export function stepTime(raw: string, until?: number): StepTime {
   const parts = noTime()
   const open = new Map<string, { tool: string; command: string | null }>()
   let waiting = 0
+  // Depois do result o processo acabou: até o próximo init, o passo espera a equipe (delegação
+  // estacionada, sub-execução) ou o usuário.
+  let ended = false
   let bash = 0
   let model: string | null = null
   let last: number | null = null
@@ -58,7 +61,7 @@ export function stepTime(raw: string, until?: number): StepTime {
     const find = (names: string[]): (typeof tools)[number] | undefined =>
       tools.find((t) => names.includes(mcpName(t.tool)))
     if (waiting > 0 || find(USER_TOOLS)) return { kind: 'user', tool: null, command: null }
-    if (find(TEAM_TOOLS)) return { kind: 'team', tool: null, command: null }
+    if (ended || find(TEAM_TOOLS)) return { kind: 'team', tool: null, command: null }
     const first = tools[0]
     return first ? { kind: 'tools', ...first } : { kind: 'model', tool: null, command: null }
   }
@@ -74,12 +77,17 @@ export function stepTime(raw: string, until?: number): StepTime {
   for (const line of raw.split('\n')) {
     const e = parse(line)
     if (!e || e.parent_tool_use_id) continue
+    if (e.type === 'result') {
+      ended = true
+      continue
+    }
     const init = e.type === 'system' && e.subtype === 'init'
     if (!init && e.type !== 'assistant' && e.type !== 'user' && e.type !== 'pamis') continue
     const at = Date.parse(String(e.timestamp ?? e.written_at ?? ''))
     if (Number.isNaN(at)) continue
     advance(at)
     const before = JSON.stringify(current())
+    if (e.type !== 'pamis') ended = false
     if (init) {
       open.clear()
       waiting = 0

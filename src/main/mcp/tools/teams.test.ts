@@ -112,6 +112,30 @@ describe('registerTeamTools', () => {
     expect(body(result)).toMatchObject({ step_id: 30, output: 'pronto' })
   })
 
+  it('delegação estacionada volta como sucesso, com o aviso para encerrar a vez', async () => {
+    vi.mocked(runner.delegateToMember).mockResolvedValue({
+      step_id: 30,
+      member_id: 6,
+      role: 'Engenheiro',
+      ok: true,
+      output: null,
+      error: null,
+      cost_usd: 0,
+      parked: true,
+      message: 'Engenheiro ainda está trabalhando.'
+    })
+    const result = await tools(step).get('delegate_to_member')!(
+      { member: 6, instruction: 'faça' },
+      extra()
+    )
+    expect(result.isError).toBeFalsy()
+    expect(body(result)).toMatchObject({
+      step_id: 30,
+      parked: true,
+      message: 'Engenheiro ainda está trabalhando.'
+    })
+  })
+
   it('falha do subordinado volta como erro para o chefe decidir', async () => {
     vi.mocked(runner.delegateToMember).mockResolvedValue({
       step_id: 30,

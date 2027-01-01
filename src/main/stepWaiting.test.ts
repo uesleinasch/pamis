@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedItem } from '@shared/types'
-import { holdWait, parksAtEnd, QUESTION_EXPIRED, releaseWait, replyOf } from './stepWaiting'
+import {
+  DELEGATION_PARK_MS,
+  delegationParkedMessage,
+  delegationReplyPrompt,
+  holdWait,
+  parksAtEnd,
+  QUESTION_EXPIRED,
+  releaseWait,
+  replyOf,
+  resumesAfterDelegations
+} from './stepWaiting'
 
 const item = (patch: Partial<FeedItem>): FeedItem =>
   ({
@@ -89,5 +99,42 @@ describe('parksAtEnd', () => {
     expect(parksAtEnd({ cancelled: false, stepStatus: 'rodando', queuedReply: false })).toBe(false)
     expect(parksAtEnd({ cancelled: true, stepStatus: 'aguardando', queuedReply: true })).toBe(false)
     expect(parksAtEnd({ cancelled: false, stepStatus: undefined, queuedReply: false })).toBe(false)
+  })
+})
+
+describe('delegação estacionada', () => {
+  it('estaciona antes de a janela de 1 h do cache do prompt fechar', () => {
+    expect(DELEGATION_PARK_MS).toBe(50 * 60_000)
+    expect(DELEGATION_PARK_MS).toBeLessThan(60 * 60_000)
+  })
+
+  it('o passo só volta por --resume se terminou bem, nada o parou e há delegação estacionada', () => {
+    expect(resumesAfterDelegations({ ok: true, aborted: false, parked: 2 })).toBe(true)
+    expect(resumesAfterDelegations({ ok: true, aborted: false, parked: 0 })).toBe(false)
+    expect(resumesAfterDelegations({ ok: false, aborted: false, parked: 1 })).toBe(false)
+    expect(resumesAfterDelegations({ ok: true, aborted: true, parked: 1 })).toBe(false)
+  })
+
+  it('a chamada que volta antes manda encerrar a vez e avisa que o resultado vem na mesma sessão', () => {
+    const text = delegationParkedMessage('Analista')
+    expect(text).toMatch(/^Analista ainda está trabalhando\./)
+    expect(text).toContain('encerre a sua vez agora')
+    expect(text).toContain('nesta mesma sessão')
+  })
+
+  it('o prompt da volta traz o resultado de cada delegação, a que falhou com o erro', () => {
+    expect(
+      delegationReplyPrompt([
+        { step_id: 7, role: 'Ana', ok: true, output: 'tela pronta', error: null },
+        { step_id: 8, role: 'Bia', ok: false, output: null, error: 'quebrou o build' }
+      ])
+    ).toBe(
+      [
+        'Você delegou, encerrou a sua vez enquanto esperava e as delegações terminaram.',
+        '### Ana (passo 7): concluiu\nSaída:\ntela pronta',
+        '### Bia (passo 8): não concluiu\nErro: quebrou o build',
+        'Continue o trabalho a partir destes resultados.'
+      ].join('\n\n')
+    )
   })
 })

@@ -14,21 +14,22 @@ Cada passo do workflow roda o Claude Code (claude -p) na máquina do usuário. O
 - id curto e único; position em pixels (colunas a cada 280 px, linhas a cada 160 px).
 - title é opcional (o canvas mostra o tipo quando falta).
 - max_turns (opcional, inteiro maior que zero) limita os turnos do Claude Code em agente, instrucao e membro; vazio não limita. O passo que chega ao limite falha com essa mensagem e pode ser retomado como qualquer falha.
+- effort (opcional: "baixo", "medio" ou "alto") vira o --effort do Claude Code em agente, instrucao e membro; vazio usa o padrão do modelo. Baixo serve para coleta e resumo; alto, para plano, código e revisão.
 - model (opcional) troca o modelo só deste passo; vazio usa o do agente, da task, do workflow e do time, nesta ordem. Sempre com a versão: "Opus 5.6" ou "claude-opus-5-6"; apelido (opus) é recusado.
 
 | type | Faz | Campos |
 | --- | --- | --- |
 | inicio | Ponto de entrada; exatamente um por workflow. | nenhum |
-| agente | Roda um agente com o prompt. | agent_id, prompt, skill_ids (skills locais extras deste passo, somadas às do agente), model, session, max_turns |
-| instrucao | Roda o Claude Code sem agente: uma instrução solta ("use a skill X"). | prompt, model, session, max_turns |
-| membro | Chama um membro do time (o agente dele, com cargo e responsabilidade). Só em workflow de time. | member_id, prompt, can_delegate (false impede este passo de delegar aos subordinados), model, session, max_turns |
+| agente | Roda um agente com o prompt. | agent_id, prompt, skill_ids (skills locais extras deste passo, somadas às do agente), model, session, max_turns, effort |
+| instrucao | Roda o Claude Code sem agente: uma instrução solta ("use a skill X"). | prompt, model, session, max_turns, effort |
+| membro | Chama um membro do time (o agente dele, com cargo e responsabilidade). Só em workflow de time. | member_id, prompt, can_delegate (false impede este passo de delegar aos subordinados), model, session, max_turns, effort |
 | condicao | Escolhe a saída sim ou nao olhando o passo anterior. | condition, model (só na condição por IA; vazio usa o Haiku 5.5). A condição por IA responde em um turno, sem ferramentas, MCP nem skills: só lê o critério e a saída anterior. |
 | pergunta | Para a execução e pergunta ao usuário pelo Feed, sem chamar o Claude Code. | prompt (a pergunta; aceita variáveis), ask ("confirmar", padrão, ou "texto"), deadline_minutes (opcional, 1 a 43200) |
 | comando | Roda um comando de shell (sh) na pasta da execução, sem o Claude Code: não gasta tokens. | command, timeout_minutes (1 a 120, padrão 10), output_var (nome da saída: letras minúsculas, números e hífen; padrão, o id do nó) |
 | fim | Encerra a execução. | result: "ok" (padrão) ou "falhou" |
 
 ## Membro: agente principal e agentes de apoio
-O membro tem um agente principal, que conduz o passo, e pode ter agentes de apoio, cada um com um "quando usar" (support_agents em manage_teams). O membro decide sozinho quando chamar cada apoio, no mesmo passo; isso não conta no limite de delegações. Para trabalho que precisa de outro cargo, use um subordinado e delegate_to_member.
+O membro tem um agente principal, que conduz o passo, e pode ter agentes de apoio, cada um com um "quando usar" (support_agents em manage_teams). O membro decide sozinho quando chamar cada apoio, no mesmo passo; isso não conta no limite de delegações. Além desses, todo passo de trabalho já recebe dois apoios da Pamis, em Haiku e só de leitura: pamis-coletor (busca e leitura com alvo claro) e pamis-resumidor (resumo de diff, log ou saída longa). Para trabalho que precisa de outro cargo, use um subordinado e delegate_to_member.
 Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganha a tool ask_user e pergunta ao usuário pelo Feed (confirmar ou texto) quando faltar uma decisão que só ele pode tomar; o passo espera a resposta sem contar no limite de tempo. Desligado, o membro trabalha sozinho até o fim.
 
 ## Condição
@@ -59,7 +60,7 @@ Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganh
 {{entrada}} (texto da execução), {{anterior}} (saída do passo anterior), {{no.<id>.saida}} (saída de um nó), {{task.nome}}, {{task.notas}} (rodando pela task), {{time.nome}}, {{membro.cargo}}.
 
 ## Sessão do Claude Code (session)
-- padrao: o nó Membro começa uma sessão nova e o prompt dele abre com "O que você já entregou nesta execução" (o fim da saída dos últimos passos ok desse membro na execução, com o id de cada um); Agente e Instrução seguem o workflow (session_mode "unica" continua a sessão do passo anterior, "nova" começa outra).
+- padrao: o nó Membro começa uma sessão nova e o prompt dele abre com "O que você já entregou nesta execução" (o fim da saída dos últimos passos ok desse membro na execução, com o id de cada um), ou segue a sessão do membro sem o resumo quando o workflow tem member_session_mode "continuar"; Agente e Instrução seguem o workflow (session_mode "unica" continua a sessão do passo anterior, "nova" começa outra).
 - continuar, nova ou bifurcar (retoma a anterior numa cópia) forçam a escolha; no nó Membro, continuar e bifurcar partem da sessão do próprio membro, e nova vem sem o resumo.
 
 ## Workflow
@@ -68,6 +69,7 @@ Modo iterativo (iterative em manage_teams, desligado por padrão): o membro ganh
 - Permissão restrita: o passo usa o MCP da Pamis, as ferramentas do agente e as do workflow (allowed_tools do workflow, regras do --allowedTools como "Bash(npm test:*)", somadas em todos os passos). Uma ferramenta fora da lista vira pedido de permissão no Feed (ask_permission); "Sempre permitir … neste workflow" grava a regra em allowed_tools do workflow. Cada item de allowed_tools é { rule, origin? } (origin = run_id, feed_item_id e at do pedido); em write_workflow a regra pode ir como string, e regra repetida ou começando com "-" é recusada.
 - by_task: true faz o workflow aparecer no campo Workflow das tarefas e no Rodar pela task.
 - lean_steps (padrão true): o passo roda sem a configuração pessoal do Claude Code do usuário (plugins, skills, agentes, hooks e settings de ~/.claude); ficam a configuração do projeto, os CLAUDE.md, as skills e os agentes que a Pamis entrega. false volta a carregar tudo.
+- member_session_mode ("nova", o padrão, ou "continuar"): como o nó Membro no padrão abre a sessão. "nova" começa limpo, com um resumo do que o membro já entregou na execução; "continuar" segue a conversa do membro (lembra tudo, cada volta custa mais). O session do nó Membro vence.
 - Agenda: schedule = { "type": "diario", "time": "08:00" } | { "type": "semanal", "days": [1, 3, 5], "time": "08:00" } (0 = domingo) | { "type": "intervalo", "minutes": 120 }, com schedule_enabled: true. Só roda com o app aberto; horários perdidos rodam uma vez ao abrir.
 - Agente do Claude Code de um projeto só existe na pasta daquele projeto: fora dela o passo falha.
 

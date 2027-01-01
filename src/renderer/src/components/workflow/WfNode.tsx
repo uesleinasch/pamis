@@ -14,6 +14,7 @@ import {
   Coins,
   Cpu,
   Forward,
+  Gauge,
   Info,
   ListFilter,
   Lock,
@@ -51,6 +52,7 @@ import {
   nodeLabelId,
   nodeTitle,
   supportSkills,
+  tuningText,
   type StepSession
 } from './workflowEditor'
 
@@ -220,6 +222,8 @@ function nodeRows(node: WorkflowNode, view: WfView, runFacts?: ReactNode[]): Rea
         {node.prompt?.trim() || (node.type === 'pergunta' ? 'Sem pergunta' : 'Sem prompt')}
       </Typography.Paragraph>
     )
+  const tuning = tuningText(node)
+  if (tuning) add('ef', <Row icon={Gauge} text={tuning} />)
   if (node.type === 'pergunta')
     add('dl', <Row icon={Bell} text={deadlineText(node.deadline_minutes)} />)
   if (node.type === 'comando') {

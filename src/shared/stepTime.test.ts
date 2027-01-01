@@ -44,6 +44,25 @@ describe('stepTime', () => {
     expect(stepTime(raw).model).toBe('claude-opus-5-6')
   })
 
+  it('delegação estacionada: do fim do processo ao relançamento o tempo é da equipe', () => {
+    const say = (s: number): object => ({
+      type: 'assistant',
+      timestamp: at(s),
+      message: { content: [{ type: 'text', text: 'ok' }] }
+    })
+    const end = { type: 'result', subtype: 'success', total_cost_usd: 0.01 }
+    const parked = [
+      init(0),
+      use(1, 'a', 'mcp__pamis__delegate_to_member'),
+      result(50, 'a'),
+      say(52),
+      end
+    ]
+    expect(seconds(log(...parked, init(200), say(210), end))).toEqual([13, 0, 197, 0])
+    expect(seconds(log(...parked), Date.parse(at(100)))).toEqual([3, 0, 97, 0])
+    expect(stepTime(log(...parked), Date.parse(at(100))).now?.kind).toBe('team')
+  })
+
   it('comandos em paralelo contam uma vez só', () => {
     const raw = log(
       init(0),

@@ -62,6 +62,24 @@ describe('workflowSchemas', () => {
     }
   })
 
+  it('guarda o esforço do nó ao salvar, e recusa valor fora de baixo, médio e alto', () => {
+    const a = { id: 'a', type: 'agente', position: { x: 0, y: 0 }, prompt: 'faça', effort: 'baixo' }
+    const ok = {
+      nodes: [
+        a,
+        { ...a, id: 'b', effort: 'medio' },
+        { ...a, id: 'c', effort: 'alto' },
+        { ...a, id: 'd', effort: null }
+      ],
+      edges: []
+    }
+    expect(parseInput(WORKFLOW_GRAPH, ok)).toEqual(ok)
+    for (const effort of ['low', 'padrao', 'max', 1]) {
+      const bad = { nodes: [{ ...a, effort }], edges: [] }
+      expect(() => parseInput(WORKFLOW_GRAPH, bad)).toThrow(/nodes\.0\.effort/)
+    }
+  })
+
   it('recusa laço acima do limite', () => {
     const bad = { ...graph, edges: [{ id: 'e', source: 'c', target: 'a', max_loops: 99 }] }
     expect(() => parseInput(WORKFLOW_GRAPH, bad)).toThrow(/edges\.0\.max_loops/)
@@ -157,6 +175,19 @@ describe('workflowSchemas', () => {
     expect(() => parseInput(CREATE_WORKFLOW, { name: 'W', lean_steps: 'sim' })).toThrow(
       /lean_steps/
     )
+  })
+
+  it('member_session_mode do workflow: nova ou continuar', () => {
+    expect(
+      parseInput(CREATE_WORKFLOW, { name: 'W', member_session_mode: 'continuar' })
+    ).toMatchObject({ member_session_mode: 'continuar' })
+    expect(parseInput(CREATE_WORKFLOW, { name: 'W' })).not.toHaveProperty('member_session_mode')
+    expect(parseInput(UPDATE_WORKFLOW, { member_session_mode: 'nova' })).toEqual({
+      member_session_mode: 'nova'
+    })
+    expect(() =>
+      parseInput(CREATE_WORKFLOW, { name: 'W', member_session_mode: 'bifurcar' })
+    ).toThrow(/member_session_mode/)
   })
 
   it('valida estados no filtro e a ação do laço', () => {

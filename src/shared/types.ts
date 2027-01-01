@@ -1043,6 +1043,8 @@ export type WorkflowSessionChoice = 'padrao' | 'continuar' | 'nova' | 'bifurcar'
 
 export type WorkflowSessionMode = 'unica' | 'nova'
 
+export type WorkflowMemberSessionMode = 'nova' | 'continuar'
+
 export type WorkflowConditionRule = 'deu_certo' | 'falhou' | 'contem' | 'regex'
 
 export type WorkflowCondition =
@@ -1054,6 +1056,8 @@ export type WorkflowEndResult = 'ok' | 'falhou'
 export type WorkflowBranch = 'sim' | 'nao'
 
 export type WorkflowAskKind = 'confirmar' | 'texto'
+
+export type WorkflowEffort = 'baixo' | 'medio' | 'alto'
 
 export interface WorkflowNode {
   id: string
@@ -1075,6 +1079,7 @@ export interface WorkflowNode {
   command?: string
   timeout_minutes?: number
   output_var?: string
+  effort?: WorkflowEffort | null
 }
 
 export interface WorkflowEdge {
@@ -1180,6 +1185,7 @@ export interface Workflow {
   last_scheduled_at: string | null
   by_task: boolean
   lean_steps: boolean
+  member_session_mode: WorkflowMemberSessionMode
   allowed_tools: WorkflowAllowedTool[]
   created_at: string
   updated_at: string
@@ -1201,6 +1207,7 @@ export interface CreateWorkflowInput {
   schedule_enabled?: boolean
   by_task?: boolean
   lean_steps?: boolean
+  member_session_mode?: WorkflowMemberSessionMode
   allowed_tools?: WorkflowAllowedTool[]
 }
 

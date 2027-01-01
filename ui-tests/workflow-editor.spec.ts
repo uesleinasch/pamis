@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { setupPamis, type Json, type Pamis } from './app'
-import { at, ecoGraph, edge, line, seedAgent, seedWorkflow } from './seeds'
+import { at, ecoGraph, edge, line, seedAgent, seedTeam, seedWorkflow } from './seeds'
 
 const pamis = setupPamis()
 let agent = 0
@@ -542,6 +542,55 @@ test('UI-WF-43 nó Pergunta: tipo de resposta, prazo e saídas', async () => {
   await expect(card).toContainText(/Expira em/)
 })
 
+test('UI-WF-97 nó de trabalho: esforço, limite de turnos e sugestão de modelo', async () => {
+  const id = await seedWorkflow(
+    pamis,
+    'Esforço',
+    line({ type: 'instrucao', title: 'Resumo', prompt: 'Resuma o diff da branch' })
+  )
+  const page = await openEditor(pamis, id)
+  const node = async (): Promise<Json> =>
+    ((await graphOf(pamis, id)).graph.nodes as Json[]).find((n) => n.id === 'p1')!
+  const card = canvasOf(page).getByLabel('Instrução: Resumo', { exact: true })
+  await card.click()
+  const props = propsOf(page)
+
+  await expect(props.getByText('Usa o esforço padrão do modelo.')).toBeVisible()
+  await props
+    .getByRole('radiogroup', { name: 'Esforço' })
+    .getByText('Baixo', { exact: true })
+    .click()
+  await expect(
+    props.getByText('Pensa pouco e responde rápido. Bom para coleta e resumo.')
+  ).toBeVisible()
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect.poll(async () => (await node()).effort).toBe('baixo')
+
+  const turns = props.getByRole('spinbutton', { name: 'Limite de turnos' })
+  await expect(props.getByText('Vazio, sem limite.')).toBeVisible()
+  await turns.fill('12')
+  await turns.blur()
+  await expect(props.getByText('No limite, o passo para e conta como falhou.')).toBeVisible()
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect.poll(async () => (await node()).max_turns).toBe(12)
+  await expect(card).toContainText('Esforço baixo · até 12 turnos')
+
+  await expect(props.getByText('Para coleta e resumo, sugerimos Haiku 5.5')).toBeVisible()
+  await props.getByRole('button', { name: 'Usar Haiku 5.5', exact: true }).click()
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect.poll(async () => (await node()).model).toBe('claude-haiku-5-5')
+  await expect(props.getByText('Para coleta e resumo, sugerimos Haiku 5.5')).toHaveCount(0)
+
+  await props.getByText('Padrão', { exact: true }).click()
+  await turns.fill('')
+  await turns.blur()
+  await expect(saved(page)).toHaveText('Salvo')
+  await expect
+    .poll(async () => [(await node()).effort, (await node()).max_turns])
+    .toEqual([null, null])
+  await expect(card).not.toContainText('Esforço')
+})
+
 test('UI-WF-46 acesso total pede confirmação e mostra o selo', async () => {
   const id = await seedWorkflow(pamis, 'Permissão', ecoGraph(agent))
   const page = await openEditor(pamis, id)
@@ -568,6 +617,57 @@ test('UI-WF-46 acesso total pede confirmação e mostra o selo', async () => {
   await expect(saved(page)).toHaveText('Salvo')
   expect((await graphOf(pamis, id)).permission_mode).toBe('total')
   await closeOptions(page)
+})
+
+test('UI-WF-94 passo enxuto mostra o que o workflow liga e salva ao desligar', async () => {
+  const id = await seedWorkflow(pamis, 'Enxuto', ecoGraph(agent))
+  const page = await openEditor(pamis, id)
+  await expect(propsOf(page).getByText('Enxuto', { exact: true })).toBeVisible()
+  const drawer = await openOptions(page)
+  const lean = drawer.getByRole('switch', { name: 'Passo enxuto' })
+  const list = drawer.getByLabel('O que este workflow liga')
+
+  await expect(lean).toBeChecked()
+  await expect(list.getByText('MCP da Pamis', { exact: true })).toBeVisible()
+  await expect(list.getByText('Revisor E2E', { exact: true })).toBeVisible()
+  await expect(drawer.getByRole('radiogroup', { name: 'Sessão dos membros' })).toHaveCount(0)
+
+  await lean.click()
+  await expect(list).toHaveCount(0)
+  await expect(
+    drawer.getByText('Desligado, o passo carrega tudo o que o seu Claude Code tem.')
+  ).toBeVisible()
+  await expect(saved(page)).toHaveText('Salvo')
+  expect((await graphOf(pamis, id)).lean_steps).toBe(false)
+  await closeOptions(page)
+  await expect(propsOf(page).getByText('Com a sua configuração', { exact: true })).toBeVisible()
+})
+
+test('UI-WF-95 sessão dos membros: nova com resumo por padrão, continuar salva', async () => {
+  const { team, lead } = await seedTeam(pamis, agent, 'Squad Sessão')
+  const id = await seedWorkflow(
+    pamis,
+    'Sessão dos membros',
+    line({ type: 'membro', member_id: lead, title: 'Liderar', prompt: 'faça' }),
+    { team_id: team }
+  )
+  const page = await openEditor(pamis, id)
+  await expect(propsOf(page).getByText('Sessão nova, com resumo', { exact: true })).toBeVisible()
+  const drawer = await openOptions(page)
+  const group = drawer.getByRole('radiogroup', { name: 'Sessão dos membros' })
+
+  await expect(
+    group.getByRole('radio', { name: /^Nova, com resumo do que veio antes/ })
+  ).toHaveAttribute('aria-checked', 'true')
+  await group.getByRole('radio', { name: /^Continuar/ }).click()
+  await expect(group.getByRole('radio', { name: /^Continuar/ })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  )
+  await expect(saved(page)).toHaveText('Salvo')
+  expect((await graphOf(pamis, id)).member_session_mode).toBe('continuar')
+  await closeOptions(page)
+  await expect(propsOf(page).getByText('Continuam a própria sessão', { exact: true })).toBeVisible()
 })
 
 test('UI-WF-47 ferramentas permitidas: adicionar, erro e remover', async () => {

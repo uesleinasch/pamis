@@ -378,12 +378,22 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   caixa neutra `ct-wf-ico cmd`, a mesma da paleta e do passo na execução; o comando em mono, 2 linhas com reticências e o texto inteiro na
   dica, "Sem comando" quando vazio; "Até N min · sem modelo"; `{{no.<saída>.saida}}`; na execução,
   "Código N · deu certo/falhou") e resultado do Fim. Erro: borda vermelha e `CircleX` com a lista na dica; aviso:
+  "Expira em …" ou "Sem prazo: espera você", `deadlineText`), esforço e limite de turnos dos nós de
+  trabalho (`Gauge`, "Esforço baixo · até 12 turnos", `tuningText`; some quando os dois estão
+  vazios) e resultado do Fim. Erro: borda vermelha e `CircleX` com a lista na dica; aviso:
   `TriangleAlert`.
 - **Propriedades** (direita, `WfProps.tsx`): sem seleção, o resumo do workflow e os atalhos;
   ligação, o campo Destino (todos os nós; os que recusam ficam desabilitados com o motivo ao lado;
   travado junto com o canvas, com a dica "Edição travada: destrave o canvas para mudar o destino.")
   e, no laço, o limite de voltas (1 a 10); nó, o formulário do tipo (agente, prompt com
-  variáveis, modelo herdado, sessão, skills; membro com o alerta "Membro, não Agente", o agente principal
+  variáveis, modelo herdado, sessão, skills; nos nós de trabalho (Agente, Membro, Instrução), abaixo
+  do Modelo, a sugestão "Para <tipo de trabalho>, sugerimos <modelo>" com "Usar" (`WandSparkles`,
+  `suggestModel` em `workflowEditor.ts`: coleta e resumo sugerem Haiku 5.5, documentação Sonnet 5.6,
+  código, plano e revisão Opus 5.6, pelas palavras do título e do prompt; some quando o modelo do
+  passo, ou o herdado, já é o sugerido), o Esforço (Segmented Baixo, Médio, Alto, Padrão, com a dica
+  de cada um; Padrão grava `null`) e o Limite de turnos (1 a 500, vazio "Sem limite"; a dica diz que
+  no limite o passo para e conta como falhou); no Membro, a Sessão do Claude Code explica que numa
+  volta do laço ele começa uma sessão nova com o resumo do que já entregou; membro com o alerta "Membro, não Agente", o agente principal
   (abre a tela dele), os agentes de apoio ("Apoio", nomes com reticências e a lista na dica), chefe, quem está abaixo, os limites de delegação do time e as skills; Condição por regra
   ou por IA (critério e modelo, gravado em `node.model`; vazio usa o Haiku 5.5), com as saídas; Pergunta
   com o alerta "A execução para e pergunta a você", Tipo de resposta (Confirmar ou negar / Texto;
@@ -407,14 +417,21 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   Trocar o agente do nó Agente ou o membro do nó Membro tira das extras só as que o agente novo já
   tem (`splitExtras`), com uma mensagem dizendo quais saíram; as outras extras ficam. O
   Início não é apagado. O resumo mostra em Limites o teto por passo (quando
-  há) e o tempo limite.
+  há) e o tempo limite. Sem nó selecionado, o resumo do workflow traz também Membros (só em
+  workflow de time: "Sessão nova, com resumo" ou "Continuam a própria sessão") e Passo ("Enxuto"
+  com `Feather` ou "Com a sua configuração").
 - **Problemas**: `validateWorkflowGraph` com os agentes e os membros do time, mais o aviso de nó
   Agente com agente de projeto do Claude Code (`projectAgentIssues`); contador no botão,
   lista no popover e clique leva ao nó. Erro impede rodar, aviso não.
 - **Opções** (`WfOptions.tsx`, gaveta): Geral (nome, descrição, time, projeto, pasta com
   "Escolher pasta", que abre o seletor do sistema por `workflow:pickDirectory` e só preenche o
-  campo), Execução (modelo, sessão única ou nova por passo, tempo limite e teto de gasto por passo,
-  `workflows.step_budget_usd`; vazio, sem teto por passo) e Permissões (Restrita ou Acesso total,
+  campo), Execução (modelo, sessão única ou nova por passo; em workflow de time, **Sessão dos
+  membros**: "Nova, com resumo do que veio antes" (padrão) ou "Continuar", `workflows.member_session_mode`,
+  que vale para todo nó Membro no padrão; tempo limite e teto de gasto por passo,
+  `workflows.step_budget_usd`; vazio, sem teto por passo; e o interruptor **Passo enxuto**,
+  `workflows.lean_steps`, ligado por padrão: ligado, lista em etiquetas o que o workflow liga (MCP da
+  Pamis, os agentes dos nós e dos membros e as skills deles, `leanItems` em `workflowCentral.ts`);
+  desligado, "Desligado, o passo carrega tudo o que o seu Claude Code tem.") e Permissões (Restrita ou Acesso total,
   que pede confirmação, e o campo **Ferramentas permitidas**, `WfAllowedTools.tsx`) e Gatilho: "Tarefa recebida" (só leitura, quando o workflow está na
   entrada de um time), Manual (sempre), "Pela task" (interruptor; aparece no campo Workflow das
   tarefas e o modal Rodar oferece a task; aberto a partir de uma tarefa, o modal mostra a task
@@ -496,7 +513,8 @@ contadores, por quem a fila espera e o stream-json do Claude Code em linhas (`pa
   `delivery_project`), a
   task, a posição no recebimento ("2 de 3, em cadeia") e "Próxima"; início, duração (corre enquanto
   roda), custo (com o teto do time, em `warning` a partir de 80%), delegações e nível contra os
-  limites do time, sessões. Ações: **Auto mode** (`Switch`, só com a execução ativa) aprova sozinho
+  limites do time, tokens da execução (`Hash`, "N tokens" = entrada + saída de todos os passos e
+  delegações, fora o cache; só quando algum passo tem telemetria) e sessões. Ações: **Auto mode** (`Switch`, só com a execução ativa) aprova sozinho
   os pedidos de permissão (Permitir) e responde Sim às perguntas Confirmar (nó Pergunta e
   `ask_user`) da execução e das sub-execuções dela; comando destrutivo também é
   permitido quando o texto dele prova que fica dentro da pasta da execução. Continuam esperando:
@@ -603,7 +621,13 @@ testado):
 - O log só recebe acréscimos: a linha do pedido fica e a da resposta vem abaixo dela.
 - No detalhe do passo e da delegação (`RunTime.tsx`): a linha de agora (Pensando, Rodando + comando,
   Esperando o membro, Esperando você, com "há X") e **Onde foi o tempo**, barras por modelo, comandos,
-  equipe e você. Com mais de um passo, "Tempo da execução inteira" fica recolhido abaixo da lista. O
+  equipe e você. Logo abaixo, **Consumo do passo** (ou **Consumo da delegação**): tokens de entrada
+  e de saída, cache lido e gravado, turnos ("N de M" quando o nó tem limite de turnos), o modelo que
+  rodou (`actual_model`, o id completo), tempo em Bash e nas outras ferramentas e as três ferramentas mais usadas
+  (chip com o número; "+N" com o resto no tooltip). Números com separador de milhar do pt-BR
+  (`formatCount`). Passo sem telemetria (antigo, Condição por regra, Pergunta, recusado) não mostra
+  o bloco. Abaixo da lista ficam recolhidos "Tempo da execução inteira" (com mais de um passo) e
+  "Consumo da execução inteira" (soma de passos e delegações, `sumUsage` em `runView.ts`). O
   Modelo mostra o que rodou de fato e a origem ("padrão do seu Claude Code" quando ninguém escolheu).
 - Ao responder: "Você permitiu." (com "(sempre neste workflow)" no Sempre permitir) ou "Você
   respondeu Sim/Não/: “<texto>”." com `CircleCheck`; "Você negou." com `CircleSlash`, e "… sem a

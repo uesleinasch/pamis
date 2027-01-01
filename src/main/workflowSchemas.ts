@@ -98,7 +98,8 @@ export const node = z.object({
   max_turns: z.number().int().min(1).nullable().optional(),
   command: z.string().max(4000).optional(),
   timeout_minutes: z.number().int().min(1).max(COMMAND_TIMEOUT_MAX_MINUTES).optional(),
-  output_var: z.string().max(100).optional()
+  output_var: z.string().max(100).optional(),
+  effort: z.enum(['baixo', 'medio', 'alto']).nullable().optional()
 })
 
 export const edge = z.object({
@@ -158,6 +159,7 @@ export const CREATE_WORKFLOW = z.object({
   schedule_enabled: z.boolean().optional(),
   by_task: z.boolean().optional(),
   lean_steps: z.boolean().optional(),
+  member_session_mode: z.enum(['nova', 'continuar']).optional(),
   allowed_tools: workflowAllowedTools.optional()
 })
 

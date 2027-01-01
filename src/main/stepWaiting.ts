@@ -42,3 +42,50 @@ export function parksAtEnd(end: {
 }): boolean {
   return !end.cancelled && (end.stepStatus === 'aguardando' || end.queuedReply)
 }
+
+/**
+ * Espera de uma delegação antes de a chamada voltar sem o resultado e o passo estacionar: abaixo da
+ * janela de 1 h do cache do prompt, para o fim da vez do delegador ainda ler o cache.
+ */
+export const DELEGATION_PARK_MS = 50 * 60_000
+
+export interface DelegationReply {
+  step_id: number
+  role: string
+  ok: boolean
+  output: string | null
+  error: string | null
+}
+
+/** O que a chamada delegate_to_member diz ao delegador quando a delegação segue sem ela. */
+export const delegationParkedMessage = (role: string): string =>
+  `${role} ainda está trabalhando. Se não há mais nada a fazer sem o resultado, encerre a sua vez agora com uma frase curta: o processo termina e você volta nesta mesma sessão com o resultado de cada delegação quando todas acabarem.`
+
+/**
+ * Fim do processo de um passo com delegações estacionadas: ele volta por --resume com o resultado
+ * só se terminou bem e nada o parou; senão as delegações são canceladas.
+ */
+export function resumesAfterDelegations(end: {
+  ok: boolean
+  aborted: boolean
+  parked: number
+}): boolean {
+  return end.parked > 0 && end.ok && !end.aborted
+}
+
+/** Prompt do passo retomado por --resume depois de todas as delegações estacionadas terminarem. */
+export function delegationReplyPrompt(replies: DelegationReply[]): string {
+  return [
+    'Você delegou, encerrou a sua vez enquanto esperava e as delegações terminaram.',
+    ...replies.map((r) =>
+      [
+        `### ${r.role} (passo ${r.step_id}): ${r.ok ? 'concluiu' : 'não concluiu'}`,
+        r.output ? `Saída:\n${r.output}` : null,
+        r.error ? `Erro: ${r.error}` : null
+      ]
+        .filter((line) => line !== null)
+        .join('\n')
+    ),
+    'Continue o trabalho a partir destes resultados.'
+  ].join('\n\n')
+}

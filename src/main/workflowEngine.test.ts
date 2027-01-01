@@ -425,6 +425,37 @@ describe('driveRun', () => {
     expect(h.calls[1].memberSessions[1]?.id).toBe('chefe-s')
   })
 
+  it('workflow com sessão dos membros em continuar: o nó Membro no padrão segue a do membro', async () => {
+    const g: WorkflowGraph = {
+      nodes: [
+        node('ini', 'inicio'),
+        node('chefe', 'membro', { member_id: 1, prompt: 'chefie' }),
+        node('sub', 'membro', { member_id: 2, prompt: 'continue' }),
+        node('fim', 'fim')
+      ],
+      edges: [edge('ini', 'chefe'), edge('chefe', 'sub'), edge('sub', 'fim')]
+    }
+    const chefe = (req: EngineStepRequest): EngineStepOutcome =>
+      req.node.id === 'chefe'
+        ? ok('delegado', {
+            sessionId: 'chefe-s',
+            memberSessions: { 2: { id: 'sub-s', identity: 'sub-id' } }
+          })
+        : ok('fim', { sessionId: 'sub-s' })
+
+    const kept = harness(chefe, { memberSessionMode: 'continuar' })
+    await driveRun(startRun(g), kept.opts)
+    expect(kept.calls[1].session).toEqual({
+      mode: 'continuar',
+      id: 'sub-s',
+      previousIdentity: 'sub-id'
+    })
+
+    const fresh = harness(chefe)
+    await driveRun(startRun(g), fresh.opts)
+    expect(fresh.calls[1].session).toEqual({ mode: 'nova', id: null, previousIdentity: null })
+  })
+
   it('erro lançado pelo runner vira passo que falhou', async () => {
     const h = harness(() => {
       throw new Error('spawn ENOENT')
