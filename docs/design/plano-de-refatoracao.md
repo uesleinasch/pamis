@@ -471,6 +471,16 @@ visual no app.
 | #1628 P07 | Sessão dos membros nova com resumo | mockup | P.8, P.11 |
 | #1629 P08 | Formato da saída e material longo em arquivo | mockup | P.9, P.11 |
 | #1630 P09 | Esforço e sugestão de modelo | mockup | P.10, P.11 |
+| #1638 K1  | Agentes de apoio, ferramentas prontas e saída curta nas opções | mockup #1636 | P.12, P.18 |
+| #1640 P13c | Limite de turnos do time e Retomar passo | mockup #1636 | P.13, P.14, P.18 |
+| #1637 P13b | Aviso de chamada repetida no Feed | mockup #1636 | P.15, P.18 |
+| #1639 M1  | Modelo de planejamento e de implementação | mockup #1636 | P.16, P.18 |
+| #1642 W1b | Workflow compartilhado entre times | mockup #1636 | P.17, P.18 |
+
+O mockup #1636 fica em `#opcoes-de-eficiencia`, `#limite-do-time`, `#passo-no-limite` (e `-feed`),
+`#laco-do-passo`, `#modelo-de-planejamento` e `#workflow-compartilhado` (e `-falta`, `-central`,
+`-entrada`, `-rodar`). P.12 a P.17 seguem a mesma regra: manuais até a
+tela entrar.
 
 ## Riscos
 
