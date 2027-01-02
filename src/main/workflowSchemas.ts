@@ -182,6 +182,15 @@ export const CREATE_WORKFLOW = z.object({
 
 export const UPDATE_WORKFLOW = CREATE_WORKFLOW.partial()
 
+export const MEMBER_MAP = z.record(z.string().regex(/^[1-9]\d*$/), id)
+
+export const MERGE_WORKFLOW = z.object({
+  duplicate_id: id,
+  kept_id: id,
+  member_map: MEMBER_MAP.optional(),
+  confirmed: z.boolean().optional()
+})
+
 const source = z.enum(['local', 'claude'])
 const externalName = z.string().trim().min(1).max(200).nullable()
 
@@ -280,6 +289,7 @@ export const TEAM_ENTRY = z
 
 export const RUN_INPUT = z.object({
   workflow_id: id,
+  team_id: id.nullable().optional(),
   task_id: id.nullable().optional(),
   input: text.nullable().optional()
 })

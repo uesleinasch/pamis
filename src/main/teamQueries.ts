@@ -97,6 +97,15 @@ const SCHEMA = [
     FOREIGN KEY (team_id) REFERENCES agent_teams(id) ON DELETE CASCADE,
     FOREIGN KEY (workflow_id) REFERENCES workflows(id) ON DELETE CASCADE
   )`,
+  // O time dono (workflows.team_id) nunca tem linha aqui.
+  `CREATE TABLE IF NOT EXISTS workflow_team_links (
+    workflow_id INTEGER NOT NULL,
+    team_id INTEGER NOT NULL,
+    member_map TEXT NOT NULL,
+    PRIMARY KEY (workflow_id, team_id),
+    FOREIGN KEY (workflow_id) REFERENCES workflows(id) ON DELETE CASCADE,
+    FOREIGN KEY (team_id) REFERENCES agent_teams(id) ON DELETE CASCADE
+  )`,
   `CREATE TRIGGER IF NOT EXISTS agent_teams_clear_refs AFTER DELETE ON agent_teams BEGIN
     UPDATE agents SET team_id = NULL WHERE team_id = OLD.id;
     UPDATE agent_skills SET team_id = NULL WHERE team_id = OLD.id;
@@ -242,7 +251,7 @@ export function listTeamSummaries(db: SqliteLike): TeamSummary[] {
   }))
 }
 
-/** Recusa time com tarefas, workflows (do time ou com nó de membro dele) ou execução ativa. */
+/** Recusa time com tarefas, workflows (do time, ligados a ele ou com nó de membro dele) ou execução ativa. */
 export function deleteTeam(db: SqliteLike, id: number): void {
   const tasks = db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE team_id = ?').get(id) as {
     n: number
@@ -255,9 +264,10 @@ export function deleteTeam(db: SqliteLike, id: number): void {
          SELECT 1 FROM json_each(w.graph, '$.nodes') n
          JOIN team_members m ON m.id = json_extract(n.value, '$.member_id')
          WHERE m.team_id = ?)
+         OR EXISTS (SELECT 1 FROM workflow_team_links l WHERE l.workflow_id = w.id AND l.team_id = ?)
        ORDER BY w.name`
     )
-    .all(id, id) as { name: string }[]
+    .all(id, id, id) as { name: string }[]
   if (workflows.length > 0) {
     throw new Error(`O time é usado pelos workflows: ${workflows.map((w) => w.name).join(', ')}.`)
   }
@@ -413,16 +423,19 @@ export function setTeamLeader(db: SqliteLike, memberId: number): void {
   })()
 }
 
-/** Nós de workflow que chamam o membro. Cópias de grafo nas runs não contam. */
+/** Nós de workflow que chamam o membro, direto ou pelo vínculo do time dele. Cópias de grafo nas runs não contam. */
 export function memberUsage(db: SqliteLike, memberId: number): WorkflowUsage[] {
   return db
     .prepare(
       `SELECT w.id AS workflow_id, w.name AS workflow_name, json_extract(n.value, '$.id') AS node_id
        FROM workflows w, json_each(w.graph, '$.nodes') n
        WHERE json_extract(n.value, '$.member_id') = ?
+         OR EXISTS (SELECT 1 FROM workflow_team_links l, json_each(l.member_map) e
+           WHERE l.workflow_id = w.id AND e.value = ?
+             AND e.key = CAST(json_extract(n.value, '$.member_id') AS TEXT))
        ORDER BY w.name, w.id`
     )
-    .all(memberId) as WorkflowUsage[]
+    .all(memberId, memberId) as WorkflowUsage[]
 }
 
 /** A execução ativa usa o organograma de quando começou: tirar alguém dele a quebraria. */

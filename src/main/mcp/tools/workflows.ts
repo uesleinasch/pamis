@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { sumTime, type StepTime, type TimeParts } from '@shared/stepTime'
-import type { WorkflowRunDetail, WorkflowRunStepNode, WorkflowRunTimes } from '@shared/types'
+import type { Team, WorkflowRunDetail, WorkflowRunStepNode, WorkflowRunTimes } from '@shared/types'
 import { effectiveRunSettings, MAX_LOOPS_LIMIT } from '@shared/workflowGraph'
 import { workflowDb } from '../../database'
 import { listMembers } from '../../teamQueries'
@@ -141,15 +141,20 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
       title: 'Rodar um workflow',
       description: fromStep
         ? 'Roda um workflow da sua lista (veja my_team) como sub-execução e espera terminar: devolve a saída final, o estado e o custo. input é o texto da variável {{entrada}}. Conta na profundidade e no teto de gasto da execução.'
-        : 'Põe um workflow da Pamis na fila de execução e devolve o run_id na hora, sem esperar terminar. Com task_id, a execução usa a task como contexto e grava no histórico dela o link da execução; se o workflow tem permissão total e a pasta da task não é a dele, exige confirm_token. input é o texto da variável {{entrada}}. Acompanhe com workflow_runs.',
+        : 'Põe um workflow da Pamis na fila de execução e devolve o run_id na hora, sem esperar terminar. Sem team_id, roda com o time dono; com team_id de outro time, cada nó Membro vira o membro equivalente dele (o time precisa estar em shared_with, salvo workflow sem nó Membro); permissão total que o time ainda não tem ali exige confirm_token. Com task_id, a execução usa a task como contexto e grava no histórico dela o link da execução; se o workflow tem permissão total e a pasta da task não é a dele, exige confirm_token. input é o texto da variável {{entrada}}. Acompanhe com workflow_runs.',
       inputSchema: {
         workflow_id: z.number().int().positive(),
         task_id: z.number().int().positive().optional(),
         input: z.string().max(100_000).optional(),
-        ...(fromStep ? {} : { confirm_token: z.string().optional() })
+        ...(fromStep
+          ? {}
+          : {
+              team_id: z.number().int().positive().optional(),
+              confirm_token: z.string().optional()
+            })
       }
     },
-    async ({ workflow_id, task_id, input, confirm_token }, extra) => {
+    async ({ workflow_id, team_id, task_id, input, confirm_token }, extra) => {
       if (caller.kind === 'step') {
         try {
           const { runMemberWorkflow } = await runner()
@@ -175,23 +180,32 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
       try {
         const svc = await service()
         const { runWorkflow, runRoute } = svc
-        if (task_id !== undefined) {
+        if (task_id !== undefined || team_id !== undefined) {
           const workflow = svc.getWorkflow(workflow_id)
-          const team = workflow.team_id == null ? null : svc.getTeam(workflow.team_id)
-          const dir = svc.workflowRunDir(workflow, task_id)
+          const teamOf = (id: number | null): Team | null => (id == null ? null : svc.getTeam(id))
+          const running = { ...workflow, team_id: team_id ?? workflow.team_id }
+          const dir = svc.workflowRunDir(running, task_id)
+          // O vínculo já confirmou a permissão e a pasta do outro time; sem ele, vale o que o dono tem.
+          const known = workflow.shared_with.some((s) => s.team_id === team_id) ? running : workflow
+          const grants =
+            dir !== svc.workflowRunDir(known) ||
+            !effectiveRunSettings(workflow, teamOf(known.team_id)).fullAccess
           const refusal =
-            effectiveRunSettings(workflow, team).fullAccess && dir !== svc.workflowRunDir(workflow)
+            effectiveRunSettings(workflow, teamOf(running.team_id)).fullAccess && grants
               ? confirmRisky(
                   ctx,
                   [`permissão total na pasta ${dir}`],
-                  { kind: 'workflow_run_dir', payload: { workflow_id, task_id, input, dir } },
+                  {
+                    kind: 'workflow_run_dir',
+                    payload: { workflow_id, team_id, task_id, input, dir }
+                  },
                   confirm_token,
                   `O workflow "${workflow.name}"`
                 )
               : null
           if (refusal) return refusal
         }
-        const run = runWorkflow({ workflow_id, task_id, input }, 'mcp', 'mcp')
+        const run = runWorkflow({ workflow_id, team_id, task_id, input }, 'mcp', 'mcp')
         return ok({
           run_id: run.id,
           workflow_name: run.workflow_name,

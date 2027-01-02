@@ -90,7 +90,16 @@ const packageWorkflow = CREATE_WORKFLOW.omit({
       nodes: z.array(packageNode).max(500).superRefine(uniqueIds),
       edges: z.array(edge).max(2000).superRefine(uniqueIds)
     }),
-    allowed_tools: CREATE_AGENT.shape.allowed_tools.unwrap()
+    allowed_tools: CREATE_AGENT.shape.allowed_tools.unwrap(),
+    shared_with: z
+      .array(
+        z.object({
+          team: PACKAGE_REF,
+          members: z.array(z.object({ owner: PACKAGE_REF, member: PACKAGE_REF })).max(200)
+        })
+      )
+      .max(MAX_ITEMS)
+      .optional()
   })
 
 const packageAgent = CREATE_AGENT.omit({
@@ -108,7 +117,7 @@ const packageSkill = CREATE_SKILL.omit({ team_id: true, source: true, external_n
 
 export const PACKAGE_SCHEMA = z.object({
   format: z.literal(PACKAGE_FORMAT),
-  version: z.literal(PACKAGE_VERSION),
+  version: z.union([z.literal(1), z.literal(PACKAGE_VERSION)]),
   app_version: z.string().max(100),
   exported_at: z.string().max(100),
   root: PACKAGE_REF,
@@ -176,14 +185,32 @@ function hasBrokenReference(file: PackageFile): boolean {
   const badAgent = file.agents.some(
     (a) => repeated(a.skills) || a.skills.some((s) => !visibleTo(skills.get(s), a.team))
   )
+  const membersOf = (ref: PackageRef | null): Set<PackageRef> =>
+    new Set(ref === null ? [] : teams.get(ref)?.members.map((m) => m.ref))
   const badNode = file.workflows.some((w) => {
-    const members = new Set(w.team === null ? [] : teams.get(w.team)?.members.map((m) => m.ref))
+    const members = membersOf(w.team)
     return w.graph.nodes.some(
       (n) =>
         (n.member !== undefined && (n.type !== 'membro' || !members.has(n.member))) ||
         (n.agent !== undefined &&
           (n.type === 'membro' || !visibleTo(agents.get(n.agent), w.team))) ||
         n.skills?.some((s) => !visibleTo(skills.get(s), w.team))
+    )
+  })
+  const badShare = file.workflows.some((w) => {
+    const shares = w.shared_with ?? []
+    const owners = membersOf(w.team)
+    return (
+      repeated(shares.map((s) => s.team)) ||
+      shares.some((s) => {
+        const members = membersOf(s.team)
+        return (
+          !teams.has(s.team) ||
+          s.team === w.team ||
+          repeated(s.members.map((m) => m.owner)) ||
+          s.members.some((m) => !owners.has(m.owner) || !members.has(m.member))
+        )
+      })
     )
   })
   const badTeamContent = file.teams.some((t) => {
@@ -214,7 +241,7 @@ function hasBrokenReference(file: PackageFile): boolean {
       )
     )
   })
-  return badAgent || badNode || badTeamContent
+  return badAgent || badNode || badShare || badTeamContent
 }
 
 /** O arquivo vem da internet: nada dele é usado antes de passar por aqui. */

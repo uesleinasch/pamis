@@ -20,6 +20,7 @@ import type {
   TeamQueueCount,
   TeamQueueRun,
   TeamSummary,
+  TeamWorkflowProblem,
   TaskDirChange,
   TaskDirPatch,
   TaskHistoryOrigin,
@@ -27,11 +28,14 @@ import type {
   Workflow,
   WorkflowEditorContext,
   WorkflowGraph,
+  WorkflowMemberMap,
+  WorkflowMergePreview,
   WorkflowRun,
   WorkflowRunDetail,
   WorkflowRunOrigin,
   WorkflowRunSummary,
   WorkflowRunTimes,
+  WorkflowSharePlan,
   WorkflowUsage
 } from '@shared/types'
 import { newMemberPosition, TEAM_NEEDS_MODEL, teamLeader, teamModelRefusal } from '@shared/teamTree'
@@ -41,7 +45,7 @@ import {
   discoverInstalledTools,
   isDiscoveredFile
 } from './claudeDiscovery'
-import { addTaskHistory, afterCommit, getTask, workflowDb } from './database'
+import { addTaskHistory, afterCommit, atomically, getTask, workflowDb } from './database'
 import { isMcpRunning, mcpAddress } from './mcp/transport'
 import {
   cancelRun,
@@ -71,6 +75,7 @@ import { writeClaudeBinaryPref } from './workflowPrefsStore'
 import * as wq from './workflowQueries'
 import * as tq from './teamQueries'
 import * as it from './teamIntake'
+import * as share from './workflowShare'
 import {
   AUTO_MODE,
   CREATE_AGENT,
@@ -79,6 +84,8 @@ import {
   CREATE_TEAM,
   CREATE_WORKFLOW,
   ID,
+  MEMBER_MAP,
+  MERGE_WORKFLOW,
   parseInput,
   RESUME_ACTION,
   RUN_FILTERS,
@@ -346,19 +353,30 @@ export const listMembers = (teamId: unknown): TeamMember[] =>
   tq.listMembers(workflowDb(), getTeam(teamId).id)
 
 export function saveTeamOrg(teamId: unknown, input: unknown): TeamOrgSaved {
-  const saved = tq.saveOrg(workflowDb(), getTeam(teamId).id, parseInput(TEAM_ORG, input))
+  const db = workflowDb()
+  const team = getTeam(teamId)
+  const org = parseInput(TEAM_ORG, input)
+  const stored = new Map(tq.listMembers(db, team.id).map((m) => [m.id, m.workflow_ids]))
+  for (const m of org) {
+    share.assertTeamWorkflows(db, team.id, m.workflow_ids, stored.get(m.id) ?? [])
+  }
+  const saved = tq.saveOrg(db, team.id, org)
   refreshWorkflows()
   return saved
 }
 
-function assertMemberRefs(data: { agent_id?: number | null; workflow_ids?: number[] }): void {
+function assertMemberRefs(
+  data: { agent_id?: number | null; workflow_ids?: number[] },
+  teamId: number,
+  stored: number[] = []
+): void {
   if (data.agent_id != null) getAgent(data.agent_id)
-  for (const workflowId of data.workflow_ids ?? []) getWorkflow(workflowId)
+  share.assertTeamWorkflows(workflowDb(), teamId, data.workflow_ids ?? [], stored)
 }
 
 export function createMember(input: unknown): TeamMember {
   const data = parseInput(CREATE_MEMBER, input)
-  assertMemberRefs(data)
+  assertMemberRefs(data, data.team_id)
   const members = listMembers(data.team_id)
   const bossId =
     data.reports_to_member_id === undefined
@@ -377,7 +395,7 @@ export const getMember = (id: unknown): TeamMember =>
 export function updateMember(id: unknown, input: unknown): TeamMember {
   const member = getMember(id)
   const data = parseInput(UPDATE_MEMBER, input)
-  assertMemberRefs(data)
+  assertMemberRefs(data, member.team_id, member.workflow_ids)
   tq.updateMember(workflowDb(), member.id, data)
   refreshWorkflows()
   return getMember(member.id)
@@ -460,6 +478,95 @@ export function deleteWorkflow(id: unknown): void {
   refreshWorkflows()
 }
 
+// ===================== WORKFLOW COMPARTILHADO =====================
+
+export const planShare = (
+  workflow: share.ShareDraft,
+  teamId: unknown,
+  map?: unknown
+): WorkflowSharePlan =>
+  share.planShare(
+    workflowDb(),
+    homedir(),
+    workflow,
+    parseInput(ID, teamId),
+    parseInput(MEMBER_MAP.optional(), map)
+  )
+
+export const suggestWorkflowMembers = (workflowId: unknown, teamId: unknown): WorkflowSharePlan =>
+  planShare(getWorkflow(workflowId), teamId)
+
+export function linkWorkflowTeam(
+  workflowId: unknown,
+  teamId: unknown,
+  map: unknown,
+  confirmed: unknown
+): Workflow {
+  const workflow = getWorkflow(workflowId)
+  share.linkWorkflowTeam(
+    workflowDb(),
+    homedir(),
+    workflow.id,
+    parseInput(ID, teamId),
+    parseInput(MEMBER_MAP, map),
+    confirmed === true
+  )
+  refreshWorkflows()
+  return getWorkflow(workflow.id)
+}
+
+export function unlinkWorkflowTeam(workflowId: unknown, teamId: unknown): Workflow {
+  const workflow = getWorkflow(workflowId)
+  share.unlinkWorkflowTeam(workflowDb(), workflow.id, parseInput(ID, teamId))
+  refreshWorkflows()
+  return getWorkflow(workflow.id)
+}
+
+/** Grava o workflow e deixa a lista de times ligados igual a `shares`, tudo ou nada. */
+export function saveSharedWorkflow(
+  workflowId: number | null,
+  input: unknown,
+  shares: { team_id: number; member_map: WorkflowMemberMap }[]
+): Workflow {
+  return atomically(() => {
+    const db = workflowDb()
+    const saved = workflowId === null ? createWorkflow(input) : updateWorkflow(workflowId, input)
+    for (const { team_id } of saved.shared_with) {
+      if (!shares.some((s) => s.team_id === team_id)) {
+        share.unlinkWorkflowTeam(db, saved.id, team_id)
+      }
+    }
+    for (const { team_id, member_map } of shares) {
+      share.linkWorkflowTeam(db, homedir(), saved.id, team_id, member_map, true)
+    }
+    return getWorkflow(saved.id)
+  })
+}
+
+export function previewWorkflowMerge(input: unknown): WorkflowMergePreview {
+  const { duplicate_id, kept_id, member_map } = parseInput(MERGE_WORKFLOW, input)
+  return share.previewMerge(workflowDb(), homedir(), duplicate_id, kept_id, member_map)
+}
+
+/** Não apaga logs: as execuções da duplicata passam ao workflow mantido. */
+export function mergeWorkflow(input: unknown): Workflow {
+  const { duplicate_id, kept_id, member_map, confirmed } = parseInput(MERGE_WORKFLOW, input)
+  share.mergeWorkflowInto(
+    workflowDb(),
+    homedir(),
+    duplicate_id,
+    kept_id,
+    member_map,
+    confirmed === true
+  )
+  refreshWorkflows()
+  send('tasks:refresh')
+  return getWorkflow(kept_id)
+}
+
+export const teamWorkflowProblems = (teamId: unknown): TeamWorkflowProblem[] =>
+  share.teamWorkflowProblems(workflowDb(), getTeam(teamId).id)
+
 /** A cópia nasce com a agenda desligada, para não disparar duas vezes. */
 export function duplicateWorkflow(id: unknown): Workflow {
   const source = getWorkflow(id)
@@ -494,10 +601,11 @@ export function runWorkflow(
   origin: WorkflowRunOrigin,
   historyOrigin: TaskHistoryOrigin
 ): WorkflowRun {
-  const { workflow_id, task_id, input: text } = parseInput(RUN_INPUT, input)
+  const { workflow_id, team_id, task_id, input: text } = parseInput(RUN_INPUT, input)
   const workflow = getWorkflow(workflow_id)
+  if (team_id != null) getTeam(team_id)
   if (task_id != null && !getTask(task_id)) throw new Error(`Task ${task_id} não existe.`)
-  const created = enqueueRun({ workflow_id, origin, task_id, input: text })
+  const created = enqueueRun({ workflow_id, origin, team_id, task_id, input: text })
   if (task_id != null) {
     addTaskHistory(
       {
@@ -640,7 +748,12 @@ export const listEntryWorkflows = (teamId: unknown): TeamEntryWorkflow[] =>
 export function setEntryWorkflows(teamId: unknown, entries: unknown): TeamEntryWorkflow[] {
   const team = getTeam(teamId)
   const parsed = parseInput(TEAM_ENTRY, entries)
-  for (const e of parsed) getWorkflow(e.workflow_id)
+  share.assertTeamWorkflows(
+    workflowDb(),
+    team.id,
+    parsed.map((e) => e.workflow_id),
+    tq.listEntryWorkflows(workflowDb(), team.id).map((e) => e.workflow_id)
+  )
   tq.setEntryWorkflows(workflowDb(), team.id, parsed)
   refreshWorkflows()
   return tq.listEntryWorkflows(workflowDb(), team.id)

@@ -33,6 +33,7 @@ export function registerWorkflowIpc(): void {
   ipcMain.handle('teamEntry:set', (_, teamId: unknown, entries: unknown) =>
     ws.setEntryWorkflows(teamId, entries)
   )
+  ipcMain.handle('team:workflowProblems', (_, teamId: unknown) => ws.teamWorkflowProblems(teamId))
   ipcMain.handle('team:intakePreview', (_, teamId: unknown) => ws.intakePreview(teamId))
   ipcMain.handle('team:queue', (_, teamId: unknown) => ws.teamQueue(teamId))
   ipcMain.handle('team:queueCounts', () => ws.teamQueueCounts())
@@ -66,6 +67,19 @@ export function registerWorkflowIpc(): void {
   )
   ipcMain.handle('workflow:delete', (_, id: unknown) => ws.deleteWorkflow(id))
   ipcMain.handle('workflow:duplicate', (_, id: unknown) => ws.duplicateWorkflow(id))
+  ipcMain.handle('workflow:suggestMemberMap', (_, id: unknown, teamId: unknown) =>
+    ws.suggestWorkflowMembers(id, teamId)
+  )
+  ipcMain.handle(
+    'workflow:linkTeam',
+    (_, id: unknown, teamId: unknown, map: unknown, confirmed?: unknown) =>
+      ws.linkWorkflowTeam(id, teamId, map, confirmed)
+  )
+  ipcMain.handle('workflow:unlinkTeam', (_, id: unknown, teamId: unknown) =>
+    ws.unlinkWorkflowTeam(id, teamId)
+  )
+  ipcMain.handle('workflow:mergePreview', (_, input: unknown) => ws.previewWorkflowMerge(input))
+  ipcMain.handle('workflow:merge', (_, input: unknown) => ws.mergeWorkflow(input))
   ipcMain.handle('workflow:run', (_, input: unknown) => {
     const taskId = (input as { task_id?: unknown } | null)?.task_id
     return ws.runWorkflow(input, taskId == null ? 'manual' : 'task', 'app')

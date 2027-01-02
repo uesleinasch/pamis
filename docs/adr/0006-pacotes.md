@@ -183,8 +183,10 @@ perguntar. A prévia de importação avisa quando uma skill tem comando assim.
 - Depois da primeira release com pacotes, qualquer campo novo pede `version` maior. A Pamis antiga
   recusa campo que não conhece como arquivo inválido. Com a versão maior, ela diz "Este pacote é de
   uma Pamis mais nova".
-- Hoje o leitor só aceita a versão atual (`z.literal(PACKAGE_VERSION)`). Quem subir para a 2
-  precisa converter a 1 antes de validar, senão os pacotes já publicados deixam de abrir.
+- **Versão 2 (2027-01-02):** `shared_with` no workflow, com os outros times que o usam (ADR 0010). Só o
+  pacote que tem o campo sai na 2; os outros seguem na 1, que a Pamis antiga abre. O leitor aceita as duas.
+  Com um workflow na raiz, vão também os times ligados; com um time, os workflows ligados a ele e o
+  organograma do dono. Vínculo com time que ficou fora do pacote vira aviso.
 
 ## Consequências
 

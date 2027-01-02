@@ -13,7 +13,7 @@ import type {
   PackageKind,
   PackageResult
 } from '@shared/packageTypes'
-import { buildPackage } from './packageExport'
+import { buildPackage, packageBytes } from './packageExport'
 import { parsePackage, readPackage } from './packageFile'
 import { importPackage, previewImport } from './packageImport'
 import type { SqliteLike } from './tagQueries'
@@ -35,7 +35,8 @@ import {
   listAgents,
   listSkills,
   listWorkflows,
-  updateAgent
+  updateAgent,
+  writeTeamLink
 } from './workflowQueries'
 
 interface TestDb extends SqliteLike {
@@ -342,6 +343,104 @@ describe('ida e volta', () => {
       'nova',
       'nova'
     ])
+  })
+
+  describe('workflow compartilhado', () => {
+    /** Time A (dono) e B ligados no workflow; C fica fora. */
+    const sharedDb = (): { db: TestDb; a: number; b: number; workflow: number } => {
+      const db = emptyDb()
+      const [a, b, c] = ['A', 'B', 'C'].map((name) => createTeam(db, { name }).id)
+      const memberOf = (team_id: number, role: string): number =>
+        createMember(db, { team_id, role }).id
+      const dev = memberOf(a, 'Dev')
+      memberOf(c, 'Outro')
+      const engineer = memberOf(b, 'Engenheiro')
+      const workflow = createWorkflow(db, {
+        name: 'Demanda',
+        team_id: a,
+        graph: {
+          nodes: [
+            { id: 'inicio', type: 'inicio', position },
+            { id: 'm', type: 'membro', position, member_id: dev, prompt: 'Faça' }
+          ],
+          edges: [{ id: 'e', source: 'inicio', target: 'm' }]
+        }
+      }).id
+      writeTeamLink(db, workflow, b, { [dev]: engineer })
+      return { db, a, b, workflow }
+    }
+
+    it.each(['workflow', 'team'] as const)(
+      'vai e volta pela raiz %s, com os dois times',
+      (kind) => {
+        const { db, b, workflow } = sharedDb()
+        const first = exported(db, kind, kind === 'team' ? b : workflow)
+        expect(first.teams.map((t) => t.name)).toEqual(['A', 'B'])
+        expect(first.workflows[0].shared_with).toEqual([
+          { team: 'team-2', members: [{ owner: 'member-1', member: 'member-2' }] }
+        ])
+        // Ids diferentes dos de origem: o vínculo precisa seguir as referências.
+        const target = emptyDb()
+        createMember(target, { team_id: createTeam(target, { name: 'X' }).id, role: 'X' })
+        const { root } = imported(target, first, {}, true)
+        expect(exported(target, kind, root.id)).toEqual(first)
+        expect(listWorkflows(target)[0].shared_with).toMatchObject([
+          { team_name: 'B', problem: null }
+        ])
+      }
+    )
+
+    it('exportar só o dono avisa que o vínculo ficou fora', () => {
+      const { db, a } = sharedDb()
+      const fs = { readDir: () => [], readFile: () => null, realPath: () => null }
+      const built = buildPackage(
+        db,
+        { found: { agents: [], skills: [] }, fs },
+        { kind: 'team', id: a }
+      )
+      if (!built.ok) throw new Error(built.message)
+      expect(built.data.content.workflows[0]).not.toHaveProperty('shared_with')
+      expect(built.data.preview.notices).toContainEqual({
+        ref: 'workflow-1',
+        message: 'O vínculo com outros times não vai, porque eles ficaram fora do pacote: B.'
+      })
+    })
+
+    it('só o pacote compartilhado sai na versão 2; o da versão 1, sem o campo, continua entrando', () => {
+      const { db, a, workflow } = sharedDb()
+      const versionOf = (content: PackageContent): number => {
+        const file = packageBytes(content, '1.0.0')
+        if (!file.ok) throw new Error(file.message)
+        return JSON.parse(new TextDecoder().decode(file.data)).version
+      }
+      expect(versionOf(exported(db, 'workflow', workflow))).toBe(2)
+      const old = exported(db, 'team', a)
+      expect(versionOf(old)).toBe(1)
+      const target = emptyDb()
+      imported(target, old)
+      expect(listWorkflows(target)[0].shared_with).toEqual([])
+    })
+
+    it.each([
+      ['time que não existe', [{ team: 'team-9', members: [] }]],
+      ['o próprio dono', [{ team: 'team-1', members: [] }]],
+      [
+        'time repetido',
+        [
+          { team: 'team-2', members: [] },
+          { team: 'team-2', members: [] }
+        ]
+      ],
+      [
+        'membro trocado de time',
+        [{ team: 'team-2', members: [{ owner: 'member-2', member: 'member-1' }] }]
+      ]
+    ])('vínculo com %s recusa o arquivo', (_, shared_with) => {
+      const { db, workflow } = sharedDb()
+      const content = exported(db, 'workflow', workflow)
+      content.workflows[0].shared_with = shared_with
+      expect(parsePackage(bytes(asFile(content)))).toMatchObject({ ok: false, reason: 'invalid' })
+    })
   })
 
   it.each(['workflow', 'agent', 'skill'] as const)('vale para %s sozinho', (kind) => {
@@ -808,7 +907,7 @@ describe('arquivo hostil', () => {
   })
 
   it('versão maior é de uma Pamis mais nova, mesmo com o resto desconhecido', () => {
-    expect(parsePackage(bytes({ format: 'pamis-package', version: 2, novo: true }))).toEqual({
+    expect(parsePackage(bytes({ format: 'pamis-package', version: 3, novo: true }))).toEqual({
       ok: false,
       reason: 'newer_version',
       message: 'Atualize a Pamis e importe o arquivo de novo.'

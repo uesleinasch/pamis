@@ -137,6 +137,11 @@ import type {
   CreateWorkflowInput,
   UpdateWorkflowInput,
   WorkflowRun,
+  WorkflowMemberMap,
+  WorkflowMergeInput,
+  WorkflowMergePreview,
+  WorkflowSharePlan,
+  TeamWorkflowProblem,
   WorkflowRunInput,
   ProjectDelivery,
   ProjectDeliveryFilters,
@@ -291,6 +296,22 @@ const api = {
   duplicateAgent: (id: number): Promise<Agent> => ipcRenderer.invoke('agent:duplicate', id),
   duplicateWorkflow: (id: number): Promise<Workflow> =>
     ipcRenderer.invoke('workflow:duplicate', id),
+  suggestWorkflowMembers: (id: number, teamId: number): Promise<WorkflowSharePlan> =>
+    ipcRenderer.invoke('workflow:suggestMemberMap', id, teamId),
+  linkWorkflowTeam: (
+    id: number,
+    teamId: number,
+    map: WorkflowMemberMap,
+    confirmed?: boolean
+  ): Promise<Workflow> => ipcRenderer.invoke('workflow:linkTeam', id, teamId, map, confirmed),
+  unlinkWorkflowTeam: (id: number, teamId: number): Promise<Workflow> =>
+    ipcRenderer.invoke('workflow:unlinkTeam', id, teamId),
+  previewWorkflowMerge: (input: WorkflowMergeInput): Promise<WorkflowMergePreview> =>
+    ipcRenderer.invoke('workflow:mergePreview', input),
+  mergeWorkflow: (input: WorkflowMergeInput): Promise<Workflow> =>
+    ipcRenderer.invoke('workflow:merge', input),
+  teamWorkflowProblems: (teamId: number): Promise<TeamWorkflowProblem[]> =>
+    ipcRenderer.invoke('team:workflowProblems', teamId),
   runWorkflow: (input: WorkflowRunInput): Promise<WorkflowRun> =>
     ipcRenderer.invoke('workflow:run', input),
   listWorkflowRuns: (filters?: WorkflowRunFilters): Promise<WorkflowRunSummary[]> =>

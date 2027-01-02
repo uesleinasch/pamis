@@ -1402,6 +1402,7 @@ export async function runMemberWorkflow(
   const sub = wq.createRun(db, {
     workflow_id: workflowId,
     origin: 'membro',
+    team_id: wq.linkedTeam(db, workflowId, ctx.team?.id ?? null),
     task_id: ctx.run.task_id,
     parent_step_id: caller.stepId,
     input

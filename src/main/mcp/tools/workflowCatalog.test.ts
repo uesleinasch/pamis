@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import type { Agent, TeamMember, Workflow, WorkflowGraph } from '@shared/types'
+import type { Agent, TeamMember, Workflow, WorkflowGraph, WorkflowSharePlan } from '@shared/types'
 import type { McpCaller } from '../auth'
 import { createConfirmStore } from '../confirmGuard'
 import type { ToolContext } from '../toolContext'
@@ -39,7 +39,12 @@ vi.mock('../../workflowService', () => ({
   updateMember: vi.fn(),
   makeTeamLeader: vi.fn(),
   memberUsage: vi.fn(),
-  setEntryWorkflows: vi.fn()
+  setEntryWorkflows: vi.fn(),
+  teamWorkflowProblems: vi.fn(),
+  planShare: vi.fn(),
+  saveSharedWorkflow: vi.fn(),
+  previewWorkflowMerge: vi.fn(),
+  mergeWorkflow: vi.fn()
 }))
 
 type Handler = (args: Record<string, unknown>) => Promise<CallToolResult>
@@ -121,6 +126,10 @@ const workflow = (extra: Partial<Workflow> = {}): Workflow => ({
   schedule_enabled: false,
   last_scheduled_at: null,
   by_task: false,
+  lean_steps: true,
+  member_session_mode: 'nova',
+  allowed_tools: [],
+  shared_with: [],
   created_at: '',
   updated_at: '',
   ...extra
@@ -215,6 +224,116 @@ describe('write_workflow', () => {
     const result = await tools().get('write_workflow')!({ workflow_id: 3, team_id: null })
     expect(result.isError).toBe(true)
     expect(service.updateWorkflow).not.toHaveBeenCalled()
+  })
+
+  describe('shared_with', () => {
+    const plan = (extra: Partial<WorkflowSharePlan> = {}): WorkflowSharePlan => ({
+      team_id: 7,
+      team_name: 'Mobile',
+      member_map: { 5: 9 },
+      problem: null,
+      notice: null,
+      risks: [],
+      ...extra
+    })
+    const write = (args: Record<string, unknown>): Promise<CallToolResult> =>
+      tools().get('write_workflow')!({ workflow_id: 3, ...args })
+
+    beforeEach(() => {
+      vi.mocked(service.getWorkflow).mockReturnValue(workflow())
+      vi.mocked(service.listTeams).mockReturnValue([
+        { id: 7, name: 'Mobile' } as ReturnType<typeof service.listTeams>[number]
+      ])
+    })
+
+    it('grava o mapa que a sugestão devolveu, com o time pelo nome', async () => {
+      vi.mocked(service.planShare).mockReturnValue(plan())
+      vi.mocked(service.saveSharedWorkflow).mockReturnValue(workflow({ shared_with: [plan()] }))
+      const data = body(await write({ shared_with: [{ team: 'Mobile' }] }))
+      expect(service.saveSharedWorkflow).toHaveBeenCalledWith(3, {}, [
+        { team_id: 7, member_map: { 5: 9 } }
+      ])
+      expect(data.workflow).toMatchObject({ shared_with: [{ team_id: 7, member_map: { 5: 9 } }] })
+    })
+
+    it('par faltando recusa, não grava e devolve o que foi sugerido', async () => {
+      vi.mocked(service.planShare).mockReturnValue(
+        plan({ member_map: {}, problem: 'falta ligar «Dev»' })
+      )
+      const data = body(await write({ shared_with: [{ team: 7 }] }))
+      expect(data).toMatchObject({
+        code: 'validation',
+        shared_with: [{ team_id: 7, member_map: {}, problem: 'falta ligar «Dev»' }]
+      })
+      expect(data.message).toContain('falta ligar «Dev»')
+      expect(service.saveSharedWorkflow).not.toHaveBeenCalled()
+    })
+
+    it('permissão nova para o time ligado pede confirmação, mesmo sem mandar shared_with', async () => {
+      const risk = 'permissão total para o time Mobile, que é restrito'
+      vi.mocked(service.getWorkflow).mockReturnValue(workflow({ shared_with: [plan()] }))
+      vi.mocked(service.getTeam).mockImplementation(
+        (id) =>
+          ({ id, name: 'Dev', permission_mode: 'total' }) as ReturnType<typeof service.getTeam>
+      )
+      vi.mocked(service.planShare).mockImplementation((draft) =>
+        plan({ risks: draft.permission_mode === 'total' ? [risk] : [] })
+      )
+      expect(body(await write({ permission_mode: 'total' }))).toMatchObject({
+        code: 'needs_confirmation',
+        preview: { changes: [risk] }
+      })
+      expect(service.updateWorkflow).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('merge_from', () => {
+    const preview = {
+      duplicate: { id: 11, name: 'Cópia' },
+      kept: { id: 3, name: 'Entrega' },
+      share: null,
+      refusal: null,
+      runs: 4,
+      tasks: 2,
+      members: 1,
+      entries: 1,
+      feed_items: 0,
+      deliveries: 0,
+      allowed_tools: [],
+      notices: []
+    }
+
+    it('sempre pede confirmação com as contagens e só junta com o token do mesmo par', async () => {
+      vi.mocked(service.previewWorkflowMerge).mockReturnValue(preview)
+      vi.mocked(service.mergeWorkflow).mockReturnValue(workflow())
+      const write = tools().get('write_workflow')!
+      const first = body(await write({ workflow_id: 3, merge_from: 11 }))
+      expect(first).toMatchObject({ code: 'needs_confirmation', preview: { runs: 4, tasks: 2 } })
+      expect(service.mergeWorkflow).not.toHaveBeenCalled()
+      const token = first.confirm_token
+      expect(body(await write({ workflow_id: 3, merge_from: 12, confirm_token: token })).code).toBe(
+        'invalid_token'
+      )
+      const again = body(await write({ workflow_id: 3, merge_from: 11 })).confirm_token
+      await write({ workflow_id: 3, merge_from: 11, confirm_token: again })
+      expect(service.mergeWorkflow).toHaveBeenCalledWith({
+        duplicate_id: 11,
+        kept_id: 3,
+        member_map: undefined,
+        confirmed: true
+      })
+    })
+
+    it('recusa junto de outro campo e quando a junção não pode ser feita', async () => {
+      const write = tools().get('write_workflow')!
+      const mixed = await write({ workflow_id: 3, merge_from: 11, name: 'Outro' })
+      expect(body(mixed).code).toBe('validation')
+      vi.mocked(service.previewWorkflowMerge).mockReturnValue({ ...preview, refusal: 'Não dá.' })
+      expect(body(await write({ workflow_id: 3, merge_from: 11 }))).toMatchObject({
+        code: 'app_state',
+        message: 'Não dá.'
+      })
+    })
   })
 
   it('muda só a agenda de um workflow válido', async () => {

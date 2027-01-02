@@ -127,6 +127,7 @@ beforeEach(() => {
     id: 3,
     name: 'Revisão',
     team_id: 2,
+    shared_with: [],
     permission_mode: null
   } as ReturnType<typeof service.getWorkflow>)
   vi.mocked(service.getTeam).mockReturnValue({
@@ -191,6 +192,7 @@ describe('run_workflow', () => {
       id: 3,
       name: 'Revisão',
       team_id: null,
+      shared_with: [],
       permission_mode: 'total'
     } as ReturnType<typeof service.getWorkflow>)
     vi.mocked(service.workflowRunDir).mockReturnValue('/workflow')
@@ -198,6 +200,51 @@ describe('run_workflow', () => {
     const result = await tools().get('run_workflow')!({ workflow_id: 3, task_id: 5 })
     expect(result.isError).toBeUndefined()
     expect(service.runWorkflow).toHaveBeenCalled()
+  })
+
+  describe('com o time de outro', () => {
+    const asTeams = (owner: string | null, other: string | null): void =>
+      vi
+        .mocked(service.getTeam)
+        .mockImplementation(
+          (id) =>
+            ({ id, permission_mode: id === 2 ? owner : other }) as ReturnType<
+              typeof service.getTeam
+            >
+        )
+    const shared = (linked: boolean): void =>
+      void vi.mocked(service.getWorkflow).mockReturnValue({
+        id: 3,
+        name: 'Revisão',
+        team_id: 2,
+        permission_mode: null,
+        shared_with: linked ? [{ team_id: 7 }] : []
+      } as unknown as ReturnType<typeof service.getWorkflow>)
+
+    beforeEach(() => {
+      vi.mocked(service.workflowRunDir).mockImplementation((w) => `/time${w.team_id}`)
+      vi.mocked(service.runWorkflow).mockReturnValue({ ...detail({ status: 'fila' }), id: 42 })
+    })
+
+    it('time ligado roda com a permissão que já tem, sem confirmar', async () => {
+      asTeams(null, 'total')
+      shared(true)
+      const result = await tools().get('run_workflow')!({ workflow_id: 3, team_id: 7 })
+      expect(result.isError).toBeUndefined()
+      expect(vi.mocked(service.runWorkflow).mock.calls[0][0]).toMatchObject({ team_id: 7 })
+    })
+
+    it('time sem vínculo e com acesso total pede confirmação; restrito, não', async () => {
+      asTeams(null, 'total')
+      shared(false)
+      const run = tools().get('run_workflow')!
+      expect(body(await run({ workflow_id: 3, team_id: 7 }))).toMatchObject({
+        code: 'needs_confirmation',
+        preview: { changes: ['permissão total na pasta /time7'] }
+      })
+      asTeams('total', null)
+      expect((await run({ workflow_id: 3, team_id: 7 })).isError).toBeUndefined()
+    })
   })
 
   it('traduz erro de não encontrado', async () => {
