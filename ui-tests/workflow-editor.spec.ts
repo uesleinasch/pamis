@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { setupPamis, type Json, type Pamis } from './app'
+import { choose, setupPamis, type Json, type Pamis } from './app'
 import { at, ecoGraph, edge, line, seedAgent, seedTeam, seedWorkflow } from './seeds'
 
 const pamis = setupPamis()
@@ -752,6 +752,106 @@ test('UI-WF-95 sessão dos membros: nova com resumo por padrão, continuar salva
   expect((await graphOf(pamis, id)).member_session_mode).toBe('continuar')
   await closeOptions(page)
   await expect(propsOf(page).getByText('Continuam a própria sessão', { exact: true })).toBeVisible()
+})
+
+test('UI-WF-100 compartilhar com outro time: ligar, conferir quem faz, reabrir e tirar', async () => {
+  const owner = await seedTeam(pamis, agent, 'Squad Dono')
+  const other = await seedTeam(pamis, await seedAgent(pamis, 'Dev Plataforma'), 'Plataforma')
+  const memberStep = (member_id: number, title: string, prompt = 'DORMIR'): Json => ({
+    type: 'membro',
+    member_id,
+    title,
+    prompt
+  })
+  const id = await seedWorkflow(
+    pamis,
+    'Implementar juntos',
+    line(memberStep(owner.engineer, 'Construir')),
+    { team_id: owner.team }
+  )
+  const shares = async (): Promise<Json[]> => (await graphOf(pamis, id)).shared_with as Json[]
+  const page = await openEditor(pamis, id)
+  let drawer = await openOptions(page)
+  const list = (): Locator => drawer.getByRole('list', { name: 'Times que usam este workflow' })
+  await expect(list().getByRole('listitem')).toHaveText([/Squad Dono\s*Dono/])
+
+  await drawer.getByRole('button', { name: 'Adicionar time' }).click()
+  await page.getByRole('menuitem', { name: 'Plataforma' }).click()
+  const engineer = list().getByRole('combobox', {
+    name: 'Construir · Engenheiro: quem faz no time Plataforma'
+  })
+  await expect(list()).toContainText('Engenheiro')
+  expect(await shares()).toEqual([])
+  await choose(page, engineer, 'Tech Lead')
+  await list().getByRole('button', { name: 'Adicionar time' }).click()
+  await expect(page.getByText('O time Plataforma agora usa este workflow.')).toBeVisible()
+  await expect(list().getByText('Pronto para rodar')).toBeVisible()
+  expect(await shares()).toMatchObject([
+    { team_id: other.team, member_map: { [owner.engineer]: other.lead } }
+  ])
+
+  await pamis.mcp('write_workflow', {
+    workflow_id: id,
+    graph: line(memberStep(owner.engineer, 'Construir'), memberStep(owner.lead, 'Revisar'))
+  })
+  await expect(list().getByText('Falta escolher 1 membro')).toBeVisible()
+  await closeOptions(page)
+  await openEditor(pamis, id)
+  drawer = await openOptions(page)
+  await expect(list().getByText('Falta escolher 1 membro')).toBeVisible()
+  await choose(
+    page,
+    list().getByRole('combobox', { name: 'Revisar · Tech Lead: quem faz no time Plataforma' }),
+    'Engenheiro'
+  )
+  await expect(list().getByText('Pronto para rodar')).toBeVisible()
+  await expect
+    .poll(async () => (await shares())[0].member_map)
+    .toEqual({ [owner.engineer]: other.lead, [owner.lead]: other.engineer })
+
+  const run = (
+    await pamis.mcp('run_workflow', { workflow_id: id, team_id: other.team, input: 'oi' })
+  ).run_id as number
+  const removeTeam = async (): Promise<void> => {
+    await list().getByRole('button', { name: 'Tirar o time Plataforma' }).click()
+    const confirm = page.getByRole('dialog', { name: 'Tirar o time Plataforma deste workflow?' })
+    await confirm.getByRole('button', { name: 'Tirar time' }).click()
+  }
+  await removeTeam()
+  const refused = page.getByRole('dialog', { name: 'Não dá para tirar o time Plataforma' })
+  await expect(refused).toContainText('tem execução deste workflow na fila, rodando ou parada')
+  await refused.getByRole('button', { name: 'Entendi' }).click()
+  await pamis.mcp('workflow_runs', { action: 'cancel', run_id: run })
+  await removeTeam()
+  await expect(page.getByText('O time Plataforma não usa mais este workflow.')).toBeVisible()
+  await expect(list().getByRole('listitem')).toHaveCount(1)
+  expect(await shares()).toEqual([])
+})
+
+test('UI-WF-101 ligar time restrito a workflow de acesso total confirma antes', async () => {
+  const owner = await seedTeam(pamis, agent, 'Squad Total')
+  await seedTeam(pamis, agent, 'Squad Restrito')
+  const id = await seedWorkflow(pamis, 'Total juntos', ecoGraph(agent), { team_id: owner.team })
+  const page = await openEditor(pamis, id)
+  const drawer = await openOptions(page)
+  await drawer.getByRole('radio', { name: /^Acesso total/ }).click()
+  await page
+    .getByRole('dialog')
+    .filter({ hasText: 'Dar acesso total a este workflow?' })
+    .getByRole('button', { name: 'Dar acesso total' })
+    .click()
+  const list = drawer.getByRole('list', { name: 'Times que usam este workflow' })
+  await drawer.getByRole('button', { name: 'Adicionar time' }).click()
+  await page.getByRole('menuitem', { name: 'Squad Restrito' }).click()
+  await expect(list.getByText(/^Este workflow não chama membros/)).toBeVisible()
+  const ask = page.getByRole('dialog', { name: 'Dar acesso total ao time Squad Restrito?' })
+  await list.getByRole('button', { name: 'Adicionar time' }).click()
+  await ask.getByRole('button', { name: 'Voltar' }).click()
+  await expect(ask).toHaveCount(0)
+  expect((await graphOf(pamis, id)).shared_with).toEqual([])
+  await list.getByRole('button', { name: 'Adicionar time' }).click()
+  await ask.getByRole('button', { name: 'Dar acesso total' }).click()
+  await expect(list.getByText('Pronto para rodar')).toBeVisible()
 })
 
 test('UI-WF-47 ferramentas permitidas: adicionar, erro e remover', async () => {

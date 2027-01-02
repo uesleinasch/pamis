@@ -4382,9 +4382,19 @@
     {
       "id": "P.17",
       "fase": "P",
-      "titulo": "Workflow compartilhado: times e quem faz cada passo nas opções, marca na central e na Entrada, e Rodar com o time (a checagem automática entra com a tela) · #1642",
+      "titulo": "Workflow compartilhado: times e quem faz cada passo nas opções, marca na central e na Entrada, e Rodar com o time · #1642",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/{workflow,teams}/*.{ts,tsx}",
+        "padroes": [
+          "title=\"Times que usam este workflow\"",
+          "Falta escolher \\$\\{n\\} membros",
+          "Compartilhado · de \\$\\{owner\\.name\\}",
+          "label=\"Rodar com o time\"",
+          "<WfSharedTeams",
+          "<SharedMark workflow=\\{w\\} teams=\\{teams\\} />\\}",
+          "<SharedMark workflow=\\{w\\} teams=\\{teams\\} />\\n\\s+(</div>|\\{w\\.description)"
+        ]
       }
     },
     {

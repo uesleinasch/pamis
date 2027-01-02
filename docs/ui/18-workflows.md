@@ -7,7 +7,7 @@ guia §8 "Workflows e Times"; protótipo `#workflows` e `#catalogo`.
 ## Topo
 
 - **Time** (`Select`, ícone `UsersRound`): "Todos os times", "Global" (workflows sem time) e cada
-  time, com o ponto de cor (`TeamLabel`). Com um time escolhido, a lista mostra os dele e os globais
+  time, com o ponto de cor (`TeamLabel`). Com um time escolhido, a lista mostra os dele, os ligados a ele e os globais
   (`filterWorkflows` em `workflowCentral.ts`). `?team=<id>` na URL abre a central já filtrada ("Ver
   workflows do time" na tela de Times). Ao lado, o botão **Times** abre `/teams` e o botão
   **Agentes e Skills** (`Bot`, só ícone abaixo de `md`) abre `/catalog` com o mesmo time
@@ -41,6 +41,9 @@ ao vivo quando há alguma em andamento.
   vazio e abre `/workflows/:id`.
 - Selo **Entrada do time** (`ArrowDownToLine`) ao lado do nome, na tabela e no card, quando o
   workflow está ligado na entrada de um time; a dica diz a posição, o time e o modo.
+- Marca **Compartilhado · de <time dono>** (`SharedMark`, `Share2`, 12px) no workflow que outro time também
+  usa: abaixo do nome na tabela e do Time no card. A dica lista os outros times. O filtro Time mostra os
+  do time, os ligados a ele e os globais.
 - Card: nome (`Typography.Link`, reticências e dica; `Tab` chega nele e `Enter` abre), `⋯`, Gatilho,
   Time (`TeamLabel`) e Última execução, com 7 dias e Rodar no rodapé.
 - Tabela: Workflow (nome e descrição com reticências e dica), Gatilho (a partir de `lg`), Time
@@ -168,6 +171,10 @@ partir de uma tarefa, que já vem escolhida; tasks ativas), e o resumo de
 pasta (com o caminho herdado do projeto ou do time quando o workflow não tem pasta própria), modelo,
 permissão e limite por passo. O modelo da task escolhida vence o do workflow; modelo e permissão
 vazios no workflow herdam os do time (`effectiveRunSettings`, a mesma regra do runner); com time, Rodar só libera depois de carregá-lo.
+Em workflow compartilhado, o primeiro campo é **Rodar com o time**: o dono e os times ligados, com o que não
+pode rodar desligado e o motivo ("falta escolher membros"). Vem escolhido o time do filtro da central, senão o
+dono; pasta, modelo, permissão e o aviso de fila seguem o time escolhido, e a fila é uma por time. "Rodar de
+novo", na execução, repete com o mesmo time.
 Com uma execução do workflow em andamento, avisa e o
 botão vira "Pôr na fila". Workflow com acesso total, próprio ou do time, exige marcar "Entendo e
 quero rodar com acesso total" a cada vez. `Ctrl+Enter` roda.
@@ -448,6 +455,16 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   mesmo com o interruptor desligado) e Agenda (interruptor; Diário, Dias da semana ou
   Intervalo em horas, com a hora). Desligar a agenda guarda o horário e a central mostra
   "· pausada". Os times e membros vêm de `workflow:editorContext`; a entrada do time, de `team:list`.
+- **Times que usam este workflow** (Opções, depois de Geral, só em workflow de time; `WfSharedTeams.tsx`, regras
+  puras em `sharedWorkflow.ts`): o dono, só leitura, e cada time ligado com "Pronto para rodar", "Falta escolher N
+  membros" (o item abre sozinho) ou "Não roda: <motivo>". Aberto, uma linha por membro que o grafo usa ("<título do
+  nó> · <cargo>") com o `Select` dos membros do outro time, a pasta própria do workflow e as skills que não vão no
+  passo. Trocar quem faz grava sozinho quando não falta ninguém (`workflow:linkTeam`). **Adicionar time** abre com a
+  sugestão (`suggestMemberMap`) e só grava no botão, desligado enquanto falta alguém ou o grafo usa um agente que o
+  time não enxerga; se o time ganha acesso total, ou se já tem e passa a agir na
+  pasta do workflow, confirma antes. **Tirar time** confirma; recusado (execução ativa, membro ou entrada que usa o
+  workflow), um aviso diz o motivo. Toda gravação salva antes o que estiver pendente no canvas. O editor e o nó
+  Membro continuam mostrando o time dono.
 - **Ferramentas permitidas** (Opções → Permissões): as regras de `workflows.allowed_tools`, que
   valem em todo passo restrito do workflow somadas às do agente. Lista com borda, uma linha por
   regra em mono; a que veio do "Sempre permitir" mostra a origem guardada no workflow ("Sempre
@@ -682,5 +699,3 @@ da tela quando entrar.
   e Saída curta, abaixo do Passo enxuto e na mesma linha dele, ligados por padrão.
 - **Execução** (#1640, `#passo-no-limite`): passo que parou no limite de turnos, com Retomar passo.
 - **Feed** (#1637, `#laco-do-passo`): aviso de passo que repete a mesma chamada.
-- **Workflow compartilhado** (#1642, `#workflow-compartilhado`): Opções → Times que usam este workflow, a
-  marca "Compartilhado · de <time>" na central e Rodar com o time no modal Rodar.

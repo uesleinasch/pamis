@@ -7,20 +7,20 @@ import { SectionCard } from '@renderer/components/shell/SectionCard'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { RunStateChip } from '@renderer/components/workflow/RunStateChip'
 import { RunWorkflowModal } from '@renderer/components/workflow/RunWorkflowModal'
+import { sharesOf } from '@renderer/components/workflow/sharedWorkflow'
 import {
   claudeState,
   runBlockedReason,
   runTimeLabel
 } from '@renderer/components/workflow/workflowCentral'
+import { useTeams } from '@renderer/hooks/useTeams'
 import { useClaudeStatus, useWorkflowRuns } from '@renderer/hooks/useWorkflows'
 
 const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 const ACTIVE: WorkflowRunStatus[] = ['fila', 'rodando', 'pausada', 'aguardando']
 
-function useActiveRun(workflowId: number | null): ReturnType<typeof useWorkflowRuns> {
-  return useWorkflowRuns(
-    workflowId === null ? null : { workflow_id: workflowId, status: ACTIVE, limit: 1 }
-  )
+function useActiveRuns(workflowId: number | null): ReturnType<typeof useWorkflowRuns> {
+  return useWorkflowRuns(workflowId === null ? null : { workflow_id: workflowId, status: ACTIVE })
 }
 
 export function TaskRunWorkflowButton({
@@ -125,7 +125,8 @@ export function TaskRunWorkflowModal({
   const { message } = App.useApp()
   const navigate = useNavigate()
   const claude = useClaudeStatus()
-  const active = useActiveRun(workflow.id)?.[0] ?? null
+  const active = useActiveRuns(workflow.id) ?? []
+  const teams = useTeams(true) ?? []
   const blocked = runBlockedReason(claude.status ? claudeState(claude.status, new Date()) : null)
 
   const run = async (input: WorkflowRunInput): Promise<void> => {
@@ -144,6 +145,7 @@ export function TaskRunWorkflowModal({
     <RunWorkflowModal
       workflow={workflow}
       active={active}
+      teams={teams}
       blocked={blocked}
       presetTaskId={taskId}
       onClose={onClose}
@@ -166,7 +168,7 @@ export function TaskWorkflowSection({
   const navigate = useNavigate()
   const { message } = App.useApp()
   const current = workflows.find((w) => w.id === task.workflow_id) ?? null
-  const active = useActiveRun(current?.id ?? null)?.[0] ?? null
+  const active = useActiveRuns(current?.id ?? null)?.[0] ?? null
   const last =
     useWorkflowRuns(
       current ? { task_id: task.id, workflow_id: current.id, limit: 1 } : null
@@ -250,7 +252,7 @@ export function TaskWorkflowSection({
         <Flex gap={8} align="center" wrap="wrap">
           <Tooltip
             title={
-              active
+              active && !sharesOf(current).length
                 ? `Já há uma execução de ${current.name} em andamento (#${active.id}): a nova entra na fila`
                 : 'Roda com esta tarefa como entrada, na pasta de trabalho dela'
             }

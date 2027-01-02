@@ -99,7 +99,9 @@ Telas em [18-workflows.md](18-workflows.md). A lógica pura fica nos `.ts` ao la
 | Componente | Onde aparece | Notas |
 | --- | --- | --- |
 | `WorkflowList.tsx` (`WorkflowTable`, `WorkflowCards`) | aba Workflows da central | tabela ≥ `md`, cartões abaixo; dados de `workflowCentral.ts` |
-| `RunWorkflowModal` | Rodar (central, editor, tarefa) | pasta herdada, limites; acesso total confirma em toda execução |
+| `RunWorkflowModal` | Rodar (central, editor, tarefa) | Rodar com o time (só no compartilhado), pasta herdada, limites; acesso total confirma em toda execução |
+| `WfSharedTeams` | Opções do editor | times que usam o workflow e quem faz cada passo; regras em `sharedWorkflow.ts` |
+| `SharedMark` | central e aba Entrada | `Share2` "Compartilhado · de <time>", a dica lista os outros times |
 | `ClaudeCodeStatus.tsx` (`ClaudeStatusButton`, `ClaudeStatusAlert`) | topo da central | estado do Claude Code (versão, login, binário, porta do MCP); "Procurar o binário…" |
 | `CatalogTables.tsx` (`AgentTable`, `SkillTable`, `SourceTag`, `ProjectOrigin`, `ItemIcon`) | página Agentes e Skills (`/catalog`) | origem Pamis, Claude Code ou "Projeto <nome>" (reticências + dica) |
 | `CatalogEditor` (`CatalogLayout`, `MarkdownEditor`, `SaveIndicator`, `UsageLink`, `ClaudeFileBody`) e `useCatalogDelete` (`catalogDelete.tsx`) | `/catalog/agents/:id` e `/catalog/skills/:id` | item do Claude Code só leitura, com o texto e "Abrir pasta" |
@@ -134,6 +136,7 @@ Telas em [19-times.md](19-times.md).
 | `TeamOrgTab` (`OrgNodeCard` em `OrgNode.tsx`, `OrgPalette`, `OrgProps`, `useOrgEditor`, `orgChart.ts`) | aba Organograma | `WfCanvas` vertical, rascunho local, `member:saveOrg` numa transação; agente "Do Claude Code" |
 | `TeamWorkTabs.tsx` (`TeamTasksTab`, `TeamQueueTab`, `MemberNow`, `IntakeRunRow`), `useTeamWork` | abas Tarefas e Fila | "delegado pelo X · nível N"; estados em `teamWork.ts` |
 | `TeamEntryTab` | aba Entrada | workflows de entrada em ordem, modo e ligado |
+| `WorkflowProblem` | aba Entrada e painel do membro | por que o time não roda o workflow já escolhido |
 | `TeamConfigTab` (`CardTitle`), `useTeamDelete` | aba Configuração | limites, pasta, permissões; excluir lista o que impede |
 
 ## Outras pastas

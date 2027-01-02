@@ -751,6 +751,63 @@ test.describe('lista, organograma e configuração', () => {
     await until('só um na entrada', async () => (await entry()).length === 1)
   })
 
+  test('UI-TIME-31 workflow compartilhado: nos dois times, na entrada, no membro e ao excluir', async () => {
+    const { page } = pamis
+    const owner = await seedTeam(pamis, agent, 'Dono do fluxo')
+    const guest = await seedTeam(pamis, agent, 'Convidado')
+    const share = { team: guest.team, member_map: { [owner.engineer]: guest.engineer } }
+    await seedWorkflow(pamis, 'Fluxo comum', memberGraph(owner.engineer, 'oi'), {
+      team_id: owner.team,
+      shared_with: [share]
+    })
+    const half = await seedWorkflow(pamis, 'Fluxo pela metade', memberGraph(owner.engineer, 'x'), {
+      team_id: owner.team,
+      shared_with: [share]
+    })
+    await pamis.mcp('write_workflow', { workflow_id: half, graph: memberGraph(owner.lead, 'x') })
+
+    for (const team of [owner.team, guest.team]) {
+      await pamis.goto(`/workflows?team=${team}`, 'Workflows')
+      await expect(page.getByRole('row', { name: /Fluxo comum/ })).toContainText(
+        'Compartilhado · de Dono do fluxo'
+      )
+    }
+
+    await pamis.goto(`/teams/${guest.team}?tab=entrada`, 'Time')
+    const main = page.getByRole('main')
+    const add = main.getByRole('combobox', { name: 'Adicionar workflow de entrada' })
+    await choose(page, add, 'Fluxo comum')
+    await expect(
+      main.locator('[draggable="true"]').filter({ hasText: 'Fluxo comum' })
+    ).toContainText('Compartilhado · de Dono do fluxo')
+    await add.click()
+    await expect(
+      page.getByTitle('Fluxo pela metade · falta escolher membros', { exact: true })
+    ).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Escape')
+
+    await pamis.goto(`/teams/${guest.team}`, 'Time')
+    await selectMember(page, 'Engenheiro')
+    await choose(
+      page,
+      props(page).getByRole('combobox', { name: 'Workflows que dispara' }),
+      'Fluxo comum'
+    )
+    await page.keyboard.press('Escape')
+    await until('o membro dispara o compartilhado', async () =>
+      (await members(pamis, guest.team)).some(
+        (m) => m.id === guest.engineer && (m.workflow_ids as number[]).length === 1
+      )
+    )
+
+    await pamis.goto('/teams', 'Times')
+    await page.getByRole('button', { name: 'Mais ações de Convidado' }).click()
+    await page.getByRole('menuitem', { name: 'Excluir…' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('ele usa Fluxo comum, Fluxo pela metade, de outro time')
+    await dialog.getByRole('button', { name: 'Entendi' }).click()
+  })
+
   test('UI-TIME-22 configuração: acesso total, limites de fábrica e pasta protegida', async () => {
     const { page } = pamis
     const t = await seedTeam(pamis, agent, 'Squad Config')

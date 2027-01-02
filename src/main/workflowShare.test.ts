@@ -191,6 +191,12 @@ describe('vínculo', () => {
     expect(rows('SELECT * FROM workflow_team_links')).toEqual([])
   })
 
+  it('some quando o workflow passa a Global', () => {
+    link()
+    updateWorkflow(db, workflow.id, { team_id: null })
+    expect(rows('SELECT * FROM workflow_team_links')).toEqual([])
+  })
+
   it('pasta e skill do dono viram aviso, sem impedir', () => {
     const skill = createSkill(db, { name: 'da-casa', team_id: a })
     const graph = graphOf(dev, qa)

@@ -32,6 +32,13 @@ import { useNavigate } from 'react-router-dom'
 import type { Team, TeamEntryWorkflow, TeamIntakeMode } from '@shared/types'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
 import { useLiveLoad } from '@renderer/hooks/useLiveLoad'
+import { useTeams } from '@renderer/hooks/useTeams'
+import { SharedMark } from '@renderer/components/workflow/SharedMark'
+import {
+  teamWorkflowOptions,
+  teamWorkflowProblem
+} from '@renderer/components/workflow/sharedWorkflow'
+import { WorkflowProblem } from './WorkflowProblem'
 import { CardTitle } from './TeamConfigTab'
 import { entrySummary, moveItem } from './teamWork'
 
@@ -53,6 +60,7 @@ export function TeamEntryTab({ team }: { team: Team }): React.JSX.Element {
     () => Promise.all([window.api.listTeamEntry(team.id), window.api.listWorkflows()]),
     { what: 'a entrada do time', on: { workflows: true } }
   )
+  const teams = useTeams(true) ?? []
   const list = entry.data?.[0] ?? null
   const workflows = entry.data?.[1] ?? []
   const setList = (next: TeamEntryWorkflow[]): void => entry.mutate([next, workflows])
@@ -84,12 +92,10 @@ export function TeamEntryTab({ team }: { team: Team }): React.JSX.Element {
     save(list.map((e, k) => (k === i ? { ...e, ...patch } : e)))
   const move = (from: number, to: number): void => save(moveItem(list, from, to))
 
-  const options = workflows
-    .filter(
-      (w) =>
-        (w.team_id === team.id || w.team_id === null) && !list.some((e) => e.workflow_id === w.id)
-    )
-    .map((w) => ({ value: w.id, label: w.team_id === null ? `${w.name} · Global` : w.name }))
+  const globals = new Set(workflows.filter((w) => w.team_id === null).map((w) => w.id))
+  const options = teamWorkflowOptions(workflows, team.id)
+    .filter((o) => !list.some((e) => e.workflow_id === o.value))
+    .map((o) => (globals.has(o.value) ? { ...o, label: `${o.label} · Global` } : o))
 
   const add = (id: number): void => {
     const w = workflows.find((x) => x.id === id)
@@ -134,7 +140,7 @@ export function TeamEntryTab({ team }: { team: Team }): React.JSX.Element {
             value={null}
             options={options}
             showSearch={{ optionFilterProp: 'label' }}
-            notFoundContent="Nenhum workflow do time ou global sobrando"
+            notFoundContent="Nenhum workflow do time, compartilhado ou global sobrando"
             style={{ width: screens.sm ? 240 : 160 }}
             aria-label="Adicionar workflow de entrada"
             onChange={add}
@@ -146,6 +152,7 @@ export function TeamEntryTab({ team }: { team: Team }): React.JSX.Element {
             {list.map((e, i) => {
               const w = workflows.find((x) => x.id === e.workflow_id)
               const description = w?.description.trim()
+              const problem = w ? teamWorkflowProblem(w, team.id) : null
               return (
                 <div
                   key={e.workflow_id}
@@ -205,6 +212,8 @@ export function TeamEntryTab({ team }: { team: Team }): React.JSX.Element {
                         {[w?.team_id === null && 'Global', description].filter(Boolean).join(' · ')}
                       </Typography.Text>
                     )}
+                    {w && <SharedMark workflow={w} teams={teams} />}
+                    {problem && <WorkflowProblem problem={problem} />}
                   </div>
                   <Segmented<TeamIntakeMode>
                     size="small"

@@ -41,6 +41,7 @@ import {
   MousePointerClick,
   Puzzle,
   ScrollText,
+  Share2,
   Shield,
   ShieldAlert,
   ShieldCheck,
@@ -59,12 +60,15 @@ import type {
   TeamMember,
   Workflow,
   WorkflowGraph,
-  WorkflowSchedule
+  WorkflowSchedule,
+  WorkflowShare
 } from '@shared/types'
 import { effectiveRunSettings, type WorkflowIssue } from '@shared/workflowGraph'
 import { Section } from '@renderer/components/shell/SectionHeader'
 import { nodeTitle } from './workflowEditor'
 import { WfAllowedTools } from './WfAllowedTools'
+import { WfSharedTeams } from './WfSharedTeams'
+import { sharesOf } from './sharedWorkflow'
 import { F } from './WfProps'
 import type { TeamEntryRef } from '@renderer/components/teams/teamMeta'
 import {
@@ -349,7 +353,9 @@ export function WfOptions({
   members,
   agents,
   skills,
-  onChange
+  onChange,
+  onSave,
+  onShared
 }: {
   open: boolean
   onClose: () => void
@@ -361,6 +367,8 @@ export function WfOptions({
   agents: Agent[]
   skills: AgentSkill[]
   onChange: (patch: WorkflowPatch) => void
+  onSave: () => Promise<boolean>
+  onShared: (shares: WorkflowShare[]) => void
 }): React.JSX.Element {
   const { modal, message } = App.useApp()
   const { token } = theme.useToken()
@@ -471,6 +479,25 @@ export function WfOptions({
               </F>
             </div>
           </Section>
+          {team && (
+            <Section
+              icon={Share2}
+              title="Times que usam este workflow"
+              extra={1 + sharesOf(wf).length}
+            >
+              <WfSharedTeams
+                workflow={wf}
+                owner={team}
+                teams={teams}
+                projects={projects}
+                members={members}
+                agents={agents}
+                skills={skills}
+                onSave={onSave}
+                onShared={onShared}
+              />
+            </Section>
+          )}
           <Section icon={Cpu} title="Execução">
             <div>
               <F

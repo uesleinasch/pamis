@@ -25,6 +25,8 @@ import type { TeamSummary, Workflow } from '@shared/types'
 import { TeamLabel } from '@renderer/components/teams/TeamLabel'
 import { entryOf } from '@renderer/components/teams/teamMeta'
 import { RunStateChip } from './RunStateChip'
+import { SharedMark } from './SharedMark'
+import { sharesOf } from './sharedWorkflow'
 import {
   NO_RUNS,
   formatUsd,
@@ -52,6 +54,7 @@ const CARD_GRID: React.CSSProperties = {
 export interface WorkflowListProps {
   workflows: Workflow[]
   teams: TeamSummary[]
+  teamId: number | null
   stats: Map<number, WorkflowRunStats>
   runsFailed: boolean
   blocked: string | null
@@ -152,11 +155,10 @@ function WeekCell({
   )
 }
 
-function runHint(blocked: string | null, stats: WorkflowRunStats): string {
-  return (
-    blocked ?? (stats.active ? 'Já há uma execução em andamento: a nova entra na fila' : 'Rodar')
-  )
-}
+const QUEUED = 'Já há uma execução em andamento: a nova entra na fila'
+
+const queues = (workflow: Workflow, stats: WorkflowRunStats): boolean =>
+  !!stats.active && !sharesOf(workflow).length
 
 function TeamCell({
   workflow,
@@ -172,12 +174,14 @@ function TeamCell({
 
 function EntryTag({
   workflow,
-  teams
+  teams,
+  teamId
 }: {
   workflow: Workflow
   teams: TeamSummary[]
+  teamId: number | null
 }): React.JSX.Element | null {
-  const ref = entryOf(teams, workflow.id)
+  const ref = entryOf(teams, workflow.id, teamId ?? workflow.team_id)
   if (!ref) return null
   const mode = ref.mode === 'cadeia' ? 'em cadeia' : 'isolado'
   return (
@@ -246,6 +250,7 @@ function MoreButton({
 export function WorkflowTable({
   workflows,
   teams,
+  teamId,
   stats,
   runsFailed,
   blocked,
@@ -267,8 +272,9 @@ export function WorkflowTable({
             <div style={{ flex: '0 1 auto', minWidth: 0, display: 'flex' }}>
               <NameLink workflow={w} onOpen={onOpen} />
             </div>
-            <EntryTag workflow={w} teams={teams} />
+            <EntryTag workflow={w} teams={teams} teamId={teamId} />
           </Flex>
+          <SharedMark workflow={w} teams={teams} />
           {w.description && screens.md && (
             <Typography.Text
               type="secondary"
@@ -332,7 +338,7 @@ export function WorkflowTable({
       width: screens.xl ? 132 : 84,
       render: (_: unknown, w: Workflow) => (
         <Flex gap={4} justify="end">
-          <Tooltip title={runHint(blocked, statsOf(w))}>
+          <Tooltip title={blocked ?? (queues(w, statsOf(w)) ? QUEUED : 'Rodar')}>
             <Button
               size="small"
               icon={<Play {...ICON} />}
@@ -364,6 +370,7 @@ export function WorkflowTable({
 export function WorkflowCards({
   workflows,
   teams,
+  teamId,
   stats,
   runsFailed,
   blocked,
@@ -415,7 +422,7 @@ export function WorkflowCards({
                   <div style={{ flex: 1, minWidth: 0, display: 'flex' }}>
                     <NameLink workflow={w} onOpen={onOpen} strong />
                   </div>
-                  <EntryTag workflow={w} teams={teams} />
+                  <EntryTag workflow={w} teams={teams} teamId={teamId} />
                   <MoreButton workflow={w} menu={menu} />
                 </Flex>
                 {w.description && (
@@ -433,7 +440,10 @@ export function WorkflowCards({
                 </Flex>
                 <Flex align="center" gap={8} style={{ minWidth: 0 }}>
                   {label('Time')}
-                  <TeamCell workflow={w} teams={teams} />
+                  <div style={{ minWidth: 0 }}>
+                    <TeamCell workflow={w} teams={teams} />
+                    <SharedMark workflow={w} teams={teams} />
+                  </div>
                 </Flex>
                 <Flex align="center" gap={8} style={{ minWidth: 0 }}>
                   {label('Última')}
@@ -444,7 +454,7 @@ export function WorkflowCards({
                     7 dias: <WeekCell stats={s} failed={runsFailed} />
                   </Typography.Text>
                   <span style={{ flex: 1 }} />
-                  <Tooltip title={blocked ?? (s.active ? runHint(null, s) : null)}>
+                  <Tooltip title={blocked ?? (queues(w, s) ? QUEUED : null)}>
                     <Button
                       size="small"
                       icon={<Play {...ICON} />}

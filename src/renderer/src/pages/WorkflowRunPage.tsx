@@ -61,6 +61,7 @@ import { useFeed } from '@renderer/hooks/useFeed'
 import { FeedAnswer } from '@renderer/components/feed/FeedAnswer'
 import { useTeams } from '@renderer/hooks/useTeams'
 import { DeliveryOrigin } from '@renderer/components/projects/DeliveryParts'
+import { sharesOf } from '@renderer/components/workflow/sharedWorkflow'
 import { entryOf } from '@renderer/components/teams/teamMeta'
 import { useTerminalStore } from '@renderer/stores/terminalStore'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
@@ -208,7 +209,7 @@ function RunScreen({
 
   const graph = run.graph_snapshot
   const team: Team | null = teamOf(view.context.teams, run.team_id)
-  const entryTeam = entryOf(useTeams(true) ?? [], workflow.id)?.team.name ?? null
+  const entryTeam = entryOf(useTeams(true) ?? [], workflow.id, run.team_id)?.team.name ?? null
   const members: TeamMember[] = useMemo(
     () => runMembers(run, view.context.members),
     [run, view.context.members]
@@ -340,6 +341,9 @@ function RunScreen({
     try {
       const created = await window.api.runWorkflow({
         workflow_id: run.workflow_id,
+        ...(sharesOf(workflow).some((s) => s.team_id === run.team_id)
+          ? { team_id: run.team_id }
+          : {}),
         task_id: run.task_id,
         input: run.input
       })

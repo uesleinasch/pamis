@@ -77,6 +77,7 @@ import { notFoundAsNull, sameData } from '@renderer/components/workflow/editorSy
 import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
 import { subscribeLive, useLiveLoad } from '@renderer/hooks/useLiveLoad'
 import { RunWorkflowModal } from '@renderer/components/workflow/RunWorkflowModal'
+import { activeRunFor, sharesOf } from '@renderer/components/workflow/sharedWorkflow'
 import { RUN_STATES } from '@renderer/components/workflow/runStateMeta'
 import { claudeState, runBlockedReason } from '@renderer/components/workflow/workflowCentral'
 import {
@@ -246,7 +247,8 @@ function WorkflowEditor({
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [propsOpen, setPropsOpen] = useState(false)
   const [runOpen, setRunOpen] = useState(false)
-  const [active, setActive] = useState<WorkflowRunSummary | null>(null)
+  const [activeRuns, setActiveRuns] = useState<WorkflowRunSummary[]>([])
+  const active = activeRuns[0] ?? null
   const claude = useClaudeStatus()
   const packages = usePackages()
   const canvas = useRef<WfCanvasApi | null>(null)
@@ -264,9 +266,15 @@ function WorkflowEditor({
   } = useEditHistory<WorkflowGraph>()
 
   const { track, markDirty, markSaved } = save
+  const showShares = (shared_with: Workflow['shared_with']): void =>
+    setWf((w) => (sameData(w.shared_with, shared_with) ? w : { ...w, shared_with }))
   const sync = useRemoteChanges<Workflow>({
     initial,
-    fetch: () => notFoundAsNull(window.api.getWorkflow(initial.id)),
+    fetch: async () => {
+      const remote = await notFoundAsNull(window.api.getWorkflow(initial.id))
+      if (remote) showShares(remote.shared_with)
+      return remote
+    },
     same: (a, b) => sameData(toInput(a), toInput(b)),
     pending: () => dirty.current,
     reload: (remote) => {
@@ -323,10 +331,9 @@ function WorkflowEditor({
       void window.api
         .listWorkflowRuns({
           workflow_id: initial.id,
-          status: ['fila', 'rodando', 'pausada', 'aguardando'],
-          limit: 1
+          status: ['fila', 'rodando', 'pausada', 'aguardando']
         })
-        .then((runs) => setActive(runs[0] ?? null))
+        .then(setActiveRuns)
         .catch((error) => console.error('Falha ao carregar as execuções:', error))
     load()
     return subscribeLive({ runs: true }, load)
@@ -370,7 +377,7 @@ function WorkflowEditor({
 
   const team = teamOf(context.teams, wf.team_id)
   const teamSummaries = useTeams(true)
-  const entry = entryOf(teamSummaries ?? [], wf.id)
+  const entry = entryOf(teamSummaries ?? [], wf.id, wf.team_id)
   const entryTeam = entry?.team.name ?? null
   const members = context.members
   const claudeAgents = useClaudeAgents(agents)
@@ -620,7 +627,7 @@ function WorkflowEditor({
     try {
       const created = await window.api.runWorkflow(input)
       setRunOpen(false)
-      if (active) {
+      if (activeRunFor(activeRuns, wf, input.team_id ?? null)) {
         message.info(`Execução #${created.id} na fila: ${wf.name} já tem uma em andamento.`)
         void navigate('/workflows?tab=runs')
       } else void navigate(`/workflows/runs/${created.id}`)
@@ -691,7 +698,7 @@ function WorkflowEditor({
   const runTip = errors
     ? `Corrija ${errors} ${errors === 1 ? 'erro' : 'erros'} para rodar`
     : (blocked ??
-      (active
+      (active && !sharesOf(wf).length
         ? 'Já há uma execução em andamento: esta entra na fila (Ctrl+Enter)'
         : 'Rodar (Ctrl+Enter)'))
   const runTipId = useId()
@@ -980,11 +987,14 @@ function WorkflowEditor({
         agents={agents}
         skills={skills}
         onChange={change}
+        onSave={persist}
+        onShared={showShares}
       />
       <PackageModals packages={packages} />
       <RunWorkflowModal
         workflow={runOpen ? wf : null}
-        active={active}
+        active={activeRuns}
+        teams={context.teams}
         blocked={blocked}
         onClose={() => setRunOpen(false)}
         onRun={startRun}
