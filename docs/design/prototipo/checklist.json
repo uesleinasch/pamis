@@ -4308,7 +4308,7 @@
         "arquivos": "src/renderer/src/components/workflow/WfProps.tsx",
         "padroes": [
           "label=\"Formato da saída\"",
-          "label: 'Texto curto'",
+          "'Texto curto'",
           "Adicionar campo",
           "O material longo vai para",
           "O próximo passo recebe só estes campos\\."
