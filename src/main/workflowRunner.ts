@@ -1016,6 +1016,7 @@ async function runCommandStep(
       error: ok ? null : reason,
       exit_code: exitCode
     })
+    wq.recordStepTelemetry(db, step.id, 0)
     emit({ run_id: run.id, status: 'rodando', step_id: step.id })
     return { ok, output, error: ok ? null : reason, costUsd: 0 }
   }

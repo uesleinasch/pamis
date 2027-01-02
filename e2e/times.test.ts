@@ -478,6 +478,15 @@ describe('delegação', () => {
     const lead = (durable.steps as Json[]).find((s) => s.member_role === 'L') as Json
     expect(lead).toMatchObject({ node_id: 'membro', steps: 1, num_turns: 2, input_tokens: 2400 })
     expect(lead.cost_usd).toBeCloseTo(0.02)
+
+    const { rows } = await mcp('workflow_runs', { action: 'telemetry', run_id: id })
+    expect(rows).toEqual([
+      expect.objectContaining({ step_id: step.id, parent_step_id: null, status: 'ok' }),
+      ...children.map((c) =>
+        expect.objectContaining({ step_id: c.id, parent_step_id: step.id, status: 'ok' })
+      )
+    ])
+    for (const row of rows as Json[]) expect(row.seconds).toBeGreaterThan(0)
   })
 
   it('cancelar com o líder estacionado cancela a delegação e o passo dele', async () => {
