@@ -113,6 +113,33 @@ it('o Portal chega ao agente e grava os agentes de leitura e escrita só enquant
   expect(existsSync(agent('pamis-escritor.md'))).toBe(false)
 })
 
+it('os modelos de planejamento e de implementação da task pai chegam à subtarefa', async () => {
+  const parent = (
+    await mcp('create_task', {
+      name: 'Épico',
+      work_mode: { model: 'Opus 5.6' },
+      subtasks: [{ name: 'Parte' }]
+    })
+  ).created as number
+  await mcp('update_task', { id: parent, work_mode: { plan_model: 'Fable 5.2' } })
+  expect(existsSync(agent('pamis-fable-5-2.md'))).toBe(true)
+  expect(existsSync(agent('pamis-opus-5-6.md'))).toBe(true)
+
+  const { subtasks } = await mcp('get_task', { id: parent })
+  const started = await mcp('work_session', { action: 'start', task_id: subtasks[0].id })
+  expect(started.work_mode.settings).toEqual({
+    plan_model: { value: 'claude-fable-5-2', source: 'parent' },
+    model: { value: 'claude-opus-5-6', source: 'parent' }
+  })
+  expect(started.work_mode.instructions.slice(0, 2)).toEqual([
+    expect.stringMatching(/^Planejamento em Fable 5\.2 .*pamis-fable-5-2/),
+    expect.stringMatching(/^Implementação em Opus 5\.6 .*pamis-opus-5-6/)
+  ])
+  expect(started.work_mode_summary).toMatch(
+    /^Planejamento em Fable 5\.2.*Implementação em Opus 5\.6/
+  )
+})
+
 it('recusa apelido de modelo e não acrescenta nada à task sem modo', async () => {
   const id = (await mcp('create_task', { name: 'Sem modo' })).created as number
   const bad = {

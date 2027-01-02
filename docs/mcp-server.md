@@ -209,7 +209,12 @@ projeto, padrão.
 | `portal` | `true`, `false` | `false` |
 | `parallel` | `true`, `false` | `false` |
 | `method` | `auto`, `tdd`, `sdd` | `auto` |
-| `model` | versão exata: `Opus 5.6` ou `claude-opus-5-6` (apelido como `opus` é recusado) | o da sessão |
+| `plan_model` | modelo de planejamento, com a mesma regra de versão de `model` | nenhum |
+| `model` | modelo de implementação, com a versão exata: `Opus 5.6` ou `claude-opus-5-6` (apelido como `opus` é recusado) | o da sessão |
+
+Com `plan_model` diferente de `model`, a resposta traz uma instrução por fase, cada uma com o próprio
+agente: o plano em `pamis-fable-5-2`, cada subtarefa em `pamis-opus-5-6`. Com os dois iguais, ou só
+`model`, vem a instrução de um modelo só. Workflows e times usam apenas `model`.
 
 Com alguma opção ligada, `work_session start` e `get_task` devolvem `work_mode`: `settings` (valor e
 origem), `subtask_models` (subtarefas abertas com modelo próprio), `parallel_subtasks` e `instructions`, com a do modelo em primeiro. São orientações
@@ -349,7 +354,7 @@ O que a tela faz e por onde o MCP faz o mesmo.
 | Branch, pull request e sessão do Claude ligados à task | `update_task` (`git_branch`, `pr_url`), `work_session` e `task_history` (`session_id`, `git_branch`); ainda sem campo na tela |
 | Terminal da task (pasta e comando) | `update_task` (`working_dir`, `start_command`; comando git/rm destrutivo é recusado e fica para a tela); abrir o terminal é só na tela |
 | Entregar a task a um time e escolher o workflow dela | `create_task` e `update_task` (`team`, `workflow`; `team: null` tira do time) |
-| Modo de trabalho (subagentes, Portal, paralelo, método, modelo) | `create_task` e `update_task` (`work_mode`), `manage_structure` (`fields.work_mode`) |
+| Modo de trabalho (subagentes, Portal, paralelo, método, modelos de planejamento e de implementação) | `create_task` e `update_task` (`work_mode`), `manage_structure` (`fields.work_mode`) |
 | Ferramentas recomendadas | `create_task` e `update_task` (`recommended_tools`), `manage_structure` (`fields.recommended_tools`) |
 | Notas | `read_notes`, `write_notes` |
 | Desenho | `read_drawing`, `write_drawing`, `drawing_guide` |

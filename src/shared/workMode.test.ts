@@ -29,6 +29,22 @@ describe('resolveWorkMode', () => {
     expect(mode.parallel).toEqual({ value: false, source: 'default' })
   })
 
+  it('o modelo de planejamento herda sozinho, e o modo antigo sem ele lê igual', () => {
+    const mode = resolveWorkMode({
+      work_mode: '{"model":"claude-opus-5-5"}',
+      parent_work_mode: '{"model":"claude-opus-5-6"}',
+      project_work_mode: '{"plan_model":"claude-fable-5-2"}'
+    })
+    expect(mode.plan_model).toEqual({ value: 'claude-fable-5-2', source: 'project' })
+    expect(mode.model).toEqual({ value: 'claude-opus-5-5', source: 'own' })
+    const fromParent = resolveWorkMode({
+      parent_work_mode: '{"plan_model":"claude-opus-5-6"}',
+      project_work_mode: '{"plan_model":"claude-fable-5-2"}'
+    })
+    expect(fromParent.plan_model).toEqual({ value: 'claude-opus-5-6', source: 'parent' })
+    expect(parseWorkMode('{"model":"claude-opus-5-6"}')).toEqual({ model: 'claude-opus-5-6' })
+  })
+
   it('desligado próprio vence o ligado do projeto', () => {
     const mode = resolveWorkMode({
       work_mode: '{"parallel":false,"portal":false}',
@@ -70,6 +86,7 @@ describe('serializeWorkMode', () => {
 
   it('recusa apelido e valor fora do limite', () => {
     expect(() => serializeWorkMode({ model: 'opus' })).toThrow(/sem versão/)
+    expect(() => serializeWorkMode({ plan_model: 'fable' })).toThrow(/sem versão/)
     expect(() => serializeWorkMode({ max_subagents: 11 })).toThrow(/max_subagents/)
     expect(() => serializeWorkMode({ max_subagents: 1.5 })).toThrow(/max_subagents/)
   })
@@ -85,6 +102,9 @@ describe('mergeWorkMode', () => {
     })
     expect(mergeWorkMode(raw, { method: null })).toEqual({ subagents: true })
     expect(mergeWorkMode(raw, null)).toBeNull()
+    const planned = mergeWorkMode(raw, { plan_model: 'Fable 5.2' })
+    expect(planned).toMatchObject({ plan_model: 'claude-fable-5-2', method: 'tdd' })
+    expect(mergeWorkMode(JSON.stringify(planned), { plan_model: null })).toEqual(JSON.parse(raw))
   })
 })
 

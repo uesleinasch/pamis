@@ -32,6 +32,13 @@ it('cria um agente por modelo, com o id completo', () => {
   )
 })
 
+it('o modelo de planejamento também tem agente, e não é apagado na limpeza', () => {
+  const mode = { plan_model: 'claude-fable-5-2', model: OPUS }
+  syncModelAgents([mode], home)
+  syncModelAgents([mode], home)
+  expect(readdirSync(agents()).sort()).toEqual(['pamis-fable-5-2.md', 'pamis-opus-5-6.md'])
+})
+
 it('apaga só o que a Pamis criou e deixou de usar', () => {
   syncModelAgents(use(OPUS, 'claude-opus-5-5'), home)
   writeFileSync(join(agents(), 'pamis-meu.md'), 'do usuário')

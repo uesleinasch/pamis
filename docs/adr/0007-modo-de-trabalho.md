@@ -54,6 +54,13 @@ essa revisão. Não foi provado se a skill carrega com a opção ligada.
 10. **O guia completo é uma ferramenta de leitura do MCP**, como `workflow_guide`. A skill servida pelo
     MCP fica fora da v4.7.0.
 
+## Atualização de 2027-01-02: modelo de planejamento
+
+O modo de trabalho guarda dois modelos (#1639): `plan_model`, o de planejamento, e `model`, que continua
+sendo o de implementação. Nada gravado muda de sentido. Cada um herda sozinho e tem o próprio agente em
+`~/.claude/agents`. Com os dois diferentes, o agente recebe uma instrução por fase; sem `plan_model`, a
+resposta é a de antes. Workflows e times usam só `model`: o nó não tem fase.
+
 ## Consequências
 
 - Escolher um modelo passa a escrever fora da pasta de dados da Pamis, em `~/.claude/agents`.

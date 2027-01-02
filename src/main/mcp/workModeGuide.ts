@@ -13,6 +13,10 @@ import {
   type ResolvedWorkMode
 } from '@shared/workMode'
 
+const MODEL_ARG = z.string().refine((value) => exactModelId(value) !== null, {
+  message: 'Informe o modelo com a versão, como Opus 5.6 ou claude-opus-5-6.'
+})
+
 export const WORK_MODE_ARG = z
   .strictObject({
     subagents: z.boolean().nullable().describe('Usar subagentes: a sessão principal orquestra.'),
@@ -28,13 +32,12 @@ export const WORK_MODE_ARG = z
       .nullable()
       .describe('Trabalho paralelo, cada frente no próprio worktree.'),
     method: z.enum(WORK_METHODS).nullable(),
-    model: z
-      .string()
-      .refine((value) => exactModelId(value) !== null, {
-        message: 'Informe o modelo com a versão, como Opus 5.6 ou claude-opus-5-6.'
-      })
-      .nullable()
-      .describe('Versão exata: "Opus 5.6" ou "claude-opus-5-6". Apelido (opus) é recusado.')
+    plan_model: MODEL_ARG.nullable().describe(
+      'Modelo que escreve o plano; model é o que implementa. Mesma regra de versão exata.'
+    ),
+    model: MODEL_ARG.nullable().describe(
+      'Versão exata: "Opus 5.6" ou "claude-opus-5-6". Apelido (opus) é recusado.'
+    )
   })
   .partial()
 
@@ -64,6 +67,38 @@ function modelInstruction(model: string): string {
 function modelSummary(model: string): string {
   const agent = modelAgentName(model)
   return `Modelo: ${modelLabel(model)}. Se a sessão principal não roda nele, ela delega a execução ao agente ${agent} (subagent_type ${agent}), sem o parâmetro model.`
+}
+
+const MISSING_AGENT =
+  'Se o agente de um desses modelos não existir nesta sessão, avise o usuário: ele passa a valer numa sessão nova. Não troque por outra versão sem dizer.'
+
+function planRule(model: string): ModeRule {
+  const agent = modelAgentName(model)
+  const label = modelLabel(model)
+  return {
+    summary: `Planejamento em ${label}: se a sessão principal não roda nele, ela delega o plano ao agente ${agent}, sem o parâmetro model.`,
+    instructions: [
+      `Planejamento em ${label} (${model}): se esta sessão não roda nele, delegue o plano ao agente ${agent} (subagent_type ${agent}), sem o parâmetro model; o plano sai com cada subtarefa completa (objetivo, arquivos, passos, testes, aceite).`
+    ]
+  }
+}
+
+function buildRule(model: string): ModeRule {
+  const agent = modelAgentName(model)
+  const label = modelLabel(model)
+  return {
+    summary: `Implementação em ${label}: se a sessão principal não roda nele, ela delega cada subtarefa ao agente ${agent}, sem o parâmetro model.`,
+    instructions: [
+      `Implementação em ${label} (${model}): se esta sessão não roda nele, delegue cada subtarefa, ou a própria task se ela não tiver subtarefas, ao agente ${agent} (subagent_type ${agent}), sem o parâmetro model.`
+    ]
+  }
+}
+
+function modelRules(plan: string | null, model: string | null): ModeRule[] {
+  if (plan && plan !== model) {
+    return [planRule(plan), ...(model ? [buildRule(model)] : []), { instructions: [MISSING_AGENT] }]
+  }
+  return model ? [{ summary: modelSummary(model), instructions: [modelInstruction(model)] }] : []
 }
 
 function orchestration(max: number, parallel: boolean): string[] {
@@ -135,11 +170,10 @@ function modeRules(
   subtaskModels: SubtaskModel[],
   showQueue: boolean
 ): ModeRule[] {
-  const model = mode.model.value
   const max = mode.max_subagents.value
   const method = mode.method.value
   const rules: ModeRule[] = [
-    ...(model ? [{ summary: modelSummary(model), instructions: [modelInstruction(model)] }] : []),
+    ...modelRules(mode.plan_model.value, mode.model.value),
     ...(mode.parallel.value || mode.subagents.value
       ? [
           {

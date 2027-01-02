@@ -21,7 +21,7 @@ test('o modo do projeto chega à tarefa, que troca, volta a herdar e define o mo
   })
   const pill = page.getByRole('button', { name: /^Modo de trabalho/ })
   const dialog = page.getByRole('dialog', { name: 'Modo de trabalho' })
-  const model = dialog.getByRole('combobox', { name: 'Modelo e versão' })
+  const model = dialog.getByRole('combobox', { name: 'Modelo de implementação' })
 
   await pamis.goto(`/project/${project}`, 'Projeto')
   await pill.click()
@@ -125,10 +125,33 @@ test('a subtarefa criada pela tela herda do projeto da tarefa pai; apagar o mode
   const pill = page.getByRole('button', { name: /^Modo de trabalho/ })
   await expect(pill).toHaveText(/Opus 5\.5$/)
   await pill.click()
-  const model = page.getByRole('combobox', { name: 'Modelo e versão' })
+  const model = page.getByRole('combobox', { name: 'Modelo de implementação' })
   await model.fill('')
   await model.blur()
   await expect(model).toHaveValue('Opus 5.5')
+})
+
+test('o modelo de planejamento é gravado na tarefa e a pílula mostra os dois', async () => {
+  const { page } = pamis
+  await pamis.mcp('manage_structure', {
+    entity: 'project',
+    action: 'create',
+    name: 'Dois modelos',
+    fields: { work_mode: { model: 'Opus 5.6' } }
+  })
+  const id = await createTask(pamis, 'Planejar e fazer', { project: 'Dois modelos' })
+  await pamis.goto(`/task/${id}`, 'Tarefa')
+  const pill = page.getByRole('button', { name: /^Modo de trabalho/ })
+  await pill.click()
+  const dialog = page.getByRole('dialog', { name: 'Modo de trabalho' })
+  const plan = dialog.getByRole('combobox', { name: 'Modelo de planejamento' })
+  await plan.fill('Fable 5.2')
+  await plan.blur()
+  await expect.poll(() => mode('tasks', id)).toEqual({ plan_model: 'claude-fable-5-2' })
+  await expect(pill).toHaveText(/planeja em Fable 5\.2 · implementa em Opus 5\.6$/)
+  await dialog.getByRole('button', { name: 'Voltar a herdar: Modelo de planejamento' }).click()
+  await expect.poll(() => mode('tasks', id)).toBeNull()
+  await expect(pill).toHaveText(/Opus 5\.6$/)
 })
 
 test('avisa da outra tarefa em andamento no mesmo diretório e liga o trabalho paralelo', async () => {
@@ -200,7 +223,7 @@ test('limpar um modelo herdado mantém o herdado no campo', async () => {
   await page.getByRole('button', { name: /^Modo de trabalho/ }).click()
   const model = page
     .getByRole('dialog', { name: 'Modo de trabalho' })
-    .getByRole('combobox', { name: 'Modelo e versão' })
+    .getByRole('combobox', { name: 'Modelo de implementação' })
   await expect(model).toHaveValue('Opus 5.6')
 
   await model.hover()

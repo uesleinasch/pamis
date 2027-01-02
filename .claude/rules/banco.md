@@ -65,11 +65,12 @@ paths:
   subtasks that still had the same value follow. A task with a run in `fila` keeps its project: the run's
   confirmed folder may come from it. Any new writer of `tasks.project_id` goes through `updateTask` or `moveTasksToProject`.
 - Work mode (`shared/workMode.ts`, pure and tested; ADR 0007): `work_mode` on `tasks` and `projects` is a
-  partial JSON (`subagents`, `max_subagents`, `portal`, `parallel`, `method`, `model`), local, never synced.
+  partial JSON (`subagents`, `max_subagents`, `portal`, `parallel`, `method`, `plan_model`, `model`), local, never synced.
   `resolveWorkMode` resolves each option on its own: task, parent task, project, default, with the
   source of each value (`getTask` brings `parent_work_mode` and `project_work_mode`). Written by
   `task:update`/`project:update` as the whole partial object (`null` inherits everything) through
-  `serializeWorkMode`, which stores the model as a full id (`claude-opus-5-6`) and refuses an alias.
+  `serializeWorkMode`, which stores both models as a full id (`claude-opus-5-6`) and refuses an alias.
+  `model` is the implementation model, the only one workflows and teams read; `plan_model` is the planning one.
   The MCP merges instead (`mergeWorkMode`: only the sent options change, `null` inherits) through
   `create_task`/`update_task` (`work_mode`) and `manage_structure` (`fields.work_mode`);
   `work_session start` and `get_task` answer `work_mode_summary` and `work_mode` (`mcp/workModeGuide.ts`: one line; settings with source

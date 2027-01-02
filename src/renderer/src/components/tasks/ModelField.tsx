@@ -11,7 +11,8 @@ export function ModelField({
   onCommit,
   placeholder = 'Padrão',
   disabled = false,
-  width = '100%'
+  width = '100%',
+  label = 'Modelo e versão'
 }: {
   id?: string
   value: string | null
@@ -19,6 +20,7 @@ export function ModelField({
   placeholder?: string
   disabled?: boolean
   width?: number | string
+  label?: string
 }): React.JSX.Element {
   const { message } = App.useApp()
   const shown = value ? modelLabel(value) : ''
@@ -43,7 +45,7 @@ export function ModelField({
       disabled={disabled}
       allowClear
       status={!disabled && lacksVersion(value) ? 'warning' : undefined}
-      aria-label={id ? undefined : 'Modelo e versão'}
+      aria-label={id ? undefined : label}
       style={{ width }}
       onChange={(next?: string) => setDraft(next ?? '')}
       onSelect={commit}

@@ -17,7 +17,8 @@ dele.
 | Máximo ao mesmo tempo | quantos ajudantes podem rodar juntos (padrão 3, até 10) |
 | Trabalho paralelo | cada tarefa usa a própria cópia do repositório |
 | Método | Automático, TDD (teste primeiro) ou SDD (especificação primeiro) |
-| Modelo | a versão exata, como Opus 5.6 |
+| Modelo de planejamento | quem escreve o plano, com a versão exata, como Fable 5.2 |
+| Modelo de implementação | quem faz cada subtarefa, como Opus 5.6 |
 
 A tarefa tem o mesmo botão. Cada opção é herdada sozinha, da tarefa pai e depois do projeto, e a tela
 diz de onde veio. Trocar na tarefa vale só para ela; `↶` volta a herdar.

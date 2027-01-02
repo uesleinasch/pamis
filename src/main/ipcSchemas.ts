@@ -46,6 +46,7 @@ const workMode = z
     portal: flag,
     parallel: flag,
     method: z.enum(WORK_METHODS),
+    plan_model: z.string().trim().min(1).max(100),
     model: z.string().trim().min(1).max(100)
   })
   .partial()

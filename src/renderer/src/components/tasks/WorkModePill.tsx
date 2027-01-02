@@ -171,9 +171,23 @@ function WorkModeEditor({ owner, inherits, onSave }: WorkModePillProps): React.J
           aria-label="Método de trabalho"
         />
       </WorkModeRow>
-      <WorkModeRow label="Modelo" {...row('model')}>
-        <ModelField value={mode.model.value} onCommit={(model) => void save({ model })} />
+      <WorkModeRow label="Modelo de planejamento" {...row('plan_model')}>
+        <ModelField
+          label="Modelo de planejamento"
+          value={mode.plan_model.value}
+          onCommit={(plan_model) => void save({ plan_model })}
+        />
       </WorkModeRow>
+      <WorkModeRow label="Modelo de implementação" {...row('model')}>
+        <ModelField
+          label="Modelo de implementação"
+          value={mode.model.value}
+          onCommit={(model) => void save({ model })}
+        />
+      </WorkModeRow>
+      <Typography.Text type="secondary" style={{ fontSize: 12, marginTop: 4 }}>
+        O de planejamento escreve o plano; o de implementação faz cada subtarefa.
+      </Typography.Text>
       <Typography.Text type="secondary" style={{ fontSize: 12, marginTop: 4 }}>
         No Portal, o Haiku lê os arquivos grandes e escreve o código repetitivo: custa menos e
         demora mais. No trabalho paralelo, cada tarefa usa a própria cópia do repositório.
@@ -188,7 +202,7 @@ export function WorkModePill(props: WorkModePillProps): React.JSX.Element {
     <PropPill
       label="Modo de trabalho"
       icon={Bot}
-      width={320}
+      width={360}
       muted={!summary}
       content={<WorkModeEditor {...props} />}
     >
