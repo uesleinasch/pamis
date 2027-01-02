@@ -243,6 +243,9 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `rodando`, na memória: crash e saída seguem `closeInterruptedRuns`. Não confundir com o `aguardando` no banco.
 - **Checagem pesada.** `memberIdentity` (`shared/teamTree.ts`) manda quem delega rodar suíte inteira, e2e e build uma vez,
   no fim da rodada, e o subordinado checar só a parte dele. É instrução, não trava.
+- **Dividir e delegar.** `DELEGATION_RULE_INSTRUCTION` (`memberIdentity`, só para quem delega) diz o que fazer sozinho, o
+  tamanho da delegação (cerca de 40 turnos) e o que a instrução traz; `LONG_STEP_INSTRUCTION` vai em todo membro. É
+  instrução, não trava, e vai em todo passo: as duas somam menos de 900 caracteres.
 - **Toolset do passo.** Todo passo (menos Condição) recebe o plugin `<run>/<passo>.plugin` mesmo sem skill
   local: `toolsetPluginFiles` (`stepToolset.ts`, puro e testado com saídas reais de tsc, vitest, eslint e
   npm em `__fixtures__/step-toolset/`) põe nele `bin/pamis-check`, `bin/pamis-diff` e a skill

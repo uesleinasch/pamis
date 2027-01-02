@@ -7,7 +7,9 @@ import {
   checkSupportAgents,
   directReports,
   memberDepth,
+  DELEGATION_RULE_INSTRUCTION,
   LEAD_CHECK_INSTRUCTION,
+  LONG_STEP_INSTRUCTION,
   memberIdentity,
   TOOLSET_INSTRUCTION,
   HELPER_AGENTS_INSTRUCTION,
@@ -172,16 +174,32 @@ describe('memberIdentity com agentes de apoio', () => {
 
   it('sem apoio, o texto de sempre', () => {
     expect(memberIdentity(base, false)).toBe(
-      [...head, TOOLSET_INSTRUCTION, HELPER_AGENTS_INSTRUCTION].join('\n')
+      [...head, TOOLSET_INSTRUCTION, LONG_STEP_INSTRUCTION, HELPER_AGENTS_INSTRUCTION].join('\n')
     )
     expect(memberIdentity({ ...base, support: [] }, false)).toBe(
-      [...head, TOOLSET_INSTRUCTION, HELPER_AGENTS_INSTRUCTION].join('\n')
+      [...head, TOOLSET_INSTRUCTION, LONG_STEP_INSTRUCTION, HELPER_AGENTS_INSTRUCTION].join('\n')
     )
+  })
+
+  it('a regra de delegar só vai para quem delega; a de passo longo, para todos', () => {
+    const lead = memberIdentity(base, true)
+    const solo = memberIdentity(base, false)
+    expect(lead).toContain(DELEGATION_RULE_INSTRUCTION)
+    expect(solo).not.toContain(DELEGATION_RULE_INSTRUCTION)
+    expect(lead).toContain(LONG_STEP_INSTRUCTION)
+    expect(solo).toContain(LONG_STEP_INSTRUCTION)
+    expect(`\n${DELEGATION_RULE_INSTRUCTION}\n${LONG_STEP_INSTRUCTION}`.length).toBeLessThan(900)
   })
 
   it('lista os apoios e como chamar', () => {
     expect(memberIdentity({ ...base, support }, false)).toBe(
-      [...head, TOOLSET_INSTRUCTION, HELPER_AGENTS_INSTRUCTION, ...supportLines].join('\n')
+      [
+        ...head,
+        TOOLSET_INSTRUCTION,
+        LONG_STEP_INSTRUCTION,
+        HELPER_AGENTS_INSTRUCTION,
+        ...supportLines
+      ].join('\n')
     )
   })
 
@@ -192,8 +210,10 @@ describe('memberIdentity com agentes de apoio', () => {
         'Abaixo de você:',
         '- QA (membro 3)',
         'Para passar trabalho a um deles use `delegate_to_member`. Se não precisar, entregue a resposta.',
+        DELEGATION_RULE_INSTRUCTION,
         LEAD_CHECK_INSTRUCTION,
         TOOLSET_INSTRUCTION,
+        LONG_STEP_INSTRUCTION,
         HELPER_AGENTS_INSTRUCTION,
         ...supportLines
       ].join('\n')
