@@ -21,16 +21,23 @@ import type {
   UpdateWorkflowRunStepInput,
   Workflow,
   WorkflowGraph,
+  WorkflowMemberMap,
   WorkflowRun,
   WorkflowRunFilters,
   WorkflowRunStatus,
   WorkflowRunStep,
   WorkflowRunStepNode,
   WorkflowRunSummary,
+  WorkflowShare,
   WorkflowStepStatus,
   WorkflowUsage
 } from '@shared/types'
-import { RUN_RETENTION_DAYS } from '@shared/workflowGraph'
+import {
+  graphForTeam,
+  graphMemberIds,
+  linkProblem,
+  RUN_RETENTION_DAYS
+} from '@shared/workflowGraph'
 import { teamModelRefusal } from '@shared/teamTree'
 import { keepOrigins, normalizeAllowedTools } from '@shared/allowedTools'
 import type { StepTelemetry } from '@shared/stepTelemetry'
@@ -574,7 +581,13 @@ export function emptyWorkflowGraph(): WorkflowGraph {
 
 type WorkflowRow = Omit<
   Workflow,
-  'graph' | 'schedule' | 'schedule_enabled' | 'by_task' | 'lean_steps' | 'allowed_tools'
+  | 'graph'
+  | 'schedule'
+  | 'schedule_enabled'
+  | 'by_task'
+  | 'lean_steps'
+  | 'allowed_tools'
+  | 'shared_with'
 > & {
   graph: string
   allowed_tools: string
@@ -584,7 +597,115 @@ type WorkflowRow = Omit<
   lean_steps: number
 }
 
-function toWorkflow(row: WorkflowRow): Workflow {
+export type ShareSource = Pick<Workflow, 'graph' | 'team_id' | 'working_dir' | 'project_id'>
+
+/** O vínculo do workflow com outro time, com o que falta para ele rodar. */
+export function describeShare(
+  db: SqliteLike,
+  workflow: ShareSource,
+  team: { id: number; name: string },
+  map: WorkflowMemberMap
+): WorkflowShare {
+  const members = db
+    .prepare('SELECT id, role, team_id FROM team_members WHERE team_id IN (?, ?)')
+    .all(team.id, workflow.team_id) as { id: number; role: string; team_id: number }[]
+  const ofOwner = (table: 'agents' | 'agent_skills', ids: number[]): string[] => {
+    if (ids.length === 0) return []
+    const rows = db
+      .prepare(
+        `SELECT name FROM ${table} WHERE team_id IS NOT NULL AND team_id <> ?
+         AND id IN (${placeholders(ids)}) ORDER BY id`
+      )
+      .all(team.id, ...ids) as { name: string }[]
+    return rows.map((r) => `«${r.name}»`)
+  }
+  const { nodes } = workflow.graph
+  const agents = ofOwner(
+    'agents',
+    nodes.flatMap((n) => (n.type === 'agente' && n.agent_id != null ? [n.agent_id] : []))
+  )
+  const skills = ofOwner(
+    'agent_skills',
+    nodes.flatMap((n) => n.skill_ids ?? [])
+  )
+  const project =
+    workflow.project_id == null
+      ? undefined
+      : (db.prepare('SELECT working_dir FROM projects WHERE id = ?').get(workflow.project_id) as
+          | { working_dir: string | null }
+          | undefined)
+  const dir = workflow.working_dir ?? project?.working_dir
+  const notices = [
+    dir &&
+      `A pasta do workflow (${dir}) vale no lugar da pasta do time; a da tarefa continua vencendo.`,
+    skills.length > 0 && `Skills de outro time não vão no passo: ${skills.join(', ')}.`
+  ].filter(Boolean)
+  return {
+    team_id: team.id,
+    team_name: team.name,
+    member_map: map,
+    problem:
+      linkProblem(
+        workflow.graph,
+        map,
+        members.filter((m) => m.team_id === team.id).map((m) => m.id),
+        new Map(members.map((m) => [m.id, m.role]))
+      ) ??
+      (agents.length > 0
+        ? `o time não enxerga ${agents.join(', ')}: deixe o agente sem time`
+        : null),
+    notice: notices.length > 0 ? notices.join(' ') : null
+  }
+}
+
+/** Grava o par do time sem conferir se está completo: quem chama confere, ou aceita o aviso na leitura. */
+export function writeTeamLink(
+  db: SqliteLike,
+  workflowId: number,
+  teamId: number,
+  map: WorkflowMemberMap
+): void {
+  db.prepare(
+    `INSERT INTO workflow_team_links (workflow_id, team_id, member_map) VALUES (?, ?, ?)
+     ON CONFLICT (workflow_id, team_id) DO UPDATE SET member_map = excluded.member_map`
+  ).run(workflowId, teamId, JSON.stringify(map))
+}
+
+/** Por que o time não roda o workflow; null se roda. Dono e workflow sem nó Membro dispensam vínculo. */
+export function teamRunProblem(workflow: Workflow, teamId: number | null): string | null {
+  if (teamId === null || workflow.team_id === null || workflow.team_id === teamId) return null
+  const share = workflow.shared_with.find((s) => s.team_id === teamId)
+  if (share) return share.problem
+  return graphMemberIds(workflow.graph).length > 0 ? 'o time não está ligado a ele' : null
+}
+
+/** O próprio time quando ele está ligado ao workflow; senão null, e a execução fica com o dono. */
+export function linkedTeam(
+  db: SqliteLike,
+  workflowId: number,
+  teamId: number | null
+): number | null {
+  const link = db
+    .prepare('SELECT team_id FROM workflow_team_links WHERE workflow_id = ? AND team_id = ?')
+    .get(workflowId, teamId)
+  return link ? teamId : null
+}
+
+function toWorkflow(db: SqliteLike, row: WorkflowRow): Workflow {
+  const workflow = parseWorkflow(row)
+  const links = db
+    .prepare(
+      `SELECT l.team_id AS id, t.name, l.member_map FROM workflow_team_links l
+       JOIN agent_teams t ON t.id = l.team_id WHERE l.workflow_id = ? ORDER BY l.team_id`
+    )
+    .all(row.id) as { id: number; name: string; member_map: string }[]
+  return {
+    ...workflow,
+    shared_with: links.map((l) => describeShare(db, workflow, l, JSON.parse(l.member_map)))
+  }
+}
+
+function parseWorkflow(row: WorkflowRow): Omit<Workflow, 'shared_with'> {
   return {
     ...row,
     graph: JSON.parse(row.graph),
@@ -597,14 +718,13 @@ function toWorkflow(row: WorkflowRow): Workflow {
 }
 
 export function listWorkflows(db: SqliteLike): Workflow[] {
-  return (db.prepare('SELECT * FROM workflows ORDER BY name, id').all() as WorkflowRow[]).map(
-    toWorkflow
-  )
+  const rows = db.prepare('SELECT * FROM workflows ORDER BY name, id').all() as WorkflowRow[]
+  return rows.map((row) => toWorkflow(db, row))
 }
 
 export function getWorkflow(db: SqliteLike, id: number): Workflow | undefined {
   const row = db.prepare('SELECT * FROM workflows WHERE id = ?').get(id) as WorkflowRow | undefined
-  return row && toWorkflow(row)
+  return row && toWorkflow(db, row)
 }
 
 export function createWorkflow(db: SqliteLike, input: CreateWorkflowInput): Workflow {
@@ -664,6 +784,12 @@ export function updateWorkflow(db: SqliteLike, id: number, input: UpdateWorkflow
     allowed_tools: json(allowedTools),
     last_scheduled_at: input.last_scheduled_at
   })
+  if (input.team_id != null) {
+    db.prepare('DELETE FROM workflow_team_links WHERE workflow_id = ? AND team_id = ?').run(
+      id,
+      input.team_id
+    )
+  }
 }
 
 export const ACTIVE_RUN_STATUSES: WorkflowRunStatus[] = ['fila', 'rodando', 'pausada', 'aguardando']
@@ -809,32 +935,41 @@ function teamSnapshot(db: SqliteLike, teamId: number): TeamSnapshot {
   }
 }
 
-/** A run guarda uma cópia do grafo e do organograma do time no momento da criação. Nasce na fila. */
+/**
+ * A run guarda uma cópia do grafo e do organograma do time no momento da criação. Nasce na fila. De
+ * um time ligado, o grafo já sai com os membros dele.
+ */
 export function createRun(db: SqliteLike, input: CreateWorkflowRunInput): WorkflowRun {
-  const workflow = db
-    .prepare('SELECT COALESCE(?, team_id) AS team_id FROM workflows WHERE id = ?')
-    .get(input.team_id ?? null, input.workflow_id) as { team_id: number | null } | undefined
+  const workflow = getWorkflow(db, input.workflow_id)
   if (!workflow) throw new Error('Workflow não encontrado.')
-  if (workflow.team_id != null) {
-    const refusal = teamModelRefusal(
-      db
-        .prepare('SELECT name, default_model FROM agent_teams WHERE id = ?')
-        .get(workflow.team_id) as Pick<Team, 'name' | 'default_model'> | undefined
-    )
+  const teamId = input.team_id ?? workflow.team_id
+  if (teamId != null) {
+    const team = db
+      .prepare('SELECT name, default_model FROM agent_teams WHERE id = ?')
+      .get(teamId) as Pick<Team, 'name' | 'default_model'> | undefined
+    const refusal = teamModelRefusal(team)
     if (refusal) throw new Error(refusal)
+    const problem = teamRunProblem(workflow, teamId)
+    if (problem) {
+      throw new Error(
+        `O time ${team?.name ?? teamId} não roda o workflow "${workflow.name}": ${problem}.`
+      )
+    }
   }
+  const share = workflow.shared_with.find((s) => s.team_id === teamId)
   const result = db
     .prepare(
       `INSERT INTO workflow_runs (workflow_id, graph_snapshot, team_snapshot, origin, task_id,
          team_id, intake_id, intake_position, intake_mode, parent_step_id, input, delivery_id,
          auto_mode)
-       SELECT id, graph, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM workflows WHERE id = ?`
+       SELECT id, COALESCE(?, graph), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM workflows WHERE id = ?`
     )
     .run(
-      workflow.team_id == null ? null : JSON.stringify(teamSnapshot(db, workflow.team_id)),
+      share ? JSON.stringify(graphForTeam(workflow.graph, share.member_map)) : null,
+      teamId == null ? null : JSON.stringify(teamSnapshot(db, teamId)),
       input.origin,
       input.task_id ?? null,
-      workflow.team_id,
+      teamId,
       input.intake_id ?? null,
       input.intake_position ?? null,
       input.intake_mode ?? null,

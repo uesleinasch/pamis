@@ -128,7 +128,7 @@ interface Catalog {
   skill: Map<number, AgentSkill>
 }
 
-/** O item e tudo o que ele usa. Time trazido só por nó Membro entra sem os workflows dele. */
+/** O item e tudo o que ele usa. Time trazido por nó Membro ou por vínculo entra sem os workflows dele. */
 function collectIds(
   db: SqliteLike,
   all: Catalog,
@@ -171,12 +171,18 @@ function collectIds(
   }
   const addTeam = (id: number): void => {
     addOrg(id)
-    for (const w of all.workflow.values()) if (w.team_id === id) addWorkflow(w.id)
+    for (const w of all.workflow.values()) {
+      if (w.team_id === id || w.shared_with.some((s) => s.team_id === id)) addWorkflow(w.id)
+    }
     for (const entry of listEntryWorkflows(db, id)) addWorkflow(entry.workflow_id)
     for (const member of listMembers(db, id)) member.workflow_ids.forEach(addWorkflow)
   }
   const add = { team: addTeam, workflow: addWorkflow, agent: addAgent, skill: addSkill }
   add[target.kind](target.id)
+  if (target.kind === 'workflow') {
+    const { team_id, shared_with } = all.workflow.get(target.id)!
+    if (team_id !== null && used.team.has(team_id)) shared_with.forEach((s) => addOrg(s.team_id))
+  }
   return used
 }
 
@@ -309,6 +315,14 @@ export function buildPackage(
       notices.push({ ref, message: LOST_LINK })
     }
     const team = refIn(refs.team, w.team_id)
+    const shared = team === null ? [] : w.shared_with.filter((s) => refs.team.has(s.team_id))
+    const unshared = w.shared_with.filter((s) => !shared.includes(s)).map((s) => s.team_name)
+    if (unshared.length > 0) {
+      notices.push({
+        ref,
+        message: `O vínculo com outros times não vai, porque eles ficaram fora do pacote: ${unshared.join(', ')}.`
+      })
+    }
     const leftTeam = team === null && w.team_id !== null ? all.team.get(w.team_id) : undefined
     return {
       ref,
@@ -326,7 +340,17 @@ export function buildPackage(
       by_task: w.by_task,
       lean_steps: w.lean_steps,
       member_session_mode: w.member_session_mode,
-      allowed_tools: w.allowed_tools.filter((t) => !t.origin).map((t) => t.rule)
+      allowed_tools: w.allowed_tools.filter((t) => !t.origin).map((t) => t.rule),
+      ...(shared.length > 0 && {
+        shared_with: shared.map((s) => ({
+          team: refs.team.get(s.team_id)!,
+          members: Object.entries(s.member_map).flatMap(([owner, member]) => {
+            const from = memberRefs.get(Number(owner))
+            const to = memberRefs.get(member)
+            return from && to ? [{ owner: from, member: to }] : []
+          })
+        }))
+      })
     }
   }
 
@@ -460,7 +484,7 @@ export function packageBytes(
 ): PackageResult<Uint8Array> {
   const file: PackageFile = {
     format: PACKAGE_FORMAT,
-    version: PACKAGE_VERSION,
+    version: content.workflows.some((w) => w.shared_with) ? PACKAGE_VERSION : 1,
     app_version,
     exported_at: new Date().toISOString(),
     ...content

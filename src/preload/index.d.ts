@@ -136,6 +136,11 @@ import type {
   CreateWorkflowInput,
   UpdateWorkflowInput,
   WorkflowRun,
+  WorkflowMemberMap,
+  WorkflowMergeInput,
+  WorkflowMergePreview,
+  WorkflowSharePlan,
+  TeamWorkflowProblem,
   WorkflowRunInput,
   ProjectDelivery,
   ProjectDeliveryFilters,
@@ -255,6 +260,17 @@ interface API {
   deleteWorkflow: (id: number) => Promise<void>
   duplicateAgent: (id: number) => Promise<Agent>
   duplicateWorkflow: (id: number) => Promise<Workflow>
+  suggestWorkflowMembers: (id: number, teamId: number) => Promise<WorkflowSharePlan>
+  linkWorkflowTeam: (
+    id: number,
+    teamId: number,
+    map: WorkflowMemberMap,
+    confirmed?: boolean
+  ) => Promise<Workflow>
+  unlinkWorkflowTeam: (id: number, teamId: number) => Promise<Workflow>
+  previewWorkflowMerge: (input: WorkflowMergeInput) => Promise<WorkflowMergePreview>
+  mergeWorkflow: (input: WorkflowMergeInput) => Promise<Workflow>
+  teamWorkflowProblems: (teamId: number) => Promise<TeamWorkflowProblem[]>
   runWorkflow: (input: WorkflowRunInput) => Promise<WorkflowRun>
   listWorkflowRuns: (filters?: WorkflowRunFilters) => Promise<WorkflowRunSummary[]>
   getWorkflowRun: (id: number) => Promise<WorkflowRunDetail>

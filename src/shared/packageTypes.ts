@@ -8,7 +8,8 @@ import type {
 } from './types'
 
 export const PACKAGE_FORMAT = 'pamis-package'
-export const PACKAGE_VERSION = 1
+/** A 2 só existe em pacote com workflow compartilhado; os outros saem na 1, que a Pamis antiga lê. */
+export const PACKAGE_VERSION = 2
 export const PACKAGE_EXTENSION = '.pamis.json'
 export const PACKAGE_MAX_BYTES = 10 * 1024 * 1024
 export const PACKAGE_KINDS = ['team', 'workflow', 'agent', 'skill'] as const
@@ -70,6 +71,13 @@ export interface PackageWorkflow {
   lean_steps?: boolean
   member_session_mode?: WorkflowMemberSessionMode
   allowed_tools: string[]
+  shared_with?: PackageShare[]
+}
+
+export interface PackageShare {
+  team: PackageRef
+  /** `owner` é do time do workflow; `member`, do outro time. */
+  members: { owner: PackageRef; member: PackageRef }[]
 }
 
 export interface PackageAgent {
@@ -101,7 +109,7 @@ export interface PackageContent {
 
 export interface PackageFile extends PackageContent {
   format: typeof PACKAGE_FORMAT
-  version: typeof PACKAGE_VERSION
+  version: 1 | typeof PACKAGE_VERSION
   app_version: string
   exported_at: string
 }

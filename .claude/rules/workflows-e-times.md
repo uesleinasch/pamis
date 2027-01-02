@@ -155,7 +155,7 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
 - **Colunas locais.** `tasks.team_id`, `tasks.workflow_id` e tudo das tabelas de workflow/time não
   vão ao Notion nem ao Jira.
 - **Exclusão.** Workflow com execução ativa é recusado (apagar leva as execuções e os logs); time
-  com tarefas, workflows ou execução ativa é recusado; membro usado em nó, ou de time com execução
+  com tarefas, workflows (do time ou ligados a ele) ou execução ativa é recusado; membro usado em nó (direto ou pelo `member_map`), ou de time com execução
   ativa (também pelo organograma, `saveOrg`), é recusado e apagar membro
   passa os subordinados ao chefe; agente usado por membro ou nó e skill em uso são recusados.
   Apagar tarefa (IPC `task:delete`/`bulkDelete`/`deleteArchivedBefore` e `delete_tasks` do MCP)
@@ -166,6 +166,15 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `delete_tasks` dizem quantas serão canceladas (`task:countActiveRuns`). Tirar a tarefa do time
   cancela a fila do time antigo (a execução em curso termina). Enviar de novo ao time
   (`resendToTeam`) é recusado enquanto o recebimento anterior tem run ativa (`INTAKE_IN_PROGRESS`).
+- **Workflow compartilhado** (ADR 0010). Tabela `workflow_team_links` (`ensureTeamSchema`; o dono nunca tem linha):
+  `member_map` leva o membro do dono ao do outro time. Puros em `workflowGraph.ts` (`graphForTeam`, `linkProblem`,
+  `suggestMemberMap`); leitura e `createRun` em `workflowQueries.ts`; vínculo, recusas e junção em `workflowShare.ts`
+  (testado com banco real). `createRun` traduz o grafo no `graph_snapshot` e recusa time sem vínculo completo; o motor
+  não sabe do vínculo. `run_workflow` de membro usa o time dele só se ligado (`linkedTeam`). `workflow_ids` e entrada
+  novos passam por `assertTeamWorkflows`; o antigo que não cumpre aparece em `teamWorkflowProblems`. `planShare.risks`
+  pede confirmação. Permissão, `allowed_tools`, modelo e pasta são do workflow e valem para todos; a agenda roda só
+  para o dono. `mergeWorkflowInto` junta uma cópia: **tabela nova com `workflow_id` precisa entrar nela**, senão o
+  `DELETE` leva as linhas em cascata.
 - **Agenda.** `workflowSchedule.ts` + varredura por minuto (`startWorkflowScheduler`), só com o app
   aberto (a bandeja conta): perdidos rodam uma vez ao abrir; ligar, retomar ou mudar zera atrasos;
   execução ativa ou grafo com erro pula a vez (pausada na faixa avisa uma vez por execução, pelo `dedupe_key` de `scheduleSkipNotice`, também

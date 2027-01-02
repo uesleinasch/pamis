@@ -10,8 +10,11 @@ import {
   canConnect,
   commandFeedsCondition,
   findLoopExit,
+  graphForTeam,
+  graphMemberIds,
   hasBlockingIssues,
   jsonOutputFields,
+  linkProblem,
   nextStep,
   outputField,
   outputJsonSchema,
@@ -22,6 +25,7 @@ import {
   resolveModel,
   resolveSessionMode,
   substituteVariables,
+  suggestMemberMap,
   validateWorkflowGraph,
   visibleAgentIds,
   type WorkflowGraphContext,
@@ -926,5 +930,69 @@ describe('nó Comando', () => {
       nodes: g.nodes.map((n) => (n.id === 't' ? agente('t') : n))
     }
     expect(commandFeedsCondition(agent, 't')).toBe(false)
+  })
+})
+
+describe('workflow usado por outro time', () => {
+  const shared: WorkflowGraph = {
+    nodes: [inicio, membro('a', 1), membro('b', 2), membro('c', 1), agente('d'), fim('fim')],
+    edges: [edge('ini', 'a')]
+  }
+
+  it('graphForTeam troca só os nós Membro e não muda o grafo original', () => {
+    const before = structuredClone(shared)
+    const translated = graphForTeam(shared, { 1: 11, 2: 12 })
+    expect(translated.nodes.map((n) => n.member_id)).toEqual([
+      undefined,
+      11,
+      12,
+      11,
+      undefined,
+      undefined
+    ])
+    expect(translated.edges).toEqual(before.edges)
+    expect(shared).toEqual(before)
+    expect(graphMemberIds(shared)).toEqual([1, 2])
+  })
+
+  it('membro sem par não fica apontando para o time dono', () => {
+    expect(graphForTeam(shared, { 1: 11 }).nodes[2].member_id).toBeNull()
+  })
+
+  it('linkProblem aponta membro sem par e membro de outro time, pelo cargo', () => {
+    const roles = new Map([
+      [1, 'Dev'],
+      [2, 'QA']
+    ])
+    expect(linkProblem(shared, { 1: 11 }, [11, 12], roles)).toBe('falta ligar «QA»')
+    expect(linkProblem(shared, { 1: 11, 2: 99 }, [11, 12], roles)).toBe(
+      '«QA» está ligado a quem não é membro do time'
+    )
+    expect(linkProblem(shared, { 1: 11, 2: 11, 7: 99 }, [11, 12], roles)).toBeNull()
+  })
+
+  const person = (
+    id: number,
+    role: string,
+    agent_id: number | null = null
+  ): { id: number; role: string; agent_id: number | null } => ({ id, role, agent_id })
+
+  it('suggestMemberMap casa por agente, depois por cargo, e deixa o resto sem par', () => {
+    const owner = [person(1, 'Dev', 5), person(2, 'QA', 6), person(3, 'Designer')]
+    const team = [person(12, ' qa  '), person(11, 'Engenheiro', 5), person(13, 'Outro')]
+    expect(suggestMemberMap(owner, team)).toEqual({ 1: 11, 2: 12 })
+  })
+
+  it('suggestMemberMap não repete membro com dois candidatos, e repete quando só há um', () => {
+    const owner = [person(1, 'Dev', 5), person(2, 'Revisor', 5)]
+    expect(suggestMemberMap(owner, [person(11, 'X', 5), person(12, 'Y', 5)])).toEqual({
+      1: 11,
+      2: 12
+    })
+    expect(suggestMemberMap(owner, [person(11, 'X', 5), person(12, 'Revisor')])).toEqual({
+      1: 11,
+      2: 12
+    })
+    expect(suggestMemberMap(owner, [person(11, 'X', 5)])).toEqual({ 1: 11, 2: 11 })
   })
 })

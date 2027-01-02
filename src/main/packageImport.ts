@@ -38,7 +38,8 @@ import {
   createWorkflow,
   listAgents,
   listSkills,
-  listWorkflows
+  listWorkflows,
+  writeTeamLink
 } from './workflowQueries'
 
 const MAX_NAME = 200
@@ -400,6 +401,12 @@ function write(
         allowed_tools: normalizeAllowedTools(tools(w.allowed_tools))
       })
     )
+  }
+  for (const w of file.workflows) {
+    for (const s of w.shared_with ?? []) {
+      const pairs = s.members.map((m) => [idOf(m.owner), idOf(m.member)])
+      writeTeamLink(db, idOf(w.ref), idOf(s.team), Object.fromEntries(pairs))
+    }
   }
   for (const t of file.teams) {
     for (const m of t.members) {

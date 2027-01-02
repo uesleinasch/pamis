@@ -1200,8 +1200,59 @@ export interface Workflow {
   lean_steps: boolean
   member_session_mode: WorkflowMemberSessionMode
   allowed_tools: WorkflowAllowedTool[]
+  /** Times além do dono que usam o workflow. */
+  shared_with: WorkflowShare[]
   created_at: string
   updated_at: string
+}
+
+/** Id do membro do time dono → id do membro do outro time. */
+export type WorkflowMemberMap = Record<string, number>
+
+export interface WorkflowShare {
+  team_id: number
+  team_name: string
+  member_map: WorkflowMemberMap
+  /** O que impede o time de rodar o workflow; null se está pronto. */
+  problem: string | null
+  /** O que muda para o time sem impedir: pasta e skills do dono. */
+  notice: string | null
+}
+
+/** Vínculo ainda não gravado; `risks` pede confirmação. */
+export interface WorkflowSharePlan extends WorkflowShare {
+  risks: string[]
+}
+
+export interface WorkflowMergeInput {
+  duplicate_id: number
+  kept_id: number
+  /** Sem mapa, vale a sugestão. */
+  member_map?: WorkflowMemberMap
+  confirmed?: boolean
+}
+
+export interface WorkflowMergePreview {
+  duplicate: { id: number; name: string }
+  kept: { id: number; name: string }
+  /** null quando o time da duplicata já é o dono do mantido ou ela não tem time. */
+  share: WorkflowSharePlan | null
+  refusal: string | null
+  runs: number
+  tasks: number
+  members: number
+  entries: number
+  feed_items: number
+  deliveries: number
+  allowed_tools: string[]
+  notices: string[]
+}
+
+/** Workflow que um membro ou a entrada do time usa e o time não consegue rodar. */
+export interface TeamWorkflowProblem {
+  workflow_id: number
+  workflow_name: string
+  problem: string
 }
 
 export interface CreateWorkflowInput {
@@ -1411,6 +1462,8 @@ export type WorkflowPermissionMode = 'restrito' | 'total'
 
 export interface WorkflowRunInput {
   workflow_id: number
+  /** Sem time, roda com o dono do workflow. */
+  team_id?: number | null
   task_id?: number | null
   input?: string | null
 }

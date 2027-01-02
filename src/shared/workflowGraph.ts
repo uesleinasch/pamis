@@ -1,9 +1,11 @@
 import type {
+  TeamMember,
   WorkflowBranch,
   WorkflowEdge,
   WorkflowEndResult,
   WorkflowGraph,
   WorkflowNode,
+  WorkflowMemberMap,
   WorkflowNodeType,
   WorkflowOutputField,
   WorkflowOutputFieldType,
@@ -77,6 +79,69 @@ export const visibleAgentIds = (
   agents: readonly { id: number; team_id: number | null }[],
   teamId: number | null
 ): number[] => agents.filter((a) => a.team_id === null || a.team_id === teamId).map((a) => a.id)
+
+export const graphMemberIds = (graph: WorkflowGraph): number[] => [
+  ...new Set(
+    graph.nodes.flatMap((n) => (n.type === 'membro' && n.member_id != null ? [n.member_id] : []))
+  )
+]
+
+/** O grafo com cada nó Membro apontando para o membro equivalente do outro time. */
+export const graphForTeam = (graph: WorkflowGraph, map: WorkflowMemberMap): WorkflowGraph => ({
+  ...graph,
+  nodes: graph.nodes.map((n) =>
+    n.type === 'membro' && n.member_id != null ? { ...n, member_id: map[n.member_id] ?? null } : n
+  )
+})
+
+/** `roles` são os cargos dos membros do time dono, para o texto. */
+export function linkProblem(
+  graph: WorkflowGraph,
+  map: WorkflowMemberMap,
+  teamMemberIds: number[],
+  roles: ReadonlyMap<number, string> = new Map()
+): string | null {
+  const names = (ids: number[]): string =>
+    ids.map((id) => `«${roles.get(id) ?? `membro ${id}`}»`).join(', ')
+  const used = graphMemberIds(graph)
+  const missing = used.filter((id) => map[id] === undefined)
+  if (missing.length > 0) return `falta ligar ${names(missing)}`
+  const outside = used.filter((id) => !teamMemberIds.includes(map[id]))
+  return outside.length > 0 ? `${names(outside)} está ligado a quem não é membro do time` : null
+}
+
+type MapMember = Pick<TeamMember, 'id' | 'role' | 'agent_id'>
+
+const sameAgent = (a: MapMember, b: MapMember): boolean =>
+  a.agent_id !== null && a.agent_id === b.agent_id
+const roleKey = (m: MapMember): string => m.role.trim().replace(/\s+/g, ' ').toLowerCase()
+const sameRole = (a: MapMember, b: MapMember): boolean => roleKey(a) === roleKey(b)
+
+/** Por agente, depois por cargo; só repete um membro do outro time quando não há mais ninguém. */
+export function suggestMemberMap(
+  ownerMembers: readonly MapMember[],
+  teamMembers: readonly MapMember[]
+): WorkflowMemberMap {
+  const map: WorkflowMemberMap = {}
+  const used = new Set<number>()
+  const rules = [
+    (a: MapMember, b: MapMember) => sameAgent(a, b) && sameRole(a, b),
+    sameAgent,
+    sameRole
+  ]
+  for (const repeat of [false, true]) {
+    for (const matches of rules) {
+      for (const owner of ownerMembers) {
+        if (map[owner.id] !== undefined) continue
+        const found = teamMembers.find((m) => matches(owner, m) && (repeat || !used.has(m.id)))
+        if (!found) continue
+        map[owner.id] = found.id
+        used.add(found.id)
+      }
+    }
+  }
+  return map
+}
 
 export interface Connection {
   source: string

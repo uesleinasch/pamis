@@ -35,6 +35,7 @@ import {
   getRun,
   getRunStep,
   getSkill,
+  writeTeamLink,
   updateRun
 } from './workflowQueries'
 import type { SqliteLike } from './tagQueries'
@@ -359,6 +360,25 @@ describe('membros', () => {
       expect.objectContaining({ workflow_name: 'Entrega', node_id: 'm1' })
     ])
     expect(() => deleteMember(db, dev.id)).toThrow(/Entrega/)
+  })
+
+  it('membro e time no vínculo de um workflow não podem ser apagados', () => {
+    const [a, b] = ['A', 'B'].map((name) => createTeam(db, { name }).id)
+    const owner = createMember(db, { team_id: a, role: 'Dev' }).id
+    const other = createMember(db, { team_id: b, role: 'Engenheiro' }).id
+    const free = createMember(db, { team_id: b, role: 'Livre' }).id
+    const wf = createWorkflow(db, { name: 'Demanda', team_id: a, graph: memberGraph(owner) })
+    writeTeamLink(db, wf.id, b, { [owner]: other, 999: free })
+
+    expect(memberUsage(db, other)).toEqual([
+      { workflow_id: wf.id, workflow_name: 'Demanda', node_id: 'm1' }
+    ])
+    setTeamLeader(db, free)
+    expect(() => deleteMember(db, other)).toThrow('O membro está em uso nos workflows: Demanda.')
+    const keep = listMembers(db, b).filter((m) => m.id !== other)
+    expect(() => saveOrg(db, b, keep)).toThrow('Engenheiro está em uso nos workflows: Demanda.')
+    expect(() => deleteTeam(db, b)).toThrow('O time é usado pelos workflows: Demanda.')
+    expect(listMembers(db, b)).toHaveLength(2)
   })
 
   it('recusa tirar membro do time com execução ativa, sozinho ou pelo organograma', () => {

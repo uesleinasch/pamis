@@ -7,7 +7,9 @@ import type {
   ClaudeItem,
   TeamMember,
   Workflow,
-  WorkflowGraph
+  WorkflowGraph,
+  WorkflowMemberMap,
+  WorkflowSharePlan
 } from '@shared/types'
 import { projectAgentIssues, projectAgentNotice } from '@shared/claudeAgents'
 import { checkSupportAgents, MAX_SUPPORT_AGENTS, MAX_WHEN_TO_USE } from '@shared/teamTree'
@@ -19,7 +21,7 @@ import {
 } from '@shared/workflowGraph'
 import { FULL_ACCESS } from '../../claudeArgs'
 import { emptyWorkflowGraph } from '../../workflowQueries'
-import { CREATE_WORKFLOW } from '../../workflowSchemas'
+import { CREATE_WORKFLOW, MEMBER_MAP } from '../../workflowSchemas'
 import { fail, ok } from '../reply'
 import type { ToolContext } from '../toolContext'
 import { WORKFLOW_GUIDE } from '../workflowGuide'
@@ -63,7 +65,8 @@ function teamView(svc: Service, teamId: number, found: ClaudeItem[]): unknown {
     ...svc.getTeam(teamId),
     route: `/teams/${teamId}`,
     members: svc.listMembers(teamId).map((m) => memberView(m, agents, found)),
-    entry: svc.listEntryWorkflows(teamId)
+    entry: svc.listEntryWorkflows(teamId),
+    workflow_problems: svc.teamWorkflowProblems(teamId)
   }
 }
 
@@ -160,13 +163,55 @@ function riskyChanges(current: RunSettings | null, next: RunSettings): string[] 
   return changes
 }
 
+function teamId(svc: Service, team: number | string): number {
+  if (typeof team === 'number') return svc.getTeam(team).id
+  const found = svc.listTeams().find((t) => t.name === team)
+  if (!found) throw new Error(`Time ${team} não encontrado.`)
+  return found.id
+}
+
+const shareView = ({ risks, ...share }: WorkflowSharePlan): unknown => ({
+  ...share,
+  needs_confirmation: risks.length > 0 ? risks : undefined
+})
+
+function mergeWorkflows(
+  svc: Service,
+  ctx: ToolContext,
+  merge: { duplicate_id: number; kept_id: number; member_map?: WorkflowMemberMap },
+  confirmToken: string | undefined
+): ReturnType<typeof ok> {
+  const { refusal, share, ...preview } = svc.previewWorkflowMerge(merge)
+  const shared = share && shareView(share)
+  if (refusal) return fail('app_state', refusal, { share: shared })
+  const input = { ...merge, member_map: share?.member_map }
+  const operation = { kind: 'workflow_merge', payload: input }
+  if (!confirmToken) {
+    return fail(
+      'needs_confirmation',
+      `Juntar "${preview.duplicate.name}" em "${preview.kept.name}" apaga a duplicata; as execuções e o que aponta para ela passam ao mantido. Confirme com o usuário.`,
+      {
+        confirm_token: ctx.confirmStore.issue(operation),
+        preview: { ...preview, share: shared }
+      }
+    )
+  }
+  const consumed = ctx.confirmStore.consume(confirmToken, operation)
+  if (!consumed.ok) return fail(consumed.code, consumed.message)
+  return ok({
+    ...preview,
+    share: shared,
+    workflow: svc.mergeWorkflow({ ...input, confirmed: true })
+  })
+}
+
 export function registerWorkflowCatalogTools(server: McpServer, ctx: ToolContext): void {
   server.registerTool(
     'list_workflows',
     {
       title: 'Times, agentes e workflows',
       description:
-        'Catálogo da área de Workflows: times (membros com cargo, agente principal, agentes de apoio com o "quando usar" em support_agents, chefe e líder; workflows de entrada), agentes e skills da Pamis (sem o texto), workflows com o grafo resumido e os erros de validação, e os agentes e skills instalados no Claude Code (claude_code; agent_id quando já há referência). Com workflow_id, devolve só aquele workflow com o grafo inteiro e os problemas (erros e avisos).',
+        'Catálogo da área de Workflows: times (membros com cargo, agente principal, agentes de apoio com o "quando usar" em support_agents, chefe e líder; workflows de entrada; workflow_problems = os que um membro ou a entrada usa e o time não roda), agentes e skills da Pamis (sem o texto), workflows com o grafo resumido, os erros de validação e os times que o compartilham (shared_with: team_id, team_name, member_map = id do membro do dono → id do membro daquele time, problem = o que falta para ele rodar, notice), e os agentes e skills instalados no Claude Code (claude_code; agent_id quando já há referência). Com workflow_id, devolve só aquele workflow com o grafo inteiro e os problemas (erros e avisos).',
       inputSchema: { workflow_id: id.optional() }
     },
     async ({ workflow_id }) => {
@@ -185,7 +230,8 @@ export function registerWorkflowCatalogTools(server: McpServer, ctx: ToolContext
           teams: svc.listTeams().map((t) => ({
             ...t,
             route: `/teams/${t.id}`,
-            members: svc.listMembers(t.id).map((m) => memberView(m, agents, found.agents))
+            members: svc.listMembers(t.id).map((m) => memberView(m, agents, found.agents)),
+            workflow_problems: svc.teamWorkflowProblems(t.id)
           })),
           agents: agents.map(agentView),
           skills: svc.listSkills().map(skillView),
@@ -487,21 +533,53 @@ export function registerWorkflowCatalogTools(server: McpServer, ctx: ToolContext
     {
       title: 'Gravar workflow',
       description:
-        'Cria (sem workflow_id) ou altera um workflow: dados, grafo e agenda. Só os campos enviados mudam; graph troca o grafo inteiro. Leia workflow_guide antes. O grafo é validado antes de gravar: com erro, nada é gravado e issues diz onde. A resposta traz o workflow resumido e os avisos. Passar a permissão total (própria ou herdada do time), mudar working_dir ou, com permissão total, mudar a pasta efetiva (project_id, team_id) exige confirm_token. default_model e o model de cada nó sempre com a versão ("Opus 5.6" ou "claude-opus-5-6"): apelido (opus) é recusado, e o já gravado continua valendo. Para rodar, use run_workflow.',
+        'Cria (sem workflow_id) ou altera um workflow: dados, grafo e agenda. Só os campos enviados mudam; graph troca o grafo inteiro. Leia workflow_guide antes. O grafo é validado antes de gravar: com erro, nada é gravado e issues diz onde. A resposta traz o workflow resumido e os avisos. Passar a permissão total (própria ou herdada do time), mudar working_dir ou, com permissão total, mudar a pasta efetiva (project_id, team_id) exige confirm_token. default_model e o model de cada nó sempre com a versão ("Opus 5.6" ou "claude-opus-5-6"): apelido (opus) é recusado, e o já gravado continua valendo. shared_with troca a lista inteira de outros times que usam o workflow: [{ team: id ou nome, member_map: { "<id do membro do dono>": <id do membro daquele time> } }]; sem member_map, a Pamis sugere os pares (mesmo agente, depois mesmo cargo) e devolve o mapa gravado; par faltando recusa e diz qual; lista vazia desfaz os vínculos. merge_from (com workflow_id = o que fica, e member_map se a sugestão não servir) junta uma duplicata neste workflow: execuções, tarefas, membros, entradas e regras dela passam para cá e ela é apagada; sempre exige confirm_token. Para rodar, use run_workflow.',
       inputSchema: {
         workflow_id: id.optional(),
         ...CREATE_WORKFLOW.partial().shape,
+        shared_with: z
+          .array(
+            z.object({
+              team: z.union([id, z.string().trim().min(1).max(200)]),
+              member_map: MEMBER_MAP.optional()
+            })
+          )
+          .max(50)
+          .optional(),
+        merge_from: id.optional(),
+        member_map: MEMBER_MAP.optional(),
         confirm_token: z.string().optional()
       }
     },
-    async ({ workflow_id, confirm_token, ...input }) => {
+    async ({ workflow_id, confirm_token, shared_with, merge_from, member_map, ...input }) => {
       try {
         const svc = await service()
+        if (merge_from !== undefined) {
+          const extra = [
+            ...(shared_with ? ['shared_with'] : []),
+            ...Object.keys(input).filter((key) => input[key as keyof typeof input] !== undefined)
+          ]
+          if (workflow_id === undefined || extra.length > 0) {
+            return fail(
+              'validation',
+              'merge_from vai só com workflow_id (o que fica), member_map e confirm_token.'
+            )
+          }
+          return mergeWorkflows(
+            svc,
+            ctx,
+            { duplicate_id: merge_from, kept_id: workflow_id, member_map },
+            confirm_token
+          )
+        }
+        if (member_map) {
+          return fail('validation', 'member_map vai com merge_from ou dentro de shared_with.')
+        }
         const current = workflow_id === undefined ? null : svc.getWorkflow(workflow_id)
         const graph = input.graph ?? current?.graph ?? emptyWorkflowGraph()
-        const teamId = input.team_id !== undefined ? input.team_id : (current?.team_id ?? null)
-        if (teamId != null) svc.getTeam(teamId)
-        const issues = graphIssues(svc, graph, teamId, svc.discoverClaudeItems())
+        const ownerId = input.team_id !== undefined ? input.team_id : (current?.team_id ?? null)
+        if (ownerId != null) svc.getTeam(ownerId)
+        const issues = graphIssues(svc, graph, ownerId, svc.discoverClaudeItems())
         if (hasBlockingIssues(issues)) {
           const first = issues.find((i) => i.level === 'erro')
           return fail('validation', `O grafo tem erro e não foi gravado: ${first?.message}`, {
@@ -516,6 +594,39 @@ export function registerWorkflowCatalogTools(server: McpServer, ctx: ToolContext
           input.permission_mode !== undefined
             ? input.permission_mode
             : (current?.permission_mode ?? null)
+        const draft = {
+          graph,
+          team_id: ownerId,
+          permission_mode: ownMode,
+          working_dir:
+            input.working_dir !== undefined ? input.working_dir : (current?.working_dir ?? null),
+          project_id:
+            input.project_id !== undefined ? input.project_id : (current?.project_id ?? null)
+        }
+        const before = current?.shared_with ?? []
+        const shares = shared_with
+          ? shared_with.map((s) => svc.planShare(draft, teamId(svc, s.team), s.member_map))
+          : before
+              .filter((s) => s.team_id !== ownerId)
+              .map((s) => svc.planShare(draft, s.team_id, s.member_map))
+        if (shared_with) {
+          const incomplete = shares.find((s) => s.problem)
+          if (incomplete) {
+            return fail(
+              'validation',
+              `O time ${incomplete.team_name} não pode usar o workflow: ${incomplete.problem}. Nada foi gravado.`,
+              { shared_with: shares.map(shareView) }
+            )
+          }
+          if (new Set(shares.map((s) => s.team_id)).size !== shares.length) {
+            return fail('validation', 'Cada time entra uma vez só em shared_with.')
+          }
+        }
+        const knownRisks = current
+          ? before.flatMap((s) => svc.planShare(current, s.team_id, s.member_map).risks)
+          : []
+        const newRisks = shares.flatMap((s) => s.risks).filter((r) => !knownRisks.includes(r))
+        const links = shares.map(({ team_id, member_map }) => ({ team_id, member_map }))
         const refusal = confirmRisky(
           ctx,
           riskyChanges(
@@ -525,25 +636,24 @@ export function registerWorkflowCatalogTools(server: McpServer, ctx: ToolContext
               run_dir: svc.workflowRunDir(current)
             },
             {
-              permission_mode: ownMode ?? teamMode(teamId),
+              permission_mode: ownMode ?? teamMode(ownerId),
               working_dir: input.working_dir,
-              run_dir: svc.workflowRunDir({
-                working_dir:
-                  input.working_dir !== undefined
-                    ? input.working_dir
-                    : (current?.working_dir ?? null),
-                project_id:
-                  input.project_id !== undefined ? input.project_id : (current?.project_id ?? null),
-                team_id: teamId
-              })
+              run_dir: svc.workflowRunDir(draft)
             }
-          ),
-          { kind: 'workflow_permission', payload: { workflow_id: workflow_id ?? null, input } },
+          ).concat(newRisks),
+          {
+            kind: 'workflow_permission',
+            payload: { workflow_id: workflow_id ?? null, input, links: shared_with && links }
+          },
           confirm_token,
           `O workflow "${current?.name ?? input.name}"`
         )
         if (refusal) return refusal
-        const saved = current ? svc.updateWorkflow(current.id, input) : svc.createWorkflow(input)
+        const saved = shared_with
+          ? svc.saveSharedWorkflow(current?.id ?? null, input, links)
+          : current
+            ? svc.updateWorkflow(current.id, input)
+            : svc.createWorkflow(input)
         return ok({ workflow: workflowSummary(saved, issues), warnings: issues })
       } catch (error) {
         return failFrom(error)
