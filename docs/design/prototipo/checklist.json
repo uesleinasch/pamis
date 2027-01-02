@@ -4338,6 +4338,62 @@
       "check": {
         "tipo": "manual"
       }
+    },
+    {
+      "id": "P.12",
+      "fase": "P",
+      "titulo": "Opções do workflow ligam e desligam Agentes de apoio da Pamis, Ferramentas prontas e Saída curta, na mesma linha do Passo enxuto (a checagem automática entra com a tela) · #1638",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.13",
+      "fase": "P",
+      "titulo": "Time tem Limite de turnos por passo, opcional, junto dos outros limites (a checagem automática entra com a tela) · #1640",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.14",
+      "fase": "P",
+      "titulo": "Passo que parou no limite de turnos mostra o motivo e Retomar passo, e avisa no Feed (a checagem automática entra com a tela) · #1640",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.15",
+      "fase": "P",
+      "titulo": "Feed avisa quando um passo repete a mesma chamada, com o link da execução (a checagem automática entra com o código) · #1637",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.16",
+      "fase": "P",
+      "titulo": "Modo de trabalho tem Modelo de planejamento e Modelo de implementação, e a pílula mostra os dois quando diferem (a checagem automática entra com a tela) · #1639",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.17",
+      "fase": "P",
+      "titulo": "Workflow compartilhado: times e quem faz cada passo nas opções, marca na central e na Entrada, e Rodar com o time (a checagem automática entra com a tela) · #1642",
+      "check": {
+        "tipo": "manual"
+      }
+    },
+    {
+      "id": "P.18",
+      "fase": "P",
+      "titulo": "Opções novas, limite de turnos, chamada repetida, modelo de planejamento e workflow compartilhado conferidos no app, claro e escuro, de 400px a monitor largo: nomes de time, cargo e passo não vazam · #1637 #1638 #1639 #1640 #1642",
+      "check": {
+        "tipo": "manual"
+      }
     }
   ]
 }

@@ -667,3 +667,15 @@ resposta").
   mostra "Não deu para carregar as execuções" com Tentar de novo (`LoadErrorAlert`) e a aba
   Workflows segue, com o mesmo aviso no topo, "—" em Última execução e 7 dias, e sem o contador da
   aba Execuções.
+
+## Desenhado, ainda sem código
+
+Mockup #1636; regras no guia §8, "Eficiência dos workflows". Cada subtarefa leva o texto para a seção
+da tela quando entrar.
+
+- **Opções → Execução** (#1638, `#opcoes-de-eficiencia`): Agentes de apoio da Pamis, Ferramentas prontas
+  e Saída curta, abaixo do Passo enxuto e na mesma linha dele, ligados por padrão.
+- **Execução** (#1640, `#passo-no-limite`): passo que parou no limite de turnos, com Retomar passo.
+- **Feed** (#1637, `#laco-do-passo`): aviso de passo que repete a mesma chamada.
+- **Workflow compartilhado** (#1642, `#workflow-compartilhado`): Opções → Times que usam este workflow, a
+  marca "Compartilhado · de <time>" na central e Rodar com o time no modal Rodar.

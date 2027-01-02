@@ -315,7 +315,7 @@ só porque roda de CDN; os nomes lucide de cada lugar estão nas tabelas acima e
 | Dashboard             | Agora `Gauge` · tarefas abertas `ListTodo` · No período `CalendarRange` · Exportar PDF `FileDown` · alternar gráfico e tabela `ChartColumn`/`Table2` · Tempo focado `Timer` · concluídas `CircleCheck` · sessões `Zap` · média por sessão `History` · para onde foi o tempo `FolderOpen` (área `TrendingUp`) · tarefas com mais tempo `ListOrdered` · categoria `Flag` · energia `Zap` · quando você foca `Clock` · constância `CalendarDays` · diferença `ArrowUp`/`ArrowDown`/`Minus` |
 | Aparência             | Seguir o sistema `Monitor` · Claro `Sun` · Escuro `Moon` · densidade `Rows4` (ir para compacta) / `Rows3` (ir para confortável) |
 | Nova tarefa           | Inbox `Inbox` · Limite de tempo `Timer` · Propriedade `Plus` · Link externo `Link` · as demais pílulas usam os ícones do detalhe |
-| Workflows e Times     | o mapa completo (lugar, item, ícone) está no protótipo `#wf-icones`. Nós: Início `Rocket` · Agente `Bot` · Membro `UserRound` · Instrução `MessageSquareText` · Comando `SquareTerminal` (variável da saída `Braces`) · Condição `Split` (Sim `Check`, Não `X`, por IA `Sparkles`, regra `ListFilter`) · Pergunta `MessageCircleQuestion` (confirmar ou negar `SquareCheck`, texto `TextCursorInput`, prazo `Bell`, aviso do painel `BellRing`) · Fim `FlagTriangleRight` · laço `Repeat` · esforço, turnos e formato `Gauge` · sugestão de modelo `WandSparkles` · material longo `FileText`. Opções: passo enxuto `Feather` · sessão nova com resumo `ScrollText`. Execução: tokens `Hash` · Aguardando você `MessageCircleQuestion` · pedido de permissão `ShieldQuestion` · Abrir no Feed `Bell`. Central: Workflows `Waypoints` · Agentes `Bot` · Skills `Puzzle` · Execuções `History` · Claude Code só leitura `Lock`. Times: líder `Crown` · Organograma `Network` · Entrada `ArrowDownToLine` · Fila `ListOrdered` · Configuração `Settings2` · Tarefas `ListTodo` · delega `Forward` · não delega `CircleSlash` · agente de apoio `BotMessageSquare` (recusado `BotOff`) · Modo iterativo `MessageCircleQuestion`. Tarefa: Rodar workflow `Play` · Enviar ao time `SendHorizontal` · selo do time `UsersRound`. Pacotes: Exportar… e Salvar arquivo… `Download` · Importar `Upload` · Escolher arquivo… `FolderOpen` · pede permissões `ShieldAlert` · nomes repetidos `Copy` · agenda desligada `CalendarClock` · aviso ao exportar `TriangleAlert`, ao importar `Info` |
+| Workflows e Times     | o mapa completo (lugar, item, ícone) está no protótipo `#wf-icones`. Nós: Início `Rocket` · Agente `Bot` · Membro `UserRound` · Instrução `MessageSquareText` · Comando `SquareTerminal` (variável da saída `Braces`) · Condição `Split` (Sim `Check`, Não `X`, por IA `Sparkles`, regra `ListFilter`) · Pergunta `MessageCircleQuestion` (confirmar ou negar `SquareCheck`, texto `TextCursorInput`, prazo `Bell`, aviso do painel `BellRing`) · Fim `FlagTriangleRight` · laço `Repeat` · esforço, turnos e formato `Gauge` · sugestão de modelo `WandSparkles` · material longo `FileText`. Opções: passo enxuto `Feather` · sessão nova com resumo `ScrollText` · agentes de apoio da Pamis `BotMessageSquare` · ferramentas prontas `Wrench` · saída curta `AlignLeft` · workflow compartilhado `Share2`. Execução: tokens `Hash` · Retomar passo `Play` · parou no limite de turnos `Gauge` · Aguardando você `MessageCircleQuestion` · pedido de permissão `ShieldQuestion` · Abrir no Feed `Bell`. Central: Workflows `Waypoints` · Agentes `Bot` · Skills `Puzzle` · Execuções `History` · Claude Code só leitura `Lock`. Times: líder `Crown` · Organograma `Network` · Entrada `ArrowDownToLine` · Fila `ListOrdered` · Configuração `Settings2` · Tarefas `ListTodo` · delega `Forward` · não delega `CircleSlash` · agente de apoio `BotMessageSquare` (recusado `BotOff`) · Modo iterativo `MessageCircleQuestion`. Tarefa: Rodar workflow `Play` · Enviar ao time `SendHorizontal` · selo do time `UsersRound`. Pacotes: Exportar… e Salvar arquivo… `Download` · Importar `Upload` · Escolher arquivo… `FolderOpen` · pede permissões `ShieldAlert` · nomes repetidos `Copy` · agenda desligada `CalendarClock` · aviso ao exportar `TriangleAlert`, ao importar `Info` |
 | Arquivos e Git da task | Arquivos: novo arquivo `FilePlus` · nova pasta `FolderPlus` · atualizar `RefreshCw` · pasta `Folder`/`FolderOpen` · Markdown `FileText` · Mermaid `Workflow` · texto `FileCode` · binário `File` · mais `Ellipsis` · renomear `Pencil` · mostrar na pasta `FolderOpen` · excluir `Trash2` · salvar `Save` · voltar à lista `ArrowLeft` · diagrama `ArrowRight` entre colunas. Git: branch `GitBranch` · a enviar `ArrowUp` · a receber `ArrowDown` · Fetch `RefreshCw` · Pull `ArrowDown` · Push `ArrowUp` · Publish Branch `Upload` · Commit `Check` · Stage e Stage All `Plus` · Unstage e Unstage All `Minus` · Abrir terminal `SquareTerminal` · Escolher pasta `FolderOpen` · arquivo em conflito `TriangleAlert` (14px, `warning`) · aviso de lista cortada `TriangleAlert` · Tentar de novo `RotateCcw` |
 | Terminal (cabeçalho)  | Ir para a task `ListTodo` · Ir para o projeto `FolderKanban` (os mesmos da sidebar) · Abrir o diretório de trabalho `FolderOpen` · Reiniciar `RotateCcw` (só o ícone abaixo de 576px) |
 | Feed                  | sino `Bell` · origens: Workflow `Waypoints`, Time `UsersRound`, Prazo `CalendarClock`, Integrações `RefreshCw`, MCP `Cable`, Sistema `Monitor` · pergunta `MessageCircleQuestion` · permissão `ShieldQuestion` · estados: não lido `Mail`, lido `MailOpen`, respondida `CircleCheck`, expirada `Hourglass` · marcar como lido `MailOpen` / não lido `Mail` · marcar todas `CheckCheck` · apagar `Trash2` · configurar `Settings2` · Abrir o Feed `ArrowRight` · Confirmar `Check` · Negar `X` · Permitir `ShieldCheck` · Responder `Send` · grupo por dia `CalendarDays` · contexto `Link` |
@@ -692,10 +692,14 @@ notas:
   Modo de trabalho (abaixo).
 - **Modo de trabalho** (`Bot`; mockup #1489): a mesma pílula no projeto, na tarefa e na subtarefa.
   Vazia diz "Modo de trabalho"; com valor, resume ("TDD · Portal · 3 subagentes · paralelo · Opus 5.6"). O
-  `Popover` de 320px tem Usar subagentes (`Switch`), Máximo ao mesmo tempo (`InputNumber` 1 a 10, só
+  `Popover` de 360px tem Usar subagentes (`Switch`), Máximo ao mesmo tempo (`InputNumber` 1 a 10, só
   com o anterior ligado), Portal (`Switch`, desligado por padrão; mockup #1561), Trabalho paralelo
-  (`Switch`), Método (Automático, TDD, SDD) e Modelo (`AutoComplete`). Portal não é um método: combina
-  com TDD e SDD. A nota no pé do painel diz a troca: custa menos e demora mais. A subtarefa herda da tarefa pai, que herda do projeto: valor herdado mostra a
+  (`Switch`), Método (Automático, TDD, SDD), **Modelo de planejamento** e **Modelo de implementação** (o
+  mesmo `AutoComplete` nos dois; #1639, protótipo `#modelo-de-planejamento`). A pílula junta os dois quando
+  diferem ("planeja em Fable 5.2 · implementa em Opus 5.6"); iguais, ou só o de implementação, fica só o
+  nome do modelo. O modelo da linha da subtarefa é o de implementação. Portal não é um método: combina
+  com TDD e SDD. No pé do painel, uma nota diz o papel de cada modelo e outra, a troca do Portal: custa
+  menos e demora mais. A subtarefa herda da tarefa pai, que herda do projeto: valor herdado mostra a
   origem embaixo do rótulo ("do projeto", "da tarefa pai", "padrão"); valor próprio mostra "Voltar a
   herdar" (`Undo2`). No Modo de trabalho o modelo é sempre a versão exata ("Opus 5.6"
   ou `claude-opus-5-6`), nunca o apelido, que muda sozinho: grava ao escolher ou ao sair do campo,
@@ -1684,6 +1688,37 @@ Concluída e Só marcada.
   o passo não carrega plugins, skills e hooks pessoais; ligado, lista em `Tag` o que o workflow liga
   (MCP da Pamis, os agentes e as skills dos nós), desligado diz que o passo carrega tudo o que o
   Claude Code do usuário tem. O resumo do workflow mostra Membros e Passo.
+  Abaixo dele, na mesma linha e com o mesmo componente (ícone, título, uma frase e `Switch`), ligados por
+  padrão: **Agentes de apoio da Pamis** (`BotMessageSquare`), **Ferramentas prontas** (`Wrench`) e **Saída
+  curta** (`AlignLeft`). Com a Saída curta desligada, o Formato da saída do nó diz "Texto" no lugar de "Texto
+  curto" e perde a linha do arquivo `passos/<nó>.md`.
+  *Limite de turnos do time* (protótipo `#limite-do-time`): **Limite de turnos por passo** em Times →
+  Configuração → Limites por execução, com o mesmo `InputNumber` do nó (`placeholder` "Sem limite"). Vale para
+  cada membro, também na delegação; o do nó vem antes, e o painel do nó Membro vazio diz "Vazio, vale o do
+  time: 60 turnos.". Preenchido, o cartão sai de "Valores de fábrica".
+  *Passo no limite de turnos* (protótipo `#passo-no-limite`, execução #69, e `#passo-no-limite-feed`): o
+  passo e a execução ficam em Falhou, sem estado novo. A lista de passos mostra "limite de turnos" ao lado
+  do nome e o detalhe, `Gauge` "Parou no limite de 40 turnos". O aviso no topo é o de falha, com os botões
+  na descrição como na pausa do laço: **Retomar passo** (`Play`), Ver nó e Copiar comando. Retomar põe a
+  execução em Rodando no mesmo passo. Delegação não tem Retomar: o chefe decide. No Feed, item informativo
+  "Passo Executor parou no limite de 40 turnos", que abre a execução.
+  *Chamada repetida* (protótipo `#laco-do-passo`): item informativo do Feed, tom de aviso, "Passo Executor
+  repetiu a mesma chamada 5 vezes", com a ferramenta e o comando no corpo e Abrir execução. Só avisa: a
+  execução continua.
+  *Workflow compartilhado* (protótipo `#workflow-compartilhado`, `-falta`, `-central`, `-entrada` e
+  `-rodar`; exemplo Implementar com o time, do Jacto com o Plataforma): a seção **Times que usam este
+  workflow** (`Share2`), nas Opções logo depois de Geral e só em workflow de time. Lista com borda: o time
+  dono ("Dono", só leitura) e um item por time, com "Pronto para rodar" (`CircleCheck`) ou "Falta escolher N
+  membros" (`TriangleAlert`, `warning`; o item abre sozinho), Ver quem faz cada passo e Tirar time (com
+  confirmação). Excluir um time ligado é recusado com o nome dos workflows. Aberto, uma linha por membro que o grafo usa, "Conferir a integração · Engenheiro de
+  backend" (só o cargo quando o título do nó é igual a ele), com o `Select` dos membros do outro time; o
+  rótulo quebra a linha, não corta. Workflow com pasta própria ou de projeto avisa que não roda na pasta do
+  time. "Adicionar time" abre o item já com a sugestão e só grava no botão, depois de tudo escolhido; time
+  restrito em workflow de acesso total confirma antes. A marca `Share2` "Compartilhado · de <time dono>"
+  (12px, reticências, a dica lista os outros times) aparece na central, abaixo do nome na tabela e do Time
+  no card, e na aba Entrada, nos dois times. O modal Rodar ganha **Rodar com o time**, o primeiro campo, só
+  com os times ligados (o incompleto fica desligado, "falta escolher membros"); vem escolhido o time do filtro da central, senão o dono; Pasta, Modelo, Permissão e
+  o aviso de fila seguem o time escolhido. A tela não fala de id nem de mapa.
 - **Execução `/workflows/runs/:id`:** o canvas só leitura com o estado em cada nó e, ao lado, os
   passos (lista com estado, duração e custo; delegações em árvore sob o nó Membro, com "Delegado
   por" e a recusa com o motivo) e o passo aberto: log ao vivo em mono, prompt com as variáveis

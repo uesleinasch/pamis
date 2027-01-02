@@ -202,3 +202,11 @@ nova dele começa até escolher (`teamModelRefusal`, em `createRun`); a agenda p
   (grupo Times), cada um abrindo a aba, e "Tarefas do time <nome>" (`UsersRound`), que
   abre a lista de tarefas filtrada pelo time.
 - `open_in_app` do MCP aceita `screen: teams`.
+
+## Desenhado, ainda sem código
+
+Mockup #1636; regras no guia §8, "Eficiência dos workflows".
+
+- **Configuração → Limites por execução** (#1640, `#limite-do-time`): Limite de turnos por passo.
+- **Entrada** (#1642, `#workflow-compartilhado-entrada`): o workflow de outro time ligado a este entra na
+  lista com a marca "Compartilhado · de <time>".
