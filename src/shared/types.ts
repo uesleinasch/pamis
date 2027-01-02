@@ -1369,6 +1369,8 @@ export interface WorkflowRunStep {
   bash_seconds: number | null
   other_tool_seconds: number | null
   actual_model: string | null
+  first_turn_tokens: number | null
+  toolset_calls: number | null
   /** Código de saída do nó Comando; null nos outros passos e no comando interrompido. */
   exit_code: number | null
   started_at: string

@@ -57,6 +57,48 @@ describe('nó Comando', () => {
     expect(launched[0].prompt).toBe(`Leia: ${dir}\nTests 3 passed\n`)
   })
 
+  it('a telemetria da execução traz o Comando com a duração e o código, ao lado do passo do Claude', async () => {
+    const w = await write(
+      'Comando medido',
+      [
+        comando('sleep 2; exit 3'),
+        {
+          id: 'cond',
+          type: 'condicao',
+          position: at(560),
+          condition: { type: 'regra', rule: 'deu_certo' }
+        },
+        { id: 'rev', type: 'instrucao', position: at(840), prompt: 'Revise' },
+        { id: 'fim', type: 'fim', position: at(1120) }
+      ],
+      [
+        edge('inicio', 'testes'),
+        edge('testes', 'cond'),
+        edge('cond', 'fim', 'sim'),
+        edge('cond', 'rev', 'nao'),
+        edge('rev', 'fim')
+      ],
+      tempDir()
+    )
+    const runId = await wf.run(w)
+    await waitRun(runId, 'ok')
+
+    const { rows } = await mcp('workflow_runs', { action: 'telemetry', run_id: runId })
+    expect(rows).toEqual([
+      expect.objectContaining({
+        run_id: runId,
+        node_id: 'testes',
+        node_type: 'comando',
+        status: 'ok',
+        exit_code: 3,
+        num_turns: 0,
+        input_tokens: 0
+      }),
+      expect.objectContaining({ node_id: 'rev', status: 'ok', exit_code: null, num_turns: 1 })
+    ])
+    expect((rows as Json[])[0].seconds).toBeGreaterThan(0)
+  })
+
   it('tem pamis-check e pamis-diff no PATH e apaga o plugin do passo no fim', async () => {
     const dir = tempDir()
     const w = await write(
