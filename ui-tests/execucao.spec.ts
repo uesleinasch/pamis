@@ -762,11 +762,38 @@ test('UI-WF-76 falha do passo: aviso, Ver nó e Copiar comando', async () => {
   await expect(runState(page, 'Falhou')).toBeVisible()
   const alert = page.getByRole('alert').filter({ hasText: 'Problema no nó Testar' })
   await expect(alert).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retomar passo' })).toHaveCount(0)
   await alert.getByRole('button', { name: 'Ver nó' }).click()
   await expect(stepButton(page, 'Testar')).toHaveAttribute('aria-current', 'true')
   await alert.getByRole('button', { name: 'Copiar comando' }).click()
   await expect(page.getByText(/^Copiado: cd .+ && claude --resume \S+$/)).toBeVisible()
   expect(await pamis.clipboard()).toMatch(/^cd .+ && claude --resume \S+$/)
+})
+
+test('UI-WF-101 passo parado no limite de turnos: Retomar passo no aviso continua a execução', async () => {
+  const graph = graphWithPrompt('LIMITE_DE_TURNOS')
+  const work = (graph.nodes as Json[]).find((n) => n.title === 'Revisar') as Json
+  work.max_turns = 40
+  const id = await runWorkflow(pamis, await seedWorkflow(pamis, name('Limite'), graph))
+  await waitRun(id, 'falhou')
+  const page = await openRun(id)
+  await expect(stepButton(page, 'Revisar')).toHaveAccessibleName(
+    /Revisar, limite de turnos, Falhou/
+  )
+  await expect(steps(page).getByText('Parou no limite de 40 turnos', { exact: true })).toBeVisible()
+  const alert = page.getByRole('alert').filter({ hasText: 'Revisar: parou no limite de 40 turnos' })
+  await expect(alert.getByRole('button', { name: 'Copiar comando' })).toBeVisible()
+  await expect(steps(page).getByRole('button', { name: 'Retomar passo' })).toHaveCount(0)
+  await alert.getByRole('button', { name: 'Retomar passo' }).click()
+  await expect(page.getByText('O passo Revisar continua de onde parou.')).toBeVisible()
+  await waitRun(id, 'ok')
+  await expect(runState(page, 'Concluída')).toBeVisible()
+  await expect(alert).toHaveCount(0)
+  await stepButton(page, 'Revisar').click()
+  await tab(page, 'Log').click()
+  await expect(page.getByRole('log')).toContainText(
+    'Você retomou o passo. Ele continua a mesma conversa, com mais 40 turnos.'
+  )
 })
 
 test('UI-WF-77 rodar de novo com a mesma entrada', async () => {

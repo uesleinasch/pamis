@@ -22,6 +22,7 @@ import {
   outputKey,
   referencedNodeIds,
   effectiveRunSettings,
+  resolveMaxTurns,
   resolveModel,
   resolveSessionMode,
   substituteVariables,
@@ -492,6 +493,17 @@ describe('resolução', () => {
       effectiveRunSettings({ default_model: 'w', permission_mode: null }, null, 't').model
     ).toBe('t')
     expect(resolveModel({})).toBeNull()
+  })
+
+  it('limite de turnos: o nó vence, o time cobre só o membro, e a Condição não tem', () => {
+    const team = { max_step_turns: 60 }
+    expect(resolveMaxTurns({ type: 'membro', max_turns: 12 }, team)).toBe(12)
+    expect(resolveMaxTurns({ type: 'membro', max_turns: null }, team)).toBe(60)
+    expect(resolveMaxTurns({ type: 'agente' }, team)).toBeNull()
+    expect(resolveMaxTurns({ type: 'agente', max_turns: 5 }, null)).toBe(5)
+    expect(resolveMaxTurns({ type: 'membro' }, { max_step_turns: null })).toBeNull()
+    expect(resolveMaxTurns({ type: 'membro' }, {})).toBeNull()
+    expect(resolveMaxTurns({ type: 'condicao', max_turns: 5 }, team)).toBeNull()
   })
 
   it('permissão e modelo efetivos: o workflow vence; vazio herda do time', () => {

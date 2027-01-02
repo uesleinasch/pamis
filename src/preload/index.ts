@@ -327,6 +327,8 @@ const api = {
     ipcRenderer.invoke('workflowRun:setAutoMode', id, on),
   resumeWorkflowRunLoop: (id: number, action: ResumeAction): Promise<void> =>
     ipcRenderer.invoke('workflowRun:resumeLoop', id, action),
+  retryWorkflowRunStep: (id: number): Promise<void> =>
+    ipcRenderer.invoke('workflowRun:retryStep', id),
   previewProjectDelivery: (
     projectId: number,
     target: ProjectDeliveryTarget

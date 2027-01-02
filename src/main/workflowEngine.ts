@@ -63,6 +63,8 @@ export interface EngineStepOutcome {
   memberSessions?: Record<number, MemberSession>
   /** O processo acabou com o passo esperando resposta no Feed: a execução para em aguardando. */
   waitingStepId?: number | null
+  /** O passo parou no limite de turnos: se a execução falhar nele, dá para retomá-lo. */
+  stoppedStepId?: number | null
 }
 
 export interface EngineConditionRecord {
@@ -120,6 +122,8 @@ export interface EngineState {
   pause: { edge_id: string } | null
   pauseReason: string | null
   waiting: EngineWaiting | null
+  /** Estado em aguardando que retoma o último passo, quando ele parou no limite de turnos. */
+  stopped?: EngineState | null
 }
 
 export function startRun(graph: WorkflowGraph): EngineState {
@@ -150,7 +154,7 @@ export async function driveRun(state: EngineState, opts: EngineOptions): Promise
     const next = nextStep(s.graph, s.at.node_id, s.at.step, s.loops)
     if (next.kind === 'fim') s = finish(s, next.result)
     else if (next.kind === 'pausa') s = pause(s, next.edge_id)
-    else s = await runNode({ ...s, loops: next.loops }, next.node_id, opts)
+    else s = await runNode({ ...s, loops: next.loops, stopped: null }, next.node_id, opts)
   }
   return s
 }
@@ -457,24 +461,30 @@ async function runStepNode(
   })
   s = { ...s, costUsd: s.costUsd + (outcome.costUsd ?? 0) }
   if (opts.signal?.aborted) return finish(s, 'cancelada')
-  if (outcome.waitingStepId != null) {
-    return {
-      ...s,
-      status: 'aguardando',
-      waiting: {
-        kind: 'passo',
-        node_id: nodeId,
-        iteration,
-        step_id: outcome.waitingStepId,
-        question: null,
-        session_id: outcome.sessionId ?? session.id
-      }
-    }
-  }
+  const waitingAt = (stepId: number): EngineState => ({
+    ...s,
+    status: 'aguardando',
+    waiting: {
+      kind: 'passo',
+      node_id: nodeId,
+      iteration,
+      step_id: stepId,
+      question: null,
+      session_id: outcome.sessionId ?? session.id
+    },
+    stopped: null
+  })
+  if (outcome.waitingStepId != null) return waitingAt(outcome.waitingStepId)
   const output = outcome.output ?? outcome.error ?? ''
+  const sessions = withMemberSessions(
+    nextSessions(s.sessions, node, outcome),
+    outcome.memberSessions
+  )
   return {
     ...s,
-    sessions: withMemberSessions(nextSessions(s.sessions, node, outcome), outcome.memberSessions),
+    stopped:
+      outcome.stoppedStepId != null ? { ...waitingAt(outcome.stoppedStepId), sessions } : null,
+    sessions,
     outputs: { ...s.outputs, [nodeId]: output },
     last: { ok: outcome.ok, output },
     at: { node_id: nodeId, step: { ok: outcome.ok } },

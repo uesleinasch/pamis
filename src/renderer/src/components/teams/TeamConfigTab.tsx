@@ -264,10 +264,30 @@ export function TeamConfigTab({
                 onChange={(v) => onChange({ run_budget_usd: Number(v) || 0 })}
               />
             </F>
+            <F
+              label="Limite de turnos por passo"
+              extra={
+                team.max_step_turns
+                  ? 'Vale para cada membro, também quando recebe uma delegação. O limite do nó vem antes.'
+                  : 'Vazio, sem limite.'
+              }
+            >
+              <InputNumber
+                min={1}
+                max={500}
+                precision={0}
+                value={team.max_step_turns}
+                placeholder="Sem limite"
+                suffix="turnos"
+                style={{ width: 180 }}
+                onChange={(v) => onChange({ max_step_turns: Number(v) || null })}
+              />
+            </F>
           </Flex>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            No limite, a delegação é recusada com o motivo e o membro entrega o que tem. A execução
-            não cai.
+            No limite de níveis, de delegações ou de gasto, a delegação é recusada com o motivo e o
+            membro entrega o que tem. A execução não cai. No limite de turnos, o passo para e conta
+            como falhou; numa delegação, quem delegou decide como seguir.
           </Typography.Text>
         </Card>
 

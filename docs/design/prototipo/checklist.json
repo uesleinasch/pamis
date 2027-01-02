@@ -4350,17 +4350,35 @@
     {
       "id": "P.13",
       "fase": "P",
-      "titulo": "Time tem Limite de turnos por passo, opcional, junto dos outros limites (a checagem automática entra com a tela) · #1640",
+      "titulo": "Time tem Limite de turnos por passo, opcional, junto dos outros limites · #1640",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/teams/TeamConfigTab.tsx",
+        "padroes": [
+          "label=\"Limite de turnos por passo\"",
+          "placeholder=\"Sem limite\"",
+          "O limite do nó vem antes\\.",
+          "max_step_turns: Number\\(v\\) \\|\\| null"
+        ]
       }
     },
     {
       "id": "P.14",
       "fase": "P",
-      "titulo": "Passo que parou no limite de turnos mostra o motivo e Retomar passo, e avisa no Feed (a checagem automática entra com a tela) · #1640",
+      "titulo": "Passo que parou no limite de turnos mostra o motivo e Retomar passo, e avisa no Feed · #1640",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": [
+          "src/renderer/src/pages/WorkflowRunPage.tsx",
+          "src/renderer/src/components/workflow/RunSteps.tsx",
+          "src/main/workflowRunPlan.ts"
+        ],
+        "padroes": [
+          "Retomar passo",
+          "retryWorkflowRunStep",
+          "Parou no limite de",
+          "turnsStopNotice"
+        ]
       }
     },
     {

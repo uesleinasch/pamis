@@ -168,6 +168,8 @@ const SCHEMA = [
     first_turn_tokens INTEGER,
     toolset_calls INTEGER,
     exit_code INTEGER,
+    max_turns INTEGER,
+    stop_reason TEXT,
     started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     ended_at DATETIME,
     FOREIGN KEY (run_id) REFERENCES workflow_runs(id) ON DELETE CASCADE,
@@ -298,6 +300,12 @@ export function ensureWorkflowSchema(db: SqliteLike): void {
   }
   if (!stepColumns.some((c) => c.name === 'exit_code')) {
     db.prepare('ALTER TABLE workflow_run_steps ADD COLUMN exit_code INTEGER').run()
+  }
+  if (!stepColumns.some((c) => c.name === 'max_turns')) {
+    db.prepare('ALTER TABLE workflow_run_steps ADD COLUMN max_turns INTEGER').run()
+  }
+  if (!stepColumns.some((c) => c.name === 'stop_reason')) {
+    db.prepare('ALTER TABLE workflow_run_steps ADD COLUMN stop_reason TEXT').run()
   }
   const durableColumns = db.prepare("PRAGMA table_info('workflow_step_telemetry')").all() as {
     name: string
@@ -1125,11 +1133,29 @@ export function updateRun(db: SqliteLike, id: number, input: UpdateWorkflowRunIn
   db.prepare(`UPDATE workflow_runs SET ${sets.join(', ')} WHERE id = ?`).run(...params, id)
 }
 
-/** O estado do motor de uma run em aguardando, guardado para responder depois de reiniciar o app. */
+/**
+ * O estado do motor de uma run em aguardando, ou da que falhou num passo que parou no limite de
+ * turnos, guardado para seguir depois de reiniciar o app.
+ */
 export function saveEngineState(db: SqliteLike, id: number, state: string): void {
   db.prepare(
-    "UPDATE workflow_runs SET engine_state = ? WHERE id = ? AND status = 'aguardando'"
+    "UPDATE workflow_runs SET engine_state = ? WHERE id = ? AND status IN ('aguardando', 'falhou')"
   ).run(state, id)
+}
+
+/** A run que falhou no limite de turnos volta a aguardando no mesmo passo, com o estado guardado. */
+export function reopenStoppedRun(db: SqliteLike, runId: number, stepId: number): void {
+  db.transaction(() => {
+    db.prepare(
+      `UPDATE workflow_run_steps SET status = 'aguardando', stop_reason = NULL, error = NULL,
+         ended_at = NULL WHERE id = ? AND run_id = ? AND status = 'falhou' AND stop_reason = 'turns'`
+    ).run(stepId, runId)
+    db.prepare(
+      `UPDATE workflow_runs SET status = 'aguardando', error = NULL, ended_at = NULL
+       WHERE id = ? AND status = 'falhou' AND engine_state IS NOT NULL`
+    ).run(runId)
+    syncTelemetryStatus(db, 's.id = ?', stepId)
+  })()
 }
 
 /** Workflow, time e membros como estavam quando a execução começou: a retomada usa estes. */
@@ -1425,7 +1451,7 @@ export function createRunStep(db: SqliteLike, input: CreateWorkflowRunStepInput)
       .prepare(
         `INSERT INTO workflow_run_steps (run_id, node_id, node_type, member_id, parent_step_id,
            delegated_by_member_id, depth, instruction, iteration, model, claude_session_id,
-           session_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           session_mode, max_turns) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         input.run_id,
@@ -1439,7 +1465,8 @@ export function createRunStep(db: SqliteLike, input: CreateWorkflowRunStepInput)
         input.iteration ?? 0,
         input.model ?? null,
         input.claude_session_id ?? null,
-        input.session_mode ?? null
+        input.session_mode ?? null,
+        input.max_turns ?? null
       )
   )
   return getRunStep(db, id) as WorkflowRunStep
@@ -1656,7 +1683,8 @@ export function updateRunStep(db: SqliteLike, id: number, input: UpdateWorkflowR
     output: input.output,
     error: input.error,
     cost_usd: input.cost_usd,
-    exit_code: input.exit_code
+    exit_code: input.exit_code,
+    stop_reason: input.stop_reason
   }
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined) continue

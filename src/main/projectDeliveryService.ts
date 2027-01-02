@@ -115,6 +115,9 @@ export const resumeProjectDelivery = (
 export const stopProjectDelivery = (id: unknown): ProjectDelivery =>
   changed(engine.stopDelivery(workflowDb(), effects(), parseInput(ID, id)))
 
+export const reopenDeliveryAttempt = (runId: number): void =>
+  engine.reopenAttempt(workflowDb(), runId)
+
 /** Chamar antes de apagar o projeto. */
 export function stopDeliveriesOfProject(projectId: number): void {
   engine.stopProjectDeliveries(workflowDb(), effects(), projectId)

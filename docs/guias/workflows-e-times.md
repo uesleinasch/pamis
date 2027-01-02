@@ -92,7 +92,9 @@ ligado:
   Feed; ali dá para remover uma regra ou adicionar outra à mão (ex.: `Bash(npm run lint:*)`). Se o app fechar com o pedido aberto, o passo retoma pela
   sessão do Claude Code quando você responder.
 - **Limites**: tempo limite e teto de gasto por passo (Opções do workflow) e, no time, teto de
-  gasto por execução. O teto é aproximado: o Claude Code confere depois do turno.
+  gasto por execução. O teto é aproximado: o Claude Code confere depois do turno. O **Limite de turnos
+  por passo** é opcional: o membro que chega nele para e o passo falha. Na execução, **Retomar passo**
+  continua a mesma conversa com mais turnos.
 - Execuções e logs ficam **7 dias** depois de terminar e então são apagados. Os logs não entram no
   backup.
 - **Aguardando você**: na Pergunta (ou quando um passo pergunta pelo Feed), a execução fica em

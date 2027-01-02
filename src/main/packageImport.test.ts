@@ -366,6 +366,23 @@ describe('ida e volta', () => {
     }
   )
 
+  it('limite de turnos do time vai e volta na versão 2; vazio fica fora do arquivo, na versão 1', () => {
+    const db = emptyDb()
+    const roundTrip = (max_step_turns: number | null): Draft => {
+      const id = createTeam(db, { name: `T${max_step_turns}`, max_step_turns }).id
+      const file = packageBytes(exported(db, 'team', id), '1.0.0')
+      if (!file.ok) throw new Error(file.message)
+      const { version, teams } = JSON.parse(new TextDecoder().decode(file.data))
+      const target = emptyDb()
+      imported(target, exported(db, 'team', id))
+      return { version, team: teams[0], value: listTeams(target)[0].max_step_turns }
+    }
+    expect(roundTrip(60)).toMatchObject({ version: 2, team: { max_step_turns: 60 }, value: 60 })
+    const empty = roundTrip(null)
+    expect(empty).toMatchObject({ version: 1, value: null })
+    expect(empty.team).not.toHaveProperty('max_step_turns')
+  })
+
   describe('workflow compartilhado', () => {
     /** Time A (dono) e B ligados no workflow; C fica fora. */
     const sharedDb = (): { db: TestDb; a: number; b: number; workflow: number } => {

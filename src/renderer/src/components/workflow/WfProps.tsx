@@ -86,6 +86,8 @@ import {
   OUTPUT_FIELD_NAME,
   OUTPUT_VAR_PATTERN,
   outputKey,
+  resolveMaxTurns,
+  turns,
   type Connection
 } from '@shared/workflowGraph'
 import { dangerousCommand } from '@shared/dangerousCommand'
@@ -840,6 +842,7 @@ function NodeForm({
     OUTPUT_FIELD_NAME.test(f.name) && fields.findIndex((g) => g.name === f.name) === i
   const setField = (i: number, patch: Partial<WorkflowOutputField>): void =>
     setOutput({ fields: fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) })
+  const teamTurns = resolveMaxTurns({ type: node.type }, team)
   const tuning = isStep(node) && (
     <>
       <F label="Esforço" extra={EFFORT_HINT[node.effort ?? 'padrao']}>
@@ -854,7 +857,11 @@ function NodeForm({
       <F
         label="Limite de turnos"
         extra={
-          node.max_turns ? 'No limite, o passo para e conta como falhou.' : 'Vazio, sem limite.'
+          node.max_turns
+            ? 'No limite, o passo para e conta como falhou.'
+            : teamTurns
+              ? `Vazio, vale o do time: ${turns(teamTurns)}.`
+              : 'Vazio, sem limite.'
         }
       >
         <InputNumber
@@ -1184,7 +1191,8 @@ function NodeForm({
             {member.can_delegate && below.length > 0 && team && (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 Limites do time: até {team.max_delegation_depth} níveis,{' '}
-                {team.max_delegations_per_run} delegações e{' '}
+                {team.max_delegations_per_run} delegações
+                {team.max_step_turns ? `, ${turns(team.max_step_turns)} por passo` : ''} e{' '}
                 {team.run_budget_usd > 0
                   ? `${formatUsd(team.run_budget_usd)} por execução`
                   : 'sem teto de gasto'}

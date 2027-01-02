@@ -53,6 +53,7 @@ import {
   queueCancelled,
   queueChanged,
   resolveClaudeBinary,
+  prepareRetry,
   resumeLoop,
   runsDir,
   setAutoMode,
@@ -99,7 +100,11 @@ import {
   UPDATE_WORKFLOW
 } from './workflowSchemas'
 import { assertWorkingDir } from './protectedPaths'
-import { projectDeliveryRefusal, sweepProjectDeliveries } from './projectDeliveryService'
+import {
+  projectDeliveryRefusal,
+  reopenDeliveryAttempt,
+  sweepProjectDeliveries
+} from './projectDeliveryService'
 
 const CLI_TIMEOUT_MS = 15_000
 const run = promisify(execFile)
@@ -741,6 +746,15 @@ export function cancelWorkflowRun(id: unknown): void {
 
 export function resumeWorkflowRun(id: unknown, action: unknown): void {
   resumeLoop(parseInput(ID, id), parseInput(RESUME_ACTION, action))
+}
+
+/** Retoma a execução que falhou porque o passo parou no limite de turnos, na mesma sessão. */
+export function retryStoppedStep(id: unknown): void {
+  const runId = parseInput(ID, id)
+  const launch = prepareRetry(runId)
+  reopenDeliveryAttempt(runId)
+  launch()
+  refreshWorkflows()
 }
 
 // ===================== RECEBIMENTO DO TIME =====================

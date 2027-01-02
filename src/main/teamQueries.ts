@@ -50,6 +50,7 @@ const SCHEMA = [
     max_delegation_depth INTEGER NOT NULL DEFAULT ${TEAM_DEFAULT_LIMITS.max_delegation_depth},
     max_delegations_per_run INTEGER NOT NULL DEFAULT ${TEAM_DEFAULT_LIMITS.max_delegations_per_run},
     run_budget_usd REAL NOT NULL DEFAULT ${TEAM_DEFAULT_LIMITS.run_budget_usd},
+    max_step_turns INTEGER,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
   )`,
@@ -123,6 +124,9 @@ export function ensureTeamSchema(db: SqliteLike): void {
   if (teamColumns.some((c) => c.name === 'allowed_tools')) {
     db.prepare('ALTER TABLE agent_teams DROP COLUMN allowed_tools').run()
   }
+  if (!teamColumns.some((c) => c.name === 'max_step_turns')) {
+    db.prepare('ALTER TABLE agent_teams ADD COLUMN max_step_turns INTEGER').run()
+  }
   const columns = db.prepare("PRAGMA table_info('tasks')").all() as { name: string }[]
   if (!columns.some((c) => c.name === 'team_id')) {
     db.prepare('ALTER TABLE tasks ADD COLUMN team_id INTEGER REFERENCES agent_teams(id)').run()
@@ -144,7 +148,8 @@ function checkLimits(input: UpdateTeamInput): void {
   const {
     max_delegation_depth: depth,
     max_delegations_per_run: count,
-    run_budget_usd: budget
+    run_budget_usd: budget,
+    max_step_turns: turns
   } = input
   if (depth !== undefined && !(Number.isInteger(depth) && depth >= 1)) {
     throw new Error('A profundidade de delegação precisa ser um inteiro a partir de 1.')
@@ -154,6 +159,9 @@ function checkLimits(input: UpdateTeamInput): void {
   }
   if (budget !== undefined && !(Number.isFinite(budget) && budget >= 0)) {
     throw new Error('O teto de gasto por execução não pode ser negativo (0 é sem teto).')
+  }
+  if (turns != null && !(Number.isInteger(turns) && turns >= 1)) {
+    throw new Error('O limite de turnos por passo precisa ser um inteiro a partir de 1.')
   }
 }
 
@@ -173,8 +181,9 @@ export function createTeam(db: SqliteLike, input: CreateTeamInput): Team {
     db
       .prepare(
         `INSERT INTO agent_teams (name, color, working_dir, default_model, permission_mode,
-           max_delegation_depth, max_delegations_per_run, run_budget_usd)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+           max_delegation_depth, max_delegations_per_run, run_budget_usd,
+           max_step_turns)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         requireText(input.name, 'O nome do time não pode ficar vazio.'),
@@ -184,7 +193,8 @@ export function createTeam(db: SqliteLike, input: CreateTeamInput): Team {
         input.permission_mode ?? null,
         input.max_delegation_depth ?? TEAM_DEFAULT_LIMITS.max_delegation_depth,
         input.max_delegations_per_run ?? TEAM_DEFAULT_LIMITS.max_delegations_per_run,
-        input.run_budget_usd ?? TEAM_DEFAULT_LIMITS.run_budget_usd
+        input.run_budget_usd ?? TEAM_DEFAULT_LIMITS.run_budget_usd,
+        input.max_step_turns ?? null
       )
   )
   return getTeam(db, id) as Team
@@ -203,7 +213,8 @@ export function updateTeam(db: SqliteLike, id: number, input: UpdateTeamInput): 
     permission_mode: input.permission_mode,
     max_delegation_depth: input.max_delegation_depth,
     max_delegations_per_run: input.max_delegations_per_run,
-    run_budget_usd: input.run_budget_usd
+    run_budget_usd: input.run_budget_usd,
+    max_step_turns: input.max_step_turns
   })
 }
 

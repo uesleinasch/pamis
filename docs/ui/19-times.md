@@ -184,8 +184,9 @@ nova dele começa até escolher (`teamModelRefusal`, em `createRun`); a agenda p
   ficar vazio; ver "Modelo e versão" em `18-workflows.md`).
 - **Permissões**: Restrita (padrão) ou Acesso total. Acesso total pede confirmação ("Dar acesso
   total ao time?") e deixa um aviso fixo na aba.
-- **Limites por execução**: profundidade (1–5 níveis), delegações (1–50) e teto de gasto (US$ 0,50 a
-  100; vazio, sem teto). Nos de fábrica (3, 10, US$ 5) o cartão diz "Valores de fábrica"; fora deles aparece **Voltar
+- **Limites por execução**: profundidade (1–5 níveis), delegações (1–50), teto de gasto (US$ 0,50 a
+  100; vazio, sem teto) e **Limite de turnos por passo** (1 a 500; vazio, "Sem limite"; vale para cada
+  membro, também na delegação, e o do nó vem antes). Nos de fábrica (3, 10, US$ 5, sem limite) o cartão diz "Valores de fábrica"; fora deles aparece **Voltar
   aos de fábrica**.
 - **Excluir**: recusa com "Não dá para excluir o time …" quando há tarefas com o time ou workflows
   dele ou entrega de projeto aberta (`teamDeleteBlockers`, contados na hora do clique, não pelo resumo já carregado na tela); o
@@ -207,6 +208,5 @@ nova dele começa até escolher (`teamModelRefusal`, em `createRun`); a agenda p
 
 Mockup #1636; regras no guia §8, "Eficiência dos workflows".
 
-- **Configuração → Limites por execução** (#1640, `#limite-do-time`): Limite de turnos por passo.
 - **Entrada** (#1642, `#workflow-compartilhado-entrada`): o workflow de outro time ligado a este entra na
   lista com a marca "Compartilhado · de <time>".

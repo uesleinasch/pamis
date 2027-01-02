@@ -98,6 +98,7 @@ export function registerWorkflowIpc(): void {
   ipcMain.handle('workflowRun:resumeLoop', (_, id: unknown, action: unknown) =>
     ws.resumeWorkflowRun(id, action)
   )
+  ipcMain.handle('workflowRun:retryStep', (_, id: unknown) => ws.retryStoppedStep(id))
 
   ipcMain.handle('projectDelivery:preview', (_, projectId: unknown, target: unknown) =>
     pd.previewProjectDelivery(projectId, target)

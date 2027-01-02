@@ -30,6 +30,7 @@ vi.mock('../../workflowService', () => ({
   readStepLog: vi.fn(),
   cancelWorkflowRun: vi.fn(),
   resumeWorkflowRun: vi.fn(),
+  retryStoppedStep: vi.fn(),
   setRunAutoMode: vi.fn(),
   runRoute: (id: number) => `/workflows/runs/${id}`
 }))
@@ -471,6 +472,18 @@ describe('workflow_runs', () => {
     expect(service.resumeWorkflowRun).toHaveBeenLastCalledWith(1, { type: 'sair' })
     const missing = await handler({ action: 'resume', run_id: 1 })
     expect(body(missing).code).toBe('validation')
+  })
+
+  it('continuar retoma o passo da execução que falhou; sair não', async () => {
+    vi.mocked(service.getRunDetail).mockReturnValue(detail({ status: 'falhou' }))
+    vi.mocked(service.resumeWorkflowRun).mockClear()
+    const handler = tools().get('workflow_runs')!
+    await handler({ action: 'resume', run_id: 1, resume: 'continuar' })
+    expect(service.retryStoppedStep).toHaveBeenCalledExactlyOnceWith(1)
+    expect(service.resumeWorkflowRun).not.toHaveBeenCalled()
+    await handler({ action: 'resume', run_id: 1, resume: 'sair' })
+    expect(service.retryStoppedStep).toHaveBeenCalledOnce()
+    expect(service.resumeWorkflowRun).toHaveBeenCalledExactlyOnceWith(1, { type: 'sair' })
   })
 
   it('passo pode ler mas não cancelar', async () => {

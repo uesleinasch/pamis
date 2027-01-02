@@ -1,6 +1,13 @@
 export type ClaudeFailure = 'login' | 'budget' | 'turns' | 'error'
 
-export const STEP_NOTES = ['asked', 'permission', 'answered', 'denied', 'expired'] as const
+export const STEP_NOTES = [
+  'asked',
+  'permission',
+  'answered',
+  'denied',
+  'expired',
+  'resumed'
+] as const
 export type StepNoteKind = (typeof STEP_NOTES)[number]
 
 export type ClaudeStreamEvent =

@@ -13,6 +13,7 @@ import {
   FULL_ACCESS,
   jsonOutputFields,
   outputJsonSchema,
+  resolveMaxTurns,
   resolveModel
 } from '@shared/workflowGraph'
 import { HELPER_AGENTS_INSTRUCTION, memberIdentity } from '@shared/teamTree'
@@ -69,7 +70,9 @@ export interface ClaudeStepInput {
         short_output?: boolean
       })
     | null
-  team?: Pick<Team, 'default_model' | 'permission_mode'> | null
+  team?:
+    | (Pick<Team, 'default_model' | 'permission_mode'> & { max_step_turns?: number | null })
+    | null
   taskModel?: string | null
   taskTools?: string | null
   /** Contexto do projeto de uma execução com entrega; fica fora do stepIdentity, como taskTools. */
@@ -318,7 +321,8 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   ]
   if (disallowed.length) args.push('--disallowedTools', ...disallowed)
 
-  if (input.node?.max_turns) args.push('--max-turns', String(input.node.max_turns))
+  const maxTurns = resolveMaxTurns(input.node, input.team)
+  if (maxTurns) args.push('--max-turns', String(maxTurns))
   if (input.node?.effort) args.push('--effort', EFFORT_FLAG[input.node.effort])
   const fields = jsonOutputFields(input.node)
   if (fields) args.push('--json-schema', JSON.stringify(outputJsonSchema(fields)))

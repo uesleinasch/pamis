@@ -75,6 +75,23 @@ export function chainBroken(runs: IntakeRun[], run: IntakeRun): number[] {
     .map((r) => r.id)
 }
 
+/** Retomada a execução que parou a cadeia, as que ela cancelou voltam para a fila. */
+export function restoreChain(db: SqliteLike, runId: number): number[] {
+  const rows = db
+    .prepare(
+      `UPDATE workflow_runs SET status = 'fila', error = NULL, ended_at = NULL
+       WHERE id IN (
+         SELECT n.id FROM workflow_runs n
+         JOIN workflow_runs r ON r.intake_id = n.intake_id AND r.intake_mode = n.intake_mode
+           AND r.intake_position < n.intake_position
+         JOIN tasks t ON t.id = r.task_id AND t.team_id = r.team_id
+         WHERE r.id = ? AND r.intake_mode = 'cadeia' AND n.status = 'cancelada' AND n.error = ?)
+       RETURNING id`
+    )
+    .all(runId, CHAIN_BROKEN) as { id: number }[]
+  return rows.map((r) => r.id)
+}
+
 export function intakeTaskStatus(runs: IntakeRun[]): TaskStatus | null {
   if (runs.length === 0) return null
   if (runs.some((r) => r.status === 'rodando')) return 'executando'

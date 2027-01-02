@@ -53,10 +53,11 @@ const member = TEAM_ORG.element
     )
   })
 
-const packageTeam = CREATE_TEAM.omit({ working_dir: true })
+const packageTeam = CREATE_TEAM.omit({ working_dir: true, max_step_turns: true })
   .required()
   .extend({
     ref: PACKAGE_REF,
+    max_step_turns: CREATE_TEAM.shape.max_step_turns.unwrap().unwrap().optional(),
     members: z.array(member).max(200),
     entry: z
       .array(

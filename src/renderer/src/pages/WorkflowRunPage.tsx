@@ -34,6 +34,7 @@ import {
   MessageCircleQuestion,
   MessagesSquare,
   Network,
+  Play,
   Repeat,
   RotateCcw,
   Timer,
@@ -51,7 +52,12 @@ import type {
   WorkflowRunDetail,
   WorkflowRunSummary
 } from '@shared/types'
-import { effectiveRunSettings, MAX_CONCURRENT_RUNS, MAX_LOOPS_LIMIT } from '@shared/workflowGraph'
+import {
+  effectiveRunSettings,
+  MAX_CONCURRENT_RUNS,
+  MAX_LOOPS_LIMIT,
+  turns
+} from '@shared/workflowGraph'
 import { RegionBoundary } from '@renderer/components/shell/RegionBoundary'
 import { LoadErrorAlert } from '@renderer/components/shell/LoadErrorAlert'
 import { useAgents } from '@renderer/hooks/useAgents'
@@ -283,6 +289,12 @@ function RunScreen({
   const atDelegationLimit = !!team && counters.delegations >= team.max_delegations_per_run
   const isActive = ACTIVE_RUN.includes(run.status)
   const failed = [...run.steps].reverse().find((s) => s.status === 'falhou')
+  // Só a execução de topo retoma, e só quando o último passo dela foi o que parou.
+  const last = run.steps.at(-1)
+  const stopped =
+    run.status === 'falhou' && run.parent_step_id === null && last?.stop_reason === 'turns'
+      ? last
+      : null
   const resumeDir = runResumeDir(run, workflow.working_dir, team?.working_dir)
   const failCommand = failureCommand(
     [run.error, failed?.error],
@@ -492,7 +504,69 @@ function RunScreen({
         }
       />
     )
-  if (run.status === 'falhou')
+  const failActions = (size: 'small' | 'middle'): React.JSX.Element => (
+    <>
+      {failed && (
+        <Button size={size} onClick={() => setPick({ kind: 'step', id: failed.id })}>
+          Ver nó
+        </Button>
+      )}
+      {failCommand && (
+        <Tooltip title={failCommand}>
+          <Button
+            size={size}
+            icon={<Copy {...ICON} />}
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(failCommand)
+                .then(() => message.success(`Copiado: ${failCommand}`))
+                .catch(() => message.error('Não consegui copiar o comando.'))
+            }
+          >
+            Copiar comando
+          </Button>
+        </Tooltip>
+      )}
+    </>
+  )
+  if (stopped?.max_turns)
+    alerts.push(
+      <Alert
+        key="limite"
+        type="error"
+        showIcon
+        title={
+          <span style={{ overflowWrap: 'anywhere' }}>
+            {stepTitle(stopped, graph, members)}: parou no limite de {turns(stopped.max_turns)}
+          </span>
+        }
+        description={
+          <Flex vertical gap={10}>
+            <span>
+              O que ele já fez está na pasta. Chegou um aviso no Feed às{' '}
+              <span className="ct-wf-mono">{clockOf(run.ended_at ?? stopped.started_at)}</span>. Ao
+              retomar, o passo continua de onde parou, com mais {turns(stopped.max_turns)}.
+            </span>
+            <Flex gap={8} wrap="wrap" align="center">
+              <Button
+                icon={<Play {...ICON} />}
+                loading={busy}
+                onClick={() =>
+                  void act(
+                    () => window.api.retryWorkflowRunStep(run.id),
+                    `O passo ${stepTitle(stopped, graph, members)} continua de onde parou.`
+                  )
+                }
+              >
+                Retomar passo
+              </Button>
+              {failActions('middle')}
+            </Flex>
+          </Flex>
+        }
+      />
+    )
+  else if (run.status === 'falhou')
     alerts.push(
       <Alert
         key="falhou"
@@ -506,27 +580,7 @@ function RunScreen({
         description={run.error ?? failed?.error ?? undefined}
         action={
           <Flex vertical gap={6}>
-            {failed && (
-              <Button size="small" onClick={() => setPick({ kind: 'step', id: failed.id })}>
-                Ver nó
-              </Button>
-            )}
-            {failCommand && (
-              <Tooltip title={failCommand}>
-                <Button
-                  size="small"
-                  icon={<Copy {...ICON} />}
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(failCommand)
-                      .then(() => message.success(`Copiado: ${failCommand}`))
-                      .catch(() => message.error('Não consegui copiar o comando.'))
-                  }
-                >
-                  Copiar comando
-                </Button>
-              </Tooltip>
-            )}
+            {failActions('small')}
           </Flex>
         }
       />

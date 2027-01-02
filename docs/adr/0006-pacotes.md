@@ -188,7 +188,8 @@ perguntar. A prévia de importação avisa quando uma skill tem comando assim.
   Com um workflow na raiz, vão também os times ligados; com um time, os workflows ligados a ele e o
   organograma do dono. Vínculo com time que ficou fora do pacote vira aviso. Também na 2, antes de ela
   sair numa release: `helper_agents`, `step_toolset` e `short_output` do workflow, que só vão ao arquivo
-  quando desligados. Pacote sem eles entra com os três ligados.
+  quando desligados. Pacote sem eles entra com os três ligados. E `max_step_turns` do time, só
+  quando preenchido; sem ele, o time entra sem limite de turnos.
 
 ## Consequências
 

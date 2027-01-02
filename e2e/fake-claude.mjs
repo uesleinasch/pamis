@@ -23,7 +23,7 @@ if (args[0] === 'auth' && args[1] === 'status') {
 const emit = (event) => process.stdout.write(`${JSON.stringify(event)}\n`)
 let cost = 0.01
 // Sai só depois de o stdout esvaziar (saída grande num pipe); quem chama espera para sempre.
-const finish = (result, isError = false) => {
+const finish = (result, isError = false, subtype = 'error_during_execution') => {
   // Como o Claude Code real: no --resume, o total_cost_usd soma o que a sessão já gastou.
   const spentFile = join(dir, 'custos', sessionId)
   const total = (existsSync(spentFile) ? Number(readFileSync(spentFile, 'utf8')) : 0) + cost
@@ -32,7 +32,7 @@ const finish = (result, isError = false) => {
   process.stdout.write(
     `${JSON.stringify({
       type: 'result',
-      subtype: isError ? 'error_during_execution' : 'success',
+      subtype: isError ? subtype : 'success',
       is_error: isError,
       result,
       session_id: sessionId,
@@ -280,6 +280,10 @@ const COMMANDS = {
       })
     }
     return `REPETIU ${rest}`
+  },
+  // Como o Claude Code real: sem o campo `result`.
+  async LIMITE_DE_TURNOS() {
+    await finish(undefined, true, 'error_max_turns')
   },
   async FALHAR(rest) {
     await finish(rest || 'FALHOU', true)

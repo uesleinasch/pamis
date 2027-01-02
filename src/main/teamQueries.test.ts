@@ -108,10 +108,16 @@ describe('times', () => {
     expect(TEAM_DEFAULT_LIMITS).toEqual({
       max_delegation_depth: 3,
       max_delegations_per_run: 10,
-      run_budget_usd: 5
+      run_budget_usd: 5,
+      max_step_turns: null
     })
     updateTeam(db, team.id, { run_budget_usd: 2.5 })
     expect(getTeam(db, team.id)).toMatchObject({ run_budget_usd: 2.5 })
+    updateTeam(db, team.id, { max_step_turns: 60 })
+    updateTeam(db, team.id, { color: '#ff0000' })
+    expect(getTeam(db, team.id)).toMatchObject({ max_step_turns: 60 })
+    updateTeam(db, team.id, { max_step_turns: null })
+    expect(getTeam(db, team.id)).toMatchObject({ max_step_turns: null })
   })
 
   it('recusa nome vazio e limites inválidos', () => {
@@ -120,6 +126,7 @@ describe('times', () => {
     expect(() => updateTeam(db, team.id, { max_delegation_depth: 0 })).toThrow(/profundidade/)
     expect(() => updateTeam(db, team.id, { max_delegations_per_run: 1.5 })).toThrow(/delegações/)
     expect(() => updateTeam(db, team.id, { run_budget_usd: -1 })).toThrow(/teto/)
+    expect(() => updateTeam(db, team.id, { max_step_turns: 0 })).toThrow(/turnos/)
     updateTeam(db, team.id, { run_budget_usd: 0 })
     expect(getTeam(db, team.id)).toMatchObject({ run_budget_usd: 0 })
   })

@@ -71,6 +71,8 @@ function UsageBlock({
   const top = usage.tools.slice(0, 3)
   const rest = usage.tools.slice(3)
   const models = usage.models.join(', ')
+  // Ao parar no limite N o Claude Code informa N+1 turnos; acima disso o passo foi retomado e somou.
+  const inLimit = maxTurns && usage.turns <= maxTurns + 1
   const cell = (dt: string, dd: string): React.JSX.Element => (
     <div>
       <dt title={dt}>{dt}</dt>
@@ -83,7 +85,12 @@ function UsageBlock({
       {cell('Tokens de saída', formatCount(usage.output))}
       {cell('Cache lido', formatCount(usage.cacheRead))}
       {cell('Cache gravado', formatCount(usage.cacheWrite))}
-      {cell('Turnos', formatCount(usage.turns) + (maxTurns ? ` de ${formatCount(maxTurns)}` : ''))}
+      {cell(
+        'Turnos',
+        inLimit
+          ? `${formatCount(Math.min(usage.turns, maxTurns))} de ${formatCount(maxTurns)}`
+          : formatCount(usage.turns)
+      )}
       {cell(usage.models.length > 1 ? 'Modelos que rodaram' : 'Modelo que rodou', models || '—')}
       {cell('Em Bash', formatSeconds(Math.round(usage.bashSeconds)))}
       {cell('Em outras ferramentas', formatSeconds(Math.round(usage.otherSeconds)))}

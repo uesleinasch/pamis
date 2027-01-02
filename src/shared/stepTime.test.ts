@@ -98,6 +98,14 @@ describe('stepTime', () => {
     expect(seconds(raw)).toEqual([6, 1, 0, 60])
   })
 
+  it('o tempo parado no limite de turnos, até o usuário retomar, não conta', () => {
+    const end = { type: 'result', written_at: at(10) }
+    const stopped = [init(0), use(5, 'a', 'Bash'), result(8, 'a'), end, note(900, 'resumed')]
+    expect(seconds(log(...stopped))).toEqual([5, 3, 0, 0])
+    const again = [init(902), use(905, 'b', 'Read'), result(906, 'b')]
+    expect(seconds(log(...stopped, ...again))).toEqual([10, 4, 0, 0])
+  })
+
   it('mensagem de subagente, linha cortada e nota antiga sem hora não entram na conta', () => {
     const raw = [
       '{"type":"assis',

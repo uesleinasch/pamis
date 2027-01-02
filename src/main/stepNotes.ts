@@ -1,5 +1,6 @@
 import type { StepNoteKind } from '@shared/claudeStream'
 import type { FeedItem } from '@shared/types'
+import { turns } from '@shared/workflowGraph'
 import { isPermissionGranted } from './permissionPrompt'
 
 export interface StepNote {
@@ -62,6 +63,11 @@ export function replyNote(
     item.kind === 'confirmar' ? ` ${answer === 'sim' ? 'Sim' : 'Não'}` : `: ${quote(answer)}`
   return { note: 'answered', text: `Você respondeu${said}. ${next}.` }
 }
+
+export const resumedNote = (maxTurns: number): StepNote => ({
+  note: 'resumed',
+  text: `Você retomou o passo. Ele continua a mesma conversa, com mais ${turns(maxTurns)}.`
+})
 
 /** A quebra antes protege a nota de uma linha do Claude Code ainda sem fim no arquivo. */
 export const stepNoteLine = (note: StepNote, at = new Date()): string =>

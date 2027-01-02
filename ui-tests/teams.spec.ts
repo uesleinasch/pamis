@@ -788,6 +788,15 @@ test.describe('lista, organograma e configuração', () => {
       async () => (await stored()).max_delegations_per_run === 10
     )
 
+    const turns = main.getByRole('spinbutton', { name: 'Limite de turnos por passo' })
+    await turns.fill('60')
+    await turns.blur()
+    await until('limite de turnos gravado', async () => (await stored()).max_step_turns === 60)
+    await turns.fill('')
+    await turns.blur()
+    await until('sem limite de turnos', async () => (await stored()).max_step_turns === null)
+    await expect(main.getByText('Valores de fábrica')).toBeVisible()
+
     const dir = main.getByPlaceholder('~/Code/…')
     await dir.fill('/etc')
     await dir.blur()

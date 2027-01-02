@@ -480,6 +480,18 @@ describe('buildClaudeArgs', () => {
     )
   })
 
+  it('sem max_turns no nó, o membro e a delegação usam o limite do time', () => {
+    const team = { default_model: null, permission_mode: null, max_step_turns: 60 }
+    const turnsOf = (extra: Parameters<typeof node>[0]): string | undefined =>
+      flag(buildClaudeArgs({ ...base, team, node: node(extra) }), '--max-turns')
+    expect(turnsOf({ type: 'membro' })).toBe('60')
+    expect(turnsOf({ type: 'membro', max_turns: 12 })).toBe('12')
+    expect(turnsOf({ type: 'condicao' })).toBe('1')
+    expect(
+      buildClaudeArgs({ ...base, team: { ...team, max_step_turns: null }, node: node() })
+    ).not.toContain('--max-turns')
+  })
+
   it('condição por IA: um turno, esforço baixo, sem ferramentas, plugin, skills nem config do usuário', () => {
     const args = buildClaudeArgs({
       ...base,

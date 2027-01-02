@@ -17,7 +17,8 @@ export function teamModelRefusal(
 export const TEAM_DEFAULT_LIMITS = {
   max_delegation_depth: 3,
   max_delegations_per_run: 10,
-  run_budget_usd: 5
+  run_budget_usd: 5,
+  max_step_turns: null as number | null
 }
 
 export interface OrgMember {

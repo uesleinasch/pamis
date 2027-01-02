@@ -20,6 +20,7 @@ import {
   queuedRunIds,
   receivedSummary,
   resendIntake,
+  restoreChain,
   INTAKE_IN_PROGRESS,
   runEndSummary,
   taskTeamBadges,
@@ -201,6 +202,24 @@ describe('assignTeam', () => {
     expect(cancelled).toEqual(first.map((r) => r.id))
     expect(runs).toEqual([])
     expect(taskTeamState(db, taskId)).toBeNull()
+  })
+})
+
+describe('retomada da execução que parou a cadeia', () => {
+  it('devolve à fila só as que a cadeia cancelou, enquanto a task é do time', () => {
+    const team = teamWith('Jacto', [{ name: 'A' }, { name: 'B', mode: 'isolado' }, { name: 'C' }])
+    const [a, b, c] = assignTeam(db, taskId, null, team).runs.map((r) => r.id)
+    updateRun(db, a, { status: 'rodando' })
+    updateRun(db, a, { status: 'falhou', error: 'limite' })
+    cancelQueuedRuns(db, [b], QUEUE_CANCELLED)
+    cancelQueuedRuns(db, [c], CHAIN_BROKEN)
+
+    db.prepare('UPDATE tasks SET team_id = NULL WHERE id = ?').run(taskId)
+    expect(restoreChain(db, a)).toEqual([])
+    db.prepare('UPDATE tasks SET team_id = ? WHERE id = ?').run(team, taskId)
+    expect(restoreChain(db, a)).toEqual([c])
+    expect(getRun(db, c)).toMatchObject({ status: 'fila', error: null, ended_at: null })
+    expect(status(b)).toBe('cancelada')
   })
 })
 
