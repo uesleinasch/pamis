@@ -7,6 +7,7 @@ import {
   activeTaskRuns,
   agentUsage,
   closeRuns,
+  closeRunIds,
   closeWaitingSteps,
   countDelegations,
   runTreeIds,
@@ -138,6 +139,44 @@ describe('ensureWorkflowSchema', () => {
     ensureWorkflowSchema(db)
     expect(raw.prepare('SELECT COUNT(*) AS n FROM workflow_step_telemetry').get()).toEqual({ n: 0 })
     expect(raw.prepare("PRAGMA foreign_key_list('workflow_step_telemetry')").all()).toEqual([])
+  })
+
+  it('banco antigo ganha as colunas novas da telemetria e guarda a linha que já tinha', () => {
+    for (const column of [
+      'seconds',
+      'first_turn_tokens',
+      'toolset_calls',
+      'exit_code',
+      'parent_step_id',
+      'status'
+    ]) {
+      raw.prepare(`ALTER TABLE workflow_step_telemetry DROP COLUMN ${column}`).run()
+    }
+    for (const column of ['first_turn_tokens', 'toolset_calls']) {
+      raw.prepare(`ALTER TABLE workflow_run_steps DROP COLUMN ${column}`).run()
+    }
+    raw
+      .prepare(
+        "INSERT INTO workflow_step_telemetry (step_id, run_id, workflow_id, node_type) VALUES (1, 2, 3, 'agente')"
+      )
+      .run()
+    ensureWorkflowSchema(db)
+    ensureWorkflowSchema(db)
+    expect(stepTelemetryReport(db, { run_id: 2 }).rows).toEqual([
+      expect.objectContaining({
+        step_id: 1,
+        seconds: 0,
+        first_turn_tokens: 0,
+        toolset_calls: 0,
+        exit_code: null,
+        parent_step_id: null,
+        status: null
+      })
+    ])
+    const names = raw.prepare("PRAGMA table_info('workflow_run_steps')").all() as { name: string }[]
+    expect(names.map((c) => c.name)).toEqual(
+      expect.arrayContaining(['first_turn_tokens', 'toolset_calls'])
+    )
   })
 
   it('acrescenta workflow_runs.working_dir num banco antigo', () => {
@@ -773,7 +812,9 @@ describe('runs', () => {
       tool_calls: { Bash: 3, mcp__pamis__get_task: 1 },
       bash_seconds: 10,
       other_tool_seconds: 4.5,
-      actual_model: 'claude-haiku-5-5'
+      actual_model: 'claude-haiku-5-5',
+      first_turn_tokens: 45000,
+      toolset_calls: 2
     }
     setStepTelemetry(db, step.id, { ...telemetry, num_turns: 1, tool_calls: {} })
     setStepTelemetry(db, step.id, telemetry)
@@ -792,7 +833,9 @@ describe('runs', () => {
       tool_calls: { Bash: 3, Agent: 2 },
       bash_seconds: 12,
       other_tool_seconds: 4.5,
-      actual_model: 'claude-opus-5-6'
+      actual_model: 'claude-opus-5-6',
+      first_turn_tokens: 45000,
+      toolset_calls: 2
     }
     const sums = {
       input_tokens: 10,
@@ -802,7 +845,9 @@ describe('runs', () => {
       num_turns: 5,
       bash_seconds: 12,
       other_tool_seconds: 4.5,
-      agent_calls: 2
+      agent_calls: 2,
+      seconds: 90,
+      toolset_calls: 2
     }
     const stored = (): unknown[] =>
       raw.prepare('SELECT * FROM workflow_step_telemetry ORDER BY step_id').all()
@@ -810,6 +855,11 @@ describe('runs', () => {
       raw
         .prepare('UPDATE workflow_step_telemetry SET recorded_at = ? WHERE step_id = ?')
         .run(at, stepId)
+    }
+    const setTimes = (stepId: number, startedAt: string, endedAt: string | null): void => {
+      raw
+        .prepare('UPDATE workflow_run_steps SET started_at = ?, ended_at = ? WHERE id = ?')
+        .run(startedAt, endedAt, stepId)
     }
     const finished = (
       runId: number,
@@ -824,6 +874,8 @@ describe('runs', () => {
         member_id: memberId,
         iteration: 1
       })
+      updateRunStep(db, step.id, { status: 'ok' })
+      setTimes(step.id, '2026-12-01 10:00:00', '2026-12-01 10:01:30')
       setStepTelemetry(db, step.id, usage)
       recordStepTelemetry(db, step.id, costUsd)
       return step.id
@@ -850,7 +902,11 @@ describe('runs', () => {
           recorded_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/),
           cost_usd: 1.5,
           ...sums,
-          actual_model: 'claude-opus-5-6'
+          actual_model: 'claude-opus-5-6',
+          first_turn_tokens: 45000,
+          exit_code: null,
+          parent_step_id: null,
+          status: 'ok'
         }
       ])
 
@@ -867,6 +923,84 @@ describe('runs', () => {
       const step = createRunStep(db, { run_id: run.id, node_id: 'n', node_type: 'agente' })
       recordStepTelemetry(db, step.id, 2)
       expect(stored()).toEqual([])
+    })
+
+    it('o status e a duração acompanham o passo até o fim, também quando a execução é fechada', () => {
+      const wf = createWorkflow(db, { name: 'W' })
+      const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+      const launched = (): number => {
+        const step = createRunStep(db, { run_id: run.id, node_id: 'n', node_type: 'agente' })
+        setStepTelemetry(db, step.id, usage)
+        recordStepTelemetry(db, step.id, 1)
+        setTimes(step.id, '2026-12-01 10:00:00', null)
+        return step.id
+      }
+      const [ended, waiting, closed] = [launched(), launched(), launched()]
+      const row = (id: number): { status: string; seconds: number } =>
+        raw
+          .prepare('SELECT status, seconds FROM workflow_step_telemetry WHERE step_id = ?')
+          .get(id) as { status: string; seconds: number }
+      expect(row(ended)).toMatchObject({ status: 'rodando' })
+
+      updateRunStep(db, ended, { status: 'ok' })
+      updateRunStep(db, waiting, { status: 'aguardando' })
+      expect(row(waiting).status).toBe('aguardando')
+      closeWaitingSteps(db, run.id, 'cancelada')
+      expect(row(closed).status).toBe('rodando')
+      closeRunIds(db, [run.id], 'falhou', null)
+
+      const final = [ended, waiting, closed].map(row)
+      expect(final.map((r) => r.status)).toEqual(['ok', 'cancelada', 'falhou'])
+      const wall = raw
+        .prepare(
+          `SELECT CAST(ROUND((julianday(ended_at) - julianday(started_at)) * 86400) AS INTEGER) AS s
+           FROM workflow_run_steps ORDER BY id`
+        )
+        .all() as { s: number }[]
+      expect(final.map((r) => r.seconds)).toEqual(wall.map((w) => w.s))
+      expect(final[0].seconds).toBeGreaterThan(0)
+    })
+
+    it('run_id traz só a execução, um passo por linha, com o Comando e a delegação, e sobrevive à exclusão', () => {
+      const wf = createWorkflow(db, { name: 'W' })
+      const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+      const other = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+      const lead = finished(run.id, 'dev', 1)
+      finished(other.id, 'dev', 7)
+      const child = createRunStep(db, {
+        run_id: run.id,
+        node_id: 'dev',
+        node_type: 'delegacao',
+        parent_step_id: lead
+      })
+      setStepTelemetry(db, child.id, usage)
+      recordStepTelemetry(db, child.id, 0.5)
+      const command = createRunStep(db, { run_id: run.id, node_id: 'suite', node_type: 'comando' })
+      updateRunStep(db, command.id, { status: 'ok', exit_code: 2 })
+      setTimes(command.id, '2026-12-01 10:00:00', '2026-12-01 10:10:00')
+      recordStepTelemetry(db, command.id, 0)
+      deleteRuns(db, [run.id, other.id])
+
+      const report = stepTelemetryReport(db, { run_id: run.id })
+      expect(report.workflows).toEqual([
+        expect.objectContaining({ workflow_id: wf.id, runs: 1, steps: 3, cost_usd: 1.5 })
+      ])
+      expect(report.rows).toEqual([
+        expect.objectContaining({ step_id: lead, parent_step_id: null, first_turn_tokens: 45000 }),
+        expect.objectContaining({ step_id: child.id, parent_step_id: lead, toolset_calls: 2 }),
+        expect.objectContaining({
+          step_id: command.id,
+          node_type: 'comando',
+          status: 'ok',
+          exit_code: 2,
+          seconds: 600,
+          input_tokens: 0,
+          num_turns: 0,
+          first_turn_tokens: 0,
+          actual_model: null
+        })
+      ])
+      expect(stepTelemetryReport(db, { workflow_id: wf.id })).not.toHaveProperty('rows')
     })
 
     it('a poda apaga a execução e o passo, e a telemetria durável fica', () => {

@@ -307,10 +307,16 @@ describe('run_workflow', () => {
 })
 
 describe('workflow_runs', () => {
-  it('telemetry repassa workflow, time e período, e o passo de workflow não lê', async () => {
+  it('telemetry repassa execução, workflow, time e período, e o passo de workflow não lê', async () => {
     const report = { workflows: [{ workflow_id: 3, runs: 2 }], steps: [] }
     telemetryReport.mockReturnValue(report)
-    const args = { action: 'telemetry', workflow_id: 3, from: '2026-12-01', to: '2026-12-31' }
+    const args = {
+      action: 'telemetry',
+      run_id: 12,
+      workflow_id: 3,
+      from: '2026-12-01',
+      to: '2026-12-31'
+    }
     expect(body(await tools().get('workflow_runs')!(args))).toEqual({
       from: '2026-12-01',
       to: '2026-12-31',
@@ -318,7 +324,7 @@ describe('workflow_runs', () => {
     })
     expect(telemetryReport).toHaveBeenCalledWith(
       {},
-      { workflow_id: 3, team_id: undefined, from: '2026-12-01', to: '2026-12-31' }
+      { run_id: 12, workflow_id: 3, team_id: undefined, from: '2026-12-01', to: '2026-12-31' }
     )
 
     telemetryReport.mockClear()

@@ -252,6 +252,9 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `rodando`, na memória: crash e saída seguem `closeInterruptedRuns`. Não confundir com o `aguardando` no banco.
 - **Checagem pesada.** `memberIdentity` (`shared/teamTree.ts`) manda quem delega rodar suíte inteira, e2e e build uma vez,
   no fim da rodada, e o subordinado checar só a parte dele. É instrução, não trava.
+- **Dividir e delegar.** `DELEGATION_RULE_INSTRUCTION` (`memberIdentity`, só para quem delega) diz o que fazer sozinho, o
+  tamanho da delegação (cerca de 40 turnos) e o que a instrução traz; `LONG_STEP_INSTRUCTION` vai em todo membro. É
+  instrução, não trava, e vai em todo passo: as duas somam menos de 900 caracteres.
 - **Toolset do passo.** Todo passo (menos Condição) recebe o plugin `<run>/<passo>.plugin` mesmo sem skill
   local: `toolsetPluginFiles` (`stepToolset.ts`, puro e testado com saídas reais de tsc, vitest, eslint e
   npm em `__fixtures__/step-toolset/`) põe nele `bin/pamis-check`, `bin/pamis-diff` e a skill
@@ -275,14 +278,19 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `workflow_run_steps` o que `shared/stepTelemetry.ts` (puro, testado, sobre `stepTime`) tira dele: tokens e
   `num_turns` somados de todos os `result` (o `usage` é da rodada, não da sessão, ao contrário do custo), chamadas
   por ferramenta (`tool_calls`, JSON), segundos em Bash e nas outras ferramentas e o modelo do `init`
-  (`actual_model`). `spawnClaude` só resolve depois de o log terminar de gravar. Sai no `workflow_runs get`
+  (`actual_model`), o contexto do 1º turno (`first_turn_tokens`, do primeiro `assistant` com `usage`, sem subagente)
+  e as chamadas de `Bash` que começam por `pamis-check`/`pamis-diff` (`toolset_calls`). `spawnClaude` só resolve depois de o log terminar de gravar. Sai no `workflow_runs get`
   (`telemetry`) e vai embora com a execução na poda de 7 dias. O que fica é `workflow_step_telemetry`
   (`SCHEMA`, sem chave estrangeira de propósito, para a poda não levar): `recordStepTelemetry`, chamado logo
   depois de `setStepTelemetry`, copia do passo uma linha por `step_id` com run, workflow, time, nó, cargo do
   membro, volta, data, tokens, turnos, segundos, `agent_calls` (`tool_calls.Agent`) e modelo real; no
   relançamento os números do log trocam e o custo próprio (`ownCostUsd`) soma, como o `cost_usd` do passo.
-  `stepTelemetryReport` (testado) soma por workflow e por nó, membro e modelo, com filtro de workflow, time e
-  período, e sai em `workflow_runs` `action=telemetry` (só leitura; o passo de workflow não lê). Nada apaga
+  O nó Comando grava a linha dele em `runCommandStep`, com tokens e turnos zero e o `exit_code`. `status`, `seconds`
+  (do início ao fim do passo, com as esperas) e `exit_code` mudam depois da cópia: toda query que troca o status
+  de um passo (`updateRunStep`, `closeRunIds`, `closeWaitingSteps`) chama `syncTelemetryStatus`. Coluna nova
+  entra no `SCHEMA` e em `DURABLE_COLUMNS`.
+  `stepTelemetryReport` (testado) soma por workflow e por nó, membro e modelo, com filtro de execução, workflow, time e
+  período (com `run_id`, também `rows`, uma linha por passo), e sai em `workflow_runs` `action=telemetry` (só leitura; o passo de workflow não lê). Nada apaga
   essa tabela, nem excluir o workflow. Na tela (`RunTime.tsx`), o bloco Consumo do
   passo/da delegação e o total da execução somam por `sumUsage` (`runView.ts`, testado): passo sem
   telemetria (`input_tokens` nulo) fica fora; o total e os "N tokens" do cabeçalho contam as delegações.

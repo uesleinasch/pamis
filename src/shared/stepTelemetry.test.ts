@@ -19,7 +19,9 @@ describe('stepTelemetry', () => {
       tool_calls: { ToolSearch: 1, mcp__crafytask__server_info: 1 },
       bash_seconds: 0,
       other_tool_seconds: 0.284,
-      actual_model: 'claude-haiku-5-5'
+      actual_model: 'claude-haiku-5-5',
+      first_turn_tokens: 2 + 21866 + 12328,
+      toolset_calls: 0
     })
   })
 
@@ -33,6 +35,35 @@ describe('stepTelemetry', () => {
       num_turns: 1 + 1,
       tool_calls: {}
     })
+  })
+
+  it('o contexto do 1º turno fica o da primeira rodada, não o da retomada', () => {
+    const t = stepTelemetry(fixture('tool-use') + '\n' + fixture('resume'))
+    expect(t.first_turn_tokens).toBe(2 + 21866 + 12328)
+    expect(stepTelemetry(fixture('resume')).first_turn_tokens).toBe(2 + 331 + 34539)
+  })
+
+  it('conta o pamis-check e o pamis-diff do agente principal e deixa o subagente de fora', () => {
+    const bash = (command: string, parent: string | null, input: number): string =>
+      JSON.stringify({
+        type: 'assistant',
+        parent_tool_use_id: parent,
+        message: {
+          usage: { input_tokens: input, cache_read_input_tokens: 20, output_tokens: 9 },
+          content: [{ type: 'tool_use', id: command, name: 'Bash', input: { command } }]
+        }
+      })
+    const t = stepTelemetry(
+      [
+        bash('pamis-check npm run lint', 'agente', 5000),
+        bash('  pamis-check npm test', null, 100),
+        bash('pamis-diff', null, 300),
+        bash('npm test', null, 400),
+        bash('echo pamis-check', null, 500),
+        bash('pamis-checker', null, 600)
+      ].join('\n')
+    )
+    expect(t).toMatchObject({ first_turn_tokens: 120, toolset_calls: 2, tool_calls: { Bash: 5 } })
   })
 
   it('separa o tempo do Bash do das outras ferramentas e ignora as chamadas de subagente', () => {
@@ -78,7 +109,9 @@ describe('stepTelemetry', () => {
       tool_calls: { Bash: 1, Read: 1 },
       bash_seconds: 10,
       other_tool_seconds: 4,
-      actual_model: 'claude-opus-5-6'
+      actual_model: 'claude-opus-5-6',
+      first_turn_tokens: 0,
+      toolset_calls: 0
     })
   })
 

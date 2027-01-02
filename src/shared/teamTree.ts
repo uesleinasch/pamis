@@ -148,6 +148,9 @@ type IdentityMember = Pick<TeamMember, 'id' | 'role' | 'responsibility'> &
 export const ITERATIVE_INSTRUCTION =
   'Se faltar uma decisão que só o usuário pode tomar, pergunte com `ask_user` e espere a resposta; no resto, decida e siga.'
 
+export const DELEGATION_RULE_INSTRUCTION =
+  'Faça você mesmo o que cabe em poucos passos (ler, decidir, mudança pequena). Delegue parte grande e independente, uma entrega por delegação, que o membro feche em cerca de 40 turnos; trabalho maior vira duas ou mais delegações em sequência ao mesmo membro, que recebe o resumo do que já entregou. Na instrução, diga o objetivo, os arquivos ou a área, o que já foi decidido, o que não mexer, como provar que ficou pronto e o formato da resposta. Peça resposta curta: o que mudou, arquivos, checagem rodada e pendências. Não delegue de volta o que o membro acabou de devolver só para conferir: confira você.'
+
 export const LEAD_CHECK_INSTRUCTION =
   'Checagem pesada (suíte inteira de testes, e2e, build completo) roda uma vez por rodada, depois que todos entregarem: faça você ou peça a um só membro, e não entregue sem ela quando houver código mudado. Ao delegar, peça a cada um só a checagem da parte dele.'
 
@@ -156,6 +159,9 @@ export const REPORT_CHECK_INSTRUCTION =
 
 export const TOOLSET_INSTRUCTION =
   'Rode checagens (typecheck, testes, lint, build) com `pamis-check <comando>` e resuma o diff com `pamis-diff`: voltam só os erros e os números.'
+
+export const LONG_STEP_INSTRUCTION =
+  'Quando o trabalho passar do que foi pedido ou ficar longo, entregue o que está pronto com a lista do que falta, em vez de seguir numa sessão só.'
 
 export const HELPER_AGENTS_INSTRUCTION =
   'Agentes de apoio da Pamis, em Haiku e só de leitura: pamis-coletor para busca e leitura com alvo claro (achar arquivos, ler trechos, grep) e pamis-resumidor para resumir diff, log ou saída longa que você já tem em arquivo ou no texto. Chame pela tool Agent com run_in_background false quando isso poupar seu contexto. Decisão, código e revisão ficam com você: não os passe a eles.'
@@ -183,11 +189,12 @@ export function memberIdentity(
     }
     lines.push(
       'Para passar trabalho a um deles use `delegate_to_member`. Se não precisar, entregue a resposta.',
+      DELEGATION_RULE_INSTRUCTION,
       LEAD_CHECK_INSTRUCTION
     )
   }
   if (boss) lines.push(REPORT_CHECK_INSTRUCTION)
-  lines.push(TOOLSET_INSTRUCTION, HELPER_AGENTS_INSTRUCTION)
+  lines.push(TOOLSET_INSTRUCTION, LONG_STEP_INSTRUCTION, HELPER_AGENTS_INSTRUCTION)
   if (member.iterative) lines.push(ITERATIVE_INSTRUCTION)
   if (support.length > 0) {
     lines.push('Seus agentes de apoio:')
