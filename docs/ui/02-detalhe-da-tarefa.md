@@ -519,3 +519,8 @@ modo foco e volta para a aba **Notas**.
 A página usa `h-full`, nunca `h-screen`: o `Content` do `AppShell` já desconta o header. Com
 `100vh`, um `scrollIntoView` (o Excalidraw dá foco ao canvas ao selecionar um elemento) rolaria o
 excesso e esconderia parte da tela atrás do header. No modo foco a camada é `fixed` e não rola.
+
+## Desenhado, ainda sem código
+
+- **Modo de trabalho** (#1639, protótipo `#modelo-de-planejamento`): Modelo de planejamento e Modelo de
+  implementação no lugar de Modelo; a pílula mostra os dois quando diferem. Regras no guia §8.
