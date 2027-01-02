@@ -1,5 +1,6 @@
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { runRoute } from './teamIntake'
 import type { RunSettings } from './workflowQueries'
 import { describe, expect, it } from 'vitest'
 import type { AgentSkill } from '@shared/types'
@@ -27,6 +28,7 @@ import {
   skillPluginDir,
   longOutputFile,
   stepLeftovers,
+  stepLoopNotice,
   runSettingsFor,
   skillPluginFiles,
   withSupportSkills,
@@ -663,5 +665,45 @@ describe('closeFailedNotice', () => {
         'e'
       )
     ).toMatchObject({ task_id: null, team_id: null })
+  })
+})
+
+describe('stepLoopNotice', () => {
+  const ctx = { run: { id: 59, task_id: 7 }, workflow: { id: 3 }, team: { id: 2 } }
+  const step = { id: 41, label: 'Executor' }
+
+  it('chamada repetida vira aviso no Feed com a ferramenta e o comando', () => {
+    expect(
+      stepLoopNotice(ctx, step, {
+        kind: 'repeat',
+        count: 5,
+        tool: 'Bash',
+        input: { command: 'npx vitest run a.test.ts', description: 'Testa' }
+      })
+    ).toEqual({
+      origin: 'workflow',
+      tone: 'aviso',
+      title: 'Passo Executor repetiu a mesma chamada 5 vezes',
+      body: 'Bash: npx vitest run a.test.ts. A execução continua. Abra para ver o que o passo está fazendo ou cancelar.',
+      workflow_id: 3,
+      run_id: 59,
+      step_id: 41,
+      step_label: 'Executor',
+      task_id: 7,
+      team_id: 2,
+      route: runRoute(59),
+      dedupe_key: 'passo:laco:41:repeat'
+    })
+  })
+
+  it('recusas seguidas, passo sem nome e comando longo cortado em 200 caracteres', () => {
+    const notice = stepLoopNotice(
+      { ...ctx, team: null },
+      { id: 41, label: null },
+      { kind: 'denials', count: 4, tool: 'Bash', input: { command: 'x'.repeat(300) } }
+    )
+    expect(notice.title).toBe('Um passo teve 4 pedidos negados seguidos')
+    expect(notice.body).toMatch(/^Bash: x{200}…\. A execução continua\./)
+    expect(notice.team_id).toBeNull()
   })
 })

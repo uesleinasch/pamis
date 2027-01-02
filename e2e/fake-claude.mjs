@@ -262,6 +262,25 @@ const COMMANDS = {
     writeFileSync(marker('fundo'), String(child.pid))
     return `FUNDO ${child.pid}`
   },
+  // Emite n chamadas iguais de ferramenta, cada uma com o resultado.
+  async REPETIR_TOOL(rest) {
+    for (let i = 0; i < Number(rest); i++) {
+      const id = `toolu_rep_${i}`
+      const input = { command: 'npm test' }
+      emit({
+        type: 'assistant',
+        message: { role: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input }] }
+      })
+      emit({
+        type: 'user',
+        message: {
+          role: 'user',
+          content: [{ type: 'tool_result', tool_use_id: id, content: '1 failed' }]
+        }
+      })
+    }
+    return `REPETIU ${rest}`
+  },
   async FALHAR(rest) {
     await finish(rest || 'FALHOU', true)
   }

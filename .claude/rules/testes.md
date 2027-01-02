@@ -33,7 +33,8 @@ answered with `RETOMADA:` + prompt) nor one emitted before (the next step of a s
 Prompt commands: `RODAR_WORKFLOW <id> <input>` (`run_workflow`), `PERGUNTAR confirmar|texto <q>`
 (`ask_user`; with ` DESISTIR` it drops the call once the test creates the `desistir` file),
 `PERMISSAO` (`ask_permission` for `Bash` `npm test`), `LISTAR_TOOLS` (`tools/list` with the step
-token), `CHAMAR_JUNTOS [[tool, args], …]` (chamadas em paralelo), `DORMIR` (sleeps 60 s); otherwise it echoes `ECO: <prompt>`. Everything is driven through
+token), `CHAMAR_JUNTOS [[tool, args], …]` (chamadas em paralelo), `REPETIR_TOOL <n>` (emite
+n `tool_use` iguais de Bash com os `tool_result`), `DORMIR` (sleeps 60 s); otherwise it echoes `ECO: <prompt>`. Everything is driven through
 the MCP (`write_workflow`, `manage_*`, `run_workflow`, `workflow_runs`, `feed answer`). The harness
 closes the app with `SIGTERM` (graceful `before-quit`) or `SIGKILL`, and edits the stopped app's
 database with `sql()`, which runs the repo's `better-sqlite3` under `ELECTRON_RUN_AS_NODE`:

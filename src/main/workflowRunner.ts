@@ -62,6 +62,7 @@ import { staysInProject } from './projectScope'
 import { resolveWorkMode } from '@shared/workMode'
 import { stepToolsPrompt } from './mcp/recommendedToolsGuide'
 import { createClaudeStreamParser, type ClaudeStreamEvent } from '@shared/claudeStream'
+import { createLoopDetector, type LoopSignal } from '@shared/stepLoop'
 import { stepTelemetry } from '@shared/stepTelemetry'
 import { claudeAgentDefinitions, discoverInstalledClaude, diskFs } from './claudeDiscovery'
 import { addTaskHistory, getTask, setTaskGitLink, workflowDb } from './database'
@@ -154,6 +155,7 @@ import {
   runsToStart,
   skillPluginDir,
   stepLeftovers,
+  stepLoopNotice,
   longOutputFile,
   runSettingsFor,
   skillPluginFiles,
@@ -559,10 +561,12 @@ function spawnClaude(
   logPath: string,
   signal: AbortSignal,
   env: NodeJS.ProcessEnv,
-  onText: (text: string) => void
+  onText: (text: string) => void,
+  onLoop: (signal: LoopSignal) => void
 ): Promise<SpawnResult> {
   return new Promise((resolve) => {
     const parser = createClaudeStreamParser()
+    const loops = createLoopDetector()
     let sessionId: string | null = null
     let result: ResultEvent | null = null
     let loginError: string | null = null
@@ -589,6 +593,8 @@ function spawnClaude(
         } else if (ev.type === 'text') onText(ev.text)
         else if (ev.type === 'login_error') loginError = ev.message
         else if (ev.type === 'result') result = ev
+        const loop = loops.push(ev)
+        if (loop) onLoop(loop)
       }
     }
     const kill = (): void => {
@@ -811,7 +817,12 @@ async function startStep(
           : {}),
         ...(closedAgentList(input) ? { CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS: '1' } : {})
       },
-      (text) => emit({ run_id: run.id, status: 'rodando', step_id: l.step.id, text })
+      (text) => emit({ run_id: run.id, status: 'rodando', step_id: l.step.id, text }),
+      (loop) => {
+        if (stopping) return
+        const label = l.member?.role ?? (l.node.title?.trim() || null)
+        tellFeed(stepLoopNotice(ctx, { id: l.step.id, label }, loop))
+      }
     )
     if (!stopping) wq.setStepSessionCost(workflowDb(), l.step.id, result.costUsd)
     const raw = await readStepLogTail(logPath, Infinity)

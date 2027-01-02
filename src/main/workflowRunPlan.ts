@@ -11,7 +11,9 @@ import type {
   WorkflowRunStatus
 } from '@shared/types'
 import { MAX_CONCURRENT_RUNS } from '@shared/workflowGraph'
+import type { LoopSignal } from '@shared/stepLoop'
 import { effectiveWorkingDir } from '@shared/workingDir'
+import { permissionInputText, type ToolInput } from './permissionPrompt'
 import { protectedDirError } from './protectedPaths'
 import { TOOLSET_SKILL } from './stepToolset'
 import type { SqliteLike } from './tagQueries'
@@ -445,5 +447,38 @@ export function closeFailedNotice(
     task_id: ctx.run.task_id ?? null,
     team_id: ctx.team?.id ?? null,
     route: runRoute(ctx.run.id)
+  }
+}
+
+const LOOP_CALL_MAX_CHARS = 200
+
+export function stepLoopNotice(
+  ctx: {
+    run: Pick<WorkflowRun, 'id' | 'task_id'>
+    workflow: Pick<Workflow, 'id'>
+    team: { id: number } | null
+  },
+  step: { id: number; label: string | null },
+  signal: LoopSignal
+): PublishFeedInput {
+  const text = signal.input ? permissionInputText(signal.input as ToolInput) : ''
+  const call = text.length > LOOP_CALL_MAX_CHARS ? `${text.slice(0, LOOP_CALL_MAX_CHARS)}…` : text
+  const what =
+    signal.kind === 'repeat'
+      ? `repetiu a mesma chamada ${signal.count} vezes`
+      : `teve ${signal.count} pedidos negados seguidos`
+  return {
+    origin: 'workflow',
+    tone: 'aviso',
+    title: `${step.label ? `Passo ${step.label}` : 'Um passo'} ${what}`,
+    body: `${signal.tool}${call ? `: ${call}` : ''}. A execução continua. Abra para ver o que o passo está fazendo ou cancelar.`,
+    workflow_id: ctx.workflow.id,
+    run_id: ctx.run.id,
+    step_id: step.id,
+    step_label: step.label,
+    task_id: ctx.run.task_id ?? null,
+    team_id: ctx.team?.id ?? null,
+    route: runRoute(ctx.run.id),
+    dedupe_key: `passo:laco:${step.id}:${signal.kind}`
   }
 }

@@ -473,6 +473,20 @@ inteira para ler uma saída que não pede julgamento; o comando direto não gast
 - **Pacotes.** Os campos são opcionais, então o formato do pacote não muda de versão; a prévia da
   importação avisa o comando de cada workflow, porque ele roda sem perguntar.
 
+## Laço do passo: aviso no Feed, sem parar
+
+Decisão (2027-01-01, #1637): o runner percebe no `stream-json` o passo que não sai do lugar e avisa
+no Feed. Antes, o único freio de um passo que repetia a mesma chamada era o teto de gasto.
+
+- **Sinais** (`src/shared/stepLoop.ts`): a mesma ferramenta com a mesma entrada 5 vezes seguidas, ou 4
+  recusas de permissão seguidas. Outra chamada no meio, ou um resultado que não é recusa, zera a conta.
+- **Só avisa.** Repetir pode ser legítimo (esperar algo ficar pronto), então matar o passo perderia
+  trabalho bom; cancelar é decisão do usuário. As ferramentas de espera da Pamis (`feed`,
+  `workflow_runs`) não contam.
+- **Uma vez por passo e por sinal**, também quando o passo é relançado (`dedupe_key` do Feed).
+- A recusa é reconhecida pelo texto do `tool_result` com erro, porque o stream não traz um campo para
+  isso. Saída de comando ("Exit code N") fica de fora: o texto dela pode citar "permission" à toa.
+
 ## Fixtures
 
 `src/main/__fixtures__/claude-stream/`: `sucesso`, `tool-use` (ToolSearch + tool MCP), `resume`
