@@ -389,7 +389,9 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   não saem. **Campo novo em time, workflow, agente ou skill precisa entrar em `packageTypes.ts`,
   `packageExport.ts`, `packageImport.ts` e no schema de `packageFile.ts`** (que deriva do
   `workflowSchemas.ts` e recusa campo desconhecido ou faltando), com `PACKAGE_VERSION` maior se já
-  houve release com pacotes e a versão antiga ainda lida.
+  houve release com pacotes e a versão antiga ainda lida. Campo novo só vai ao arquivo fora do valor
+  padrão e nunca entra em `VERSION_1` (`packageFile.ts`), o retrato do que a v4.10.0 lê: é por ele que
+  `packageVersion` escolhe entre a versão 1 e a 2.
 
 ## Entrega de projeto
 

@@ -6,6 +6,7 @@ import {
   PACKAGE_FORMAT,
   PACKAGE_MAX_BYTES,
   PACKAGE_VERSION,
+  type PackageContent,
   type PackageError,
   type PackageFailure,
   type PackageFile,
@@ -134,6 +135,73 @@ export const PACKAGE_SCHEMA = z.object({
   skills: z.array(packageSkill).max(MAX_ITEMS)
 })
 
+const [ruleCondition, aiCondition] = node.shape.condition.unwrap().options
+
+// Retrato do que a v4.10.0 lê: campo novo nunca entra aqui.
+const VERSION_1 = z.object({
+  teams: z.array(
+    packageTeam.pick({
+      ref: true,
+      name: true,
+      color: true,
+      default_model: true,
+      permission_mode: true,
+      max_delegation_depth: true,
+      max_delegations_per_run: true,
+      run_budget_usd: true,
+      members: true,
+      entry: true
+    })
+  ),
+  workflows: z.array(
+    packageWorkflow
+      .pick({
+        ref: true,
+        team: true,
+        name: true,
+        description: true,
+        default_model: true,
+        session_mode: true,
+        permission_mode: true,
+        step_timeout_seconds: true,
+        step_budget_usd: true,
+        schedule: true,
+        schedule_enabled: true,
+        by_task: true,
+        allowed_tools: true
+      })
+      .extend({
+        graph: z.object({
+          nodes: z.array(
+            packageNode
+              .pick({
+                id: true,
+                position: true,
+                title: true,
+                prompt: true,
+                model: true,
+                session: true,
+                member: true,
+                agent: true,
+                skills: true,
+                can_delegate: true,
+                result: true,
+                ask: true,
+                deadline_minutes: true
+              })
+              .extend({
+                type: node.shape.type.exclude(['comando']),
+                condition: z
+                  .discriminatedUnion('type', [ruleCondition.omit({ field: true }), aiCondition])
+                  .optional()
+              })
+          ),
+          edges: z.array(edge)
+        })
+      })
+  )
+})
+
 const HEADER = z.object({
   format: z.literal(PACKAGE_FORMAT),
   version: z.number().int().positive()
@@ -161,6 +229,13 @@ function droppedField(raw: unknown, parsed: unknown): boolean {
   return Object.entries(raw).some(
     ([key, value]) => !Object.hasOwn(kept, key) || droppedField(value, kept[key])
   )
+}
+
+/** A menor versão que lê o conteúdo: a 1 só quando a v4.10.0 conhece todos os campos dele. */
+export function packageVersion({ teams, workflows }: PackageContent): PackageFile['version'] {
+  const content = { teams, workflows }
+  const parsed = VERSION_1.safeParse(content)
+  return parsed.success && !droppedField(content, parsed.data) ? 1 : PACKAGE_VERSION
 }
 
 const repeated = (refs: PackageRef[]): boolean => new Set(refs).size !== refs.length
