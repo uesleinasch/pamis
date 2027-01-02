@@ -21,6 +21,7 @@ import {
   setQuestionAsk,
   deadlineText,
   freeSpot,
+  freeFieldName,
   suggestModel,
   tuningText
 } from './workflowEditor'
@@ -401,5 +402,19 @@ describe('tuningText', () => {
     expect(tuningText(step({ max_turns: 30 }))).toBe('Até 30 turnos')
     expect(tuningText(step({ effort: null, max_turns: null }))).toBe('')
     expect(tuningText(step({ type: 'condicao', max_turns: 3 }))).toBe('')
+    expect(
+      tuningText(
+        step({ effort: 'alto', output: { kind: 'json', fields: [{ name: 'a', type: 'texto' }] } })
+      )
+    ).toBe('Esforço alto · saída JSON')
+    expect(tuningText(step({ output: { kind: 'texto' } }))).toBe('')
+  })
+})
+
+describe('freeFieldName', () => {
+  it('o próximo campo_N que ainda não existe', () => {
+    expect(freeFieldName([{ name: 'resumo' }])).toBe('campo_2')
+    expect(freeFieldName([{ name: 'campo_2' }, { name: 'campo_3' }])).toBe('campo_4')
+    expect(freeFieldName([{ name: 'a' }, { name: 'campo_3' }])).toBe('campo_4')
   })
 })

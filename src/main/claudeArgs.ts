@@ -7,7 +7,14 @@ import type {
   WorkflowNode,
   WorkflowStepSessionMode
 } from '@shared/types'
-import { effectiveRunSettings, FULL_ACCESS, resolveModel } from '@shared/workflowGraph'
+import { dirname } from 'node:path'
+import {
+  effectiveRunSettings,
+  FULL_ACCESS,
+  jsonOutputFields,
+  outputJsonSchema,
+  resolveModel
+} from '@shared/workflowGraph'
 import { HELPER_AGENTS_INSTRUCTION, memberIdentity } from '@shared/teamTree'
 import { agentHandle } from '@shared/claudeAgents'
 import { PERMISSION_TOOL } from './permissionPrompt'
@@ -64,6 +71,8 @@ export interface ClaudeStepInput {
   taskTools?: string | null
   /** Contexto do projeto de uma execução com entrega; fica fora do stepIdentity, como taskTools. */
   projectContext?: string | null
+  /** Arquivo do material longo do passo, na pasta da execução. */
+  longOutputFile?: string | null
   pluginDir?: string | null
   // Só com o MCP no ar: sem a tool, o Claude Code sai com erro.
   permissionPrompt?: boolean
@@ -218,6 +227,9 @@ const EFFORT_FLAG: Record<WorkflowEffort, string> = { baixo: 'low', medio: 'medi
 /** Sem user: tira plugins, skills, agentes, hooks e settings pessoais; os CLAUDE.md (global e do projeto) ficam. */
 export const LEAN_SETTING_SOURCES = 'project,local'
 
+export const outputInstruction = (file: string): string =>
+  `A sua resposta final é o que o próximo passo recebe. Ela traz o resultado ou o veredito que o pedido exige, no formato pedido (inclusive a primeira linha, quando o pedido a define), e um resumo curto do que foi feito. Só o material longo de apoio (relatório completo, lista grande, log, plano detalhado) vai para o arquivo ${file}, e a resposta cita esse caminho.`
+
 export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   const args = ['-p', '--output-format', 'stream-json', '--verbose']
 
@@ -256,12 +268,16 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   const delegate = canDelegate(input)
   const system = [
     input.member ? memberIdentity(input.member, delegate) : HELPER_AGENTS_INSTRUCTION,
+    input.longOutputFile && outputInstruction(input.longOutputFile),
     input.taskTools,
     input.projectContext
   ]
     .filter(Boolean)
     .join('\n\n')
   if (system) args.push('--append-system-prompt', system)
+
+  const longDir = input.longOutputFile ? dirname(input.longOutputFile) : null
+  if (longDir) args.push('--add-dir', longDir)
 
   if (effectiveRunSettings(input.workflow, input.team).fullAccess) {
     args.push('--dangerously-skip-permissions')
@@ -272,7 +288,9 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
         .flatMap((a) => a?.allowed_tools ?? [])
         .concat(input.workflow?.allowed_tools ?? [])
         .filter((tool) => !tool.trim().startsWith('-'))
-        .map(currentMcpTool)
+        .map(currentMcpTool),
+      // "//" abre caminho absoluto na regra de permissão do Claude Code; "/" seria relativo ao settings.
+      ...(longDir ? [`Write(/${longDir}/**)`, `Edit(/${longDir}/**)`] : [])
     ])
     args.push('--permission-mode', 'default', '--allowedTools', ...allowed)
   }
@@ -287,6 +305,8 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
 
   if (input.node?.max_turns) args.push('--max-turns', String(input.node.max_turns))
   if (input.node?.effort) args.push('--effort', EFFORT_FLAG[input.node.effort])
+  const fields = jsonOutputFields(input.node)
+  if (fields) args.push('--json-schema', JSON.stringify(outputJsonSchema(fields)))
 
   return [...args, ...budgetArgs(input.budget)]
 }

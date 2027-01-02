@@ -8244,7 +8244,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
             ${fields.some(f => !/^[a-z_][a-z0-9_]*$/.test(f.name)) ? html`<${Text} type="danger" style=${{ fontSize: 12 }}>Nome de campo: letras minúsculas, números e _, sem começar por número.<//>` : null}
             <${Button} size="small" type="dashed" icon=${lu('Plus')} style=${{ alignSelf: 'start' }} onClick=${() => setOut({ fields: fields.concat([{ name: 'campo_' + (fields.length + 1), type: 'texto' }]) })}>Adicionar campo<//>
           </div>` : null}
-          <div className="ct-wf-longout"><${Lu} n="FileText" /><span>O material longo vai para <span className="ct-mono">passos/${n.id}.md</span>, na pasta da execução.</span></div>
+          <div className="ct-wf-longout"><${Lu} n="FileText" /><span>O material longo vai para <span className="ct-mono">passos/${n.id}-&lt;passo&gt;.md</span>, na pasta da execução.</span></div>
         <//>`, out.kind === 'json' ? 'O próximo passo recebe só estes campos.' : 'Uma resposta curta para o próximo passo.')}
     </div>` : null;
     const sessText = !sess ? null : sess.opens ? 'Primeiro passo: abre a sessão.' : sess.mode === 'continuar' ? 'Continua a sessão aberta por ' + sess.ownerTitle + ' (--resume).' : sess.mode === 'bifurcar' ? 'Parte da conversa de ' + sess.ownerTitle + ' sem alterá-la (--fork-session).' : 'Começa uma conversa limpa; a saída anterior chega por {{anterior}}.';

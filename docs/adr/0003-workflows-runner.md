@@ -202,6 +202,26 @@ descobertos no Claude Code, não só os já guardados.
   `HELPER_AGENTS_INSTRUCTION` em `shared/teamTree.ts`, dentro do `memberIdentity` no membro e sozinho
   nos outros passos. Não precisa de configuração: a coleta e o resumo saem do modelo caro do passo.
   Eles não entram na lista fechada do membro com apoio (não são instalados, vêm pela flag).
+- **Formato da saída** (2027-01-01): `node.output` (`{ kind: 'texto' }`, o padrão, ou
+  `{ kind: 'json', fields }` com campos `texto`, `numero`, `booleano` e `lista`) em agente, instrução
+  e membro. No JSON, o passo roda com `--json-schema` (`outputJsonSchema`: todos os campos
+  obrigatórios, nada além deles); conferido no 2.1.358, o Claude Code responde pela ferramenta
+  `StructuredOutput` (gasta turnos: conte com eles no limite) e o `result` do `stream-json` já é o
+  JSON validado (também em `structured_output`), então a saída do passo é esse texto. Os próximos
+  leem um campo por `{{no.<id>.saida.<campo>}}` (`outputField`: lista vira uma linha por item; campo
+  que falta ou saída que não é JSON vira vazio), e a Condição por regra lê um campo com
+  `condition.field` em `contem` e `regex`. Campo sem nome válido ou repetido é erro do grafo; variável
+  de campo que o nó não devolve é aviso. Na Condição por regra `contem`/`regex`, `field` que o passo
+  anterior não declara é erro (`condicao_campo_inexistente`: a saída "sim" nunca sairia e o laço iria
+  até o limite), e regra sem `field` depois de passo com saída JSON é aviso (`condicao_sem_campo`).
+- **Material longo em arquivo** (2027-01-01): todo passo de trabalho recebe no prompt de sistema
+  (`outputInstruction`) que a resposta final vai ao próximo passo e traz o resultado ou o veredito que
+  o prompt pede (inclusive a primeira linha, que a Condição por regra lê) mais um resumo curto, e que
+  só o material longo de apoio vai para `<userData>/workflow-runs/<run>/passos/<nó>-<passo>.md`
+  (`longOutputFile`, um arquivo por passo: delegação e volta do laço repetem o nó). A pasta entra
+  por `--add-dir` e, no modo restrito, `Write(//<pasta>/**)` e `Edit(//<pasta>/**)` no
+  `--allowedTools`: escrever ali não pede permissão, e o passo seguinte lê pelo caminho. Ela não é
+  limpa no fim do passo (`stepLeftovers` a deixa) e vai embora com a execução na poda de 7 dias.
 
 ## Agenda
 

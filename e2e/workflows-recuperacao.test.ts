@@ -75,7 +75,7 @@ describe('reinício do app', () => {
     await restart('SIGKILL')
     await waitRun(id, 'falhou')
 
-    expect(app.runFiles(id).filter((f) => !f.endsWith('.jsonl'))).toEqual([])
+    expect(app.runFiles(id).filter((f) => !f.endsWith('.jsonl'))).toEqual(['passos'])
   })
 
   it('[WF-14] fechar o app no instante em que o passo inicia sai limpo', async () => {

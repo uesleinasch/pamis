@@ -332,6 +332,12 @@ describe('delegação', () => {
     expect(replies.map((r) => r.ok)).toEqual([true, true, false, false])
     expect(JSON.stringify(replies[2])).toContain('ainda está trabalhando')
     expect(JSON.stringify(replies[3])).toContain('No máximo 2 membros')
+    const files = callsOf(done.id).map(
+      (call) => /\/passos\/[\w-]+\.md/.exec(argAfter(call.args, '--append-system-prompt'))?.[0]
+    )
+    expect(files).toHaveLength(3)
+    expect(files.every(Boolean)).toBe(true)
+    expect(new Set(files).size).toBe(3)
     expect(done.cost_usd).toBeCloseTo(0.03)
   })
 

@@ -17,6 +17,7 @@ import {
   nextStep,
   outputKey,
   resolveSessionMode,
+  outputField,
   substituteVariables,
   type StepResult
 } from '@shared/workflowGraph'
@@ -283,19 +284,20 @@ export function evaluateRule(
   if (condition?.type !== 'regra') return null
   const yes = (v: boolean): WorkflowBranch => (v ? 'sim' : 'nao')
   const value = condition.value ?? ''
+  const text = condition.field ? outputField(previous.output, condition.field) : previous.output
   switch (condition.rule) {
     case 'deu_certo':
       return yes(previous.ok)
     case 'falhou':
       return yes(!previous.ok)
     case 'contem':
-      return value.trim() ? yes(previous.output.toLowerCase().includes(value.toLowerCase())) : null
+      return value.trim() ? yes(text.toLowerCase().includes(value.toLowerCase())) : null
     case 'regex':
       if (!value) return null
       try {
         const matched: unknown = runInNewContext(
           'new RegExp(pattern).test(text)',
-          { pattern: value, text: previous.output },
+          { pattern: value, text },
           { timeout: REGEX_TIMEOUT_MS }
         )
         return yes(matched === true)

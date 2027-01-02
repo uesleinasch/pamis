@@ -100,6 +100,12 @@ describe('createClaudeStreamParser', () => {
     })
   })
 
+  it('saída JSON (--json-schema): o texto do resultado é o JSON validado', () => {
+    const result = ofType(parse(fixture('saida-json')), 'result')[0]
+    expect(result).toMatchObject({ ok: true, failure: null })
+    expect(JSON.parse(result.text!)).toEqual({ resumo: 'O céu é azul.', n: 1 })
+  })
+
   it('fork traz o session_id novo no init e no resultado', () => {
     const events = parse(fixture('fork'))
     const init = ofType(events, 'init')[0]

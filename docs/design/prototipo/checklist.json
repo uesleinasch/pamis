@@ -4302,9 +4302,17 @@
     {
       "id": "P.9",
       "fase": "P",
-      "titulo": "Formato da saída: texto curto ou JSON com esquema; material longo em arquivo (a checagem automática entra com a tela) · #1629",
+      "titulo": "Formato da saída: texto curto ou JSON com esquema; material longo em arquivo · #1629",
       "check": {
-        "tipo": "manual"
+        "tipo": "contem-todos",
+        "arquivos": "src/renderer/src/components/workflow/WfProps.tsx",
+        "padroes": [
+          "label=\"Formato da saída\"",
+          "label: 'Texto curto'",
+          "Adicionar campo",
+          "O material longo vai para",
+          "O próximo passo recebe só estes campos\\."
+        ]
       }
     },
     {

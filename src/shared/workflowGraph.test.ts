@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import type { WorkflowEdge, WorkflowGraph, WorkflowNode } from './types'
+import type {
+  WorkflowEdge,
+  WorkflowGraph,
+  WorkflowNode,
+  WorkflowOutputField,
+  WorkflowOutputFieldType
+} from './types'
 import {
   canConnect,
   commandFeedsCondition,
   findLoopExit,
   hasBlockingIssues,
+  jsonOutputFields,
   nextStep,
+  outputField,
+  outputJsonSchema,
+  referencedNodeFields,
   outputKey,
   referencedNodeIds,
   effectiveRunSettings,
@@ -15,6 +25,7 @@ import {
   validateWorkflowGraph,
   visibleAgentIds,
   type WorkflowGraphContext,
+  type WorkflowIssue,
   type WorkflowIssueCode
 } from './workflowGraph'
 
@@ -621,6 +632,209 @@ describe('nó Pergunta', () => {
       node_id: 'n'
     })
     expect(nextStep(confirmar(), 'q', { ok: true }, {})).toEqual({ kind: 'fim', result: 'falhou' })
+  })
+})
+
+describe('formato da saída', () => {
+  const json = (
+    ...fields: [string, WorkflowOutputFieldType][]
+  ): { kind: 'json'; fields: WorkflowOutputField[] } => ({
+    kind: 'json',
+    fields: fields.map(([name, type]) => ({ name, type }))
+  })
+  const line = (...steps: WorkflowNode[]): WorkflowGraph => {
+    const nodes = [inicio, ...steps, fim('f')]
+    return { nodes, edges: nodes.slice(1).map((n, i) => edge(nodes[i].id, n.id)) }
+  }
+
+  it('esquema JSON com os tipos de cada campo, todos obrigatórios e nada além deles', () => {
+    expect(
+      outputJsonSchema(
+        json(['resumo', 'texto'], ['falhas', 'numero'], ['ok', 'booleano'], ['arquivos', 'lista'])
+          .fields
+      )
+    ).toEqual({
+      type: 'object',
+      properties: {
+        resumo: { type: 'string' },
+        falhas: { type: 'number' },
+        ok: { type: 'boolean' },
+        arquivos: { type: 'array', items: { type: 'string' } }
+      },
+      required: ['resumo', 'falhas', 'ok', 'arquivos'],
+      additionalProperties: false
+    })
+  })
+
+  it('só passo de trabalho com JSON e campos tem esquema', () => {
+    const fields = json(['resumo', 'texto'])
+    expect(jsonOutputFields(agente('a', { output: fields }))).toEqual(fields.fields)
+    expect(jsonOutputFields(agente('a', { output: { ...fields, kind: 'texto' } }))).toBeNull()
+    expect(jsonOutputFields(agente('a', { output: { kind: 'json', fields: [] } }))).toBeNull()
+    expect(jsonOutputFields(condicao('c', { output: fields }))).toBeNull()
+    expect(jsonOutputFields(agente('a'))).toBeNull()
+  })
+
+  it('lê o campo do JSON da saída: texto, número, sim ou não e lista uma por linha', () => {
+    const out =
+      '{"resumo":"2 falhas","falhas":2,"ok":false,"arquivos":["a.ts","b.ts"],"vazio":null}'
+    expect(outputField(out, 'resumo')).toBe('2 falhas')
+    expect(outputField(out, 'falhas')).toBe('2')
+    expect(outputField(out, 'ok')).toBe('false')
+    expect(outputField(out, 'arquivos')).toBe('a.ts\nb.ts')
+    expect(outputField(out, 'vazio')).toBe('')
+    expect(outputField(out, 'outro')).toBe('')
+    expect(outputField(out, 'constructor')).toBe('')
+    expect(outputField('texto solto', 'resumo')).toBe('')
+    expect(outputField('[1,2]', 'resumo')).toBe('')
+  })
+
+  it('{{no.<id>.saida.<campo>}} troca pelo campo; {{no.<id>.saida}} segue com a saída inteira', () => {
+    const values = { 'no.rev.saida': '{"veredito":"APROVADO","notas":["ok"]}' }
+    expect(
+      substituteVariables(
+        '{{no.rev.saida.veredito}} | {{no.rev.saida.notas}} | {{no.rev.saida}}',
+        values
+      )
+    ).toBe('APROVADO | ok | {"veredito":"APROVADO","notas":["ok"]}')
+    expect(substituteVariables('{{no.x.saida.campo}}', values)).toBe('')
+    expect(referencedNodeIds('{{no.rev.saida.veredito}} {{no.a.saida}}')).toEqual(['rev', 'a'])
+    expect(referencedNodeFields('{{no.rev.saida.veredito}} {{no.a.saida}}')).toEqual([
+      { id: 'rev', field: 'veredito' }
+    ])
+  })
+
+  it('erro: JSON sem campo, campo com nome inválido ou repetido', () => {
+    const issue = (output: WorkflowNode['output']): WorkflowIssueCode[] =>
+      codes(line(agente('a', { output })))
+    expect(issue(json(['resumo', 'texto']))).toEqual([])
+    expect(issue({ kind: 'json', fields: [] })).toEqual(['saida_json_invalida'])
+    expect(issue({ kind: 'json' })).toEqual(['saida_json_invalida'])
+    expect(issue(json(['Resumo', 'texto']))).toEqual(['saida_json_invalida'])
+    expect(issue(json(['1a', 'texto']))).toEqual(['saida_json_invalida'])
+    expect(issue(json(['a', 'texto'], ['a', 'numero']))).toEqual(['saida_json_invalida'])
+    expect(issue({ kind: 'texto', fields: [{ name: 'X', type: 'texto' }] })).toEqual([])
+  })
+
+  it('aviso: variável de campo que o nó não devolve em JSON', () => {
+    const rev = agente('rev', { output: json(['veredito', 'texto']) })
+    expect(codes(line(rev, instrucao('b', { prompt: '{{no.rev.saida.veredito}}' })))).toEqual([])
+    expect(codes(line(rev, instrucao('b', { prompt: '{{no.rev.saida.nota}}' })))).toEqual([
+      'variavel_campo_inexistente'
+    ])
+    expect(
+      codes(line(agente('rev'), instrucao('b', { prompt: '{{no.rev.saida.veredito}}' })))
+    ).toEqual(['variavel_campo_inexistente'])
+  })
+
+  it('erro: Condição por regra que lê campo com nome inválido', () => {
+    const g = (field: string): WorkflowGraph => ({
+      nodes: [
+        inicio,
+        agente('a', { output: json(['veredito', 'texto']) }),
+        condicao('c', { condition: { type: 'regra', rule: 'contem', value: 'x', field } }),
+        fim('s'),
+        fim('n')
+      ],
+      edges: [
+        edge('ini', 'a'),
+        edge('a', 'c'),
+        edge('c', 's', { output: 'sim' }),
+        edge('c', 'n', { output: 'nao' })
+      ]
+    })
+    expect(codes(g('veredito'))).toEqual([])
+    expect(codes(g('Veredito'))).toEqual(['condicao_sem_regra'])
+  })
+
+  describe('Condição por regra depois de passo com saída JSON', () => {
+    const veredito = json(['veredito', 'texto'])
+    const after = (
+      source: WorkflowNode,
+      condition: WorkflowNode['condition'],
+      between: WorkflowNode[] = []
+    ): WorkflowIssue[] => {
+      const chain = [source, ...between, condicao('c', { condition })]
+      return validateWorkflowGraph(
+        {
+          nodes: [inicio, ...chain, fim('s'), fim('n')],
+          edges: [
+            edge('ini', chain[0].id),
+            ...chain
+              .slice(1)
+              .map((n, i) => edge(chain[i].id, n.id, { output: i ? 'nao' : undefined })),
+            ...between.map((n) => edge(n.id, 's', { id: `${n.id}-s`, output: 'sim' })),
+            edge('c', 's', { output: 'sim' }),
+            edge('c', 'n', { output: 'nao' })
+          ]
+        },
+        GLOBAL
+      )
+    }
+    const rule = (rule: 'contem' | 'regex', field?: string): WorkflowNode['condition'] => ({
+      type: 'regra',
+      rule,
+      value: '^APROVADO',
+      field
+    })
+
+    it('campo que o passo declara passa, em contem e em regex', () => {
+      const rev = agente('rev', { output: veredito })
+      expect(after(rev, rule('contem', 'veredito'))).toEqual([])
+      expect(after(rev, rule('regex', 'veredito'))).toEqual([])
+    })
+
+    it('erro: campo que o passo de origem não declara, ou passo sem saída JSON', () => {
+      const issues = after(
+        agente('rev', { title: 'Revisão', output: veredito }),
+        rule('regex', 'nota')
+      )
+      expect(issues).toEqual([
+        {
+          level: 'erro',
+          code: 'condicao_campo_inexistente',
+          node_id: 'c',
+          message:
+            'Condição: lê o campo "nota", que Revisão não devolve em JSON. A saída "sim" nunca seria escolhida.'
+        }
+      ])
+      expect(after(agente('rev'), rule('contem', 'veredito')).map((i) => i.code)).toEqual([
+        'condicao_campo_inexistente'
+      ])
+    })
+
+    it('aviso: regra sem campo lendo o JSON inteiro', () => {
+      const issues = after(agente('rev', { title: 'Revisão', output: veredito }), rule('regex'))
+      expect(issues).toEqual([
+        {
+          level: 'aviso',
+          code: 'condicao_sem_campo',
+          node_id: 'c',
+          message:
+            'Condição: Revisão devolve JSON e a regra lê o JSON inteiro. Escolha o campo que a Condição lê.'
+        }
+      ])
+      expect(after(agente('rev', { output: veredito }), rule('contem')).map((i) => i.code)).toEqual(
+        ['condicao_sem_campo']
+      )
+    })
+
+    it('saída em texto sem campo e regras deu_certo/falhou não avisam', () => {
+      expect(after(agente('rev'), rule('regex'))).toEqual([])
+      const rev = agente('rev', { output: veredito })
+      expect(after(rev, { type: 'regra', rule: 'deu_certo' })).toEqual([])
+      expect(after(rev, { type: 'regra', rule: 'falhou' })).toEqual([])
+    })
+
+    it('atravessa outra Condição até o passo que gerou a saída', () => {
+      const first = condicao('c0', { condition: { type: 'regra', rule: 'deu_certo' } })
+      const rev = agente('rev', { output: veredito })
+      expect(after(rev, rule('regex', 'veredito'), [first])).toEqual([])
+      expect(after(rev, rule('regex', 'nota'), [first]).map((i) => i.code)).toEqual([
+        'condicao_campo_inexistente'
+      ])
+      expect(after(rev, rule('regex'), [first]).map((i) => i.code)).toEqual(['condicao_sem_campo'])
+    })
   })
 })
 
