@@ -8630,7 +8630,7 @@ button.ct-teamchip:focus-visible { outline: 2px solid var(--ct-primary); outline
                     : html`<${Text} type="secondary" style=${{ fontSize: 12, paddingInlineStart: 26 }}>Desligado, o passo carrega tudo o que o seu Claude Code tem.<//>`}
                 <//>
                 <${OptSwitch} id="wf-helpers" icon="BotMessageSquare" title="Agentes de apoio da Pamis" desc="O passo passa a coleta e o resumo para agentes em Haiku, que custam menos." checked=${wf.helpers !== false} onChange=${v => setWf({ helpers: v })} />
-                <${OptSwitch} id="wf-toolset" icon="Wrench" title="Ferramentas prontas" desc=${html`O passo ganha o <span className="ct-mono">pamis-check</span>, que mostra só os erros de um teste ou build, e o <span className="ct-mono">pamis-diff</span>, que resume o que mudou.`} checked=${wf.toolset !== false} onChange=${v => setWf({ toolset: v })} />
+                <${OptSwitch} id="wf-toolset" icon="Wrench" title="Ferramentas prontas" desc="O passo ganha uma checagem pronta, que mostra só os erros de um teste ou build, e um diff pronto, que resume o que mudou." checked=${wf.toolset !== false} onChange=${v => setWf({ toolset: v })} />
                 <${OptSwitch} id="wf-short" icon="AlignLeft" title="Saída curta" desc="O passo responde com um resumo e deixa o material longo num arquivo da execução." checked=${wf.shortOutput !== false} onChange=${v => setWf({ shortOutput: v })} />
               </div>
             </div>
