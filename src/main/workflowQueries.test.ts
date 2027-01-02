@@ -45,6 +45,8 @@ import {
   setStepPid,
   setStepSessionCost,
   setStepTelemetry,
+  recordStepTelemetry,
+  stepTelemetryReport,
   sessionCostUsd,
   updateAgent,
   updateRun,
@@ -128,6 +130,14 @@ describe('ensureWorkflowSchema', () => {
       tool_calls: null,
       actual_model: null
     })
+  })
+
+  it('banco antigo ganha a tabela da telemetria durável, sem chave que a poda siga', () => {
+    raw.prepare('DROP TABLE workflow_step_telemetry').run()
+    ensureWorkflowSchema(db)
+    ensureWorkflowSchema(db)
+    expect(raw.prepare('SELECT COUNT(*) AS n FROM workflow_step_telemetry').get()).toEqual({ n: 0 })
+    expect(raw.prepare("PRAGMA foreign_key_list('workflow_step_telemetry')").all()).toEqual([])
   })
 
   it('acrescenta workflow_runs.working_dir num banco antigo', () => {
@@ -770,6 +780,147 @@ describe('runs', () => {
 
     expect(getRunStep(db, step.id)).toMatchObject(telemetry)
     expect(listRunSteps(db, run.id)[0]).toMatchObject(telemetry)
+  })
+
+  describe('telemetria durável', () => {
+    const usage = {
+      input_tokens: 10,
+      output_tokens: 200,
+      cache_read_tokens: 3000,
+      cache_creation_tokens: 400,
+      num_turns: 5,
+      tool_calls: { Bash: 3, Agent: 2 },
+      bash_seconds: 12,
+      other_tool_seconds: 4.5,
+      actual_model: 'claude-opus-5-6'
+    }
+    const sums = {
+      input_tokens: 10,
+      output_tokens: 200,
+      cache_read_tokens: 3000,
+      cache_creation_tokens: 400,
+      num_turns: 5,
+      bash_seconds: 12,
+      other_tool_seconds: 4.5,
+      agent_calls: 2
+    }
+    const stored = (): unknown[] =>
+      raw.prepare('SELECT * FROM workflow_step_telemetry ORDER BY step_id').all()
+    const setRecordedAt = (stepId: number, at: string): void => {
+      raw
+        .prepare('UPDATE workflow_step_telemetry SET recorded_at = ? WHERE step_id = ?')
+        .run(at, stepId)
+    }
+    const finished = (
+      runId: number,
+      nodeId: string,
+      costUsd: number,
+      memberId?: number
+    ): number => {
+      const step = createRunStep(db, {
+        run_id: runId,
+        node_id: nodeId,
+        node_type: 'agente',
+        member_id: memberId,
+        iteration: 1
+      })
+      setStepTelemetry(db, step.id, usage)
+      recordStepTelemetry(db, step.id, costUsd)
+      return step.id
+    }
+
+    it('grava o passo com workflow, time, cargo e chamadas de Agent; o relançamento troca os tokens e soma o custo', () => {
+      const dev = createAgent(db, { name: 'Dev' })
+      const team = createTeam(db, { default_model: 'claude-haiku-5-5', name: 'Core' })
+      const member = createMember(db, { team_id: team.id, role: 'Revisor', agent_id: dev.id })
+      const wf = createWorkflow(db, { name: 'W' })
+      const run = createRun(db, { workflow_id: wf.id, origin: 'manual', team_id: team.id })
+      const step = finished(run.id, 'rev', 1.5, member.id)
+
+      expect(stored()).toEqual([
+        {
+          step_id: step,
+          run_id: run.id,
+          workflow_id: wf.id,
+          team_id: team.id,
+          node_id: 'rev',
+          node_type: 'agente',
+          member_role: 'Revisor',
+          iteration: 1,
+          recorded_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/),
+          cost_usd: 1.5,
+          ...sums,
+          actual_model: 'claude-opus-5-6'
+        }
+      ])
+
+      setStepTelemetry(db, step, { ...usage, num_turns: 9, tool_calls: { Agent: 3 } })
+      recordStepTelemetry(db, step, 0.25)
+      expect(stored()).toEqual([
+        expect.objectContaining({ step_id: step, cost_usd: 1.75, num_turns: 9, agent_calls: 3 })
+      ])
+    })
+
+    it('passo sem telemetria não é gravado', () => {
+      const wf = createWorkflow(db, { name: 'W' })
+      const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+      const step = createRunStep(db, { run_id: run.id, node_id: 'n', node_type: 'agente' })
+      recordStepTelemetry(db, step.id, 2)
+      expect(stored()).toEqual([])
+    })
+
+    it('a poda apaga a execução e o passo, e a telemetria durável fica', () => {
+      const wf = createWorkflow(db, { name: 'W' })
+      const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+      updateRun(db, run.id, { status: 'rodando' })
+      finished(run.id, 'n', 3)
+      updateRun(db, run.id, { status: 'ok' })
+      setEndedAt(run.id, '2026-11-01 00:00:00')
+
+      const { run_ids } = prunableRuns(db, '/runs', new Date('2026-12-04T10:00:00Z'))
+      expect(run_ids).toEqual([run.id])
+      deleteRuns(db, run_ids)
+
+      expect(listRunSteps(db, run.id)).toEqual([])
+      expect(stepTelemetryReport(db).workflows).toEqual([
+        { workflow_id: wf.id, runs: 1, steps: 1, cost_usd: 3, ...sums }
+      ])
+    })
+
+    it('soma por workflow e por nó, membro e modelo, filtrando por workflow e período', () => {
+      const a = createWorkflow(db, { name: 'A' })
+      const b = createWorkflow(db, { name: 'B' })
+      const before = createRun(db, { workflow_id: a.id, origin: 'manual' })
+      const after = createRun(db, { workflow_id: a.id, origin: 'manual' })
+      const other = createRun(db, { workflow_id: b.id, origin: 'manual' })
+      setRecordedAt(finished(before.id, 'dev', 4), '2026-12-10 23:59:59')
+      setRecordedAt(finished(after.id, 'dev', 1), '2026-12-20 00:00:00')
+      setRecordedAt(finished(after.id, 'dev', 1), '2026-12-20 12:00:00')
+      setRecordedAt(finished(after.id, 'rev', 0.5), '2026-12-21 23:59:59')
+      setRecordedAt(finished(other.id, 'dev', 7), '2026-12-20 12:00:00')
+
+      const twice = Object.fromEntries(Object.entries(sums).map(([k, v]) => [k, v * 2]))
+      const thrice = Object.fromEntries(Object.entries(sums).map(([k, v]) => [k, v * 3]))
+      const node = { node_type: 'agente', member_role: null, actual_model: 'claude-opus-5-6' }
+      expect(
+        stepTelemetryReport(db, { workflow_id: a.id, from: '2026-12-20', to: '2026-12-21' })
+      ).toEqual({
+        workflows: [{ workflow_id: a.id, runs: 1, steps: 3, cost_usd: 2.5, ...thrice }],
+        steps: [
+          { workflow_id: a.id, node_id: 'dev', ...node, runs: 1, steps: 2, cost_usd: 2, ...twice },
+          { workflow_id: a.id, node_id: 'rev', ...node, runs: 1, steps: 1, cost_usd: 0.5, ...sums }
+        ]
+      })
+      expect(stepTelemetryReport(db, { workflow_id: a.id, to: '2026-12-10' }).workflows).toEqual([
+        { workflow_id: a.id, runs: 1, steps: 1, cost_usd: 4, ...sums }
+      ])
+      expect(
+        stepTelemetryReport(db).workflows.map((w) => [w.workflow_id, w.runs, w.cost_usd])
+      ).toEqual([
+        [a.id, 2, 6.5],
+        [b.id, 1, 7]
+      ])
+    })
   })
 
   it('gasto da sessão: o maior acumulado gravado, ou o cost_usd dos passos de antes da coluna', () => {

@@ -815,10 +815,14 @@ async function startStep(
     )
     if (!stopping) wq.setStepSessionCost(workflowDb(), l.step.id, result.costUsd)
     const raw = await readStepLogTail(logPath, Infinity)
-    if (raw && !stopping) wq.setStepTelemetry(workflowDb(), l.step.id, stepTelemetry(raw))
+    const costUsd = ownCostUsd(result.costUsd, sessionSpent)
+    if (raw && !stopping) {
+      wq.setStepTelemetry(workflowDb(), l.step.id, stepTelemetry(raw))
+      wq.recordStepTelemetry(workflowDb(), l.step.id, costUsd)
+    }
     return {
       ...result,
-      costUsd: ownCostUsd(result.costUsd, sessionSpent),
+      costUsd,
       identity: stepIdentity(input)
     }
   } finally {

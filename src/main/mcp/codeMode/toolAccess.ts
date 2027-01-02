@@ -47,7 +47,7 @@ export const TOOL_ACCESS: Record<string, ToolAccess> = {
   open_in_app: 'write',
   feed: { readActions: ['list', 'counts', 'get', 'wait'] },
   run_workflow: 'write',
-  workflow_runs: { readActions: ['list', 'get', 'log'] },
+  workflow_runs: { readActions: ['list', 'get', 'log', 'telemetry'] },
   team_queue: { readActions: ['list'] },
   workflow_packages: { readActions: ['preview', 'open'] },
   project_delivery: { readActions: ['preview', 'get', 'list'] },
