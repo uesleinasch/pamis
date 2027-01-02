@@ -9,7 +9,7 @@ paths:
   - "src/main/{askUser,commandGuardHook,delegationRules,permissionPrompt,runWorktree}.ts"
   - "src/main/mcp/{stepPolicy,workflowGuide}.ts"
   - "src/main/mcp/tools/{permission,teams,workflowCatalog,workflows}.ts"
-  - "src/shared/{allowedTools,claudeAgents,claudeStream,dangerousCommand,packageTypes,teamTree,workflowGraph}.ts"
+  - "src/shared/{allowedTools,claudeAgents,claudeStream,dangerousCommand,packageTypes,stepLoop,teamTree,workflowGraph}.ts"
   - "src/renderer/src/components/{workflow,teams,packages}/**/*"
   - "src/renderer/src/pages/{Agent,Catalog,Skill,Team,Teams,WorkflowEditor,WorkflowRun,Workflows}Page.tsx"
   - "src/renderer/src/hooks/use{Agents,ClaudeAgents,Packages,Skills,Teams,WorkflowRun,Workflows}.ts*"
@@ -277,6 +277,13 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   essa tabela, nem excluir o workflow. Na tela (`RunTime.tsx`), o bloco Consumo do
   passo/da delegação e o total da execução somam por `sumUsage` (`runView.ts`, testado): passo sem
   telemetria (`input_tokens` nulo) fica fora; o total e os "N tokens" do cabeçalho contam as delegações.
+- **Laço do passo.** `spawnClaude` passa cada evento do stream ao `createLoopDetector` (`shared/stepLoop.ts`, puro e
+  testado): a mesma ferramenta com a mesma entrada `LOOP_REPEAT` (5) vezes seguidas, ou `LOOP_DENIALS` (4) recusas de
+  permissão seguidas, vira item informativo no Feed (`stepLoopNotice`, `workflowRunPlan.ts`). Só avisa: quem para a
+  execução é o usuário. Um aviso de cada tipo por passo, também no relançamento (`dedupe_key` com o id do passo; a
+  contagem recomeça). `LOOP_IGNORED` deixa de fora as ferramentas de espera (`feed`, `workflow_runs`); ferramenta nova
+  que se repete para esperar entra ali. Resultado que começa com "Exit code" não é recusa. e2e em
+  `e2e/workflows-laco.test.ts`.
 - **Custo de sessão retomada.** No `--resume` (e no fork), o `total_cost_usd` e o `--max-budget-usd` do
   Claude Code contam a sessão inteira. `startStep` lê o que a sessão já gastou (`sessionCostUsd`, o
   maior `workflow_run_steps.session_cost_usd` dela), soma isso ao teto do passo e devolve só a
