@@ -52,10 +52,10 @@ import {
   ClaudeStatusButton
 } from '@renderer/components/workflow/ClaudeCodeStatus'
 import { RunWorkflowModal } from '@renderer/components/workflow/RunWorkflowModal'
+import { activeRunFor } from '@renderer/components/workflow/sharedWorkflow'
 import { RunsTab } from '@renderer/components/workflow/RunsTab'
 import { WorkflowCards, WorkflowTable } from '@renderer/components/workflow/WorkflowList'
 import {
-  NO_RUNS,
   claudeState,
   filterWorkflows,
   isActiveRun,
@@ -112,6 +112,8 @@ export function WorkflowsPage(): React.JSX.Element {
   const stats = useMemo(() => runStatsByWorkflow(runs, new Date()), [runs])
   const state = claude.status ? claudeState(claude.status, now) : null
   const blocked = runBlockedReason(state)
+  const teamId = typeof team === 'number' ? team : null
+  const activeRuns = runs.filter((r) => r.workflow_id === runTarget?.id && isActiveRun(r))
 
   const all = workflows ?? []
   const inTeam = filterWorkflows(all, { team, projectId: null, search: '' })
@@ -138,7 +140,7 @@ export function WorkflowsPage(): React.JSX.Element {
   const startRun = async (input: WorkflowRunInput): Promise<void> => {
     const target = runTarget
     if (!target) return
-    const queued = !!(stats.get(target.id) ?? NO_RUNS).active
+    const queued = activeRunFor(activeRuns, target, input.team_id ?? null) !== null
     try {
       const created = await window.api.runWorkflow(input)
       setRunTarget(null)
@@ -250,6 +252,7 @@ export function WorkflowsPage(): React.JSX.Element {
   const listProps = {
     workflows: rows,
     teams,
+    teamId,
     stats,
     runsFailed: !!runsError,
     blocked,
@@ -475,7 +478,9 @@ export function WorkflowsPage(): React.JSX.Element {
       <PackageModals packages={packages} />
       <RunWorkflowModal
         workflow={runTarget}
-        active={runTarget ? (stats.get(runTarget.id) ?? NO_RUNS).active : null}
+        active={activeRuns}
+        teams={teams}
+        defaultTeamId={teamId}
         blocked={blocked}
         onClose={() => setRunTarget(null)}
         onRun={startRun}

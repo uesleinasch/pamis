@@ -835,7 +835,9 @@ export function updateWorkflow(db: SqliteLike, id: number, input: UpdateWorkflow
     allowed_tools: json(allowedTools),
     last_scheduled_at: input.last_scheduled_at
   })
-  if (input.team_id != null) {
+  if (input.team_id === null) {
+    db.prepare('DELETE FROM workflow_team_links WHERE workflow_id = ?').run(id)
+  } else if (input.team_id !== undefined) {
     db.prepare('DELETE FROM workflow_team_links WHERE workflow_id = ? AND team_id = ?').run(
       id,
       input.team_id

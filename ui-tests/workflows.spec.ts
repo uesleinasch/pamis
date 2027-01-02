@@ -581,6 +581,55 @@ test.describe('central com workflows', () => {
     await dialog.getByRole('button', { name: 'Cancelar' }).click()
   })
 
+  test('UI-WF-102 Rodar com o time: filtro escolhe, incompleto trava e a execução usa o time', async () => {
+    const { page } = pamis
+    const agent = await seedAgent(pamis, 'Dev dos times')
+    const owner = await seedTeam(pamis, agent, 'Time A')
+    const guest = await seedTeam(pamis, agent, 'Time B')
+    const step = (member_id: number, title: string): Json => ({
+      type: 'membro',
+      member_id,
+      title,
+      prompt: '{{entrada}}'
+    })
+    const id = await seedWorkflow(pamis, 'De dois times', line(step(owner.engineer, 'Fazer')), {
+      team_id: owner.team,
+      shared_with: [{ team: guest.team, member_map: { [owner.engineer]: guest.engineer } }]
+    })
+    await openCentral(pamis)
+    await runButton(page, 'De dois times').click()
+    const dialog = runDialog(page, 'De dois times')
+    await expect(dialog.getByText('Time A', { exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cancelar' }).click()
+
+    await pamis.goto(`/workflows?team=${guest.team}`, 'Workflows')
+    await page.reload()
+    await runButton(page, 'De dois times').click()
+    await expect(dialog.getByText('Time B', { exact: true })).toBeVisible()
+    await dialog.getByPlaceholder('Ex.: foque no caso de lista vazia').fill('pelo B')
+    await dialog.getByRole('button', { name: 'Rodar', exact: true }).click()
+    const runId = await openedRunId(page)
+    const run = await waitStatus(pamis, runId, 'ok')
+    expect(run.team_id).toBe(guest.team)
+
+    await page.getByRole('main').getByRole('button', { name: 'Rodar de novo' }).click()
+    await expect(page).not.toHaveURL(new RegExp(`/runs/${runId}$`))
+    const again = await waitStatus(pamis, await openedRunId(page), 'ok')
+    expect(again.team_id).toBe(guest.team)
+
+    await pamis.mcp('write_workflow', {
+      workflow_id: id,
+      graph: line(step(owner.lead, 'Planejar'))
+    })
+    await pamis.goto(`/workflows?team=${guest.team}`, 'Workflows')
+    await runButton(page, 'De dois times').click()
+    await expect(dialog.getByText('Time A', { exact: true })).toBeVisible()
+    await dialog.getByRole('combobox', { name: 'Rodar com o time' }).click()
+    await expect(
+      page.getByTitle('Time B · falta escolher membros', { exact: true })
+    ).toHaveAttribute('aria-disabled', 'true')
+  })
+
   test('UI-WF-26 Rodar pela tarefa leva a task escolhida', async () => {
     const { page } = pamis
     const byTask = await seedWorkflow(pamis, 'Pela tarefa', echo('{{task.nome}}'), {

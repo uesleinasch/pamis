@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { App } from 'antd'
 import type { Team } from '@shared/types'
 import { errorMessage } from '@renderer/components/settings/settingsStatus'
+import { usesTeam } from '@renderer/components/workflow/sharedWorkflow'
 import { teamDeleteBlockers } from './teamMeta'
 
 export function useTeamDelete(): (team: Pick<Team, 'id' | 'name'>, onDone?: () => void) => void {
@@ -25,7 +26,10 @@ export function useTeamDelete(): (team: Pick<Team, 'id' | 'name'>, onDone?: () =
           const blockers = teamDeleteBlockers(
             teams.find((t) => t.id === team.id)?.task_count ?? 0,
             workflows.filter((w) => w.team_id === team.id).length,
-            deliveries.length
+            deliveries.length,
+            workflows
+              .filter((w) => w.team_id !== team.id && usesTeam(w, team.id))
+              .map((w) => w.name)
           )
           if (blockers) {
             refuse(blockers)

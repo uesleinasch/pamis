@@ -46,6 +46,11 @@ import {
 } from '@renderer/components/workflow/catalog'
 import { F, Head } from '@renderer/components/workflow/WfProps'
 import { formatUsd } from '@renderer/components/workflow/workflowCentral'
+import {
+  teamWorkflowOptions,
+  teamWorkflowProblem
+} from '@renderer/components/workflow/sharedWorkflow'
+import { WorkflowProblem } from './WorkflowProblem'
 import type { Selection } from '@renderer/components/workflow/workflowEditor'
 import {
   memberOfEdge,
@@ -255,9 +260,11 @@ export function OrgProps(props: OrgPropsProps): React.JSX.Element | null {
     ) : (
       <Bot {...ICON} />
     )
-  const workflowOptions = workflows
-    .filter((w) => w.team_id === null || w.team_id === team.id)
-    .map((w) => ({ value: w.id, label: w.name }))
+  const workflowOptions = teamWorkflowOptions(workflows, team.id, member.workflow_ids)
+  const workflowProblems = workflows.flatMap((w) => {
+    const problem = member.workflow_ids.includes(w.id) ? teamWorkflowProblem(w, team.id) : null
+    return problem ? [{ id: w.id, name: w.name, problem }] : []
+  })
   const delegate = member.can_delegate && subs.length > 0
   const identity = memberIdentity(
     {
@@ -569,6 +576,9 @@ export function OrgProps(props: OrgPropsProps): React.JSX.Element | null {
               style={{ width: '100%' }}
               aria-label="Workflows que dispara"
             />
+            {workflowProblems.map((p) => (
+              <WorkflowProblem key={p.id} name={p.name} problem={p.problem} />
+            ))}
           </F>
         </Form>
         <Collapse

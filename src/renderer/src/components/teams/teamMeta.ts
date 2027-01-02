@@ -44,14 +44,17 @@ const count = (n: number, one: string, many: string): string => `${n} ${n === 1 
 export function teamDeleteBlockers(
   tasks: number,
   workflows: number,
-  deliveries = 0
+  deliveries = 0,
+  linked: readonly string[] = []
 ): string | null {
   const parts = [
     deliveriesNotice(deliveries),
     tasks > 0 &&
       `${count(tasks, 'tarefa está', 'tarefas estão')} com este time (tire o time delas)`,
     workflows > 0 &&
-      `${count(workflows, 'workflow é', 'workflows são')} do time (mova para outro time ou para Global)`
+      `${count(workflows, 'workflow é', 'workflows são')} do time (mova para outro time ou para Global)`,
+    linked.length > 0 &&
+      `ele usa ${linked.join(', ')}, de outro time (tire o time nas opções do workflow)`
   ].filter(Boolean)
   return parts.length ? `${parts.join('; ')}.` : null
 }
@@ -66,8 +69,13 @@ export interface TeamEntryRef {
   mode: TeamSummary['entry'][number]['mode']
 }
 
-export function entryOf(teams: readonly TeamSummary[], workflowId: number): TeamEntryRef | null {
-  for (const team of teams) {
+export function entryOf(
+  teams: readonly TeamSummary[],
+  workflowId: number,
+  prefer: number | null = null
+): TeamEntryRef | null {
+  const ordered = [...teams].sort((a, b) => Number(b.id === prefer) - Number(a.id === prefer))
+  for (const team of ordered) {
     const active = team.entry.filter((e) => e.enabled)
     const index = active.findIndex((e) => e.workflow_id === workflowId)
     if (index >= 0) return { team, position: index + 1, mode: active[index].mode }

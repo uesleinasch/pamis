@@ -32,6 +32,9 @@ describe('teamMeta', () => {
     expect(teamDeleteBlockers(0, 0, 1)).toBe(
       '1 entrega de projeto está aberta (encerre no projeto).'
     )
+    expect(teamDeleteBlockers(0, 0, 0, ['Implementar', 'Revisar'])).toBe(
+      'ele usa Implementar, Revisar, de outro time (tire o time nas opções do workflow).'
+    )
     expect(teamDeleteBlockers(1, 0, 2)).toBe(
       '2 entregas de projeto estão abertas (encerre no projeto); 1 tarefa está com este time (tire o time delas).'
     )
@@ -65,5 +68,7 @@ describe('teamMeta', () => {
     expect(entryOf([team], 7)).toMatchObject({ position: 1, mode: 'isolado' })
     expect(entryOf([team], 5)).toBeNull()
     expect(entryOf([team], 9)).toBeNull()
+    const second = { ...team, id: 99 }
+    expect(entryOf([team, second], 7, 99)?.team.id).toBe(99)
   })
 })

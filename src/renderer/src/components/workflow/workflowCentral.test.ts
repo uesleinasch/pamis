@@ -43,6 +43,7 @@ const workflow = (over: Partial<Workflow> = {}): Workflow => ({
   last_scheduled_at: null,
   by_task: false,
   allowed_tools: [],
+  shared_with: [],
   created_at: '2026-12-01 10:00:00',
   updated_at: '2026-12-01 10:00:00',
   ...over
@@ -190,6 +191,14 @@ describe('filtro da lista', () => {
     expect(ids({ team: 7, projectId: null, search: '' })).toEqual([1, 2])
     expect(ids({ team: 'all', projectId: 3, search: '' })).toEqual([2])
     expect(ids({ team: 'all', projectId: null, search: ' DEPLOY ' })).toEqual([3])
+  })
+
+  it('o compartilhado aparece no filtro dos dois times', () => {
+    const share = { team_id: 9, team_name: 'B', member_map: {}, problem: null, notice: null }
+    const shared = [workflow({ id: 4, team_id: 7, shared_with: [share] })]
+    const of = (team: number): number =>
+      filterWorkflows(shared, { team, projectId: null, search: '' }).length
+    expect([of(7), of(9), of(8)]).toEqual([1, 1, 0])
   })
 
   it('leva o time pela URL e volta', () => {

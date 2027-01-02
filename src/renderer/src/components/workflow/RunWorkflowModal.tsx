@@ -26,6 +26,14 @@ import type {
 import { KeyCombo } from '@renderer/components/shell/Kbd'
 import { RUN_STATES } from './runStateMeta'
 import { effectiveWorkingDir } from '@shared/workingDir'
+import { TeamLabel } from '@renderer/components/teams/TeamLabel'
+import {
+  MISSING_MEMBERS,
+  activeRunFor,
+  initialRunTeam,
+  shareProblem,
+  sharesOf
+} from './sharedWorkflow'
 import {
   runFolderText,
   runModalSettings,
@@ -37,18 +45,22 @@ const ICON = { size: 14, strokeWidth: 1.75, 'aria-hidden': true } as const
 
 interface RunWorkflowModalProps {
   workflow: Workflow | null
-  active: WorkflowRunSummary | null
+  active: readonly WorkflowRunSummary[]
+  teams: readonly Pick<Team, 'id' | 'name' | 'color'>[]
   blocked: string | null
   presetTaskId?: number | null
+  defaultTeamId?: number | null
   onClose: () => void
   onRun: (input: WorkflowRunInput) => Promise<void>
 }
 
 export function RunWorkflowModal({
   workflow,
-  active,
+  active: activeRuns,
+  teams,
   blocked,
   presetTaskId = null,
+  defaultTeamId = null,
   onClose,
   onRun
 }: RunWorkflowModalProps): React.JSX.Element {
@@ -62,15 +74,20 @@ export function RunWorkflowModal({
   const [tasks, setTasks] = useState<TaskListItem[]>([])
   const [taskDir, setTaskDir] = useState<string | null>(null)
   const [taskModel, setTaskModel] = useState<string | null>(null)
+  const [pickedTeam, setPickedTeam] = useState<number | null>(null)
   const [team, setTeam] = useState<Team | null | undefined>()
   const [teamFailed, setTeamFailed] = useState(false)
   const [project, setProject] = useState<string | null | undefined>()
+  const shares = workflow ? sharesOf(workflow) : []
+  const teamId = pickedTeam ?? (workflow && initialRunTeam(workflow, defaultTeamId))
+  const active = workflow && activeRunFor(activeRuns, workflow, teamId)
   const withTask = !!workflow && (workflow.by_task || presetTaskId != null)
 
   useEffect(() => {
     setInput('')
     setTaskId(presetTaskId)
     setAck(false)
+    setPickedTeam(null)
     if (!workflow || !(workflow.by_task || presetTaskId != null)) return
     window.api
       .listActiveTasksLight()
@@ -81,10 +98,10 @@ export function RunWorkflowModal({
   useEffect(() => {
     setTeam(undefined)
     setTeamFailed(false)
-    if (!workflow || workflow.team_id == null) return
+    if (!workflow || teamId == null) return
     let alive = true
     window.api
-      .getTeam(workflow.team_id)
+      .getTeam(teamId)
       .then((loaded) => {
         if (alive) setTeam(loaded ?? null)
       })
@@ -95,7 +112,7 @@ export function RunWorkflowModal({
     return () => {
       alive = false
     }
-  }, [workflow])
+  }, [workflow, teamId])
 
   useEffect(() => {
     setProject(undefined)
@@ -139,7 +156,12 @@ export function RunWorkflowModal({
     if (!ok || !workflow) return
     setRunning(true)
     try {
-      await onRun({ workflow_id: workflow.id, task_id: taskId, input: input.trim() || null })
+      await onRun({
+        workflow_id: workflow.id,
+        ...(shares.length ? { team_id: teamId } : {}),
+        task_id: taskId,
+        input: input.trim() || null
+      })
     } finally {
       setRunning(false)
     }
@@ -189,6 +211,55 @@ export function RunWorkflowModal({
           }}
         >
           <Form layout="vertical" component="div">
+            {shares.length > 0 && (
+              <Form.Item
+                label="Rodar com o time"
+                extra="Os membros são os deste time. O que o workflow não define também vem dele."
+                style={{ marginBottom: 14 }}
+              >
+                <Select<number>
+                  aria-label="Rodar com o time"
+                  value={teamId ?? undefined}
+                  onChange={(id) => {
+                    setPickedTeam(id)
+                    setAck(false)
+                  }}
+                  style={{ width: '100%' }}
+                  options={[
+                    { id: workflow.team_id as number, name: '', note: 'dono', off: false },
+                    ...shares.map((share) => {
+                      const note = shareProblem(workflow.graph, share)
+                      return { id: share.team_id, name: share.team_name, note, off: note !== null }
+                    })
+                  ].map(({ id, name, note, off }) => {
+                    const known = teams.find((t) => t.id === id) ?? { name, color: null }
+                    return {
+                      value: id,
+                      disabled: off,
+                      title: note ? `${known.name} · ${note}` : known.name,
+                      'aria-label': note ? `${known.name}, ${note}` : known.name,
+                      label: (
+                        <Flex align="center" gap={8} style={{ minWidth: 0, height: '100%' }}>
+                          <TeamLabel team={known} />
+                          {note && (
+                            <Typography.Text
+                              type="secondary"
+                              className="ct-ellipsis"
+                              style={{
+                                fontSize: 12,
+                                flex: !off || note === MISSING_MEMBERS ? 'none' : undefined
+                              }}
+                            >
+                              {note}
+                            </Typography.Text>
+                          )}
+                        </Flex>
+                      )
+                    }
+                  })}
+                />
+              </Form.Item>
+            )}
             <Form.Item
               label="Entrada"
               htmlFor={inputId}
@@ -294,7 +365,7 @@ export function RunWorkflowModal({
               showIcon
               style={{ marginTop: 12 }}
               title={`Já há uma execução de ${workflow.name} em andamento (#${active.id}, ${RUN_STATES[active.status].label.toLowerCase()}).`}
-              description="Uma execução por workflow de cada vez: esta entra na fila e começa quando a outra terminar."
+              description={`Uma execução por ${shares.length ? 'time' : 'workflow'} de cada vez: esta entra na fila e começa quando a outra terminar.`}
             />
           )}
           {blocked && <Alert type="warning" showIcon style={{ marginTop: 12 }} title={blocked} />}

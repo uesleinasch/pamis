@@ -13,6 +13,7 @@ import type {
 } from '@shared/types'
 import { parseSqlTime } from '@shared/healthLimits'
 import { effectiveRunSettings } from '@shared/workflowGraph'
+import { usesTeam } from './sharedWorkflow'
 import { RUN_ORIGINS } from './runStateMeta'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -166,7 +167,7 @@ export function filterWorkflows(
   return workflows.filter(
     (w) =>
       (team === 'all' ||
-        (team === 'global' ? w.team_id === null : w.team_id === team || w.team_id === null)) &&
+        (team === 'global' ? w.team_id === null : usesTeam(w, team) || w.team_id === null)) &&
       (projectId === null || w.project_id === projectId) &&
       (!needle || `${w.name} ${w.description}`.toLowerCase().includes(needle))
   )

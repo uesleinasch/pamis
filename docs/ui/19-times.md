@@ -90,7 +90,8 @@ Paleta à esquerda e painel à direita a partir de `xl`; abaixo, "Adicionar memb
   dele, Pode delegar (com os limites do time), **Modo iterativo** (`Switch`, desligado por padrão:
   o membro trabalha sozinho; ligado, ganha a tool `ask_user` e pergunta pelo Feed quando faltar uma
   decisão, e o passo espera sem contar no limite de tempo; a nota abaixo muda com o estado),
-  Workflows que dispara, "O que o Claude Code recebe"
+  Workflows que dispara (os do time, os globais e os de outro time ligados a este; o já escolhido que o
+  time não roda mostra o motivo), "O que o Claude Code recebe"
   (o mesmo texto de `memberIdentity`, em `shared/teamTree.ts`, que o runner usa, com os apoios
   pelo nome técnico de `agentHandle` e, no modo iterativo, a instrução do `ask_user`), **Tornar líder**
   (põe todos os líderes atuais abaixo dele), **Desligar do chefe** e **Apagar membro**. Com mais
@@ -141,8 +142,10 @@ Paleta à esquerda e painel à direita a partir de `xl`; abaixo, "Adicionar memb
 
 - **Workflows de entrada**: lista ordenada (arrastar pela alça, Subir, Descer), cada um com
   posição, nome (abre o editor), descrição ou "Global", Em cadeia (`Link`) ou Isolado (`Unlink`),
-  liga/desliga e Tirar da entrada. "Adicionar workflow…" lista os do time e os globais que ainda não
-  estão nela; entra no fim, em cadeia. Cada mudança grava na hora (`teamEntry:set`) e devolve a
+  liga/desliga e Tirar da entrada. O de outro time ligado a este tem a marca "Compartilhado · de
+  <time>"; o que o time não consegue rodar mostra o motivo (`WorkflowProblem`). "Adicionar workflow…"
+  lista os do time, os ligados a ele (desligado, com "falta escolher membros", enquanto incompleto) e os
+  globais que ainda não estão nela; entra no fim, em cadeia. Cada mudança grava na hora (`teamEntry:set`) e devolve a
   lista salva.
 - Sem nenhum: aviso "Sem workflow de entrada" (a tarefa entregue fica só marcada).
 - **Ao receber uma tarefa**: o que cada workflow ligado recebe (`entrySummary`) e as regras: um por
@@ -187,8 +190,8 @@ nova dele começa até escolher (`teamModelRefusal`, em `createRun`); a agenda p
 - **Limites por execução**: profundidade (1–5 níveis), delegações (1–50) e teto de gasto (US$ 0,50 a
   100; vazio, sem teto). Nos de fábrica (3, 10, US$ 5) o cartão diz "Valores de fábrica"; fora deles aparece **Voltar
   aos de fábrica**.
-- **Excluir**: recusa com "Não dá para excluir o time …" quando há tarefas com o time ou workflows
-  dele ou entrega de projeto aberta (`teamDeleteBlockers`, contados na hora do clique, não pelo resumo já carregado na tela); o
+- **Excluir**: recusa com "Não dá para excluir o time …" quando há tarefas com o time, workflows
+  dele, workflows de outro time ligados a ele (com os nomes) ou entrega de projeto aberta (`teamDeleteBlockers`, contados na hora do clique, não pelo resumo já carregado na tela); o
   main também recusa time usado em nó Membro ou com execução ativa, e o motivo aparece no mesmo
   aviso.
 
@@ -208,5 +211,3 @@ nova dele começa até escolher (`teamModelRefusal`, em `createRun`); a agenda p
 Mockup #1636; regras no guia §8, "Eficiência dos workflows".
 
 - **Configuração → Limites por execução** (#1640, `#limite-do-time`): Limite de turnos por passo.
-- **Entrada** (#1642, `#workflow-compartilhado-entrada`): o workflow de outro time ligado a este entra na
-  lista com a marca "Compartilhado · de <time>".

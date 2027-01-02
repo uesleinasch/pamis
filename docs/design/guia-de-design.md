@@ -1714,7 +1714,10 @@ Concluída e Só marcada.
   backend" (só o cargo quando o título do nó é igual a ele), com o `Select` dos membros do outro time; o
   rótulo quebra a linha, não corta. Workflow com pasta própria ou de projeto avisa que não roda na pasta do
   time. "Adicionar time" abre o item já com a sugestão e só grava no botão, depois de tudo escolhido; time
-  restrito em workflow de acesso total confirma antes. A marca `Share2` "Compartilhado · de <time dono>"
+  restrito em workflow de acesso total confirma antes; time que já tem acesso total e passaria a agir na
+  pasta do workflow também ("Deixar o time X agir na pasta deste workflow?"). O que impede o time sem ser
+  membro faltando aparece como "Não roda: <motivo>", e as skills que não vão no passo, na linha da pasta. Na
+  Entrada e em Workflows que dispara, o workflow já escolhido que o time não roda mostra o motivo. A marca `Share2` "Compartilhado · de <time dono>"
   (12px, reticências, a dica lista os outros times) aparece na central, abaixo do nome na tabela e do Time
   no card, e na aba Entrada, nos dois times. O modal Rodar ganha **Rodar com o time**, o primeiro campo, só
   com os times ligados (o incompleto fica desligado, "falta escolher membros"); vem escolhido o time do filtro da central, senão o dono; Pasta, Modelo, Permissão e
