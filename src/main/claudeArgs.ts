@@ -64,6 +64,9 @@ export interface ClaudeStepInput {
     | (Pick<Workflow, 'default_model' | 'permission_mode'> & {
         allowed_tools?: string[]
         lean_steps?: boolean
+        helper_agents?: boolean
+        step_toolset?: boolean
+        short_output?: boolean
       })
     | null
   team?: Pick<Team, 'default_model' | 'permission_mode'> | null
@@ -146,7 +149,9 @@ export const HELPER_AGENTS: Record<string, object> = {
 
 function agentFlags(input: ClaudeStepInput): { name: string | null; json: string | null } {
   const definitions: Record<string, object> =
-    input.node?.type === 'condicao' ? {} : { ...HELPER_AGENTS }
+    input.node?.type === 'condicao' || input.workflow?.helper_agents === false
+      ? {}
+      : { ...HELPER_AGENTS }
   const main = input.agent
   const name = main ? agentHandle(main) : null
   if (main && name && main.source !== 'claude') {
@@ -188,10 +193,17 @@ export function oversizedAgentsJson(input: ClaudeStepInput): string | null {
   return json && Buffer.byteLength(json) > MAX_ARG_BYTES ? json : null
 }
 
+function identityOf(input: ClaudeStepInput): string | null {
+  if (!input.member) return null
+  return memberIdentity(input.member, canDelegate(input), {
+    toolset: input.workflow?.step_toolset !== false,
+    helpers: input.workflow?.helper_agents !== false
+  })
+}
+
 export function stepIdentity(input: ClaudeStepInput): string {
   const agent = agentFlags(input)
-  const identity = input.member ? memberIdentity(input.member, canDelegate(input)) : null
-  return JSON.stringify([agent.name, agent.json, identity])
+  return JSON.stringify([agent.name, agent.json, identityOf(input)])
 }
 
 function stepBudget(budget: ClaudeStepInput['budget']): number | null {
@@ -266,9 +278,12 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
   if (input.pluginDir) args.push('--plugin-dir', input.pluginDir)
 
   const delegate = canDelegate(input)
+  const longOutputFile = input.workflow?.short_output === false ? null : input.longOutputFile
   const system = [
-    input.member ? memberIdentity(input.member, delegate) : HELPER_AGENTS_INSTRUCTION,
-    input.longOutputFile && outputInstruction(input.longOutputFile),
+    input.member
+      ? identityOf(input)
+      : input.workflow?.helper_agents !== false && HELPER_AGENTS_INSTRUCTION,
+    longOutputFile && outputInstruction(longOutputFile),
     input.taskTools,
     input.projectContext
   ]
@@ -276,7 +291,7 @@ export function buildClaudeArgs(input: ClaudeStepInput): string[] {
     .join('\n\n')
   if (system) args.push('--append-system-prompt', system)
 
-  const longDir = input.longOutputFile ? dirname(input.longOutputFile) : null
+  const longDir = longOutputFile ? dirname(longOutputFile) : null
   if (longDir) args.push('--add-dir', longDir)
 
   if (effectiveRunSettings(input.workflow, input.team).fullAccess) {

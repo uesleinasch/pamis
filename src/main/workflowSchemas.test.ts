@@ -204,6 +204,18 @@ describe('workflowSchemas', () => {
     )
   })
 
+  it.each(['helper_agents', 'step_toolset', 'short_output'])(
+    '%s do workflow: booleano opcional',
+    (key) => {
+      expect(parseInput(CREATE_WORKFLOW, { name: 'W', [key]: false })).toMatchObject({
+        [key]: false
+      })
+      expect(parseInput(CREATE_WORKFLOW, { name: 'W' })).not.toHaveProperty(key)
+      expect(parseInput(UPDATE_WORKFLOW, { [key]: true })).toEqual({ [key]: true })
+      expect(() => parseInput(CREATE_WORKFLOW, { name: 'W', [key]: 'sim' })).toThrow(key)
+    }
+  )
+
   it('member_session_mode do workflow: nova ou continuar', () => {
     expect(
       parseInput(CREATE_WORKFLOW, { name: 'W', member_session_mode: 'continuar' })

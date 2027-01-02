@@ -174,7 +174,8 @@ export function memberIdentity(
     reports: IdentityMember[]
     support?: { handle: string; name: string; whenToUse: string }[]
   },
-  delegate: boolean
+  delegate: boolean,
+  { toolset = true, helpers = true }: { toolset?: boolean; helpers?: boolean } = {}
 ): string {
   const { member, teamName, boss, reports, support = [] } = ctx
   const lines = [`Você é ${member.role} do time ${teamName}.`]
@@ -194,7 +195,9 @@ export function memberIdentity(
     )
   }
   if (boss) lines.push(REPORT_CHECK_INSTRUCTION)
-  lines.push(TOOLSET_INSTRUCTION, LONG_STEP_INSTRUCTION, HELPER_AGENTS_INSTRUCTION)
+  if (toolset) lines.push(TOOLSET_INSTRUCTION)
+  lines.push(LONG_STEP_INSTRUCTION)
+  if (helpers) lines.push(HELPER_AGENTS_INSTRUCTION)
   if (member.iterative) lines.push(ITERATIVE_INSTRUCTION)
   if (support.length > 0) {
     lines.push('Seus agentes de apoio:')

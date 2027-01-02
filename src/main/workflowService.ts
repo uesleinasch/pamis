@@ -586,6 +586,9 @@ export function duplicateWorkflow(id: unknown): Workflow {
     schedule_enabled: false,
     by_task: source.by_task,
     lean_steps: source.lean_steps,
+    helper_agents: source.helper_agents,
+    step_toolset: source.step_toolset,
+    short_output: source.short_output,
     member_session_mode: source.member_session_mode,
     allowed_tools: source.allowed_tools
   })

@@ -8,7 +8,7 @@ import type {
 } from './types'
 
 export const PACKAGE_FORMAT = 'pamis-package'
-/** A 2 só existe em pacote com workflow compartilhado; os outros saem na 1, que a Pamis antiga lê. */
+/** A 2 só sai com workflow compartilhado ou com um apoio do passo desligado; o resto sai na 1. */
 export const PACKAGE_VERSION = 2
 export const PACKAGE_EXTENSION = '.pamis.json'
 export const PACKAGE_MAX_BYTES = 10 * 1024 * 1024
@@ -69,6 +69,9 @@ export interface PackageWorkflow {
   schedule_enabled: boolean
   by_task: boolean
   lean_steps?: boolean
+  helper_agents?: boolean
+  step_toolset?: boolean
+  short_output?: boolean
   member_session_mode?: WorkflowMemberSessionMode
   allowed_tools: string[]
   shared_with?: PackageShare[]

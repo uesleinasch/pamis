@@ -122,6 +122,20 @@ Decisão:
   configuração do usuário.
 - A Condição por IA continua com `--setting-sources ""` (sem `CLAUDE.md` nenhum).
 
+### Chaves dos apoios do passo (2027-01-02)
+
+O que o épico #1614 passou a pôr em todo passo de trabalho pode ser desligado por workflow. São três
+colunas em `workflows`, ligadas por padrão também nos que já existiam, e cada uma tira só o que é dela:
+
+- `helper_agents`: `HELPER_AGENTS` do `--agents` e a instrução deles.
+- `step_toolset`: `bin/` e a skill `pamis-ferramentas` do plugin, o `bin/` no `PATH` e a instrução. O
+  plugin das skills locais continua. **O nó Comando mantém o `bin/` com a chave desligada**: o grafo pode
+  chamar `pamis-check`, e `validateWorkflowGraph` não recebe as opções do workflow para avisar.
+- `short_output`: `outputInstruction`, `--add-dir` e as regras `Write`/`Edit` de `passos/`.
+
+As três ficam no retrato da execução: a retomada usa o valor de quando ela começou, e retrato de antes
+delas conta como ligado. Não há chave por nó.
+
 ## Agentes e skills da pasta do projeto
 
 As abas Agentes e Skills mostram o que o Claude Code acha em `~/.claude`, nos plugins e em

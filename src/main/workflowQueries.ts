@@ -98,6 +98,9 @@ const SCHEMA = [
     last_scheduled_at DATETIME,
     by_task INTEGER NOT NULL DEFAULT 0,
     lean_steps INTEGER NOT NULL DEFAULT 1,
+    helper_agents INTEGER NOT NULL DEFAULT 1,
+    step_toolset INTEGER NOT NULL DEFAULT 1,
+    short_output INTEGER NOT NULL DEFAULT 1,
     member_session_mode TEXT NOT NULL DEFAULT 'nova',
     allowed_tools TEXT NOT NULL DEFAULT '[]',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -249,6 +252,11 @@ export function ensureWorkflowSchema(db: SqliteLike): void {
   }
   if (!wfColumns.some((c) => c.name === 'lean_steps')) {
     db.prepare('ALTER TABLE workflows ADD COLUMN lean_steps INTEGER NOT NULL DEFAULT 1').run()
+  }
+  for (const column of ['helper_agents', 'step_toolset', 'short_output']) {
+    if (!wfColumns.some((c) => c.name === column)) {
+      db.prepare(`ALTER TABLE workflows ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 1`).run()
+    }
   }
   if (!wfColumns.some((c) => c.name === 'member_session_mode')) {
     db.prepare(
@@ -613,6 +621,9 @@ type WorkflowRow = Omit<
   | 'schedule_enabled'
   | 'by_task'
   | 'lean_steps'
+  | 'helper_agents'
+  | 'step_toolset'
+  | 'short_output'
   | 'allowed_tools'
   | 'shared_with'
 > & {
@@ -622,6 +633,9 @@ type WorkflowRow = Omit<
   schedule_enabled: number
   by_task: number
   lean_steps: number
+  helper_agents: number
+  step_toolset: number
+  short_output: number
 }
 
 export type ShareSource = Pick<Workflow, 'graph' | 'team_id' | 'working_dir' | 'project_id'>
@@ -740,6 +754,9 @@ function parseWorkflow(row: WorkflowRow): Omit<Workflow, 'shared_with'> {
     schedule_enabled: row.schedule_enabled === 1,
     by_task: row.by_task === 1,
     lean_steps: row.lean_steps === 1,
+    helper_agents: row.helper_agents === 1,
+    step_toolset: row.step_toolset === 1,
+    short_output: row.short_output === 1,
     allowed_tools: normalizeAllowedTools(JSON.parse(row.allowed_tools))
   }
 }
@@ -760,8 +777,9 @@ export function createWorkflow(db: SqliteLike, input: CreateWorkflowInput): Work
       .prepare(
         `INSERT INTO workflows (team_id, project_id, name, description, graph, default_model,
            session_mode, working_dir, permission_mode, step_timeout_seconds, step_budget_usd,
-           schedule, schedule_enabled, by_task, lean_steps, member_session_mode, allowed_tools)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           schedule, schedule_enabled, by_task, lean_steps, helper_agents, step_toolset,
+           short_output, member_session_mode, allowed_tools)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         input.team_id ?? null,
@@ -779,6 +797,9 @@ export function createWorkflow(db: SqliteLike, input: CreateWorkflowInput): Work
         input.schedule_enabled ? 1 : 0,
         input.by_task ? 1 : 0,
         input.lean_steps === false ? 0 : 1,
+        input.helper_agents === false ? 0 : 1,
+        input.step_toolset === false ? 0 : 1,
+        input.short_output === false ? 0 : 1,
         input.member_session_mode ?? 'nova',
         JSON.stringify(input.allowed_tools ?? [])
       )
@@ -807,6 +828,9 @@ export function updateWorkflow(db: SqliteLike, id: number, input: UpdateWorkflow
       input.schedule_enabled === undefined ? undefined : input.schedule_enabled ? 1 : 0,
     by_task: input.by_task === undefined ? undefined : input.by_task ? 1 : 0,
     lean_steps: input.lean_steps === undefined ? undefined : input.lean_steps ? 1 : 0,
+    helper_agents: input.helper_agents === undefined ? undefined : input.helper_agents ? 1 : 0,
+    step_toolset: input.step_toolset === undefined ? undefined : input.step_toolset ? 1 : 0,
+    short_output: input.short_output === undefined ? undefined : input.short_output ? 1 : 0,
     member_session_mode: input.member_session_mode,
     allowed_tools: json(allowedTools),
     last_scheduled_at: input.last_scheduled_at

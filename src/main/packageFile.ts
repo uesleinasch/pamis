@@ -78,6 +78,9 @@ const packageWorkflow = CREATE_WORKFLOW.omit({
   graph: true,
   allowed_tools: true,
   lean_steps: true,
+  helper_agents: true,
+  step_toolset: true,
+  short_output: true,
   member_session_mode: true
 })
   .required()
@@ -85,6 +88,9 @@ const packageWorkflow = CREATE_WORKFLOW.omit({
     ref: PACKAGE_REF,
     team,
     lean_steps: z.boolean().optional(),
+    helper_agents: z.boolean().optional(),
+    step_toolset: z.boolean().optional(),
+    short_output: z.boolean().optional(),
     member_session_mode: CREATE_WORKFLOW.shape.member_session_mode,
     graph: z.object({
       nodes: z.array(packageNode).max(500).superRefine(uniqueIds),

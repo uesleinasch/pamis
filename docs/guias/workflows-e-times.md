@@ -47,6 +47,14 @@ menos contexto que a saída inteira:
 
 Comando destrutivo dentro do `pamis-check` pede a sua permissão do mesmo jeito.
 
+Em **Opções → Execução** dá para desligar, por workflow, o que a Pamis põe em todo passo. Tudo vem
+ligado:
+
+- **Agentes de apoio da Pamis**: a coleta e o resumo passam para agentes em Haiku.
+- **Ferramentas prontas**: os dois comandos acima. O passo de Comando continua com eles mesmo com a
+  opção desligada.
+- **Saída curta**: o passo responde com um resumo e deixa o material longo num arquivo da execução.
+
 ## Variáveis no prompt
 
 | Variável | Valor |

@@ -239,6 +239,11 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   apoio) vai no `--agents`, lido do arquivo por `claudeAgentDefinitions` (`claudeDiscovery.ts`) no
   `claudeAgents` do `ClaudeStepInput`. Vale o workflow do retrato da execução. Tela: Opções do workflow →
   Execução, interruptor Passo enxuto com a lista de `leanItems` (`workflowCentral.ts`).
+- **Chaves dos apoios.** `workflows.helper_agents`, `step_toolset` e `short_output` (padrão 1, também nos antigos; ADR
+  0003) desligam, em todos os passos do workflow, os Apoios, o Toolset e a instrução do material longo. Compare sempre
+  com `=== false`: retrato de execução antiga não tem os campos e conta como ligado. O nó Comando mantém o `bin/` do
+  toolset com a chave desligada. No pacote só vão quando desligados, e então ele sai na versão 2. Tela: Opções do
+  workflow → Execução (`OptSwitch`).
 - **Teto do time.** `agent_teams.run_budget_usd` = 0 é sem teto (campo vazio na tela); o runner passa
   `null` ao motor e o passo sai sem `--max-budget-usd`.
 - **Delegação em paralelo.** Até `MAX_PARALLEL_DELEGATIONS` (2) membros diferentes por passo (`tree.waitingFor`);

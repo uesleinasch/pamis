@@ -172,6 +172,20 @@ describe('memberIdentity com agentes de apoio', () => {
     'Você é o líder do time.'
   ]
 
+  it('sem as ferramentas ou sem os apoios da Pamis, some só a instrução de cada um', () => {
+    const text = (options: { toolset?: boolean; helpers?: boolean }): string =>
+      memberIdentity(base, false, options)
+    expect(text({ toolset: false })).toBe(
+      [...head, LONG_STEP_INSTRUCTION, HELPER_AGENTS_INSTRUCTION].join('\n')
+    )
+    expect(text({ helpers: false })).toBe(
+      [...head, TOOLSET_INSTRUCTION, LONG_STEP_INSTRUCTION].join('\n')
+    )
+    expect(text({ toolset: false, helpers: false })).toBe(
+      [...head, LONG_STEP_INSTRUCTION].join('\n')
+    )
+  })
+
   it('sem apoio, o texto de sempre', () => {
     expect(memberIdentity(base, false)).toBe(
       [...head, TOOLSET_INSTRUCTION, LONG_STEP_INSTRUCTION, HELPER_AGENTS_INSTRUCTION].join('\n')
