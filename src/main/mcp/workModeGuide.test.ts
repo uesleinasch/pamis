@@ -113,6 +113,46 @@ describe('workModeSummary', () => {
   })
 })
 
+describe('modelo de planejamento', () => {
+  const plan_model = 'claude-fable-5-2'
+  const model = 'claude-opus-5-6'
+
+  it('diferente do de implementação, cada fase cita o próprio agente', () => {
+    const [plan, build] = workModeView(task({ plan_model, model }), [])!.instructions
+    expect(plan).toMatch(/^Planejamento em Fable 5\.2 .*pamis-fable-5-2.*cada subtarefa completa/)
+    expect(plan).not.toContain('opus')
+    expect(build).toMatch(/^Implementação em Opus 5\.6 .*pamis-opus-5-6/)
+    expect(build).not.toContain('fable')
+    expect(text({ plan_model, model })).not.toContain('Modelo:')
+    expect(workModeSummary(task({ plan_model, model }))).toMatch(
+      /^Planejamento em Fable 5\.2: .*pamis-fable-5-2.* Implementação em Opus 5\.6: .*pamis-opus-5-6/
+    )
+  })
+
+  it('igual ao de implementação, o texto é o de um modelo só', () => {
+    const both = task({ plan_model: model, model })
+    expect(workModeView(both, [])!.instructions).toEqual(
+      workModeView(task({ model }), [])!.instructions
+    )
+    expect(workModeSummary(both)).toBe(workModeSummary(task({ model })))
+  })
+
+  it('sozinho, só fala do planejamento', () => {
+    expect(text({ plan_model })).toMatch(/^Planejamento em Fable 5\.2/)
+    expect(text({ plan_model })).not.toContain('Implementação')
+  })
+
+  it('não entra em subtask_models', () => {
+    const subtask = {
+      ...task({ plan_model }, { parent_work_mode: JSON.stringify({ model }) }),
+      id: 2
+    }
+    expect(workModeView(task({ plan_model, model }), [subtask])).not.toHaveProperty(
+      'subtask_models'
+    )
+  })
+})
+
 describe('trabalho paralelo', () => {
   const parallel = task({ parallel: true }, { name: 'Refatoração visual' })
 
@@ -146,6 +186,8 @@ describe('WORK_MODE_ARG', () => {
       true
     )
     expect(WORK_MODE_ARG.safeParse({ model: 'opus' }).success).toBe(false)
+    expect(WORK_MODE_ARG.safeParse({ plan_model: 'Fable 5.2' }).success).toBe(true)
+    expect(WORK_MODE_ARG.safeParse({ plan_model: 'fable' }).success).toBe(false)
     expect(WORK_MODE_ARG.safeParse({ modelo: 'Opus 5.6' }).success).toBe(false)
   })
 })

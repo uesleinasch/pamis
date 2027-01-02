@@ -73,9 +73,11 @@ export function syncModelAgents(modes: WorkModePatch[], home: string): void {
   if (!existsSync(join(home, '.claude'))) return
   const dir = join(home, '.claude', 'agents')
   const wanted = new Map([
-    ...modes.flatMap(({ model }): [string, string][] =>
-      model ? [[`${modelAgentName(model)}.md`, modelAgentFile(model)]] : []
-    ),
+    ...modes
+      .flatMap(({ plan_model, model }) => [plan_model, model])
+      .flatMap((model): [string, string][] =>
+        model ? [[`${modelAgentName(model)}.md`, modelAgentFile(model)]] : []
+      ),
     ...(modes.some((mode) => mode.portal) ? Object.entries(PORTAL_AGENTS) : [])
   ])
   if (wanted.size > 0) mkdirSync(dir, { recursive: true })

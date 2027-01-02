@@ -9,6 +9,7 @@ export interface WorkMode {
   portal: boolean
   parallel: boolean
   method: WorkMethod
+  plan_model: string | null
   model: string | null
 }
 
@@ -25,6 +26,7 @@ export const WORK_MODE_DEFAULTS: WorkMode = {
   portal: false,
   parallel: false,
   method: 'auto',
+  plan_model: null,
   model: null
 }
 
@@ -81,6 +83,8 @@ export function settleModel<T extends string | null | undefined>(
   return id
 }
 
+const isModelId = (value: unknown): boolean => typeof value === 'string' && MODEL_ID.test(value)
+
 const VALID: { [K in keyof WorkMode]: (value: unknown) => boolean } = {
   subagents: (value) => typeof value === 'boolean',
   max_subagents: (value) =>
@@ -88,7 +92,8 @@ const VALID: { [K in keyof WorkMode]: (value: unknown) => boolean } = {
   portal: (value) => typeof value === 'boolean',
   parallel: (value) => typeof value === 'boolean',
   method: (value) => WORK_METHODS.some((method) => method === value),
-  model: (value) => typeof value === 'string' && MODEL_ID.test(value)
+  plan_model: isModelId,
+  model: isModelId
 }
 const KEYS = Object.keys(VALID) as (keyof WorkMode)[]
 
@@ -107,10 +112,11 @@ export function serializeWorkMode(patch: WorkModeChange | null): string | null {
   const entries = KEYS.flatMap((key) => {
     const value = patch?.[key]
     if (value === undefined || value === null) return []
-    const stored = key === 'model' ? exactModelId(String(value)) : value
+    const isModel = key === 'model' || key === 'plan_model'
+    const stored = isModel ? exactModelId(String(value)) : value
     if (!VALID[key](stored)) {
       throw new Error(
-        key === 'model'
+        isModel
           ? `Modelo sem versão: "${value}". Use o nome com a versão, como Opus 5.6, ou o id completo.`
           : `Valor inválido no modo de trabalho: ${key}.`
       )
