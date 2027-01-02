@@ -552,6 +552,19 @@ UI com Playwright". Resumo do que estes cenários supõem:
   grava `claude-haiku-5-5`; Padrão e limite vazio gravam `null` e a linha some do cartão.
 - **Prioridade:** P1.
 
+### UI-WF-98 — Nó de trabalho: formato da saída em texto curto ou JSON com campos
+
+- **Regra:** doc 18, "Propriedades" (Formato da saída); ADR 0003, "Formato da saída".
+- **Dados:** workflow com um nó Instrução "Revisão".
+- **Passos:** selecionar o nó; trocar Formato da saída para JSON; adicionar um campo, escrever
+  "Falhas" e depois "falhas"; escolher o tipo Número; tirar o campo "resumo"; voltar para Texto
+  curto.
+- **Espera:** a dica muda com o formato; o caminho `passos/p1-<passo>.md` aparece nos dois; o JSON nasce
+  com o campo `resumo` (Texto), que não pode sair enquanto é o único; nome inválido mostra a regra
+  do nome e some ao corrigir; o nó grava `output` com os campos e tipos; o cartão mostra "Saída
+  JSON" só no JSON.
+- **Prioridade:** P1.
+
 ### UI-WF-44 — Laço pela Condição nasce com "até 3×" e limite editável
 
 - **Regra:** doc 18, "Canvas" (laço tracejado "até 3×"; limite 1 a 10).

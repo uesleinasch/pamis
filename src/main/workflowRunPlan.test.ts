@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { RunSettings } from './workflowQueries'
 import { describe, expect, it } from 'vitest'
@@ -25,6 +25,7 @@ import {
   runWorkingDir,
   runsToStart,
   skillPluginDir,
+  longOutputFile,
   stepLeftovers,
   runSettingsFor,
   skillPluginFiles,
@@ -147,6 +148,29 @@ describe('stepLeftovers', () => {
       stepLeftovers(['3.jsonl', '3.mcp.json', '3.agents.json', '3.plugin', '4.jsonl'])
     ).toEqual(['3.mcp.json', '3.agents.json', '3.plugin'])
     expect(stepLeftovers(['3.jsonl'])).toEqual([])
+  })
+
+  it('o material longo dos passos fica até a poda apagar a execução', () => {
+    expect(stepLeftovers(['3.jsonl', 'passos', '3.mcp.json'])).toEqual(['3.mcp.json'])
+  })
+})
+
+describe('longOutputFile', () => {
+  it('um arquivo por passo em passos/, dentro da pasta da execução', () => {
+    expect(longOutputFile('/d/workflow-runs', 7, 'rev', 12)).toBe(
+      join('/d/workflow-runs', '7', 'passos', 'rev-12.md')
+    )
+    expect(longOutputFile('/d/workflow-runs', 7, '../x y', 3)).toBe(
+      join('/d/workflow-runs', '7', 'passos', '___x_y-3.md')
+    )
+  })
+
+  it('passos do mesmo nó (delegação, volta do laço) não dividem o arquivo', () => {
+    const files = [12, 13, 14].map((step) => longOutputFile('/d/workflow-runs', 7, 'lider', step))
+    expect(new Set(files).size).toBe(3)
+    expect(files.map((f) => dirname(f))).toEqual(
+      Array(3).fill(join('/d/workflow-runs', '7', 'passos'))
+    )
   })
 })
 

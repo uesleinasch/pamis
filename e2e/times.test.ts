@@ -332,6 +332,12 @@ describe('delegação', () => {
     expect(replies.map((r) => r.ok)).toEqual([true, true, false, false])
     expect(JSON.stringify(replies[2])).toContain('ainda está trabalhando')
     expect(JSON.stringify(replies[3])).toContain('No máximo 2 membros')
+    const files = callsOf(done.id).map(
+      (call) => /\/passos\/[\w-]+\.md/.exec(argAfter(call.args, '--append-system-prompt'))?.[0]
+    )
+    expect(files).toHaveLength(3)
+    expect(files.every(Boolean)).toBe(true)
+    expect(new Set(files).size).toBe(3)
     expect(done.cost_usd).toBeCloseTo(0.03)
   })
 
@@ -461,6 +467,17 @@ describe('delegação', () => {
     expect(step.cost_usd).toBeCloseTo(0.02)
     expect(done.cost_usd).toBeCloseTo(0.04)
     expect(step.telemetry.num_turns).toBe(2)
+
+    const durable = await mcp('workflow_runs', { action: 'telemetry', workflow_id: w })
+    expect(durable.workflows).toEqual([
+      expect.objectContaining({ workflow_id: w, runs: 1, steps: 3, num_turns: 4 })
+    ])
+    expect(durable.workflows[0].cost_usd).toBeCloseTo(0.04)
+    const roles = (durable.steps as Json[]).map((s) => s.member_role).sort()
+    expect(roles).toEqual(['Ana', 'Bia', 'L'])
+    const lead = (durable.steps as Json[]).find((s) => s.member_role === 'L') as Json
+    expect(lead).toMatchObject({ node_id: 'membro', steps: 1, num_turns: 2, input_tokens: 2400 })
+    expect(lead.cost_usd).toBeCloseTo(0.02)
   })
 
   it('cancelar com o líder estacionado cancela a delegação e o passo dele', async () => {

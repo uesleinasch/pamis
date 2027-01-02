@@ -10,9 +10,11 @@ import * as runner from '../../workflowRunner'
 import { registerWorkflowTools } from './workflows'
 
 vi.mock('../../database', () => ({ workflowDb: () => ({}) }))
+const telemetryReport = vi.hoisted(() => vi.fn())
 vi.mock('../../workflowQueries', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../workflowQueries')>()),
-  runTreeIds: () => [1, 5]
+  runTreeIds: () => [1, 5],
+  stepTelemetryReport: telemetryReport
 }))
 vi.mock('../../teamQueries', () => ({
   listMembers: () => [{ id: 7, role: 'Revisor' }]
@@ -258,6 +260,33 @@ describe('run_workflow', () => {
 })
 
 describe('workflow_runs', () => {
+  it('telemetry repassa workflow, time e período, e o passo de workflow não lê', async () => {
+    const report = { workflows: [{ workflow_id: 3, runs: 2 }], steps: [] }
+    telemetryReport.mockReturnValue(report)
+    const args = { action: 'telemetry', workflow_id: 3, from: '2026-12-01', to: '2026-12-31' }
+    expect(body(await tools().get('workflow_runs')!(args))).toEqual({
+      from: '2026-12-01',
+      to: '2026-12-31',
+      ...report
+    })
+    expect(telemetryReport).toHaveBeenCalledWith(
+      {},
+      { workflow_id: 3, team_id: undefined, from: '2026-12-01', to: '2026-12-31' }
+    )
+
+    telemetryReport.mockClear()
+    const step: McpCaller = {
+      kind: 'step',
+      runId: 1,
+      stepId: 2,
+      memberId: null,
+      teamId: null,
+      depth: 0
+    }
+    expect(body(await tools(step).get('workflow_runs')!(args)).code).toBe('forbidden')
+    expect(telemetryReport).not.toHaveBeenCalled()
+  })
+
   it('lista com limite padrão', async () => {
     vi.mocked(service.listRuns).mockReturnValue([])
     const result = await tools().get('workflow_runs')!({ action: 'list', status: ['ok'] })

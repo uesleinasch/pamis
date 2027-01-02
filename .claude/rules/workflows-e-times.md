@@ -213,6 +213,16 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `pamis-coletor` e `pamis-resumidor`, Haiku 5.5, `effort: low`, só `Read`/`Grep`/`Glob`) no `--agents`, antes dos
   agentes do passo. `HELPER_AGENTS_INSTRUCTION` (`teamTree.ts`) vai no `memberIdentity` e, fora de membro, sozinho no
   `--append-system-prompt`: delegar coleta e resumo, nunca decisão, código ou revisão.
+- **Formato da saída.** `node.output` JSON vira `--json-schema` (`jsonOutputFields`/`outputJsonSchema` em
+  `shared/workflowGraph.ts`); o `result` já é o JSON. `{{no.<id>.saida.<campo>}}` e `condition.field` (regra `contem`/`regex`,
+  `evaluateRule`) leem um campo por `outputField`. Todo passo de trabalho recebe `longOutputFile`
+  (`workflowRunPlan.ts`: `<run>/passos/<nó>-<passo>.md`, um por passo: a delegação usa o nó do pai e o laço repete o nó), com
+  `outputInstruction` no prompt de sistema, `--add-dir` da pasta e, no restrito, `Write`/`Edit` dela no `--allowedTools`;
+  `stepLeftovers` não apaga `passos/`. A instrução mantém na resposta final o veredito e o formato que o prompt pede (a regra
+  da Condição lê a saída, não o arquivo); só o material de apoio vai para o arquivo. Campo da condição sem tela: só pelo MCP
+  (falta mockup). `validateWorkflowGraph` olha os passos antes da Condição por regra `contem`/`regex` (`conditionSources`,
+  atravessa outras Condições): `field` que o passo não declara é erro (`condicao_campo_inexistente`); passo com saída JSON e
+  regra sem `field` é aviso (`condicao_sem_campo`).
 - **Passo enxuto.** `workflows.lean_steps` (padrão 1, também nos antigos; ADR 0003 "Passo enxuto") põe
   `--setting-sources project,local` (`LEAN_SETTING_SOURCES`) no passo de trabalho: sem plugins, skills,
   agentes, hooks e settings pessoais; ficam o projeto, os `CLAUDE.md` (o global também) e o que vem por flag
@@ -257,7 +267,14 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   `num_turns` somados de todos os `result` (o `usage` é da rodada, não da sessão, ao contrário do custo), chamadas
   por ferramenta (`tool_calls`, JSON), segundos em Bash e nas outras ferramentas e o modelo do `init`
   (`actual_model`). `spawnClaude` só resolve depois de o log terminar de gravar. Sai no `workflow_runs get`
-  (`telemetry`) e vai embora com a execução na poda de 7 dias. Na tela (`RunTime.tsx`), o bloco Consumo do
+  (`telemetry`) e vai embora com a execução na poda de 7 dias. O que fica é `workflow_step_telemetry`
+  (`SCHEMA`, sem chave estrangeira de propósito, para a poda não levar): `recordStepTelemetry`, chamado logo
+  depois de `setStepTelemetry`, copia do passo uma linha por `step_id` com run, workflow, time, nó, cargo do
+  membro, volta, data, tokens, turnos, segundos, `agent_calls` (`tool_calls.Agent`) e modelo real; no
+  relançamento os números do log trocam e o custo próprio (`ownCostUsd`) soma, como o `cost_usd` do passo.
+  `stepTelemetryReport` (testado) soma por workflow e por nó, membro e modelo, com filtro de workflow, time e
+  período, e sai em `workflow_runs` `action=telemetry` (só leitura; o passo de workflow não lê). Nada apaga
+  essa tabela, nem excluir o workflow. Na tela (`RunTime.tsx`), o bloco Consumo do
   passo/da delegação e o total da execução somam por `sumUsage` (`runView.ts`, testado): passo sem
   telemetria (`input_tokens` nulo) fica fora; o total e os "N tokens" do cabeçalho contam as delegações.
 - **Custo de sessão retomada.** No `--resume` (e no fork), o `total_cost_usd` e o `--max-budget-usd` do
