@@ -339,6 +339,9 @@ export function buildPackage(
       schedule_enabled: w.schedule_enabled,
       by_task: w.by_task,
       lean_steps: w.lean_steps,
+      ...(!w.helper_agents && { helper_agents: false }),
+      ...(!w.step_toolset && { step_toolset: false }),
+      ...(!w.short_output && { short_output: false }),
       member_session_mode: w.member_session_mode,
       allowed_tools: w.allowed_tools.filter((t) => !t.origin).map((t) => t.rule),
       ...(shared.length > 0 && {
@@ -484,7 +487,15 @@ export function packageBytes(
 ): PackageResult<Uint8Array> {
   const file: PackageFile = {
     format: PACKAGE_FORMAT,
-    version: content.workflows.some((w) => w.shared_with) ? PACKAGE_VERSION : 1,
+    version: content.workflows.some(
+      (w) =>
+        w.shared_with ||
+        w.helper_agents === false ||
+        w.step_toolset === false ||
+        w.short_output === false
+    )
+      ? PACKAGE_VERSION
+      : 1,
     app_version,
     exported_at: new Date().toISOString(),
     ...content

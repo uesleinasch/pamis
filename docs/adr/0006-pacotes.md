@@ -184,9 +184,11 @@ perguntar. A prévia de importação avisa quando uma skill tem comando assim.
   recusa campo que não conhece como arquivo inválido. Com a versão maior, ela diz "Este pacote é de
   uma Pamis mais nova".
 - **Versão 2 (2027-01-02):** `shared_with` no workflow, com os outros times que o usam (ADR 0010). Só o
-  pacote que tem o campo sai na 2; os outros seguem na 1, que a Pamis antiga abre. O leitor aceita as duas.
+  pacote que tem campo da 2 sai nela; os outros seguem na 1, que a Pamis antiga abre. O leitor aceita as duas.
   Com um workflow na raiz, vão também os times ligados; com um time, os workflows ligados a ele e o
-  organograma do dono. Vínculo com time que ficou fora do pacote vira aviso.
+  organograma do dono. Vínculo com time que ficou fora do pacote vira aviso. Também na 2, antes de ela
+  sair numa release: `helper_agents`, `step_toolset` e `short_output` do workflow, que só vão ao arquivo
+  quando desligados. Pacote sem eles entra com os três ligados.
 
 ## Consequências
 

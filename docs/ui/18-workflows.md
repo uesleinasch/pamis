@@ -397,7 +397,9 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   textos, e "Tirar campo", desligado quando sobra um; nasce com `resumo`; nome fora de
   `OUTPUT_FIELD_NAME` ou repetido fica vermelho com a regra abaixo; nome até 64 letras; "Adicionar
   campo" usa o primeiro `campo_N` livre e desliga em 20 campos, `MAX_OUTPUT_FIELDS`) e a linha "O material
-  longo vai para `passos/<id>-<passo>.md`, na pasta da execução"; no Membro, a Sessão do Claude Code explica que numa
+  longo vai para `passos/<id>-<passo>.md`, na pasta da execução" (com a **Saída curta** desligada nas
+  Opções, a opção vira "Texto", a dica diz "A resposta inteira vai para o próximo passo." e a linha do
+  arquivo some); no Membro, a Sessão do Claude Code explica que numa
   volta do laço ele começa uma sessão nova com o resumo do que já entregou; membro com o alerta "Membro, não Agente", o agente principal
   (abre a tela dele), os agentes de apoio ("Apoio", nomes com reticências e a lista na dica), chefe, quem está abaixo, os limites de delegação do time e as skills; Condição por regra
   ou por IA (critério e modelo, gravado em `node.model`; vazio usa o Haiku 5.5), com as saídas; Pergunta
@@ -436,7 +438,10 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   `workflows.step_budget_usd`; vazio, sem teto por passo; e o interruptor **Passo enxuto**,
   `workflows.lean_steps`, ligado por padrão: ligado, lista em etiquetas o que o workflow liga (MCP da
   Pamis, os agentes dos nós e dos membros e as skills deles, `leanItems` em `workflowCentral.ts`);
-  desligado, "Desligado, o passo carrega tudo o que o seu Claude Code tem.") e Permissões (Restrita ou Acesso total,
+  desligado, "Desligado, o passo carrega tudo o que o seu Claude Code tem."; abaixo, na mesma linha
+  (`OptSwitch`) e ligados por padrão, **Agentes de apoio da Pamis** (`helper_agents`), **Ferramentas
+  prontas** (`step_toolset`) e **Saída curta** (`short_output`); com a Saída curta desligada, o Formato
+  da saída do nó diz "Texto" no lugar de "Texto curto" e perde a linha do arquivo) e Permissões (Restrita ou Acesso total,
   que pede confirmação, e o campo **Ferramentas permitidas**, `WfAllowedTools.tsx`) e Gatilho: "Tarefa recebida" (só leitura, quando o workflow está na
   entrada de um time), Manual (sempre), "Pela task" (interruptor; aparece no campo Workflow das
   tarefas e o modal Rodar oferece a task; aberto a partir de uma tarefa, o modal mostra a task

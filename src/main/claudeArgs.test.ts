@@ -883,6 +883,65 @@ describe('passo enxuto (lean_steps)', () => {
   })
 })
 
+describe('chaves dos apoios do passo', () => {
+  const on = { default_model: null, permission_mode: null }
+  const file = '/data/workflow-runs/7/passos/rev-12.md'
+  const step: ClaudeStepInput = { ...base, longOutputFile: file, pluginDir: '/run/1/plugin' }
+  const asMember: ClaudeStepInput = {
+    ...step,
+    member: ctx(),
+    node: node({ type: 'membro', member_id: 1 })
+  }
+  const system = (input: ClaudeStepInput): string | undefined =>
+    flag(buildClaudeArgs(input), '--append-system-prompt')
+
+  it('ligadas ou ausentes (retrato antigo): os mesmos argumentos', () => {
+    const all = { ...on, helper_agents: true, step_toolset: true, short_output: true }
+    for (const input of [step, asMember]) {
+      expect(buildClaudeArgs({ ...input, workflow: all })).toEqual(
+        buildClaudeArgs({ ...input, workflow: on })
+      )
+    }
+  })
+
+  it('helper_agents desligado tira os agentes da Pamis e a instrução, e só isso', () => {
+    const workflow = { ...on, helper_agents: false }
+    expect(buildClaudeArgs({ ...step, workflow })).not.toContain('--agents')
+    expect(system({ ...step, workflow })).toBe(outputInstruction(file))
+    expect(
+      Object.keys(
+        JSON.parse(flag(buildClaudeArgs({ ...step, agent: agent(), workflow }), '--agents')!)
+      )
+    ).toEqual(['crafytask-agent-7'])
+    expect(system({ ...asMember, workflow })).toBe(
+      system({ ...asMember, workflow: on })!.replace(`\n${HELPER_AGENTS_INSTRUCTION}`, '')
+    )
+    expect(stepIdentity({ ...asMember, workflow })).not.toBe(stepIdentity(asMember))
+  })
+
+  it('step_toolset desligado tira só a instrução das ferramentas', () => {
+    const workflow = { ...on, step_toolset: false }
+    expect(system({ ...asMember, workflow })).toBe(
+      system({ ...asMember, workflow: on })!.replace(`${TOOLSET_INSTRUCTION}\n`, '')
+    )
+    expect(flag(buildClaudeArgs({ ...asMember, workflow }), '--plugin-dir')).toBe('/run/1/plugin')
+    expect(stepIdentity({ ...asMember, workflow })).not.toBe(stepIdentity(asMember))
+  })
+
+  it('short_output desligado tira a instrução, o --add-dir e a escrita em passos/', () => {
+    const args = buildClaudeArgs({ ...step, workflow: { ...on, short_output: false } })
+    expect(flag(args, '--append-system-prompt')).toBe(HELPER_AGENTS_INSTRUCTION)
+    expect(args).not.toContain('--add-dir')
+    expect(args.join(' ')).not.toContain('/passos')
+    expect(JSON.parse(flag(args, '--agents')!)).toEqual(HELPER_AGENTS)
+  })
+
+  it('todas desligadas e sem membro: sem --append-system-prompt', () => {
+    const workflow = { ...on, helper_agents: false, step_toolset: false, short_output: false }
+    expect(buildClaudeArgs({ ...step, workflow })).not.toContain('--append-system-prompt')
+  })
+})
+
 describe('memberIdentity', () => {
   it('líder com subordinados e direito de delegar', () => {
     expect(memberIdentity(ctx(), true)).toBe(

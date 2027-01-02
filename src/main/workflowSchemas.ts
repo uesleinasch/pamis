@@ -176,6 +176,9 @@ export const CREATE_WORKFLOW = z.object({
   schedule_enabled: z.boolean().optional(),
   by_task: z.boolean().optional(),
   lean_steps: z.boolean().optional(),
+  helper_agents: z.boolean().optional(),
+  step_toolset: z.boolean().optional(),
+  short_output: z.boolean().optional(),
   member_session_mode: z.enum(['nova', 'continuar']).optional(),
   allowed_tools: workflowAllowedTools.optional()
 })

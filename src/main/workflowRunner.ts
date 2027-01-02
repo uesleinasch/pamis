@@ -427,7 +427,8 @@ function writeSkillPlugin(ctx: RunContext, l: StepLaunch): string {
     l.node,
     ctx.team?.id ?? null
   )
-  return writePlugin(ctx.run.id, l.step.id, skillPluginFiles(skills, toolsetFiles()))
+  const toolset = ctx.workflow.step_toolset === false ? [] : toolsetFiles()
+  return writePlugin(ctx.run.id, l.step.id, skillPluginFiles(skills, toolset))
 }
 
 export function workflowGraphError(
@@ -765,7 +766,10 @@ async function startStep(
     taskModel: ctx.taskMode?.model,
     taskTools: ctx.taskMode?.tools,
     projectContext: ctx.projectContext,
-    longOutputFile: condition ? null : longOutputFile(runsDir(), run.id, l.node.id, l.step.id),
+    longOutputFile:
+      condition || workflow.short_output === false
+        ? null
+        : longOutputFile(runsDir(), run.id, l.node.id, l.step.id),
     permissionPrompt: mcpUp,
     commandGuard: commandGuardCommand(process.execPath, commandGuardHookPath),
     session: l.session,
@@ -809,7 +813,7 @@ async function startStep(
       l.signal,
       {
         ...process.env,
-        PATH: pluginDir ? toolsetPath(pluginDir, path) : path,
+        PATH: pluginDir && workflow.step_toolset !== false ? toolsetPath(pluginDir, path) : path,
         MCP_TOOL_TIMEOUT: String(toolTimeoutMs),
         PAMIS_STEP: '1',
         ...(ctx.taskMode?.max_subagents

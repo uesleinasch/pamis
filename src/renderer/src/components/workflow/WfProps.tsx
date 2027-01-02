@@ -873,7 +873,9 @@ function NodeForm({
         extra={
           output.kind === 'json'
             ? 'O próximo passo recebe só estes campos.'
-            : 'Uma resposta curta para o próximo passo.'
+            : wf.short_output
+              ? 'Uma resposta curta para o próximo passo.'
+              : 'A resposta inteira vai para o próximo passo.'
         }
       >
         <Flex vertical gap={8} style={{ minWidth: 0 }}>
@@ -883,7 +885,11 @@ function NodeForm({
             value={output.kind}
             onChange={(kind) => setOutput({ kind, fields })}
             options={[
-              { value: 'texto', icon: <AlignLeft {...ICON} />, label: 'Texto curto' },
+              {
+                value: 'texto',
+                icon: <AlignLeft {...ICON} />,
+                label: wf.short_output ? 'Texto curto' : 'Texto'
+              },
               { value: 'json', icon: <Braces {...ICON} />, label: 'JSON' }
             ]}
           />
@@ -952,14 +958,16 @@ function NodeForm({
               </Button>
             </div>
           )}
-          <div className="ct-wf-longout">
-            <FileText {...ICON} />
-            <span>
-              O material longo vai para{' '}
-              <span className="ct-wf-mono">passos/{node.id}-&lt;passo&gt;.md</span>, na pasta da
-              execução.
-            </span>
-          </div>
+          {wf.short_output && (
+            <div className="ct-wf-longout">
+              <FileText {...ICON} />
+              <span>
+                O material longo vai para{' '}
+                <span className="ct-wf-mono">passos/{node.id}-&lt;passo&gt;.md</span>, na pasta da
+                execução.
+              </span>
+            </div>
+          )}
         </Flex>
       </F>
     </>

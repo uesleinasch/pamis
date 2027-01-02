@@ -322,3 +322,46 @@ describe('token de passo', () => {
     expect(items).toEqual([])
   })
 })
+
+describe('chaves dos apoios', () => {
+  const off = { helper_agents: false, step_toolset: false, short_output: false }
+  const launchOf = (runId: number): { args: string; path: string } => {
+    const call = calls().find((c) => c.run === runId) as Json
+    return { args: call.args.join(' '), path: call.env.PATH }
+  }
+
+  it('desligadas, o passo sai sem apoios, toolset nem pasta de material longo', async () => {
+    const on = await waitRun(await wf.run(await wf.write('Apoios ligados', linear('eco'))), 'ok')
+    const withAll = launchOf(on.id)
+    expect(withAll.args).toContain('pamis-coletor')
+    expect(withAll.args).toContain('--add-dir')
+    expect(withAll.path).toContain('.plugin/bin')
+
+    const none = await waitRun(
+      await wf.run(await wf.write('Apoios desligados', linear('eco'), off)),
+      'ok'
+    )
+    const without = launchOf(none.id)
+    expect(without.args).not.toContain('pamis-coletor')
+    expect(without.args).not.toContain('--add-dir')
+    expect(without.path).not.toContain('.plugin/bin')
+  })
+
+  it('a retomada usa o valor de quando a execução começou', async () => {
+    const workflowId = await wf.write('Apoios no retrato', asking('eco'), off)
+    const id = await wf.run(workflowId)
+    const item = await question(id)
+    await mcp('write_workflow', {
+      workflow_id: workflowId,
+      helper_agents: true,
+      step_toolset: true,
+      short_output: true
+    })
+    await answer(item.id, 'sim')
+    await waitRun(id, 'ok')
+    const resumed = launchOf(id)
+    expect(resumed.args).not.toContain('pamis-coletor')
+    expect(resumed.args).not.toContain('--add-dir')
+    expect(resumed.path).not.toContain('.plugin/bin')
+  })
+})

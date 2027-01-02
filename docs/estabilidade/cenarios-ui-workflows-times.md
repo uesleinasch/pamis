@@ -565,6 +565,17 @@ UI com Playwright". Resumo do que estes cenários supõem:
   JSON" só no JSON.
 - **Prioridade:** P1.
 
+### UI-WF-99 — Apoios do passo: três interruptores nas Opções do workflow
+
+- **Regra:** doc 18, "Opções" (Execução); ADR 0003, "Chaves dos apoios do passo".
+- **Dados:** workflow com um nó Agente.
+- **Passos:** abrir Opções; desligar Agentes de apoio da Pamis, Ferramentas prontas e Saída curta;
+  fechar; reabrir o editor e as Opções; selecionar o nó.
+- **Espera:** os três nascem ligados; desligar grava `helper_agents`, `step_toolset` e `short_output`
+  em `false` sem mexer no Passo enxuto e fica assim ao reabrir; o Formato da saída do nó diz "Texto" e
+  "A resposta inteira vai para o próximo passo.", sem a linha do arquivo.
+- **Prioridade:** P1.
+
 ### UI-WF-44 — Laço pela Condição nasce com "até 3×" e limite editável
 
 - **Regra:** doc 18, "Canvas" (laço tracejado "até 3×"; limite 1 a 10).

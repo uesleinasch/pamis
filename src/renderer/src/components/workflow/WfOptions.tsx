@@ -24,8 +24,10 @@ import {
 } from 'antd'
 import dayjs from 'dayjs'
 import {
+  AlignLeft,
   ArrowDownToLine,
   Bot,
+  BotMessageSquare,
   Cable,
   CalendarClock,
   CircleCheck,
@@ -45,6 +47,7 @@ import {
   SquarePlus,
   TriangleAlert,
   Waypoints,
+  Wrench,
   Zap,
   type LucideIcon
 } from 'lucide-react'
@@ -94,6 +97,9 @@ export type WorkflowPatch = Partial<
     | 'schedule_enabled'
     | 'by_task'
     | 'lean_steps'
+    | 'helper_agents'
+    | 'step_toolset'
+    | 'short_output'
     | 'member_session_mode'
     | 'allowed_tools'
   >
@@ -149,6 +155,43 @@ export function OptCard({
 const LEAN_ICONS = { mcp: Cable, agent: Bot, skill: Puzzle } as const
 const LEAN_TIPS = { mcp: 'Tarefas, notas e o Feed', agent: 'Agente', skill: 'Skill' } as const
 
+function OptSwitch({
+  id,
+  icon: Icon,
+  title,
+  desc,
+  checked,
+  onChange,
+  children
+}: {
+  id: string
+  icon: LucideIcon
+  title: string
+  desc: string
+  checked: boolean
+  onChange: (on: boolean) => void
+  children?: ReactNode
+}): React.JSX.Element {
+  const { token } = theme.useToken()
+  return (
+    <Flex vertical gap={8} style={{ minWidth: 0 }}>
+      <Flex gap={10} align="start" justify="space-between">
+        <Flex gap={10} align="start" style={{ minWidth: 0 }}>
+          <Icon {...ICON} color={token.colorTextTertiary} style={{ flex: 'none', marginTop: 3 }} />
+          <div style={{ minWidth: 0 }}>
+            <label htmlFor={id}>{title}</label>
+            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+              {desc}
+            </Typography.Text>
+          </div>
+        </Flex>
+        <Switch id={id} size="small" checked={checked} onChange={onChange} />
+      </Flex>
+      {children}
+    </Flex>
+  )
+}
+
 function LeanStep({
   on,
   items,
@@ -158,26 +201,15 @@ function LeanStep({
   items: LeanItem[]
   onChange: (on: boolean) => void
 }): React.JSX.Element {
-  const { token } = theme.useToken()
   return (
-    <Flex vertical gap={8} style={{ minWidth: 0 }}>
-      <Flex gap={10} align="start" justify="space-between">
-        <Flex gap={10} align="start" style={{ minWidth: 0 }}>
-          <Feather
-            {...ICON}
-            color={token.colorTextTertiary}
-            style={{ flex: 'none', marginTop: 3 }}
-          />
-          <div style={{ minWidth: 0 }}>
-            <label htmlFor="wf-lean">Passo enxuto</label>
-            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
-              O passo não carrega seus plugins, skills e hooks pessoais. Só entra o que este
-              workflow liga.
-            </Typography.Text>
-          </div>
-        </Flex>
-        <Switch id="wf-lean" size="small" checked={on} onChange={onChange} />
-      </Flex>
+    <OptSwitch
+      id="wf-lean"
+      icon={Feather}
+      title="Passo enxuto"
+      desc="O passo não carrega seus plugins, skills e hooks pessoais. Só entra o que este workflow liga."
+      checked={on}
+      onChange={onChange}
+    >
       {on ? (
         <div className="ct-wf-lean-list" aria-label="O que este workflow liga">
           {items.map((item) => {
@@ -207,7 +239,7 @@ function LeanStep({
           Desligado, o passo carrega tudo o que o seu Claude Code tem.
         </Typography.Text>
       )}
-    </Flex>
+    </OptSwitch>
   )
 }
 
@@ -529,11 +561,37 @@ export function WfOptions({
                   />
                 </F>
               </Flex>
-              <LeanStep
-                on={wf.lean_steps}
-                items={leanItems(wf.graph, members, agents, skills)}
-                onChange={(lean_steps) => onChange({ lean_steps })}
-              />
+              <Flex vertical gap={16} style={{ minWidth: 0 }}>
+                <LeanStep
+                  on={wf.lean_steps}
+                  items={leanItems(wf.graph, members, agents, skills)}
+                  onChange={(lean_steps) => onChange({ lean_steps })}
+                />
+                <OptSwitch
+                  id="wf-helpers"
+                  icon={BotMessageSquare}
+                  title="Agentes de apoio da Pamis"
+                  desc="O passo passa a coleta e o resumo para agentes em Haiku, que custam menos."
+                  checked={wf.helper_agents}
+                  onChange={(helper_agents) => onChange({ helper_agents })}
+                />
+                <OptSwitch
+                  id="wf-toolset"
+                  icon={Wrench}
+                  title="Ferramentas prontas"
+                  desc="O passo ganha uma checagem pronta, que mostra só os erros de um teste ou build, e um diff pronto, que resume o que mudou."
+                  checked={wf.step_toolset}
+                  onChange={(step_toolset) => onChange({ step_toolset })}
+                />
+                <OptSwitch
+                  id="wf-short"
+                  icon={AlignLeft}
+                  title="Saída curta"
+                  desc="O passo responde com um resumo e deixa o material longo num arquivo da execução."
+                  checked={wf.short_output}
+                  onChange={(short_output) => onChange({ short_output })}
+                />
+              </Flex>
             </div>
           </Section>
           <Section icon={Shield} title="Permissões">

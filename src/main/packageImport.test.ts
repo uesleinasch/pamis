@@ -345,6 +345,27 @@ describe('ida e volta', () => {
     ])
   })
 
+  it.each(['helper_agents', 'step_toolset', 'short_output'] as const)(
+    '%s: desligado vai e volta na versão 2; ligado fica fora do arquivo, na versão 1',
+    (key) => {
+      const db = emptyDb()
+      const off = createWorkflow(db, { name: 'Sem', [key]: false }).id
+      const on = createWorkflow(db, { name: 'Com' }).id
+      const roundTrip = (id: number): { version: number; workflow: object; value: boolean } => {
+        const file = packageBytes(exported(db, 'workflow', id), '1.0.0')
+        if (!file.ok) throw new Error(file.message)
+        const { version, workflows } = JSON.parse(new TextDecoder().decode(file.data))
+        const target = emptyDb()
+        imported(target, exported(db, 'workflow', id))
+        return { version, workflow: workflows[0], value: listWorkflows(target)[0][key] }
+      }
+      expect(roundTrip(off)).toMatchObject({ version: 2, workflow: { [key]: false }, value: false })
+      const kept = roundTrip(on)
+      expect(kept).toMatchObject({ version: 1, value: true })
+      expect(kept.workflow).not.toHaveProperty(key)
+    }
+  )
+
   describe('workflow compartilhado', () => {
     /** Time A (dono) e B ligados no workflow; C fica fora. */
     const sharedDb = (): { db: TestDb; a: number; b: number; workflow: number } => {

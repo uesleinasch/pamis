@@ -695,6 +695,38 @@ test('UI-WF-94 passo enxuto mostra o que o workflow liga e salva ao desligar', a
   await expect(propsOf(page).getByText('Com a sua configuração', { exact: true })).toBeVisible()
 })
 
+test('UI-WF-99 apoios do passo: ligados por padrão, desligar salva e fica ao reabrir', async () => {
+  const id = await seedWorkflow(pamis, 'Apoios', ecoGraph(agent))
+  const names = ['Agentes de apoio da Pamis', 'Ferramentas prontas', 'Saída curta']
+  const page = await openEditor(pamis, id)
+  const drawer = await openOptions(page)
+  for (const name of names) {
+    const option = drawer.getByRole('switch', { name })
+    await expect(option).toBeChecked()
+    await option.click()
+    await expect(option).not.toBeChecked()
+  }
+  await expect(drawer.getByRole('switch', { name: 'Passo enxuto' })).toBeChecked()
+  await expect(saved(page)).toHaveText('Salvo')
+  expect(await graphOf(pamis, id)).toMatchObject({
+    lean_steps: true,
+    helper_agents: false,
+    step_toolset: false,
+    short_output: false
+  })
+  await closeOptions(page)
+
+  const again = await openOptions(await openEditor(pamis, id))
+  for (const name of names) {
+    await expect(again.getByRole('switch', { name })).not.toBeChecked()
+  }
+  await closeOptions(page)
+  await canvasOf(page).getByLabel('Agente: Revisar', { exact: true }).click()
+  const props = propsOf(page)
+  await expect(props.getByText('A resposta inteira vai para o próximo passo.')).toBeVisible()
+  await expect(props.getByText(/O material longo vai para/)).toHaveCount(0)
+})
+
 test('UI-WF-95 sessão dos membros: nova com resumo por padrão, continuar salva', async () => {
   const { team, lead } = await seedTeam(pamis, agent, 'Squad Sessão')
   const id = await seedWorkflow(
