@@ -11,7 +11,6 @@ import {
   PACKAGE_EXTENSION,
   PACKAGE_FORMAT,
   PACKAGE_MAX_BYTES,
-  PACKAGE_VERSION,
   type ExportPreview,
   type PackageAgent,
   type PackageContent,
@@ -32,7 +31,7 @@ import {
 import { stripFrontmatter } from '@shared/catalogMarkdown'
 import { resolveModel } from '@shared/workflowGraph'
 import { parseFrontmatter, parseToolList, type DiscoveryFs } from './claudeDiscovery'
-import { PACKAGE_SCHEMA, parsePackage } from './packageFile'
+import { PACKAGE_SCHEMA, packageVersion, parsePackage } from './packageFile'
 import type { SqliteLike } from './tagQueries'
 import { listEntryWorkflows, listMembers, listTeams } from './teamQueries'
 import { listAgents, listSkills, listWorkflows } from './workflowQueries'
@@ -287,7 +286,7 @@ export function buildPackage(
   }
 
   const toNode = (
-    { member_id, agent_id, skill_ids, ...node }: WorkflowNode,
+    { member_id, agent_id, skill_ids, max_turns, effort, output, ...node }: WorkflowNode,
     workflow: Workflow
   ): PackageNode => {
     const isMember = node.type === 'membro'
@@ -297,6 +296,9 @@ export function buildPackage(
     const skills = skill_ids && refsIn(refs.skill, skill_ids)
     return {
       ...node,
+      ...(max_turns != null && { max_turns }),
+      ...(effort != null && { effort }),
+      ...(output != null && { output }),
       ...(member && { member }),
       ...(agent && { agent }),
       ...(skills && { skills })
@@ -339,11 +341,11 @@ export function buildPackage(
       schedule: w.schedule,
       schedule_enabled: w.schedule_enabled,
       by_task: w.by_task,
-      lean_steps: w.lean_steps,
+      ...(!w.lean_steps && { lean_steps: false }),
       ...(!w.helper_agents && { helper_agents: false }),
       ...(!w.step_toolset && { step_toolset: false }),
       ...(!w.short_output && { short_output: false }),
-      member_session_mode: w.member_session_mode,
+      ...(w.member_session_mode !== 'nova' && { member_session_mode: w.member_session_mode }),
       allowed_tools: w.allowed_tools.filter((t) => !t.origin).map((t) => t.rule),
       ...(shared.length > 0 && {
         shared_with: shared.map((s) => ({
@@ -488,17 +490,7 @@ export function packageBytes(
 ): PackageResult<Uint8Array> {
   const file: PackageFile = {
     format: PACKAGE_FORMAT,
-    version:
-      content.teams.some((t) => t.max_step_turns) ||
-      content.workflows.some(
-        (w) =>
-          w.shared_with ||
-          w.helper_agents === false ||
-          w.step_toolset === false ||
-          w.short_output === false
-      )
-        ? PACKAGE_VERSION
-        : 1,
+    version: packageVersion(content),
     app_version,
     exported_at: new Date().toISOString(),
     ...content

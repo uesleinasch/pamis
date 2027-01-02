@@ -183,13 +183,20 @@ perguntar. A prévia de importação avisa quando uma skill tem comando assim.
 - Depois da primeira release com pacotes, qualquer campo novo pede `version` maior. A Pamis antiga
   recusa campo que não conhece como arquivo inválido. Com a versão maior, ela diz "Este pacote é de
   uma Pamis mais nova".
-- **Versão 2 (2027-01-02):** `shared_with` no workflow, com os outros times que o usam (ADR 0010). Só o
-  pacote que tem campo da 2 sai nela; os outros seguem na 1, que a Pamis antiga abre. O leitor aceita as duas.
+- **Versão 2 (2027-01-02):** tudo o que a v4.10.0 não conhece. `packageVersion` (`packageFile.ts`) confere
+  o conteúdo com `VERSION_1`, o retrato dos campos que a v4.10.0 lê: se algum sobra, o arquivo sai na 2;
+  senão, na 1, que a Pamis antiga abre. Campo novo não entra nesse retrato. O leitor aceita as duas.
+- Campo novo **no valor padrão fica fora do arquivo**, para o pacote sem novidade seguir na 1. Quem importa
+  sem o campo recebe o mesmo padrão.
+- Campos da 2:
+  - Workflow: `shared_with`; `lean_steps`, `helper_agents`, `step_toolset` e `short_output`, só quando
+    desligados; `member_session_mode`, só quando não é `nova`.
+  - Nó: o tipo `comando`, `command`, `timeout_minutes`, `output_var`, `condition.field`, e `max_turns`,
+    `effort` e `output` quando preenchidos.
+  - Time: `max_step_turns`, só quando preenchido; sem ele, o time entra sem limite de turnos.
+- `shared_with` traz os outros times que usam o workflow (ADR 0010).
   Com um workflow na raiz, vão também os times ligados; com um time, os workflows ligados a ele e o
-  organograma do dono. Vínculo com time que ficou fora do pacote vira aviso. Também na 2, antes de ela
-  sair numa release: `helper_agents`, `step_toolset` e `short_output` do workflow, que só vão ao arquivo
-  quando desligados. Pacote sem eles entra com os três ligados. E `max_step_turns` do time, só
-  quando preenchido; sem ele, o time entra sem limite de turnos.
+  organograma do dono. Vínculo com time que ficou fora do pacote vira aviso.
 
 ## Consequências
 

@@ -11,8 +11,10 @@ import type {
   PackageContent,
   PackageFile,
   PackageKind,
-  PackageResult
+  PackageResult,
+  PackageWorkflow
 } from '@shared/packageTypes'
+import type { CreateWorkflowInput, Workflow, WorkflowNode } from '@shared/types'
 import { buildPackage, packageBytes } from './packageExport'
 import { parsePackage, readPackage } from './packageFile'
 import { importPackage, previewImport } from './packageImport'
@@ -381,6 +383,98 @@ describe('ida e volta', () => {
     const empty = roundTrip(null)
     expect(empty).toMatchObject({ version: 1, value: null })
     expect(empty.team).not.toHaveProperty('max_step_turns')
+  })
+
+  describe('versão do arquivo', () => {
+    const agentNode = { id: 'a', type: 'agente' as const, position, prompt: 'Faça' }
+    const roundTrip = (
+      workflow: Partial<CreateWorkflowInput>,
+      node: Partial<WorkflowNode> = {}
+    ): { version: number; file: PackageWorkflow; before: Workflow; after: Workflow } => {
+      const db = emptyDb()
+      const id = createWorkflow(db, {
+        name: 'W',
+        ...workflow,
+        graph: {
+          nodes: [
+            { id: 'inicio', type: 'inicio', position },
+            { ...agentNode, ...node }
+          ],
+          edges: [{ id: 'e', source: 'inicio', target: 'a' }]
+        }
+      }).id
+      const packed = packageBytes(exported(db, 'workflow', id), '1.0.0')
+      if (!packed.ok) throw new Error(packed.message)
+      const file = parsePackage(packed.data)
+      if (!file.ok) throw new Error(file.message)
+      const target = emptyDb()
+      const result = importPackage(target, file.data, new Map(), {
+        choices: {},
+        keep_permissions: true
+      })
+      if (!result.ok) throw new Error(result.message)
+      return {
+        version: file.data.version,
+        file: file.data.workflows[0],
+        before: listWorkflows(db)[0],
+        after: listWorkflows(target)[0]
+      }
+    }
+
+    it('nada novo sai na 1, sem os campos no padrão', () => {
+      const { version, file, after } = roundTrip(
+        {},
+        { max_turns: null, effort: null, output: null }
+      )
+      expect(version).toBe(1)
+      expect(file).not.toHaveProperty('lean_steps')
+      expect(file).not.toHaveProperty('member_session_mode')
+      expect(file.graph.nodes[1]).toEqual(agentNode)
+      expect(after).toMatchObject({ lean_steps: true, member_session_mode: 'nova' })
+    })
+
+    it('todos os campos que a v4.10.0 já lia seguem na 1', () => {
+      const { db, team } = richDb()
+      const content = exported(db, 'team', team)
+      for (const w of content.workflows) {
+        delete w.lean_steps
+        delete w.member_session_mode
+      }
+      const packed = packageBytes(content, '1.0.0')
+      if (!packed.ok) throw new Error(packed.message)
+      expect(JSON.parse(new TextDecoder().decode(packed.data)).version).toBe(1)
+    })
+
+    it.each<[string, Partial<CreateWorkflowInput>]>([
+      ['lean_steps', { lean_steps: false }],
+      ['member_session_mode', { member_session_mode: 'continuar' }]
+    ])('%s fora do padrão sai na 2 e volta igual', (_, workflow) => {
+      const { version, after } = roundTrip(workflow)
+      expect(version).toBe(2)
+      expect(after).toMatchObject(workflow)
+    })
+
+    it.each<[string, Partial<WorkflowNode>]>([
+      ['type comando', { type: 'comando' }],
+      ['command', { command: 'npm test' }],
+      ['timeout_minutes', { timeout_minutes: 15 }],
+      ['output_var', { output_var: 'testes' }],
+      ['effort', { effort: 'alto' }],
+      ['max_turns', { max_turns: 40 }],
+      ['output', { output: { kind: 'json', fields: [{ name: 'nota', type: 'numero' }] } }],
+      [
+        'condition.field',
+        {
+          type: 'condicao',
+          condition: { type: 'regra', rule: 'contem', value: 'ok', field: 'nota' }
+        }
+      ]
+    ])('nó com %s sai na 2 e volta igual', (_, node) => {
+      const { version, before, after } = roundTrip({}, node)
+      expect(version).toBe(2)
+      expect(before.graph.nodes[1]).toMatchObject(node)
+      expect(after.graph).toEqual(before.graph)
+    })
   })
 
   describe('workflow compartilhado', () => {
