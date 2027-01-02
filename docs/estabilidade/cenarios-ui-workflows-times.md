@@ -576,6 +576,16 @@ UI com Playwright". Resumo do que estes cenários supõem:
   "A resposta inteira vai para o próximo passo.", sem a linha do arquivo.
 - **Prioridade:** P1.
 
+### UI-WF-101 — Passo parado no limite de turnos: Retomar passo
+
+- **Regra:** doc 18, "Passo no limite de turnos"; ADR 0003, "Limite de turnos do time e retomada".
+- **Dados:** workflow com um nó Agente "Revisar", limite de 40 turnos, que para no limite.
+- **Passos:** abrir a execução em Falhou; clicar "Retomar passo" no aviso; abrir o log do passo.
+- **Espera:** a lista diz "limite de turnos" e o detalhe, "Parou no limite de 40 turnos"; o aviso tem
+  Retomar passo, Ver nó e Copiar comando, e o passo não tem o botão; a execução termina Concluída no mesmo
+  passo e o log mostra "Você retomou o passo. …". Falha por outro motivo não mostra Retomar passo.
+- **Prioridade:** P1.
+
 ### UI-WF-44 — Laço pela Condição nasce com "até 3×" e limite editável
 
 - **Regra:** doc 18, "Canvas" (laço tracejado "até 3×"; limite 1 a 10).
@@ -1387,10 +1397,10 @@ UI com Playwright". Resumo do que estes cenários supõem:
 - **Regra:** doc 19, "Aba Configuração"; CLAUDE.md, "Pasta protegida"; guia §11.
 - **Dados:** S-TIME.
 - **Passos:** Permissões → "Acesso total" → ler → "Manter restrita"; repetir → "Dar acesso total";
-  mudar Delegações para 5; "Voltar aos de fábrica"; digitar `/etc` em Pasta de trabalho.
+  mudar Delegações para 5; "Voltar aos de fábrica"; pôr 60 em Limite de turnos por passo e apagar; digitar `/etc` em Pasta de trabalho.
 - **Espera:** modal "Dar acesso total ao time?" com "Dar acesso total" e "Manter restrita"; depois
   o aviso fixo "Este time roda com acesso total"; fora dos padrões aparece "Voltar aos de fábrica"
-  e, neles, "Valores de fábrica" (3, 10, US$ 5); `/etc` mostra o erro de pasta protegida e não
+  e, neles, "Valores de fábrica" (3, 10, US$ 5, sem limite de turnos); `/etc` mostra o erro de pasta protegida e não
   grava (MCP confirma); os campos numéricos não aceitam fora de 1–5, 1–50 e 0,50–100.
 - **Prioridade:** P1.
 

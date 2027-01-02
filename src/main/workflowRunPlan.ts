@@ -10,7 +10,7 @@ import type {
   WorkflowRun,
   WorkflowRunStatus
 } from '@shared/types'
-import { MAX_CONCURRENT_RUNS } from '@shared/workflowGraph'
+import { MAX_CONCURRENT_RUNS, turns } from '@shared/workflowGraph'
 import type { LoopSignal } from '@shared/stepLoop'
 import { effectiveWorkingDir } from '@shared/workingDir'
 import { permissionInputText, type ToolInput } from './permissionPrompt'
@@ -101,6 +101,16 @@ export function resumeRefusal(
   return runs.filter((r) => r.status === 'rodando').length >= max
     ? `Já há ${max} execuções rodando: retome quando uma terminar.`
     : null
+}
+
+/** Retomar a run que falhou ocupa vaga e a vez do time ou do workflow, como começar outra. */
+export function retryRefusal(active: QueuedRun[], run: QueuedRun): string | null {
+  const others = active.filter((r) => r.parent_step_id == null && r.id !== run.id)
+  const busy = others.find((r) => holdsLane(r) && lane(r) === lane(run))
+  if (busy) {
+    return `A execução #${busy.id} ${run.team_id != null ? 'do mesmo time' : 'do mesmo workflow'} está em andamento: retome quando ela terminar.`
+  }
+  return resumeRefusal([...others, run], run.id, { type: 'continuar' })
 }
 
 /** Run pausada ou aguardando resposta que segura a vez da faixa (time ou workflow) de quem quer rodar. */
@@ -452,12 +462,35 @@ export function closeFailedNotice(
 
 const LOOP_CALL_MAX_CHARS = 200
 
+interface NoticeContext {
+  run: Pick<WorkflowRun, 'id' | 'task_id'>
+  workflow: Pick<Workflow, 'id'>
+  team: { id: number } | null
+}
+
+/** Substitui o aviso de falha da execução quando o último passo dela parou no limite de turnos. */
+export function turnsStopNotice(
+  ctx: NoticeContext,
+  step: { id: number; label: string | null },
+  maxTurns: number
+): PublishFeedInput {
+  return {
+    origin: 'workflow',
+    tone: 'aviso',
+    title: `${step.label ? `Passo ${step.label}` : 'Um passo'} parou no limite de ${turns(maxTurns)}`,
+    body: 'A execução falhou antes de o passo terminar. Abra a execução e use Retomar passo para continuar de onde parou.',
+    workflow_id: ctx.workflow.id,
+    run_id: ctx.run.id,
+    step_id: step.id,
+    step_label: step.label,
+    task_id: ctx.run.task_id ?? null,
+    team_id: ctx.team?.id ?? null,
+    route: runRoute(ctx.run.id)
+  }
+}
+
 export function stepLoopNotice(
-  ctx: {
-    run: Pick<WorkflowRun, 'id' | 'task_id'>
-    workflow: Pick<Workflow, 'id'>
-    team: { id: number } | null
-  },
+  ctx: NoticeContext,
   step: { id: number; label: string | null },
   signal: LoopSignal
 ): PublishFeedInput {

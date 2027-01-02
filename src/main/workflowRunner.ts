@@ -20,6 +20,7 @@ import type {
   CreateWorkflowRunInput,
   FeedItem,
   FeedKind,
+  PublishFeedInput,
   Team,
   TeamMember,
   Workflow,
@@ -37,6 +38,7 @@ import { directReports, teamModelRefusal } from '@shared/teamTree'
 import {
   commandFeedsCondition,
   effectiveRunSettings,
+  resolveMaxTurns,
   resolveModel,
   validateWorkflowGraph,
   visibleAgentIds
@@ -61,7 +63,11 @@ import { dangerousCommand } from '@shared/dangerousCommand'
 import { staysInProject } from './projectScope'
 import { resolveWorkMode } from '@shared/workMode'
 import { stepToolsPrompt } from './mcp/recommendedToolsGuide'
-import { createClaudeStreamParser, type ClaudeStreamEvent } from '@shared/claudeStream'
+import {
+  createClaudeStreamParser,
+  type ClaudeFailure,
+  type ClaudeStreamEvent
+} from '@shared/claudeStream'
 import { createLoopDetector, type LoopSignal } from '@shared/stepLoop'
 import { stepTelemetry } from '@shared/stepTelemetry'
 import { claudeAgentDefinitions, discoverInstalledClaude, diskFs } from './claudeDiscovery'
@@ -99,6 +105,7 @@ import {
   closeInterruptedRuns,
   followIntake,
   followQueueCancel,
+  restoreChain,
   runRoute,
   type IntakeEffects
 } from './teamIntake'
@@ -124,7 +131,7 @@ import * as wq from './workflowQueries'
 import { MEMBER_RECAP_MAX_STEPS, takesMemberRecap, withMemberRecap } from './memberRecap'
 import { openStepLog, readStepLogTail } from './stepLog'
 import { runCommand } from './stepCommand'
-import { askedNote, replyNote, stepNoteLine, type StepNote } from './stepNotes'
+import { askedNote, replyNote, resumedNote, stepNoteLine, type StepNote } from './stepNotes'
 import { askUserRefusal, askUserReply, type AskUserReply } from './askUser'
 import {
   isPermissionGranted,
@@ -152,10 +159,12 @@ import {
   runDirRefusal,
   runWorkingDir,
   resumeRefusal,
+  retryRefusal,
   runsToStart,
   skillPluginDir,
   stepLeftovers,
   stepLoopNotice,
+  turnsStopNotice,
   longOutputFile,
   runSettingsFor,
   skillPluginFiles,
@@ -173,7 +182,8 @@ import {
   QUESTION_EXPIRED,
   releaseWait,
   replyOf,
-  resumesAfterDelegations
+  resumesAfterDelegations,
+  turnsResumePrompt
 } from './stepWaiting'
 import { e2eDelegationParkMs } from './e2eOverride'
 
@@ -186,6 +196,7 @@ const LOGIN_SHELL_TIMEOUT_MS = 5000
 const NO_DELEGATION: DelegationLimits = { max_delegation_depth: 0, max_delegations_per_run: 0 }
 const SUB_STEP_WAITING =
   'O passo da sub-execução parou esperando resposta: só o passo de uma execução de topo retoma.'
+const DELEGATION_STOPPED = 'O que ele já fez está na pasta; delegue o restante em parte menor.'
 const STEP_ENDED = 'O passo que perguntou terminou.'
 const RUN_ENDED: Record<'ok' | 'falhou' | 'cancelada', string> = {
   ok: 'A execução terminou.',
@@ -285,6 +296,7 @@ interface SpawnResult {
   error: string | null
   sessionId: string | null
   costUsd: number
+  failure?: ClaudeFailure | null
 }
 
 const live = new Map<number, LiveRun>()
@@ -545,7 +557,7 @@ function failureText(result: ResultEvent, loginError: string | null): string {
   }
   if (result.failure === 'budget') return 'O passo parou no teto de gasto (do passo ou da run).'
   if (result.failure === 'turns') {
-    return 'O passo parou no limite de turnos do nó antes de terminar. Aumente o limite ou divida o trabalho.'
+    return 'O passo parou no limite de turnos antes de terminar. Aumente o limite ou divida o trabalho.'
   }
   return (
     result.text ||
@@ -638,7 +650,8 @@ function spawnClaude(
             output: r.text,
             error: r.ok ? null : failureText(r, loginError),
             sessionId: r.sessionId ?? sessionId,
-            costUsd: r.costUsd
+            costUsd: r.costUsd,
+            failure: r.failure
           }
         : { ok: false, output: null, error: failure, sessionId, costUsd: 0 }
       // A telemetria relê o log logo depois: só com o arquivo já gravado ela vê o último result.
@@ -905,7 +918,8 @@ async function runStep(
             team: team?.default_model
           }),
           session_mode: req.session.mode,
-          claude_session_id: req.session.id
+          claude_session_id: req.session.id,
+          max_turns: resolveMaxTurns(node, team)
         })
   emit({ run_id: run.id, status: 'rodando', step_id: step.id })
 
@@ -967,17 +981,26 @@ async function runStep(
         : req.signal.aborted
           ? timeoutText(req.timeoutSeconds)
           : result.error
+    const stopped =
+      req.kind === 'passo' && result.failure === 'turns' && !cancelled && !req.signal.aborted
     wq.updateRunStep(db, step.id, {
       status: result.ok ? 'ok' : cancelled ? 'cancelada' : 'falhou',
       claude_session_id: result.sessionId,
       output: result.output,
       error,
-      cost_usd: step.cost_usd + result.costUsd
+      cost_usd: step.cost_usd + result.costUsd,
+      stop_reason: stopped ? 'turns' : null
     })
     emit({ run_id: run.id, status: 'rodando', step_id: step.id })
     const costUsd = result.costUsd + tree.childCostUsd
     warnBudget(ctx, req.runCostUsd + tree.childCostUsd, req.runCostUsd + costUsd)
-    return { ...result, error, costUsd, memberSessions: tree.touched }
+    return {
+      ...result,
+      error,
+      costUsd,
+      memberSessions: tree.touched,
+      stoppedStepId: stopped && !ctx.sub ? step.id : null
+    }
   } finally {
     entry.tree = null
   }
@@ -1271,7 +1294,8 @@ export async function delegateToMember(
       team: ctx.team?.default_model
     }),
     session_mode: session.mode,
-    claude_session_id: session.id
+    claude_session_id: session.id,
+    max_turns: resolveMaxTurns(node, ctx.team)
   })
   emit({ run_id: ctx.run.id, status: 'rodando', step_id: step.id })
 
@@ -1317,13 +1341,16 @@ export async function delegateToMember(
         signal: AbortSignal.any([own.signal, tree.signal, dropped.signal])
       })
       const cancelled = !result.ok && (tree.signal.aborted || dropped.signal.aborted)
+      const stopped = result.failure === 'turns' && !cancelled && !timedOut
       const error = result.ok
         ? null
         : cancelled
           ? 'Delegação cancelada.'
           : timedOut
             ? timeoutText(timeoutSeconds)
-            : result.error
+            : stopped
+              ? `${result.error} ${DELEGATION_STOPPED}`
+              : result.error
       if (!stopping) {
         expireStepQuestion(step.id)
         wq.updateRunStep(db, step.id, {
@@ -1331,7 +1358,8 @@ export async function delegateToMember(
           claude_session_id: result.sessionId,
           output: result.output,
           error,
-          cost_usd: result.costUsd
+          cost_usd: result.costUsd,
+          stop_reason: stopped ? 'turns' : null
         })
       }
       addChildCost(ctx, tree, result.costUsd)
@@ -1580,14 +1608,20 @@ function intakeChanged(runId: number): void {
   }
 }
 
-function afterChange(runId: number, status: WorkflowRunStatus, detail: string | null): void {
+function afterChange(
+  runId: number,
+  status: WorkflowRunStatus,
+  detail: string | null,
+  notice?: PublishFeedInput
+): void {
   const ended = status === 'ok' || status === 'falhou' || status === 'cancelada'
   if (ended) settleQuestions(runId, status)
   emit({ run_id: runId, status })
   const run = wq.getRun(workflowDb(), runId)
   if (ended) cancelSubRuns(runId)
   const finished = status === 'ok' && run?.parent_step_id == null && run?.intake_id == null
-  if (status === 'falhou' || status === 'pausada' || finished) {
+  if (notice) tellFeed(notice)
+  else if (status === 'falhou' || status === 'pausada' || finished) {
     const name = run?.workflow_name ?? 'Workflow'
     tellFeed({
       origin: 'workflow',
@@ -1686,12 +1720,31 @@ async function advance(
       : state
     wq.saveEngineState(workflowDb(), runId, JSON.stringify(saved))
   }
+  const stopped = state.status === 'falhou' ? state.stopped : null
+  if (stopped) wq.saveEngineState(workflowDb(), runId, JSON.stringify(stopped))
   if (state.status === 'pausada') entry.paused = { state, opts }
   else live.delete(runId)
-  afterChange(runId, state.status, state.status === 'pausada' ? state.pauseReason : state.error)
+  afterChange(
+    runId,
+    state.status,
+    state.status === 'pausada' ? state.pauseReason : state.error,
+    stopped ? stoppedNotice(ctx, stopped) : undefined
+  )
   const waitingStep = state.status === 'aguardando' ? state.waiting?.step_id : null
   if (waitingStep != null) deliverPending(waitingStep)
   if (state.status === 'aguardando' && state.waiting?.kind === 'pergunta') autoAnswerOpen(runId)
+}
+
+function stoppedNotice(ctx: RunContext, state: EngineState): PublishFeedInput | undefined {
+  const step = wq.getRunStep(workflowDb(), state.waiting?.step_id ?? 0)
+  if (!step?.max_turns) return undefined
+  const node = state.graph.nodes.find((n) => n.id === step.node_id)
+  const role = ctx.members.find((m) => m.id === step.member_id)?.role
+  return turnsStopNotice(
+    ctx,
+    { id: step.id, label: role ?? (node?.title?.trim() || null) },
+    step.max_turns
+  )
 }
 
 type AutoModeQuestion = Pick<
@@ -1872,6 +1925,11 @@ function continueRun(runId: number, state: SavedState, reply: EngineReply): void
     close(runId, 'falhou', message(err))
     return
   }
+  launchWaiting(ctx, state, reply)
+}
+
+function launchWaiting(ctx: RunContext, state: SavedState, reply: EngineReply): void {
+  const runId = ctx.run.id
   const entry: LiveRun = {
     controller: new AbortController(),
     procs: new Set(),
@@ -1880,12 +1938,40 @@ function continueRun(runId: number, state: SavedState, reply: EngineReply): void
     tree: null
   }
   live.set(runId, entry)
-  wq.updateRun(db, runId, { status: 'rodando' })
+  wq.updateRun(workflowDb(), runId, { status: 'rodando' })
   emit({ run_id: runId, status: 'rodando' })
   intakeChanged(runId)
   advance(runId, entry, engineOptions(ctx, entry), (o) => answerRun(state, reply, o)).catch((err) =>
     advanceFailed(entry, err)
   )
+}
+
+/**
+ * Confere se a execução falhou num passo que parou no limite de turnos e pode voltar agora. Devolve
+ * quem a relança: nada muda no banco antes, para a recusa não gastar a retomada.
+ */
+export function prepareRetry(runId: number): () => void {
+  const db = workflowDb()
+  const run = wq.getRun(db, runId)
+  if (!run) throw new Error('Execução não encontrada.')
+  const raw = run.status === 'falhou' ? wq.readEngineState(db, runId) : null
+  const state = raw ? (JSON.parse(raw) as EngineState) : null
+  const step = wq.getRunStep(db, state?.waiting?.step_id ?? 0)
+  if (!state?.waiting?.session_id || step?.stop_reason !== 'turns') {
+    throw new Error('Só dá para retomar a execução que falhou no limite de turnos de um passo.')
+  }
+  const refusal = retryRefusal(wq.listRuns(db, { status: wq.ACTIVE_RUN_STATUSES }), run)
+  if (refusal) throw new Error(refusal)
+  const ctx = prepare(run)
+  if (ctx.budgetUsd !== null && state.costUsd >= ctx.budgetUsd) {
+    throw new Error('O teto de gasto da execução acabou: não dá para retomar o passo.')
+  }
+  return () => {
+    wq.reopenStoppedRun(db, runId, step.id)
+    for (const id of restoreChain(db, runId)) emit({ run_id: id, status: 'fila' })
+    if (step.max_turns) writeStepNote(runId, step.id, resumedNote(step.max_turns))
+    launchWaiting(ctx, state, { answer: '', prompt: turnsResumePrompt() })
+  }
 }
 
 // Sem a regra, o passo relançado por --resume pediria de novo a ferramenta que o usuário permitiu.

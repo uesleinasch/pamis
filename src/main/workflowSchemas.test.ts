@@ -148,6 +148,15 @@ describe('workflowSchemas', () => {
     }
   })
 
+  it('limite de turnos do time: inteiro de 1 a 500, ou vazio', () => {
+    for (const max_step_turns of [60, null]) {
+      expect(parseInput(UPDATE_TEAM, { max_step_turns })).toEqual({ max_step_turns })
+    }
+    for (const max_step_turns of [0, 1.5, 501, '60']) {
+      expect(() => parseInput(UPDATE_TEAM, { max_step_turns })).toThrow(/max_step_turns/)
+    }
+  })
+
   it('recusa ferramenta permitida que começa com "-"', () => {
     expect(parseInput(CREATE_AGENT, { name: 'A', allowed_tools: ['Read'] })).toMatchObject({
       allowed_tools: ['Read']

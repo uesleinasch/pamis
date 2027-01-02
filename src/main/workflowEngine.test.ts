@@ -613,6 +613,56 @@ describe('nó Pergunta', () => {
   })
 })
 
+describe('passo que parou no limite de turnos', () => {
+  const stop = { ok: false, error: 'limite', sessionId: 'sess-rev', costUsd: 1, stoppedStepId: 9 }
+
+  it('falha e guarda o estado que retoma o mesmo nó, na mesma volta do laço', async () => {
+    let stops = 0
+    const h = harness((req, n) => {
+      if (req.node.id === 'rev' && req.iteration === 1 && stops++ === 0) return stop
+      const approved = req.node.id === 'rev' && req.iteration === 1
+      return ok(approved ? 'APROVADO' : 'refaça', { sessionId: `s${n}` })
+    })
+    const failed = await driveRun(startRun(REVIEW_LOOP), h.opts)
+    expect(failed).toMatchObject({ status: 'falhou', error: 'limite' })
+    expect(failed.stopped).toMatchObject({
+      status: 'aguardando',
+      waiting: { kind: 'passo', node_id: 'rev', iteration: 1, step_id: 9, session_id: 'sess-rev' },
+      costUsd: failed.costUsd
+    })
+
+    const saved = JSON.parse(JSON.stringify(failed.stopped))
+    const s = await answerRun(saved, { answer: '', prompt: 'continue' }, h.opts)
+    expect(h.calls.at(-1)).toMatchObject({
+      iteration: 1,
+      prompt: 'continue',
+      resumeStepId: 9,
+      session: { mode: 'continuar', id: 'sess-rev' }
+    })
+    expect(s).toMatchObject({ status: 'ok', output: 'APROVADO', stopped: null })
+    expect(s.costUsd).toBeCloseTo(failed.costUsd + 0.01)
+  })
+
+  it('se uma Condição decide a falha, a execução segue e nada fica para retomar', async () => {
+    const graph: WorkflowGraph = {
+      nodes: [
+        node('ini', 'inicio'),
+        agente('a'),
+        node('c', 'condicao', { condition: { type: 'regra', rule: 'falhou' } }),
+        node('fim', 'fim', { result: 'falhou' })
+      ],
+      edges: [edge('ini', 'a'), edge('a', 'c'), edge('c', 'fim', { output: 'sim' })]
+    }
+    const s = await driveRun(startRun(graph), harness(() => stop).opts)
+    expect(s).toMatchObject({ status: 'falhou', stopped: null })
+  })
+
+  it('falha por outro motivo não guarda estado', async () => {
+    const h = harness(() => ({ ok: false, error: 'quebrou', sessionId: 's' }))
+    expect((await driveRun(startRun(REVIEW_LOOP), h.opts)).stopped).toBeNull()
+  })
+})
+
 describe('passo que espera resposta (pergunta do Claude Code)', () => {
   const graph: WorkflowGraph = {
     nodes: [node('ini', 'inicio'), agente('a'), agente('b'), node('fim', 'fim')],

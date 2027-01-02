@@ -392,7 +392,7 @@ e orientação vertical). O grafo é a coluna `workflows.graph`, gravada inteira
   código, plano e revisão Opus 5.6, pelas palavras do título e do prompt; some quando o modelo do
   passo, ou o herdado, já é o sugerido), o Esforço (Segmented Baixo, Médio, Alto, Padrão, com a dica
   de cada um; Padrão grava `null`) e o Limite de turnos (1 a 500, vazio "Sem limite"; a dica diz que
-  no limite o passo para e conta como falhou), o Formato da saída (Segmented Texto curto ou JSON;
+  no limite o passo para e conta como falhou e, no Membro vazio, "Vazio, vale o do time: 60 turnos."), o Formato da saída (Segmented Texto curto ou JSON;
   no JSON, a lista de campos com nome em fonte mono, tipo Texto, Número, Sim ou não e Lista de
   textos, e "Tirar campo", desligado quando sobra um; nasce com `resumo`; nome fora de
   `OUTPUT_FIELD_NAME` ou repetido fica vermelho com a regra abaixo; nome até 64 letras; "Adicionar
@@ -600,6 +600,17 @@ e o nome do time no cabeçalho abre a aba Fila do time. "Copiar comando" no avis
 "Abrir no terminal"); sem sessão, o botão não aparece. Se o arquivo de um agente ou skill do Claude
 Code não abre, a tela mostra o motivo e "Tentar de novo".
 
+**Passo no limite de turnos.** O passo e a execução ficam em Falhou. A lista mostra "limite de turnos" ao
+lado do nome e o detalhe, `Gauge` "Parou no limite de N turnos" (`stop_reason` e `max_turns` do passo; na
+delegação também). Quando foi o último passo de uma execução de topo, o aviso de falha vira "<nó>: parou no
+limite de N turnos", com **Retomar passo** (`Play`, só aqui), Ver nó e Copiar comando na descrição. Retomar
+(`workflowRun:retryStep`) põe a execução em Rodando no mesmo passo e na mesma sessão, com mais N turnos, e o
+log ganha "Você retomou o passo. …" (`Play`); o tempo parado não entra em "Onde foi o tempo". É recusado, com
+o motivo num `message`, sem vaga, com outra execução do mesmo time ou workflow em andamento, com o teto de
+gasto no fim ou quando a entrega do projeto já seguiu. A delegação não tem Retomar: o chefe decide.
+A sub-execução também não: mostra o aviso de falha comum. No Feed chega "Passo <nome> parou no limite de N
+turnos", no lugar de "<workflow> falhou".
+
 ### Agentes de apoio no log
 
 No passo de um membro, a chamada a um agente de apoio (`tool_use` `Agent`, ou `Task` no Claude Code
@@ -632,7 +643,7 @@ testado):
 - No detalhe do passo e da delegação (`RunTime.tsx`): a linha de agora (Pensando, Rodando + comando,
   Esperando o membro, Esperando você, com "há X") e **Onde foi o tempo**, barras por modelo, comandos,
   equipe e você. Logo abaixo, **Consumo do passo** (ou **Consumo da delegação**): tokens de entrada
-  e de saída, cache lido e gravado, turnos ("N de M" quando o nó tem limite de turnos), o modelo que
+  e de saída, cache lido e gravado, turnos ("N de M" quando o passo rodou com limite, do nó ou do time, e não passou dele), o modelo que
   rodou (`actual_model`, o id completo), tempo em Bash e nas outras ferramentas e as três ferramentas mais usadas
   (chip com o número; "+N" com o resto no tooltip). Números com separador de milhar do pt-BR
   (`formatCount`). Passo sem telemetria (antigo, Condição por regra, Pergunta, recusado) não mostra
@@ -680,7 +691,6 @@ da tela quando entrar.
 
 - **Opções → Execução** (#1638, `#opcoes-de-eficiencia`): Agentes de apoio da Pamis, Ferramentas prontas
   e Saída curta, abaixo do Passo enxuto e na mesma linha dele, ligados por padrão.
-- **Execução** (#1640, `#passo-no-limite`): passo que parou no limite de turnos, com Retomar passo.
 - **Feed** (#1637, `#laco-do-passo`): aviso de passo que repete a mesma chamada.
 - **Workflow compartilhado** (#1642, `#workflow-compartilhado`): Opções → Times que usam este workflow, a
   marca "Compartilhado · de <time>" na central e Rodar com o time no modal Rodar.

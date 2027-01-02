@@ -52,7 +52,7 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
   (`ask` `confirmar`/`texto`, `deadline_minutes` opcional) para o motor sem processo:
   `recordWaiting` (runner) grava o passo `pergunta` em aguardando e publica no Feed (kind
   `confirmar`/`texto`, `run_id`/`step_id`/`node_id`, rota da execução); o `EngineState` vai para
-  `workflow_runs.engine_state` (`saveEngineState`, apagado ao sair de aguardando). Por isso a run
+  `workflow_runs.engine_state` (`saveEngineState`, apagado ao sair de aguardando; fica também na run que falhou no limite de turnos). Por isso a run
   aguardando sobrevive ao app fechado (`closeInterruptedRuns` só fecha rodando/pausada). Responder
   (`answerFeed` → `onFeedAnswered` → `resumeWaiting`) relê o estado e chama `answerRun`
   (`workflowEngine.ts`): confirmar sai por Sim/Não (saída "Sim"/"Não", `{{anterior}}` fica o do
@@ -203,7 +203,17 @@ runner em `docs/adr/0003-workflows-runner.md`; telas em `docs/ui/18-workflows.md
 - **Condição leve e limite de turnos.** O passo de Condição por IA sai de `buildClaudeArgs` só com
   `CONDITION_ARGS` (sem ferramentas, skills, plugin nem config do usuário; `--max-turns 1`, `--effort low`) e
   o runner grava o `--mcp-config` dele vazio. `node.max_turns` (agente, instrução, membro) vira `--max-turns`;
-  `error_max_turns` é `failure: 'turns'` em `claudeStream.ts`. Editor visual do campo: pendente de mockup.
+  `error_max_turns` é `failure: 'turns'` em `claudeStream.ts`.
+- **Limite do time e Retomar passo** (ADR 0003, 2027-01-02). `agent_teams.max_step_turns` vale para o nó Membro
+  e a delegação sem `max_turns` no nó (`resolveMaxTurns`, `shared/workflowGraph.ts`); o passo grava o limite em
+  `workflow_run_steps.max_turns` e, ao parar nele, `stop_reason = 'turns'`. O motor devolve `state.stopped` (o
+  estado em aguardando do começo do nó, com o custo e as sessões de agora) só enquanto esse é o último passo; a
+  run de topo que falha nele guarda isso em `engine_state` e publica `turnsStopNotice` no lugar do "… falhou".
+  `retryStoppedStep` (serviço): `prepareRetry` (runner) confere tudo antes de escrever (`retryRefusal`: vaga e vez
+  do time ou workflow; teto; `prepare`), `reopenAttempt` reabre a tentativa da entrega sem criar outra (recusa a
+  que já seguiu), `reopenStoppedRun` volta run e passo a aguardando, `restoreChain` devolve à fila as que a cadeia
+  cancelou, e `launchWaiting` segue por `answerRun` como uma resposta do Feed. A nota `resumed` no log tira o tempo
+  parado do `stepTime`. Delegação não retoma: o erro volta ao chefe. e2e em `e2e/workflows-limite.test.ts`.
 - **Nó Comando.** `type: 'comando'` (`command`, `timeout_minutes` 1–120, padrão 10, `output_var`; ADR 0003
   "Nó Comando") roda sem o Claude Code: `runNode` → `runCommandNode` (motor, tempo limite do nó) → `runCommandStep`
   (runner) → `runCommand` (`stepCommand.ts`, testado com processos reais: `/bin/sh -c` em grupo próprio, PATH do

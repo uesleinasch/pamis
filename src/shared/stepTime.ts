@@ -85,6 +85,12 @@ export function stepTime(raw: string, until?: number): StepTime {
     if (!init && e.type !== 'assistant' && e.type !== 'user' && e.type !== 'pamis') continue
     const at = Date.parse(String(e.timestamp ?? e.written_at ?? ''))
     if (Number.isNaN(at)) continue
+    // O passo parou no limite de turnos e só voltou quando o usuário retomou: esse tempo não é dele.
+    if (e.type === 'pamis' && e.note === 'resumed') {
+      last = at
+      ended = false
+      continue
+    }
     advance(at)
     const before = JSON.stringify(current())
     if (e.type !== 'pamis') ended = false

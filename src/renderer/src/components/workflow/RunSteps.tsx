@@ -13,10 +13,12 @@ import {
   Copy,
   CornerDownRight,
   Forward,
+  Gauge,
   Hourglass,
   Info,
   MessageCircleQuestion,
   MessageSquareText,
+  Play,
   ScrollText,
   ShieldQuestion,
   SquareTerminal,
@@ -37,7 +39,7 @@ import type {
   WorkflowRunTimes
 } from '@shared/types'
 import { stepTime } from '@shared/stepTime'
-import { COMMAND_TIMEOUT_DEFAULT_MINUTES, outputKey } from '@shared/workflowGraph'
+import { COMMAND_TIMEOUT_DEFAULT_MINUTES, outputKey, turns } from '@shared/workflowGraph'
 import { useThemeSettings } from '@renderer/theme/themeSettings'
 import { useStepLog } from '@renderer/hooks/useWorkflowRun'
 import { RunStateChip } from './RunStateChip'
@@ -147,6 +149,7 @@ export function RunStepList({
       title,
       step.iteration > 0 ? `volta ${step.iteration + 1}` : '',
       by ? `delegado por ${by}, nível ${step.depth}` : '',
+      step.stop_reason === 'turns' ? 'limite de turnos' : '',
       RUN_STATES[step.status].label
     ]
       .filter(Boolean)
@@ -187,6 +190,12 @@ export function RunStepList({
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     {' '}
                     → {BRANCH_LABEL[branch]}
+                  </Typography.Text>
+                )}
+                {step.stop_reason === 'turns' && (
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {' '}
+                    limite de turnos
                   </Typography.Text>
                 )}
                 {step.exit_code != null && (
@@ -277,7 +286,8 @@ const NOTE_ICONS: Record<StepNoteKind, typeof Wrench> = {
   permission: ShieldQuestion,
   answered: CircleCheck,
   denied: CircleSlash,
-  expired: Hourglass
+  expired: Hourglass,
+  resumed: Play
 }
 
 function SupportCallLine({ line }: { line: LogLine }): React.JSX.Element {
@@ -590,6 +600,14 @@ export function RunStepDetail({
           label={paused ? 'Pausada no limite' : step.status === 'ok' ? 'Ok' : undefined}
         />
       </Flex>
+      {step.stop_reason === 'turns' && step.max_turns && (
+        <Flex gap={6} align="center" style={{ fontSize: 13 }}>
+          <Gauge {...ICON} style={{ flex: 'none', color: 'var(--ant-color-text-tertiary)' }} />
+          <Typography.Text type="secondary">
+            Parou no limite de {turns(step.max_turns)}
+          </Typography.Text>
+        </Flex>
+      )}
       <Flex vertical gap={6}>
         {delegated && by && (
           <Field label="Delegado por">
@@ -676,7 +694,7 @@ export function RunStepDetail({
         />
       )}
       <StepTimeBlock parts={times[step.id]?.parts} />
-      {!refused && <StepUsageBlock step={step} maxTurns={delegated ? null : node?.max_turns} />}
+      {!refused && <StepUsageBlock step={step} maxTurns={step.max_turns} />}
       {refused ? (
         <Alert
           type="warning"
@@ -686,7 +704,9 @@ export function RunStepDetail({
           description={`${step.error ?? ''} O motivo voltou a ${by?.role ?? 'quem pediu'} como resultado da tool, que seguiu com o que tinha. A execução não cai.`}
         />
       ) : (
-        step.error && step.status !== 'ok' && <Alert type="error" showIcon title={step.error} />
+        step.error &&
+        step.status !== 'ok' &&
+        (delegated || !step.stop_reason) && <Alert type="error" showIcon title={step.error} />
       )}
       <Tabs
         size="small"

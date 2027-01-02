@@ -18,9 +18,15 @@ describe('teamMeta', () => {
   })
 
   it('reconhece os limites de fábrica', () => {
-    const factory = { max_delegation_depth: 3, max_delegations_per_run: 10, run_budget_usd: 5 }
+    const factory = {
+      max_delegation_depth: 3,
+      max_delegations_per_run: 10,
+      run_budget_usd: 5,
+      max_step_turns: null
+    }
     expect(isFactoryLimits(factory)).toBe(true)
     expect(isFactoryLimits({ ...factory, run_budget_usd: 5.5 })).toBe(false)
+    expect(isFactoryLimits({ ...factory, max_step_turns: 60 })).toBe(false)
   })
 
   it('diz por que o time não sai', () => {

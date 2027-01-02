@@ -14,6 +14,7 @@ import {
   openDeliveryRefusal,
   pauseDelivery,
   previewDelivery,
+  reopenAttempt,
   resumeDelivery,
   runsSettled,
   startDelivery,
@@ -380,6 +381,46 @@ describe('falha (critério 7)', () => {
       })
     ])
     expect(() => resumeDelivery(db, fx, id, 'continuar')).toThrow(/tentar de novo ou pular/)
+  })
+
+  /** O que retryStoppedStep faz no banco antes de relançar. */
+  const retry = (run: number): void => {
+    reopenAttempt(db, run)
+    raw.prepare("UPDATE workflow_runs SET status = 'rodando' WHERE id = ?").run(run)
+  }
+
+  it('retomar a execução reabre a mesma tentativa, e a entrega segue quando ela termina', () => {
+    const [first] = runs()
+    retry(first.id)
+    expect(getDelivery(db, id)).toMatchObject({ status: 'ativa', pause_kind: null, reason: null })
+    expect(results(id)).toEqual([[a, 'andando']])
+    expect(sweepDeliveries(db, fx)).toBe(false)
+    expect(activeRuns().map((r) => r.id)).toEqual([first.id])
+
+    finish(first.id)
+    expect(results(id)).toEqual([
+      [a, 'ok'],
+      [b, 'andando']
+    ])
+  })
+
+  it('retomada que falha de novo pausa outra vez, sem tentativa nova', () => {
+    const [first] = runs()
+    retry(first.id)
+    finish(first.id, 'falhou')
+    expect(results(id)).toEqual([[a, 'falhou']])
+    expect(getDelivery(db, id)).toMatchObject({ status: 'pausada', pause_kind: 'falha' })
+  })
+
+  it('não retoma a execução que a entrega já deixou para trás', () => {
+    const [first] = runs()
+    resumeDelivery(db, fx, id, 'repetir')
+    expect(() => reopenAttempt(db, first.id)).toThrow(/já seguiu sem esta execução/)
+    finish(activeRuns()[0].id, 'falhou')
+    resumeDelivery(db, fx, id, 'pular')
+    expect(() => reopenAttempt(db, first.id)).toThrow(/já seguiu sem esta execução/)
+    stopDelivery(db, fx, id)
+    expect(() => reopenAttempt(db, first.id)).not.toThrow()
   })
 
   it('Tentar de novo repete a tarefa na mesma linha e o gasto soma as duas execuções', () => {

@@ -19,6 +19,7 @@ import {
   effectiveRunSettings,
   FULL_ACCESS,
   hasBlockingIssues,
+  turns,
   validateWorkflowGraph
 } from '@shared/workflowGraph'
 import { packageItems, plural } from './packageExport'
@@ -139,14 +140,15 @@ const limitsNotice = (limits: string): string =>
 
 function teamLimits(team: PackageTeam): string {
   const changed = (key: keyof typeof TEAM_DEFAULT_LIMITS): boolean =>
-    team[key] !== TEAM_DEFAULT_LIMITS[key]
+    (team[key] ?? null) !== TEAM_DEFAULT_LIMITS[key]
   return [
     changed('run_budget_usd') &&
       (team.run_budget_usd > 0 ? `${usd(team.run_budget_usd)} por execução` : 'sem teto de gasto'),
     changed('max_delegations_per_run') &&
       `${plural(team.max_delegations_per_run, 'delegação', 'delegações')} por execução`,
     changed('max_delegation_depth') &&
-      `${plural(team.max_delegation_depth, 'nível', 'níveis')} de delegação`
+      `${plural(team.max_delegation_depth, 'nível', 'níveis')} de delegação`,
+    team.max_step_turns && `${turns(team.max_step_turns)} por passo`
   ]
     .filter(Boolean)
     .join(', ')
@@ -325,7 +327,8 @@ function write(
         permission_mode: permission(t.permission_mode),
         max_delegation_depth: t.max_delegation_depth,
         max_delegations_per_run: t.max_delegations_per_run,
-        run_budget_usd: t.run_budget_usd
+        run_budget_usd: t.run_budget_usd,
+        max_step_turns: t.max_step_turns
       })
     )
   }

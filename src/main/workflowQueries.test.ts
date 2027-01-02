@@ -37,6 +37,7 @@ import {
   readEngineState,
   readRunSettings,
   saveRunSettings,
+  reopenStoppedRun,
   saveEngineState,
   listRunSteps,
   liveStepProcesses,
@@ -616,6 +617,27 @@ describe('runs', () => {
     expect(readRunSettings(db, run.id)).toBeNull()
     saveRunSettings(db, run.id, { workflow: wf, team: null, members: [] })
     expect(readRunSettings(db, run.id)).toEqual({ workflow: wf, team: null, members: [] })
+  })
+
+  it('a run que falhou no limite de turnos reabre uma vez, com o estado e o passo de antes', () => {
+    const wf = createWorkflow(db, { name: 'W' })
+    const run = createRun(db, { workflow_id: wf.id, origin: 'manual' })
+    const step = createRunStep(db, { run_id: run.id, node_type: 'agente', max_turns: 40 })
+    updateRun(db, run.id, { status: 'rodando' })
+    updateRunStep(db, step.id, { status: 'falhou', error: 'limite', stop_reason: 'turns' })
+    updateRun(db, run.id, { status: 'falhou', error: 'limite' })
+    saveEngineState(db, run.id, '{"x":1}')
+
+    reopenStoppedRun(db, run.id, step.id)
+    expect(getRun(db, run.id)).toMatchObject({ status: 'aguardando', error: null, ended_at: null })
+    expect(getRunStep(db, step.id)).toMatchObject({
+      status: 'aguardando',
+      error: null,
+      ended_at: null,
+      stop_reason: null,
+      max_turns: 40
+    })
+    expect(readEngineState(db, run.id)).toBe('{"x":1}')
   })
 
   it('aguardando guarda o estado do motor até sair dele; o passo volta a rodar', () => {

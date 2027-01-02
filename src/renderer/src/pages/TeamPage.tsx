@@ -75,7 +75,8 @@ const toInput = (t: Team): UpdateTeamInput => ({
   permission_mode: t.permission_mode,
   max_delegation_depth: t.max_delegation_depth,
   max_delegations_per_run: t.max_delegations_per_run,
-  run_budget_usd: t.run_budget_usd
+  run_budget_usd: t.run_budget_usd,
+  max_step_turns: t.max_step_turns
 })
 
 export function TeamPage(): React.JSX.Element {

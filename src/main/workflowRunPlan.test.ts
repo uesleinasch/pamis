@@ -21,6 +21,8 @@ import {
   queuedTaskDirChanges,
   readRunDirs,
   resumeRefusal,
+  retryRefusal,
+  turnsStopNotice,
   rolledBack,
   runDirRefusal,
   runWorkingDir,
@@ -103,6 +105,19 @@ describe('resumeRefusal', () => {
     expect(
       resumeRefusal([run(1, 'rodando', 1), run(2, 'rodando', 2), pausedSub], 5, continuar)
     ).toBeNull()
+  })
+})
+
+describe('retryRefusal', () => {
+  const failed = run(3, 'falhou', 3, 9)
+
+  it('recusa com o time ocupado ou o app cheio; a fila do time não impede', () => {
+    expect(retryRefusal([run(5, 'aguardando', 1, 9)], failed)).toMatch(/#5 do mesmo time/)
+    expect(retryRefusal([run(5, 'rodando', 4)], run(3, 'falhou', 4))).toMatch(/mesmo workflow/)
+    expect(retryRefusal([run(1, 'rodando', 1), run(2, 'rodando', 2)], failed)).toMatch(
+      /Já há 2 execuções rodando/
+    )
+    expect(retryRefusal([run(1, 'rodando', 1), run(5, 'fila', 3, 9)], failed)).toBeNull()
   })
 })
 
@@ -671,6 +686,15 @@ describe('closeFailedNotice', () => {
 describe('stepLoopNotice', () => {
   const ctx = { run: { id: 59, task_id: 7 }, workflow: { id: 3 }, team: { id: 2 } }
   const step = { id: 41, label: 'Executor' }
+
+  it('parada no limite de turnos manda para a execução', () => {
+    expect(turnsStopNotice(ctx, step, 40)).toMatchObject({
+      tone: 'aviso',
+      title: 'Passo Executor parou no limite de 40 turnos',
+      body: 'A execução falhou antes de o passo terminar. Abra a execução e use Retomar passo para continuar de onde parou.',
+      route: runRoute(59)
+    })
+  })
 
   it('chamada repetida vira aviso no Feed com a ferramenta e o comando', () => {
     expect(

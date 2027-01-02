@@ -206,6 +206,12 @@ descobertos no Claude Code, não só os já guardados.
   `--max-turns`. Ao chegar nele o Claude Code sai com `subtype: "error_max_turns"`,
   `terminal_reason: "max_turns"` e sem `result`; o passo falha (`failure: 'turns'`) como os outros.
   Campo no painel do nó (2027-01-01): Limite de turnos, vazio sem limite.
+- **Limite de turnos do time e retomada** (2027-01-02): `agent_teams.max_step_turns` (nulo, sem limite)
+  vale para o nó Membro sem `max_turns` e para a delegação (`resolveMaxTurns`). O passo guarda o limite com
+  que rodou (`max_turns`) e `stop_reason = 'turns'`. Se a execução de topo falha nesse passo, o
+  `EngineState` do começo do nó fica em `engine_state`, e **Retomar passo** relança o mesmo passo por
+  `--resume`, com mais N turnos. A execução falha em vez de perguntar antes (decisão do usuário), não há
+  limite padrão, e a delegação não é retomada pelo app: o chefe recebe o erro e decide.
 - **Esforço** (2027-01-01): `node.effort` (`baixo`, `medio`, `alto`; vazio usa o padrão do modelo) em
   agente, instrução e membro vira `--effort low|medium|high`. A Condição segue com `--effort low`
   fixo. O painel sugere o modelo pelo tipo de trabalho (`suggestModel`), sem gravar sozinho.

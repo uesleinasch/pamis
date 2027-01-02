@@ -276,6 +276,7 @@ export function buildPackage(
       max_delegation_depth: team.max_delegation_depth,
       max_delegations_per_run: team.max_delegations_per_run,
       run_budget_usd: team.run_budget_usd,
+      ...(team.max_step_turns != null && { max_step_turns: team.max_step_turns }),
       members,
       entry: (isRoot ? listEntryWorkflows(db, id) : []).map((e) => ({
         workflow: refs.workflow.get(e.workflow_id)!,
@@ -487,15 +488,17 @@ export function packageBytes(
 ): PackageResult<Uint8Array> {
   const file: PackageFile = {
     format: PACKAGE_FORMAT,
-    version: content.workflows.some(
-      (w) =>
-        w.shared_with ||
-        w.helper_agents === false ||
-        w.step_toolset === false ||
-        w.short_output === false
-    )
-      ? PACKAGE_VERSION
-      : 1,
+    version:
+      content.teams.some((t) => t.max_step_turns) ||
+      content.workflows.some(
+        (w) =>
+          w.shared_with ||
+          w.helper_agents === false ||
+          w.step_toolset === false ||
+          w.short_output === false
+      )
+        ? PACKAGE_VERSION
+        : 1,
     app_version,
     exported_at: new Date().toISOString(),
     ...content

@@ -8,7 +8,7 @@ import type {
 } from './types'
 
 export const PACKAGE_FORMAT = 'pamis-package'
-/** A 2 só sai com workflow compartilhado ou com um apoio do passo desligado; o resto sai na 1. */
+/** A 2 só sai com workflow compartilhado, com um apoio do passo desligado ou com limite de turnos no time; o resto sai na 1. */
 export const PACKAGE_VERSION = 2
 export const PACKAGE_EXTENSION = '.pamis.json'
 export const PACKAGE_MAX_BYTES = 10 * 1024 * 1024
@@ -44,6 +44,7 @@ export interface PackageTeam {
   max_delegation_depth: number
   max_delegations_per_run: number
   run_budget_usd: number
+  max_step_turns?: number
   members: PackageMember[]
   entry: { workflow: PackageRef; mode: TeamIntakeMode; enabled: boolean }[]
 }

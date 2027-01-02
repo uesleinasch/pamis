@@ -810,6 +810,28 @@ function reopen(db: SqliteLike, id: number, budgetUsd: number | null, confirmed:
   ).run(budgetUsd, JSON.stringify(confirmed), id)
 }
 
+/**
+ * Retomar a execução que parou no limite de turnos reabre a tentativa dela, sem criar outra.
+ * Recusa quando a entrega já seguiu (tentou de novo, pulou ou passou para outra tarefa).
+ */
+export function reopenAttempt(db: SqliteLike, runId: number): void {
+  const run = db.prepare('SELECT delivery_id FROM workflow_runs WHERE id = ?').get(runId) as
+    | { delivery_id: number | null }
+    | undefined
+  const row = run?.delivery_id == null ? undefined : readRow(db, run.delivery_id)
+  if (!row || !isOpen(row.status)) return
+  const attempt = attemptRows(db, row.id).at(-1)
+  const current = attempt?.first_run_id != null && runId >= attempt.first_run_id
+  if (current && attempt.result === 'andando') return
+  if (!current || attempt.result !== 'falhou' || row.pause_kind !== 'falha') {
+    throw new Error('A entrega do projeto já seguiu sem esta execução.')
+  }
+  db.transaction(() => {
+    db.prepare("UPDATE project_delivery_tasks SET result = 'andando' WHERE id = ?").run(attempt.id)
+    reopen(db, row.id, row.budget_usd, dirList(row.confirmed_dirs))
+  })()
+}
+
 export function resumeDelivery(
   db: SqliteLike,
   fx: DeliveryEffects,

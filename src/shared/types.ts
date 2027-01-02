@@ -1398,6 +1398,8 @@ export type WorkflowStepNodeType = WorkflowNodeType | 'delegacao'
 
 export type WorkflowStepSessionMode = 'nova' | 'continuar' | 'bifurcar'
 
+export type WorkflowStepStopReason = 'turns'
+
 export interface WorkflowRunStep {
   id: number
   run_id: number
@@ -1430,6 +1432,9 @@ export interface WorkflowRunStep {
   toolset_calls: number | null
   /** Código de saída do nó Comando; null nos outros passos e no comando interrompido. */
   exit_code: number | null
+  /** Limite de turnos com que o passo foi lançado; null sem limite. */
+  max_turns: number | null
+  stop_reason: WorkflowStepStopReason | null
   started_at: string
   ended_at: string | null
 }
@@ -1447,6 +1452,7 @@ export interface CreateWorkflowRunStepInput {
   model?: string | null
   claude_session_id?: string | null
   session_mode?: WorkflowStepSessionMode | null
+  max_turns?: number | null
 }
 
 export interface UpdateWorkflowRunStepInput {
@@ -1456,6 +1462,7 @@ export interface UpdateWorkflowRunStepInput {
   error?: string | null
   cost_usd?: number
   exit_code?: number | null
+  stop_reason?: WorkflowStepStopReason | null
 }
 
 /** Evento `workflow:runEvent`: a run ou um passo dela mudou; `text` é o texto novo do passo. */
@@ -1551,6 +1558,8 @@ export interface Team {
   max_delegation_depth: number
   max_delegations_per_run: number
   run_budget_usd: number
+  /** Turnos do Claude Code em cada passo de membro e delegação; null é sem limite. */
+  max_step_turns: number | null
   created_at: string
   updated_at: string
 }
@@ -1564,6 +1573,7 @@ export interface CreateTeamInput {
   max_delegation_depth?: number
   max_delegations_per_run?: number
   run_budget_usd?: number
+  max_step_turns?: number | null
 }
 
 export type UpdateTeamInput = Partial<CreateTeamInput>

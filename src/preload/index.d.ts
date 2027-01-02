@@ -279,6 +279,7 @@ interface API {
   cancelWorkflowRun: (id: number) => Promise<void>
   setWorkflowRunAutoMode: (id: number, on: boolean) => Promise<void>
   resumeWorkflowRunLoop: (id: number, action: ResumeAction) => Promise<void>
+  retryWorkflowRunStep: (id: number) => Promise<void>
   previewProjectDelivery: (
     projectId: number,
     target: ProjectDeliveryTarget

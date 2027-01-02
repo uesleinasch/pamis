@@ -43,6 +43,10 @@ export function parksAtEnd(end: {
   return !end.cancelled && (end.stepStatus === 'aguardando' || end.queuedReply)
 }
 
+/** Prompt do passo retomado por --resume depois de parar no limite de turnos. */
+export const turnsResumePrompt = (): string =>
+  'Você parou no limite de turnos. Continue de onde parou e entregue a resposta final.'
+
 /**
  * Espera de uma delegação antes de a chamada voltar sem o resultado e o passo estacionar: abaixo da
  * janela de 1 h do cache do prompt, para o fim da vez do delegador ainda ler o cache.

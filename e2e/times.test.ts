@@ -398,6 +398,33 @@ describe('delegação', () => {
     expect(callsOf(blocked.id)).toHaveLength(1)
   })
 
+  it('a delegação recebe o limite de turnos do time e, parada nele, o chefe decide', async () => {
+    const t = await wf.team(teamName(), { max_step_turns: 60 })
+    const l = await member(t, 'L')
+    await member(t, 'Longo', { reports_to_member_id: l })
+    const prompt = chamar('delegate_to_member', {
+      member: 'Longo',
+      instruction: 'LIMITE_DE_TURNOS'
+    })
+    const w = await wf.write('Limite do time', ofMember(l, prompt), { team_id: t })
+
+    const done = await waitRun(await wf.run(w), 'ok')
+    expect(callsOf(done.id).map((c) => argAfter(c.args, '--max-turns'))).toEqual(['60', '60'])
+    const step = stepOf(done, 'membro')
+    const [reply] = toolReplies(step.output)
+    expect(reply.ok).toBe(false)
+    expect(JSON.stringify(reply)).toContain('delegue o restante em parte menor')
+    expect(step.children[0]).toMatchObject({
+      status: 'falhou',
+      stop_reason: 'turns',
+      max_turns: 60
+    })
+
+    const own = await wf.write('Limite do nó', ofMember(l, 'oi', { max_turns: 12 }), { team_id: t })
+    const ran = await waitRun(await wf.run(own), 'ok')
+    expect(argAfter(callsOf(ran.id)[0].args, '--max-turns')).toBe('12')
+  })
+
   it('o teto de gasto vai ao passo e recusa a delegação depois de estourar', async () => {
     const t = await wf.team(teamName(), { run_budget_usd: 0.5 })
     const l = await member(t, 'L')

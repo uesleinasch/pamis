@@ -707,6 +707,17 @@ export function resolveModel(levels: {
   return null
 }
 
+export const turns = (n: number): string => `${n} ${n === 1 ? 'turno' : 'turnos'}`
+
+/** O limite do nó vence o do time, que só vale para membro (a delegação é um nó membro). */
+export function resolveMaxTurns(
+  node: Pick<WorkflowNode, 'type' | 'max_turns'> | null | undefined,
+  team: { max_step_turns?: number | null } | null | undefined
+): number | null {
+  if (!node || node.type === 'condicao') return null
+  return node.max_turns || (node.type === 'membro' && team?.max_step_turns) || null
+}
+
 export const FULL_ACCESS = 'total'
 
 interface RunDefaults {

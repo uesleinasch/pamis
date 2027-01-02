@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseClaudeEvent } from '@shared/claudeStream'
-import { askedNote, replyNote, stepNoteLine } from './stepNotes'
+import { askedNote, replyNote, resumedNote, stepNoteLine } from './stepNotes'
 
 const at = new Date(2026, 10, 17, 16, 5)
 
@@ -66,6 +66,13 @@ describe('replyNote', () => {
     })
     expect(replyNote(expired).text).toBe('O prazo venceu. O passo seguiu.')
   })
+})
+
+it('resumedNote diz quantos turnos o passo ganhou', () => {
+  expect(resumedNote(40).text).toBe(
+    'Você retomou o passo. Ele continua a mesma conversa, com mais 40 turnos.'
+  )
+  expect(resumedNote(1).text).toMatch(/com mais 1 turno\.$/)
 })
 
 describe('stepNoteLine', () => {
