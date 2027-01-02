@@ -17,6 +17,7 @@ Cada passo do workflow roda o Claude Code (claude -p) na máquina do usuário. O
 - output (opcional) é o formato da saída em agente, instrucao e membro: { "kind": "texto" } (padrão, resposta curta) ou { "kind": "json", "fields": [{ "name": "veredito", "type": "texto" }] }, com type "texto", "numero", "booleano" ou "lista" (de textos) e nome em letras minúsculas, números e _ (até 20 campos). No JSON, o Claude Code devolve exatamente esses campos (--json-schema) e os próximos passos leem cada um por {{no.<id>.saida.<campo>}}. Em todo passo, a resposta final continua trazendo o resultado ou o veredito que o prompt pede (inclusive a primeira linha, quando o prompt a define); só o material longo de apoio vai para um arquivo próprio do passo (passos/<nó>-<passo>.md, na pasta da execução), e a resposta traz o caminho.
 - effort (opcional: "baixo", "medio" ou "alto") vira o --effort do Claude Code em agente, instrucao e membro; vazio usa o padrão do modelo. Baixo serve para coleta e resumo; alto, para plano, código e revisão.
 - model (opcional) troca o modelo só deste passo; vazio usa o do agente, da task, do workflow e do time, nesta ordem. Sempre com a versão: "Opus 5.6" ou "claude-opus-5-6"; apelido (opus) é recusado.
+- Implementação grande: parta em nós menores em sequência, uma entrega por nó, que feche em cerca de 40 turnos; numa sessão longa o contexto cresce e cada turno custa mais.
 
 | type | Faz | Campos |
 | --- | --- | --- |

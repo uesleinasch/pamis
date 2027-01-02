@@ -1,6 +1,8 @@
 import {
+  DELEGATION_RULE_INSTRUCTION,
   HELPER_AGENTS_INSTRUCTION,
   LEAD_CHECK_INSTRUCTION,
+  LONG_STEP_INSTRUCTION,
   REPORT_CHECK_INSTRUCTION,
   TOOLSET_INSTRUCTION
 } from '@shared/teamTree'
@@ -201,8 +203,13 @@ describe('buildClaudeArgs', () => {
       member: ctx({ member: engineer, boss: leader, reports: [] })
     })
     expect(flag(args, '--append-system-prompt')).toBe(
-      `Você é Engenheiro do time Produto.\nSua responsabilidade: Implementa\nVocê responde a CEO.\n${REPORT_CHECK_INSTRUCTION}\n${TOOLSET_INSTRUCTION}\n${HELPER_AGENTS_INSTRUCTION}`
+      `Você é Engenheiro do time Produto.\nSua responsabilidade: Implementa\nVocê responde a CEO.\n${REPORT_CHECK_INSTRUCTION}\n${TOOLSET_INSTRUCTION}\n${LONG_STEP_INSTRUCTION}\n${HELPER_AGENTS_INSTRUCTION}`
     )
+  })
+
+  it('membro que delega recebe a regra de delegar no --append-system-prompt', () => {
+    const args = buildClaudeArgs({ ...base, member: ctx() })
+    expect(flag(args, '--append-system-prompt')).toContain(DELEGATION_RULE_INSTRUCTION)
   })
 
   it('ferramentas da tarefa entram no prompt de sistema, sem mudar permissão nem MCP', () => {
@@ -886,8 +893,10 @@ describe('memberIdentity', () => {
         'Abaixo de você:',
         '- Engenheiro (membro 2): Implementa',
         'Para passar trabalho a um deles use `delegate_to_member`. Se não precisar, entregue a resposta.',
+        DELEGATION_RULE_INSTRUCTION,
         LEAD_CHECK_INSTRUCTION,
         TOOLSET_INSTRUCTION,
+        LONG_STEP_INSTRUCTION,
         HELPER_AGENTS_INSTRUCTION
       ].join('\n')
     )
